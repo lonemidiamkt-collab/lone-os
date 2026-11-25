@@ -80,7 +80,9 @@ export default function LoteDeCardsModal({ clients, onClose }: { clients: Client
       }, { chave: chaveDaLinha(loteId, row.id), criadoPor: currentUser }),
     ));
     setCriando(false);
-    const falhas = filledRows.filter((_, i) => resultados[i].status === "rejected");
+    // "Já existia" também não criou: a linha fica (o store disse por quê).
+    const motivo = resultados.map((r) => (r.status === "rejected" ? (r.reason instanceof Error ? r.reason.message : "erro") : r.value.jaExistia ? "já existe um igual" : null));
+    const falhas = filledRows.filter((_, i) => motivo[i]);
     if (falhas.length === 0) {
       toast.success(`${filledRows.length} card(s) criado(s) para ${selectedClient.name}.`);
       onClose();
@@ -89,7 +91,7 @@ export default function LoteDeCardsModal({ clients, onClose }: { clients: Client
     // Só as linhas que falharam ficam no modal; reenviar usa a mesma chave e não duplica.
     const idsFalhos = new Set(falhas.map((r) => r.id));
     setRows((rs) => rs.filter((r) => idsFalhos.has(r.id)));
-    toast.error(`${falhas.length} de ${filledRows.length} card(s) não foram criados: ${falhas.map((r) => `"${r.title.trim()}"`).join(", ")}. Ficaram no modal pra tentar de novo.`);
+    toast.error(`${falhas.length} de ${filledRows.length} card(s) não foram criados: ${filledRows.map((r, i) => (motivo[i] ? `"${r.title.trim()}" (${motivo[i]!.replace(/[.\s]+$/, "")})` : "")).filter(Boolean).join(", ")}. Ficaram no modal pra tentar de novo.`, { duration: 12_000 });
   };
 
   return (

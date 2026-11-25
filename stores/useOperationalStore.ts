@@ -145,9 +145,12 @@ export const useOperationalStore = create<OperationalState>()(
           const velha = mexidas !== antesDaBusca;
           const juntar = <T,>(servidor: Record<string, T> | null, tela: Record<string, T>) =>
             (servidor ? (velha ? { ...servidor, ...tela } : servidor) : tela);
+          // Acesso junta campo a campo: o que foi salvo antes da primeira carga não esconde os outros logins do cliente.
+          const acessos = juntar(d.clientAccess, get().clientAccess);
+          if (velha && d.clientAccess) for (const [id, a] of Object.entries(d.clientAccess)) acessos[id] = { ...a, ...acessos[id] };
           set((s) => ({
             timeline: d.timeline, onboarding: juntar(d.onboardingItems, s.onboarding), notices: d.notices, creativeAssets: juntar(d.creativeAssets, s.creativeAssets),
-            socialProofs: d.socialProofs, quinzReports: d.quinzReports, moodHistory: d.moodEntries, clientAccess: juntar(d.clientAccess, s.clientAccess),
+            socialProofs: d.socialProofs, quinzReports: d.quinzReports, moodHistory: d.moodEntries, clientAccess: acessos,
             erros: { ...SEM_ERROS, ...d.erros },
             // Tarefas que não vieram mantêm as que já estavam na tela (se havia), com o aviso de erro por cima.
             tasks: d.tasks ?? s.tasks,

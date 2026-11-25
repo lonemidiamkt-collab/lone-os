@@ -89,6 +89,8 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
 
   const salvar = async () => {
     if (!marcadas.length || salvando) return;
+    const apagam = marcadas.filter((l) => !l.legenda.trim() && l.base.caption);
+    if (apagam.length && !window.confirm(`Vai apagar a legenda que já está no card: ${apagam.map((l) => `"${l.titulo}"`).join(", ")}. Apagar mesmo assim? (Cancelar = nada é salvo.)`)) return;
     setSalvando(true);
     // null APAGA; `undefined` sumia do JSON e as antigas ficavam no card.
     const r = await Promise.allSettled(marcadas.map((l) =>

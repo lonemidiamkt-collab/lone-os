@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import type { ContentCard } from "@/lib/types";
 
 // O que foi digitado e não enviado, por card: fechar o card (ESC, clique fora) e voltar não apaga (Onda 2, 2.7).
-const rascunhos = new Map<string, { texto: string; marcados: string[] }>();
+const rascunhos = new Map<string, { texto: string; marcados: string[]; envio: string }>();
 
 function timeAgo(iso: string): string {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -43,12 +43,11 @@ export default function ComentariosDoCard({ card, className }: {
   const [texto, setTexto] = useState(() => rascunhos.get(card.id)?.texto ?? "");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const envio = useRef(novoFormulario());
   const fimRef = useRef<HTMLDivElement>(null);
 
   const guardar = (t: string, m: string[]) => {
     setTexto(t); setMarcados(m);
-    if (t.trim() || m.length) rascunhos.set(card.id, { texto: t, marcados: m }); else rascunhos.delete(card.id);
+    if (t.trim() || m.length) rascunhos.set(card.id, { texto: t, marcados: m, envio: rascunhos.get(card.id)?.envio ?? novoFormulario() }); else rascunhos.delete(card.id);
   };
 
   // Trocou de card com a conversa montada (modo foco): cada card com o seu rascunho.
@@ -68,14 +67,13 @@ export default function ComentariosDoCard({ card, className }: {
     setEnviando(true); setErro(null);
     // Prefixa o comentário com @PrimeiroNome de quem foi marcado (fica visível na conversa).
     const prefixo = marcados.length ? marcados.map((m) => `@${m.split(" ")[0]}`).join(" ") + " " : "";
-    const falha = await addCardComment(card.id, currentUser, role, prefixo + corpo, `${envio.current}|${prefixo}${corpo}`);
+    const falha = await addCardComment(card.id, currentUser, role, prefixo + corpo, `${card.id}|${rascunhos.get(card.id)?.envio ?? novoFormulario()}|${prefixo}${corpo}`);
     setEnviando(false);
     if (falha) { setErro(`Não enviei o comentário: ${falha} O texto continua aqui.`); return; }
     // Com o card: quem foi marcado abre o comentário, não a ficha do cliente.
     marcados.forEach((nome) => {
       pushNotification("content", `${nome}, você foi marcado`, `${currentUser} te marcou em "${card.title}" (${card.clientName}): "${corpo.slice(0, 80)}${corpo.length > 80 ? "..." : ""}"`, card.clientId, card.id);
     });
-    envio.current = novoFormulario();
     rascunhos.delete(card.id);
     if (cardVisto.current === card.id) { setTexto(""); setMarcados([]); }
     setTimeout(() => fimRef.current?.scrollIntoView({ behavior: "smooth" }), 100);

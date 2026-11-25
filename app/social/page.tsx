@@ -15,7 +15,7 @@ import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
-import { chaveDoEnvio, novoFormulario } from "@/lib/conteudo/chave-envio";
+import { chaveDoEnvio, envioDaBarra, novoFormulario, type EnvioDaBarra } from "@/lib/conteudo/chave-envio";
 import { ETAPAS, ETAPAS_FINAIS, infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import { avisoDoPedidoDeArte } from "@/lib/conteudo/producao";
 import { lerVista, type Vista } from "@/lib/conteudo/quadro";
@@ -142,13 +142,14 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
   const { currentUser, role } = useRole();
 
   const [criando, setCriando] = useState(false);
-  const formulario = useRef(novoFormulario());
+  const envio = useRef<EnvioDaBarra>({ formulario: novoFormulario(), assunto: null });
   const canCreate = title.trim() && clientId && dueDate && dueTime && !criando;
 
   const handleCreate = async () => {
     if (!canCreate) return;
     const client = clients.find((c) => c.id === clientId);
     setCriando(true);
+    envio.current = envioDaBarra(envio.current, clientId, title);
     try {
       // "Com o designer" não é um status solto: o card nasce na Pauta e o pedido de arte abre junto
       // (a mesma transição do quadro). As outras etapas nascem direto.
@@ -163,8 +164,8 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
         format,
         dueDate,
         dueTime,
-      }, { criadoPor: currentUser, chave: chaveDoEnvio(formulario.current) });
-      formulario.current = novoFormulario(); // o próximo card desta barra é outro envio
+      }, { criadoPor: currentUser, chave: chaveDoEnvio(envio.current.formulario) });
+      envio.current = { formulario: novoFormulario(), assunto: null }; // o próximo card desta barra é outro envio
       if (criado.jaExistia) return; // o store avisou; os campos ficam para a pessoa ajustar
       if (pedeArte && criado?.id) {
         await transicaoDesign(criado.id, { tipo: "pedir_arte" }).then((r) => {

@@ -91,7 +91,13 @@ function Calendario({ clientId }: { clientId: string }) {
     // Plano retomado que já tinha ido para o board: o botão não oferece criar de novo.
     const abertos = r.cardsPorData ?? {};
     const datas = r.plano.decisoes.map((d) => d.data);
-    const ja = r.plano.decisoes.filter((d) => abertos[d.data]).map((d) => ({ data: d.data, titulo: d.tema, cardId: abertos[d.data] }));
+    const vezes = new Map<string, number>(); // segunda peça do dia é "data#2"
+    const ja = r.plano.decisoes.flatMap((d) => {
+      const n = (vezes.get(d.data) ?? 0) + 1;
+      vezes.set(d.data, n);
+      const cardId = abertos[n === 1 ? d.data : `${d.data}#${n}`];
+      return cardId ? [{ data: d.data, titulo: d.tema, cardId }] : [];
+    });
     const tudo = datas.length > 0 && ja.length === datas.length;
     setResposta(tudo ? { criados: [], jaExistiam: ja, falharam: [], ocupadas: [] } : null);
   };

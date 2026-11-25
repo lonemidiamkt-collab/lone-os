@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
 import { statusDaEtapa, statusNaEtapa } from "@/lib/conteudo/etapas";
+import { igualarTexto } from "@/lib/conteudo/edicao-card";
 import { prefixoDoLote } from "@/lib/conteudo/chave-envio";
 import { snakeToContentCard } from "@/lib/supabase/queries";
 import { executarTransicao } from "@/lib/conteudo/producao-server";
@@ -86,28 +87,44 @@ async function lerCard(id: string) {
   return data ? snakeToContentCard(data) : null; // sem a linha, a tela busca de novo sozinha
 }
 
-/** O formulário tentou de novo: igual, devolve o card; corrigido, grava a correção no card que ele já criou. */
+/** Como comparar o que o formulário mandou com o que está no banco (o banco devolve "10:00:00" e data com hora). */
+const comparavel = (campo: string, v: unknown) => campo === "due_time" ? (texto(v)?.slice(0, 5) ?? "") : campo === "due_date" ? (texto(v)?.slice(0, 10) ?? "") : igualarTexto(v);
+const recusa = (titulo: unknown, motivo: string) =>
+  NextResponse.json({ error: `"${titulo}" já tinha sido criado e ${motivo}. Abra-o no quadro para corrigir` }, { status: 409 });
+
+/**
+ * O formulário tentou de novo: igual, devolve o card; corrigido, grava a correção no card que ele já criou.
+ * Só o que ESTA pessoa mudou entre as tentativas, e só se ninguém mexeu nesse campo no meio. Cliente nunca muda por
+ * aqui: o card levaria briefing e arte de um cliente para o outro.
+ */
 async function repetir(id: string, reserva: Reserva, body: Record<string, unknown>, novo: { campos: Campos; status: string; pedeArte: boolean }, quem: string) {
   const { campos, status, pedeArte } = novo;
-  // Só o que ESTA pessoa mudou entre as tentativas: o que outra pessoa gravou no card no meio fica.
   const corrigidos = Object.fromEntries(Object.entries(campos).filter(([k, v]) => reserva.campos[k as keyof Campos] !== v));
   const pedirArte = pedeArte && !reserva.pedeArte;
   if (!Object.keys(corrigidos).length && status === reserva.status && !pedirArte) return NextResponse.json({ id, dedupe: true, motivo: "mesmo_envio", card: await lerCard(id) });
-  const agora = new Date().toISOString();
+  const { data: linha, error: erroLer } = await supabaseAdmin.from("content_cards").select("*").eq("id", id).maybeSingle();
+  if (erroLer || !linha) return NextResponse.json({ error: `o card já existia e não consegui conferir (${erroLer?.message ?? "sumiu"})` }, { status: 500 });
+  if ("client_id" in corrigidos) return recusa(linha.title, `é de ${linha.client_name || "outro cliente"}`);
+  const mexido = Object.keys(corrigidos).some((k) => {
+    const agora = comparavel(k, linha[k]);
+    return agora !== comparavel(k, reserva.campos[k as keyof Campos]) && agora !== comparavel(k, campos[k as keyof Campos]);
+  });
   const mudaEtapa = status !== reserva.status;
+  if (mexido || (mudaEtapa && linha.status !== reserva.status)) return recusa(linha.title, "outra pessoa já mexeu nele");
+  const agora = new Date().toISOString();
   const gravar = supabaseAdmin.from("content_cards").update({
     ...corrigidos, updated_at: agora,
     ...(mudaEtapa ? { status, status_changed_at: agora, column_entered_at: { [status]: agora } } : {}),
   }).eq("id", id).is("archived_at", null);
-  // A etapa só muda se ninguém mexeu no card desde que ele nasceu.
-  const { data, error } = await (mudaEtapa ? gravar.eq("status", reserva.status) : gravar).select("*");
+  const { data, error } = await (linha.updated_at ? gravar.eq("updated_at", linha.updated_at) : gravar.is("updated_at", null)).select("*");
   if (error) return NextResponse.json({ error: `o card já existia e não consegui gravar a correção (${error.message})` }, { status: 500 });
-  if (!data?.length) return NextResponse.json({ error: "o card já tinha sido criado e outra pessoa mexeu nele. Abra-o no quadro para corrigir." }, { status: 409 });
+  if (!data?.length) return recusa(linha.title, "outra pessoa está mexendo nele");
+  Object.assign(reserva, { campos, status });
   if (pedirArte) {
     const r = await executarTransicao(id, { tipo: "pedir_arte" }, { quem });
     if (!r.ok) return NextResponse.json({ error: `o card foi corrigido, mas o pedido de arte não abriu (${r.erro})` }, { status: 500 });
+    reserva.pedeArte = true;
   }
-  Object.assign(reserva, { campos, status, pedeArte });
   await avisarSocial(body, id, "✏️ Card corrigido pra você");
   return NextResponse.json({ id, dedupe: true, motivo: "atualizado", card: snakeToContentCard(data[0]) });
 }
@@ -162,8 +179,8 @@ export async function POST(req: NextRequest) {
         if ("id" in antes && await noQuadro(antes.id)) return await repetir(antes.id, visto, body, { campos, status: statusInicial, pedeArte }, quem);
         if (porChave.get(chave) === visto) porChave.delete(chave); // falhou ou foi arquivado: cria de novo
       }
-      const reserva: Reserva = { em: Date.now(), campos, status: statusInicial, pedeArte, criado: new Promise<Criado>((ok) => {
-        soltarChave = (c) => { if ("erro" in c) { if (porChave.get(chave) === reserva) porChave.delete(chave); } else reserva.id = c.id; ok(c); };
+      const reserva: Reserva = { em: Date.now(), campos, status: statusInicial, pedeArte: false, criado: new Promise<Criado>((ok) => {
+        soltarChave = (c) => { if (reserva.id) return; if ("erro" in c) { if (porChave.get(chave) === reserva) porChave.delete(chave); } else reserva.id = c.id; ok(c); };
       }) };
       porChave.set(chave, reserva);
     }
@@ -197,6 +214,7 @@ export async function POST(req: NextRequest) {
     if (pedeArte) {
       const r = await executarTransicao(data.id as string, { tipo: "pedir_arte" }, { quem });
       if (!r.ok) console.error("[content-cards/create] card criado, pedido de arte não abriu:", r.erro);
+      else if (chave) { const reserva = porChave.get(chave); if (reserva) reserva.pedeArte = true; }
     }
 
     await avisarSocial(body, data.id as string, "🖼️ Novo card de conteúdo pra você", user.email);
@@ -205,7 +223,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Erro desconhecido";
     console.error("[content-cards/create] unhandled:", err);
-    soltarChave({ erro: msg }); // sem isto a nova tentativa esperaria para sempre (depois do sim, não faz nada)
+    soltarChave({ erro: msg }); // sem isto a nova tentativa esperaria para sempre (depois do card criado, não faz nada)
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

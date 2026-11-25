@@ -163,6 +163,8 @@ Regras novas: `lib/conteudo/edicao-card.ts`, `fila-do-foco.ts`, `chave-envio.ts`
   existia" com o mesmo título; com título diferente a peça volta em `ocupadas`, a tela mostra o card que está lá e a pessoa pode criar
   mesmo assim. Card arquivado libera a data. A tela também deixava o plano de um cliente aberto ao trocar de cliente; corrigido.
 - 2.3: a chave é do formulário, sem o conteúdo. Repetir igual devolve o card; corrigido atualiza só os campos que mudaram.
+  Campo que outra pessoa mexeu no meio, ou cliente diferente, é recusado com o caminho: o card nunca leva briefing de um cliente a outro.
+  Pedido de arte sem card tem a mesma chave; lá, mudar e reenviar avisa que a tarefa já está na fila.
 - 2.3 e 2.4 seguram a repetição na memória do processo (1 container). Reinício no meio: a conferência no banco cobre.
 - 2.6: grava nos dois tipos de `uploaded_by`; onde a coluna é UUID, o autor fica vazio.
 - 2.7: o rascunho do comentário fica por card até recarregar a página.
@@ -170,7 +172,8 @@ Regras novas: `lib/conteudo/edicao-card.ts`, `fila-do-foco.ts`, `chave-envio.ts`
 **Achado fora da onda.** `POST /api/data/operational/mutations` grava acessos sem conferir papel e usa o `actor` do corpo (vai com 4.12);
 conferir em produção as políticas RLS antigas de `client_access`.
 O plano confirmado pelo WhatsApp (`criarCardsDoPlano`) ainda não usa a conferência por data. A trava por `updated_at` foi testada com banco
-simulado, não com Postgres. A grade do lote não cabe em 375 px, e modais antigos não têm `role="dialog"` nem X com nome (Onda 6).
+simulado, não com Postgres. Se a resposta do upload
+de arte se perde, a nova tentativa sobe de novo e a primeira fica no card como "entrega" (vai com 4.2). A grade do lote não cabe em 375 px, e modais antigos não têm `role="dialog"` nem X com nome (Onda 6).
 
 ## Onda 3 — O card aparece para quem tem que fazer
 

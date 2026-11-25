@@ -17,3 +17,14 @@ export function prefixoDoLote(chave: string): string | null {
   const p = chave.split("|");
   return p[0] === "lote" && p.length === 3 ? `lote|${p[1]}|` : null;
 }
+
+export interface EnvioDaBarra { formulario: string; assunto: string | null }
+
+/**
+ * A barra rápida fica sempre aberta: depois de uma tentativa sem resposta, outro cliente ou outro título é OUTRO card,
+ * não a correção do anterior (com a mesma chave, o próximo card reescrevia o que já tinha nascido).
+ */
+export function envioDaBarra(antes: EnvioDaBarra, clientId: string, titulo: string): EnvioDaBarra {
+  const assunto = `${clientId}|${titulo.trim().toLowerCase()}`;
+  return { formulario: antes.assunto === null || antes.assunto === assunto ? antes.formulario : novoFormulario(), assunto };
+}

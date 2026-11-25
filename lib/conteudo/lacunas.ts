@@ -194,5 +194,5 @@ export function tituloDaLacuna(l: Pick<Lacuna, "data" | "rotuloDia" | "formatoSu
   return `${l.formatoSugerido === "Reels" ? "Reels" : "Post"} de ${l.rotuloDia} ${ddmm(l.data)} — definir tema`;
 }
 
-/** Chave de idempotência: o clique repetido (ou o retry) não cria dois cards para a mesma lacuna. */
+/** Identidade da lacuna na tela (a chave do envio é outra: ver LacunasDePauta). */
 export const chaveDaLacuna = (clientId: string, data: string) => `lacuna|${clientId}|${data}`;

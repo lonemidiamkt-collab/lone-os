@@ -68,6 +68,17 @@ it("lote com 12 linhas e clique fora: pergunta", () => {
   expect(fechar).not.toHaveBeenCalled();
 });
 
+it("lote: linha que 'já existia' não conta como criada, fica no modal e diz por quê", async () => {
+  m.add.mockImplementation(async (c: { title: string }) => ({ id: c.title, ...(c.title === "B" ? { jaExistia: true } : {}) }));
+  render(<Lote clients={CLIENTES} onClose={fechar} />);
+  fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "k" } });
+  screen.getAllByPlaceholderText(/Card \d+\.\.\./).slice(0, 2).forEach((el, i) => escrever(el, "AB"[i]));
+  fireEvent.click(screen.getByRole("button", { name: /Criar 2/ }));
+  await waitFor(() => expect(m.toast.error).toHaveBeenCalledWith(expect.stringMatching(/1 de 2.*"B" \(já existe um igual\)/), expect.anything()));
+  expect(fechar).not.toHaveBeenCalled();
+  expect(screen.getAllByPlaceholderText(/Card \d+\.\.\./).map((e) => (e as HTMLInputElement).value)).toContain("B");
+});
+
 describe("Agenda espera o servidor", () => {
   const social = () => { fireEvent.click(screen.getByRole("button", { name: /Card de conteúdo/ })); escrever(screen.getByPlaceholderText(/Reel: 5 dicas/), "Post"); escrever(screen.getByLabelText("briefing"), "briefing longo"); };
   it("card que falha: janela aberta com o briefing; deu certo: fecha; a chave é a mesma na nova tentativa", async () => {

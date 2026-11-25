@@ -55,7 +55,7 @@ interface ContentState {
   /** true = gravou. Em falha, desfaz na tela e avisa no sino (nunca lança). */
   rejectContent: (cardId: string, reviewer: string, reason: string) => Promise<boolean>;
 
-  addDesignRequest: (req: Omit<DesignRequest, "id"> & { contentCardId?: string }) => Promise<DesignRequest & { jaExistia?: true }>;
+  addDesignRequest: (req: Omit<DesignRequest, "id"> & { contentCardId?: string }, opcoes?: { chave?: string }) => Promise<DesignRequest & { jaExistia?: true }>;
   updateDesignRequest: (id: string, updates: Partial<DesignRequest>) => Promise<void>;
   deleteDesignRequest: (id: string) => Promise<void>;
 
@@ -259,6 +259,7 @@ export const useContentStore = create<ContentState>()(
               duration: 10_000, action: { label: "Abrir", onClick: () => { window.location.href = `/social?card=${id}`; } },
             });
           }
+          if (motivo === "atualizado") toast.info(`Este card já tinha sido criado na tentativa anterior. Gravei nele o que você mudou: "${confirmed.title}".`, { duration: 8000 });
           return dedupe && motivo === "igual" ? { ...confirmed, jaExistia: true } : confirmed;
         } catch (err) {
           set((s) => ({ contentCards: s.contentCards.filter((c) => c.id !== tempId) }), false, "content/card/add/rollback");
@@ -444,7 +445,7 @@ export const useContentStore = create<ContentState>()(
         }, false, "content/servidor");
       },
 
-      addDesignRequest: async (req) => {
+      addDesignRequest: async (req, opcoes) => {
         const chave = `demanda|${req.contentCardId ?? [req.clientId, req.title.trim().toLowerCase(), req.format ?? "", req.deadline ?? "", req.briefing ?? ""].join("|")}`;
         const emVoo = criacoesEmVoo.get(chave) as Promise<DesignRequest & { jaExistia?: true }> | undefined;
         if (emVoo) return emVoo;
@@ -455,10 +456,13 @@ export const useContentStore = create<ContentState>()(
         marcarMutacao();
         set((s) => ({ designRequests: [optimistic, ...s.designRequests] }), false, "content/design/add/optimistic");
         try {
-          const r = await authedFetch("/api/design-requests/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) });
-          if (!r.ok) { trilha("demanda:criar:erro", { titulo: req.title, status: r.status }); throw new Error(`HTTP ${r.status}`); }
-          const { id, semDesigner, dedupe, designer, atribuicao, card, pedido } = await r.json() as
-            { id: string; semDesigner?: boolean; dedupe?: boolean; designer?: string | null; atribuicao?: MotivoEscolha | null; card?: ContentCard | null; pedido?: DesignRequest | null };
+          const r = await authedFetch("/api/design-requests/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(opcoes?.chave ? { ...req, idempotencyKey: opcoes.chave } : req) });
+          if (!r.ok) {
+            trilha("demanda:criar:erro", { titulo: req.title, status: r.status });
+            throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${r.status}`);
+          }
+          const { id, semDesigner, dedupe, motivo, designer, atribuicao, card, pedido } = await r.json() as
+            { id: string; semDesigner?: boolean; dedupe?: boolean; motivo?: string; designer?: string | null; atribuicao?: MotivoEscolha | null; card?: ContentCard | null; pedido?: DesignRequest | null };
           trilha("demanda:criar:ok", { titulo: req.title, id, card: req.contentCardId ?? null, dedupe: !!dedupe, semDesigner: !!semDesigner, designer: designer ?? null, atribuicao: atribuicao ?? null });
           // O servidor escolhe o dono quando o cliente não tem designer na ficha. Quem criou precisa
           // saber pra qual quadro foi — antes essa frase era um pedido de "arrume na ficha" que
@@ -479,7 +483,7 @@ export const useContentStore = create<ContentState>()(
           // O card do pedido (o que já existia, agora "Com o designer"; ou o que nasceu com o pedido).
           if (card) get().aplicarDoServidor({ card });
           // Pedido sem card igual a outro de agora há pouco: diz — "criada" por cima de nada era mentira (2.3).
-          if (dedupe && !req.contentCardId) {
+          if (dedupe && motivo !== "mesmo_envio" && !req.contentCardId) {
             toast.warning(`"${req.title}" já tinha sido pedida agora há pouco com o mesmo formato, prazo e briefing. Não criei outra.`, { duration: 10_000 });
             return { ...confirmed, jaExistia: true as const };
           }

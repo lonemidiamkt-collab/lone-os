@@ -57,14 +57,17 @@ describe("comentário", () => {
   it("a resposta se perdeu e enviou de novo: a mesma chave vai junto; o próximo comentário tem outra", async () => {
     const chaves = () => m.chamar.mock.calls.map((x) => x[1].chave);
     m.chamar.mockResolvedValueOnce(nao).mockResolvedValue(ok());
-    abrir(); escrever();
+    const { unmount } = abrir(); escrever();
     await screen.findByRole("alert");
+    unmount(); // fechou o card e reabriu: ainda é o mesmo envio
+    render(<ComentariosDoCard card={card(`c${n}`)} />);
     fireEvent.click(screen.getByRole("button", { name: "Enviar comentário" }));
     await waitFor(() => expect(campo()).toHaveValue(""));
     fireEvent.change(campo(), { target: { value: "trocar o preço" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar comentário" }));
     await waitFor(() => expect(chaves()).toHaveLength(3));
     expect(chaves()[0]).toBe(chaves()[1]);
+    expect(chaves()[0]).toContain(`c${n}|`); // do card: o mesmo texto em outro card é outro comentário
     expect(chaves()[2]).not.toBe(chaves()[1]);
   });
   it("fechou o card sem enviar: ao reabrir, o texto está lá", () => {
@@ -106,8 +109,14 @@ describe("legendas em lote", () => {
     await waitFor(() => expect(enviado()).toMatchObject({ caption: "Antiga", hashtags: "#nova" }));
     fireEvent.change(campo, { target: { value: "" } });
     if (!marca().checked) fireEvent.click(marca());
+    const antes = m.chamar.mock.calls.length;
+    const perguntar = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    salvar();
+    expect(perguntar).toHaveBeenCalledTimes(1);
+    expect(m.chamar.mock.calls).toHaveLength(antes);
     salvar();
     await waitFor(() => expect(enviado()).toMatchObject({ caption: null, hashtags: "#nova" }));
+    perguntar.mockRestore();
   });
   it("outra pessoa mudou no meio: mostra o que está no card e a sua continua no campo", async () => {
     const rascunho = { cardId: "l1", titulo: "Post l1", data: todaySP(), formato: "Post", legenda: "Da IA", hashtags: "#nova", legendaAtual: "Antiga", contatoAcrescentado: false };

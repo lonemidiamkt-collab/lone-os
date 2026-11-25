@@ -4,8 +4,9 @@
 // o servidor cria o card já em "Com o designer" (app/api/design-requests/create, Leva 5b).
 // Era o "Solicitar Design" que só existia dentro da Creative Wallet (e só o admin via).
 
+import { chaveDoEnvio, novoFormulario } from "@/lib/conteudo/chave-envio";
 import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Palette } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/Markdown";
@@ -21,6 +22,7 @@ export default function PedirArteModal({ client, currentUser, aoFechar }: { clie
   const addDesignRequest = useContentStore((s) => s.addDesignRequest);
   const [f, setF] = useState(VAZIO);
   const [enviando, setEnviando] = useState(false);
+  const formulario = useRef(novoFormulario());
   const pronto = !!f.title.trim() && !!f.briefing.trim();
 
   const enviar = async () => {
@@ -31,7 +33,7 @@ export default function PedirArteModal({ client, currentUser, aoFechar }: { clie
         title: f.title.trim(), clientId: client.id, clientName: client.name, requestedBy: currentUser,
         priority: f.priority, status: "queued", format: f.format, briefing: f.briefing.trim(),
         deadline: f.deadline || undefined,
-      });
+      }, { chave: chaveDoEnvio(formulario.current) });
       if (r.jaExistia) return; // o store avisou; o que foi escrito continua aqui
       toast.success(`"${f.title.trim()}" foi pro designer.`);
       aoFechar();

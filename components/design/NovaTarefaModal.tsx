@@ -3,6 +3,7 @@
 // components/design/NovaTarefaModal.tsx — tarefa que o próprio designer abre. Saiu de app/design/page.tsx (Onda 2)
 // para poder ser testado.
 
+import { chaveDoEnvio, novoFormulario } from "@/lib/conteudo/chave-envio";
 import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { MarkdownEditor } from "@/components/Markdown";
 import { trilha } from "@/lib/obs/trilha";
@@ -30,7 +31,7 @@ export default function NovaTarefaModal({
   clients: Client[];
   preselectedClient: Client | null;
   requestedBy: string;
-  addDesignRequest: (req: Omit<DesignRequest, "id">) => Promise<DesignRequest & { jaExistia?: true }>;
+  addDesignRequest: (req: Omit<DesignRequest, "id">, opcoes?: { chave?: string }) => Promise<DesignRequest & { jaExistia?: true }>;
   pushNotification: (type: "sla" | "status" | "content" | "checkin" | "system", title: string, body: string, clientId?: string) => void | Promise<void>;
   onClose: () => void;
 }) {
@@ -84,6 +85,7 @@ export default function NovaTarefaModal({
   // retoma daqui — antes ele criava outra demanda igual.
   const criadaRef = useRef<DesignRequest | null>(null);
   const semResposta = useRef(false);
+  const formulario = useRef(novoFormulario());
   /** Já criada: os campos travam (mudar aqui não mudaria a tarefa) e só as referências seguem. */
   const [criou, setCriou] = useState(false);
   const enviadasRef = useRef(new Map<File, string>());
@@ -105,7 +107,7 @@ export default function NovaTarefaModal({
           format,
           briefing: briefing.trim(),
           deadline: deadline || undefined,
-        });
+        }, { chave: chaveDoEnvio(formulario.current) });
         // Já existia: se a tentativa anterior ficou sem resposta, é esta mesma (as referências seguem nela); senão o store avisou.
         if (nova.jaExistia && !semResposta.current) { setSaving(false); return; }
         criada = nova;
