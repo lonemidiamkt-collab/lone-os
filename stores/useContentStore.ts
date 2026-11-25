@@ -9,6 +9,7 @@ import { trilha } from "@/lib/obs/trilha";
 import { avisoDeAtribuicao, type MotivoEscolha } from "@/lib/design/atribuicao";
 import type { AcaoDesign } from "@/lib/conteudo/producao";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
+import { ConflitoDeEdicao, type CampoEmConflito } from "@/lib/conteudo/edicao-card";
 
 /** O que as rotas da etapa de design devolvem: o card e o pedido como ficaram no banco. */
 export interface EstadoDoServidor {
@@ -41,7 +42,11 @@ interface ContentState {
   subscribeRealtime: (socialMediaFilter?: string) => () => void;
 
   addContentCard: (card: Omit<ContentCard, "id">, opcoes?: { chave?: string; criadoPor?: string }) => Promise<ContentCard>;
-  updateContentCard: (id: string, updates: Partial<ContentCard>, options?: { bypassWorkflow?: boolean }) => Promise<void>;
+  /**
+   * Com `base` (o valor que a pessoa viu em cada campo que mudou): só aparece na tela depois do sim do
+   * servidor, e se outra pessoa mexeu no mesmo campo lança ConflitoDeEdicao com as duas versões.
+   */
+  updateContentCard: (id: string, updates: Partial<ContentCard>, options?: { bypassWorkflow?: boolean; base?: Record<string, unknown> }) => Promise<void>;
   deleteContentCard: (id: string) => Promise<void>;
 
   /** true = gravou. Em falha, desfaz na tela e avisa no sino (nunca lança). */
@@ -251,20 +256,36 @@ export const useContentStore = create<ContentState>()(
         return p;
       },
 
-      updateContentCard: async (id, updates) => {
+      updateContentCard: async (id, updates, options) => {
         const prev = get().contentCards.find((c) => c.id === id);
-        marcarMutacao();
-        set((s) => ({
+        const base = options?.base;
+        const aplicar = (nome: string) => set((s) => ({
           contentCards: s.contentCards.map((c) => c.id === id ? { ...c, ...updates } : c),
-        }), false, "content/card/update/optimistic");
-        const r = await chamar("/api/content-cards/update", { id, ...updates });
+        }), false, nome);
+        marcarMutacao();
+        // Texto de quem está com o card aberto NÃO é otimista: se a gravação falhasse, o desfazer
+        // devolveria o texto antigo por baixo do que a pessoa está escrevendo.
+        if (!base) aplicar("content/card/update/optimistic");
+        const r = await chamar("/api/content-cards/update", { id, ...updates, ...(base ? { base } : {}) });
         if (!r.ok) {
           trilha("card:update:erro", { id, campos: Object.keys(updates), status: r.status });
-          if (prev) set((s) => ({ contentCards: s.contentCards.map((c) => c.id === id ? prev : c) }), false, "content/card/update/rollback");
+          const conflitos = r.recusa?.conflitos as CampoEmConflito[] | undefined;
+          if (base && conflitos?.length) {
+            // A tela passa a ver o que está no banco; o que a pessoa escreveu continua com ela.
+            const doBanco = Object.fromEntries(conflitos.map((c) => [c.campo, c.atual || undefined]));
+            set((s) => ({ contentCards: s.contentCards.map((c) => c.id === id ? { ...c, ...doBanco } : c) }), false, "content/card/update/conflito");
+            throw new ConflitoDeEdicao(r.erro ?? "Outra pessoa mudou este card.", conflitos);
+          }
+          // Desfaz só o que foi enviado: devolver o card inteiro apagava da tela o que outra gravação já tinha posto.
+          if (prev && !base) {
+            const antes = Object.fromEntries(Object.keys(updates).map((k) => [k, (prev as unknown as Record<string, unknown>)[k]]));
+            set((s) => ({ contentCards: s.contentCards.map((c) => c.id === id ? { ...c, ...antes } : c) }), false, "content/card/update/rollback");
+          }
           // O aviso mora AQUI: metade dos chamadores não tinha catch e a falha passava calada.
-          toast.error(`Não salvei${prev ? ` "${prev.title}"` : " o card"}: ${r.erro} A tela voltou ao que estava.`);
+          toast.error(`Não salvei${prev ? ` "${prev.title}"` : " o card"}: ${r.erro} ${base ? "O que você escreveu continua na tela." : "A tela voltou ao que estava."}`);
           throw new Error(r.erro ?? `HTTP ${r.status}`);
         }
+        if (base) { marcarMutacao(); aplicar("content/card/update/confirmed"); } // marca de novo: busca que saiu antes do sim é velha
       },
 
       deleteContentCard: async (id) => {

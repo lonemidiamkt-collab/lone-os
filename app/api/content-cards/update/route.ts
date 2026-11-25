@@ -2,7 +2,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
 import { papelDoUsuario, GESTAO } from "@/lib/api/require-role";
 import { montarUpdate } from "../campos";
@@ -10,10 +9,14 @@ import { etapaDoStatus } from "@/lib/conteudo/etapas";
 import { planejarMovimento, type AcaoDesign, type StatusDoPedido } from "@/lib/conteudo/producao";
 import { executarTransicao, lerCardEPedido, nomeDoMembro } from "@/lib/conteudo/producao-server";
 import { registrarAvaliacao } from "@/lib/conteudo/avaliacao-server";
+import { conferirBase, gravarEdicao, type ResultadoGravacao } from "@/lib/conteudo/edicao-card-server";
 
 // Colunas que só descrevem a troca de etapa — quando a troca vira transição de design, quem grava
 // é a transição, não este update.
 const COLUNAS_DA_ETAPA = ["status", "status_changed_at", "column_entered_at"];
+
+const recusar = (r: Extract<ResultadoGravacao, { ok: false }>) =>
+  NextResponse.json({ error: r.erro, ...(r.conflitos ? { conflitos: r.conflitos } : {}) }, { status: r.status });
 
 export async function POST(req: NextRequest) {
   const user = await getServerUser(req);
@@ -32,6 +35,10 @@ export async function POST(req: NextRequest) {
     | undefined;
   delete updates.contentApproval;
 
+  // O que a pessoa tinha visto em cada campo que ela mudou (Onda 2, 2.1). Não é coluna.
+  const base = updates.base;
+  delete updates.base;
+
   const papel = await papelDoUsuario(user);
   const gestao = !!papel && GESTAO.includes(papel);
   const montado = montarUpdate(updates, { gestao, podeArquivar: gestao || papel === "social" });
@@ -43,6 +50,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // Outra pessoa mexeu no mesmo campo? Recusa ANTES da troca de etapa — senão metade do pedido valeria.
+    const conferida = await conferirBase(id as string, row, base);
+    if (!conferida.ok) return recusar(conferida);
+
     // ─── TROCA DE ETAPA QUE MEXE NA ARTE (Leva 5b) ────────────────────────────
     // Entrar em "Com o designer" é pedir arte; voltar pra lá é pedir alteração; devolver é bloquear.
     // Isso não é mais um status solto que alguém sincroniza depois: passa pela transição de design
@@ -92,8 +103,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (Object.keys(row).length > 0) {
-      const { error } = await supabaseAdmin.from("content_cards").update(row).eq("id", id as string);
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      const g = await gravarEdicao(id as string, row, base);
+      if (!g.ok) return recusar(g);
     }
 
     // ─── CONFERE A ARTE CONTRA AS REGRAS DO CLIENTE, NA ENTREGA ───────────────

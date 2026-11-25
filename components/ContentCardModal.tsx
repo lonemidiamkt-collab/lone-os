@@ -42,11 +42,10 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import { MarkdownEditor, MarkdownView, htmlToMarkdown } from "@/components/Markdown";
-
-
-// Campo apagado vai como null: `x || undefined` sumia com a chave e o valor antigo ficava no banco.
-const ouNulo = (v: string) => (v.trim() ? v : null);
+import { MarkdownEditor, MarkdownView } from "@/components/Markdown";
+import { useEdicaoDoCard } from "@/components/conteudo/useEdicaoDoCard";
+import ConflitoDoCardModal from "@/components/conteudo/ConflitoDoCardModal";
+import { ROTULO_DO_CAMPO } from "@/lib/conteudo/edicao-card";
 
 /** Uma arte que a revisão por IA tentou ver. */
 type ArteVista = { n: number; url: string; vista: boolean; motivo?: string | null };
@@ -116,15 +115,18 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
   const { role, currentUser } = useRole();
   const [showRejectInput, setShowRejectInput] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-  const [observations, setObservations] = useState(card.observations ?? "");
-  // Briefing é salvo/editado como Markdown. Dados legacy (HTML do contentEditable
-  // anterior) são convertidos no carregamento via htmlToMarkdown.
-  const [briefing, setBriefing] = useState(htmlToMarkdown(card.briefing ?? ""));
-  const [title, setTitle] = useState(card.title ?? "");
+  // Os campos de texto (título, data, briefing, legenda, hashtags, observações): salvar manda só o que
+  // mudou, com o que a pessoa tinha visto — não regrava por cima do que outra pessoa escreveu (Onda 2, 2.1).
+  const edicao = useEdicaoDoCard(card);
+  const { title, dueDate, briefing, caption, hashtags, observations } = edicao.valores;
+  const setTitle = (v: string) => edicao.set("title", v);
+  const setDueDate = (v: string) => edicao.set("dueDate", v);
+  const setBriefing = (v: string) => edicao.set("briefing", v);
+  const setCaption = (v: string) => edicao.set("caption", v);
+  const setHashtags = (v: string) => edicao.set("hashtags", v);
+  const setObservations = (v: string) => edicao.set("observations", v);
+  const salvando = edicao.salvando;
   const [editingTitle, setEditingTitle] = useState(false);
-  const [caption, setCaption] = useState(card.caption ?? "");
-  const [hashtags, setHashtags] = useState(card.hashtags ?? "");
-  const [dueDate, setDueDate] = useState(card.dueDate ?? "");
   // A etapa é a do card vivo (o store): mudar etapa grava na hora, pela regra da produção.
   const status = card.status;
   const [movendo, setMovendo] = useState(false);
@@ -134,7 +136,6 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
   // (a grade de artes guarda o próprio estado e só avisa pelo onAttachmentsChange).
   const [artesPrevia, setArtesPrevia] = useState<CardAttachment[] | null>(null);
   const [tentativaAnexos, setTentativaAnexos] = useState(0);
-  const [salvando, setSalvando] = useState(false);
   const [saved, setSaved] = useState(false);
   const [editingBriefing, setEditingBriefing] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -264,45 +265,27 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
     // A data de postagem NÃO bloqueia mais o save — travar tudo fazia o social PERDER a edição
     // (briefing, legenda etc.). Salva o que foi editado e, se faltar a data, apenas AVISA: sem ela o
     // card fica invisível pro acompanhamento de pauta do agente CS. (Pedido do Roberto: não travar.)
-    if (salvando) return;
-    const updates = {
-      observations: ouNulo(observations),
-      briefing: ouNulo(briefing),
-      caption: ouNulo(caption),
-      hashtags: ouNulo(hashtags),
-      dueDate: dueDate || null,
-    } as unknown as Partial<ContentCard>;
-    setSalvando(true);
-    try {
-      await updateContentCard(card.id, updates);
-    } catch {
-      return; // o store já avisou e desfez
-    } finally {
-      setSalvando(false);
-    }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+    const r = await edicao.salvar();
+    if (r === "conflito" || r === "erro") return; // o texto continua na tela
+    if (r === "nada") { if (!salvando) toast.info("Não há nada novo para salvar neste card."); return; }
+    mostrarSalvo();
     if (!dueDate) {
       pushNotification("system", "Salvei — só falta a data de postagem", `Defina quando "${card.title}" vai ao ar pra ele entrar no acompanhamento da pauta.`, card.clientId);
     }
   };
+  const mostrarSalvo = () => { setSaved(true); setTimeout(() => setSaved(false), 1500); };
 
   const handleSaveBriefing = async () => {
-    try {
-      await updateContentCard(card.id, { briefing: ouNulo(briefing) } as unknown as Partial<ContentCard>);
-    } catch {
-      return; // editor fica aberto com o texto
-    }
+    const r = await edicao.salvar(["briefing"]);
+    if (r === "conflito" || r === "erro" || (r === "nada" && salvando)) return; // editor fica aberto com o texto
     setEditingBriefing(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+    if (r === "salvo") mostrarSalvo();
   };
 
   const salvarTitulo = async () => {
-    const t = title.trim();
-    setEditingTitle(false);
-    if (!t || t === card.title) { setTitle(card.title ?? ""); return; }
-    await updateContentCard(card.id, { title: t }).catch(() => setTitle(card.title ?? ""));
+    if (!title.trim()) { edicao.desfazer("title"); setEditingTitle(false); return; }
+    const r = await edicao.salvar(["title"]);
+    if (r !== "erro") setEditingTitle(false); // falhou: o campo fica aberto com o que foi digitado
   };
 
   // Arquiva a DEMANDA (soft-delete): some do quadro ativo mas fica no banco, recuperável em "Arquivadas".
@@ -354,23 +337,9 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
 
   // Tem edição não salva? (os campos que só persistem no "Salvar alterações".) Se sim, confirmar
   // antes de fechar — senão fechar/ESC/clique-fora descartava legenda/briefing digitados em silêncio.
-  const isDirty =
-    observations !== (card.observations ?? "") ||
-    briefing !== htmlToMarkdown(card.briefing ?? "") ||
-    title !== (card.title ?? "") ||
-    caption !== (card.caption ?? "") ||
-    hashtags !== (card.hashtags ?? "") ||
-    dueDate !== (card.dueDate ?? "");
-
+  const isDirty = edicao.mudados.length > 0;
   // O que não foi salvo, em palavras — o aviso diz o que vai se perder.
-  const naoSalvos = [
-    title !== (card.title ?? "") && "título",
-    dueDate !== (card.dueDate ?? "") && "data de postagem",
-    briefing !== htmlToMarkdown(card.briefing ?? "") && "briefing",
-    caption !== (card.caption ?? "") && "legenda",
-    hashtags !== (card.hashtags ?? "") && "hashtags",
-    observations !== (card.observations ?? "") && "observações",
-  ].filter(Boolean) as string[];
+  const naoSalvos = edicao.mudados.map((c) => ROTULO_DO_CAMPO[c]);
 
   /** `feito` = o que acabou de acontecer (ex.: "A arte foi aprovada."), dito antes da pergunta. */
   const requestClose = (feito?: string) => {
@@ -404,19 +373,19 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") void salvarTitulo();
-                    if (e.key === "Escape") { setTitle(card.title ?? ""); setEditingTitle(false); }
+                    if (e.key === "Escape") { edicao.desfazer("title"); setEditingTitle(false); }
                   }}
                   className="flex-1 text-lg font-semibold bg-surface border border-primary/40 rounded-lg px-2 py-1 text-foreground outline-none"
                 />
                 <button type="button" onClick={() => void salvarTitulo()}
                   className="text-[11px] px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-medium">Salvar</button>
-                <button type="button" onClick={() => { setTitle(card.title ?? ""); setEditingTitle(false); }}
+                <button type="button" onClick={() => { edicao.desfazer("title"); setEditingTitle(false); }}
                   className="text-[11px] px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground">Cancelar</button>
               </div>
             ) : (
               <div className="flex items-center gap-2 group/title">
                 <DialogTitle className="text-lg leading-tight">{title || card.title}</DialogTitle>
-                <button type="button" onClick={() => { setTitle(card.title ?? ""); setEditingTitle(true); }}
+                <button type="button" onClick={() => setEditingTitle(true)}
                   className="shrink-0 text-[11px] px-2 py-0.5 rounded-md bg-muted border border-border text-muted-foreground hover:text-foreground hover:border-primary/30 opacity-0 group-hover/title:opacity-100 transition-all">Editar</button>
               </div>
             )}
@@ -430,6 +399,12 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
             </button>
           )}
         </DialogHeader>
+
+        {edicao.mudouPorFora.length > 0 && (
+          <p role="status" className="shrink-0 px-6 py-2 border-b border-lone-warning-border bg-lone-warning-bg text-xs text-lone-warning">
+            Outra pessoa mudou {edicao.mudouPorFora.map((c) => ROTULO_DO_CAMPO[c]).join(", ")} deste card enquanto você editava. O que você escreveu continua aqui; ao salvar, você escolhe qual versão fica.
+          </p>
+        )}
 
         {/* Body */}
         <div className="flex flex-1 overflow-hidden">
@@ -594,7 +569,11 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setBriefing(htmlToMarkdown(card.briefing ?? "")); setEditingBriefing(false); }}
+                      onClick={() => {
+                        // Cancelar com texto novo pergunta: o que foi escrito é trabalho da pessoa (2.8).
+                        if (edicao.mudados.includes("briefing") && !window.confirm("Descartar o que você escreveu no briefing?")) return;
+                        edicao.desfazer("briefing"); setEditingBriefing(false);
+                      }}
                       className="text-xs px-3 py-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors"
                     >
                       Cancelar
@@ -1018,6 +997,13 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
           </Button>
         </DialogFooter>
         {pendencia?.tipo === "entregar" && <EntregarArteModal card={pendencia.card} onClose={() => setPendencia(null)} />}
+        {edicao.conflitos && (
+          <ConflitoDoCardModal conflitos={edicao.conflitos} onVoltar={edicao.voltarAEditar}
+            onResolver={async (escolhas) => {
+              if (await edicao.resolver(escolhas) !== "salvo") return;
+              setEditingBriefing(false); setEditingTitle(false); mostrarSalvo();
+            }} />
+        )}
         {enviarAberto && <EnviarProClienteModal card={card} onClose={() => setEnviarAberto(false)} />}
         {pendencia?.tipo === "alteracao" && (
           <MotivoModal tipo="alteracao" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}
