@@ -80,6 +80,11 @@ recente).
 ruim; limite aplicado depois da conversão; 415 no servidor. Trocar o caso de `tests/upload-limites-arte.test.ts:16-17`.
 Prova manual: foto real de iPhone no Chrome/Windows e no Mac, da referência à arte baixada no zip.
 
+**Feito (25/11/2026, branch `feature/onda1-heic-designer`).** `lib/upload/imagem.ts` (reconhece), `preparar-imagens.ts` (lote),
+`converter-heic.ts` (navegador; nativo primeiro, depois `heic-to` 1.6.7, LGPL-3.0, ~3,2 MB carregados só quando aparece um HEIC),
+`components/shared/ImagemGuardada.tsx` (HEIC já guardado). Conversão conferida no Chrome: foto de 12 MP em 5,6 s.
+**Falta:** prova manual com iPhone real em Windows/Chrome e Safari.
+
 ### 1.2 O designer não entra no cliente — Conferido (cinco causas no código)
 1. **Campo escondido no cadastro.** `NewClientModal.tsx:196` não mostra Designer para `assessoria_social` (e grava vazio);
    `EditClientModal` e Pendentes mostram. São três cópias da regra.
@@ -109,6 +114,11 @@ Prova manual: foto real de iPhone no Chrome/Windows e no Mac, da referência à 
   `/api/diagnostico` passa a olhar também `assigned_designer` e `design_requests` (hoje só social e tarefas).
 - Ao trocar social ou designer do cliente, oferecer "mover os N cards/pedidos abertos" (ver 3.2).
 - **Fase 2 (proposta, não fazer sem ok):** colunas `*_member_id` com o id da pessoa, nome só para mostrar.
+  Já existem `clients.default_designer_id` e `design_requests.assignee_id` (20260918120000), preenchidas uma vez e não mantidas.
+
+**Feito (25/11/2026, mesma branch).** Tudo acima, menos "mover os N cards abertos", que fica com a 3.2. Renomear depende da migração
+`20261125120000_renomear_pessoa_equipe.sql` (o dono aplica). Sem ela, quem tem trabalho no nome atual não é renomeado e a tela diz por quê.
+Não mudam de nome: publicado, concluído, arquivado, autoria, reuniões e o responsável de ações fora da área (tráfego, prospecção).
 
 **Testes.** Tabela serviço × campo para os 7 serviços nas três telas; cliente só-social criado com designer; tráfego sem
 designer pode receber o primeiro; nome fora da equipe aparece; equipe com erro ≠ lista vazia; renomear move tudo e não toca
@@ -214,3 +224,12 @@ select quote_literal(assigned_designer) grafia, count(*) from design_requests wh
 
 A lista de reclamações do social e do designer não veio escrita. Antes da Onda 2, peça por pessoa: tela, cliente, o que fez,
 o que esperava, o que apareceu, print e horário. Use a skill `chamado-da-equipe` e encaixe cada uma na onda certa.
+
+## Texto para a equipe (rodar depois do deploy da Onda 1)
+
+```sql
+insert into platform_updates (title, description, category, icon, published, created_by) values (
+  'Foto de iPhone (HEIC) aceita e designer no cliente',
+  'Social e Designer: foto HEIC vira JPEG sozinha ao anexar, colar ou arrastar. Se uma não der certo, as outras sobem e a tela diz qual falhou. Cliente: Designer aparece em todo tipo de serviço, com sugestão de quem tem menos clientes; quem já estava gravado não some mais do campo. Equipe: renomear alguém leva clientes, cards, pedidos e tarefas abertos para o nome novo.',
+  'fix', 'image', true, 'sistema');
+```

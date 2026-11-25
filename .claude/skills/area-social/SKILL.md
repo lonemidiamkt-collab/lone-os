@@ -32,7 +32,7 @@ Leia antes: `docs/PLAYBOOK_SOCIAL.md` (regra do negócio), `docs/PROCESSO_SOCIAL
    zip, prévia e portal. Regra certa: `lib/cs/envio-aprovacao.ts`.
 2. **Dono do card = social do cliente**, não quem clicou.
 3. **Social só em quem contratou.** `temSocial`, nunca "tem nome gravado".
-4. **Nome de pessoa é texto** em cliente, card e tarefa. Comparar com helper, nunca `===`; quem renomeia propaga.
+4. **Nome de pessoa é texto** em cliente, card e tarefa. Comparar com `mesmaPessoa` (`lib/equipe/pessoa.ts`), nunca `===`; quem renomeia propaga.
 5. **O ajuste do cliente entra no briefing** (`lib/cs/card.ts`). Salvar campo não tocado apaga o recado dele.
 6. **Data é SP.** Usar `todaySP`, `spDateStr`; `due_date` é data seca.
 7. **Aviso é para alguém:** `target_user` sempre que houver dono. Sem dono vira ruído.

@@ -21,7 +21,8 @@ description: Mapa e regras da produção de arte no Lone OS (fila do designer, p
 | Upload | `/api/upload-art`, `lib/upload/limites-arte.ts` (10 MB, 20 por card) |
 | Kit da marca e materiais | `/api/conteudo/kit-marca`, `client_brand_assets`, `components/clients/MarcaDoCliente.tsx`, Creative Wallet |
 | Carga e prazo | `lib/conteudo/capacidade.ts`, `prazoArte` |
-| Designer do cliente | `NewClientModal`, `EditClientModal` (`lib/clients/editar-cliente.ts`), `app/clients/pending`, `useTeamMembers` |
+| Designer do cliente | regra única em `lib/clients/equipe-do-servico.ts`; campo `CampoResponsavel`; telas `NewClientModal`, `EditClientModal`, `app/clients/pending`, `DadosTab` |
+| Nome da pessoa | `lib/equipe/pessoa.ts` (`mesmaPessoa`); renomear: `lib/equipe/renomear-server.ts` + `renomear_pessoa_equipe` |
 
 ## Regras que já custaram caro
 
@@ -39,6 +40,7 @@ description: Mapa e regras da produção de arte no Lone OS (fila do designer, p
 - Reconhecer formato por **extensão e bytes**, não por `file.type` (vem vazio no Windows). HEIC e MP4 começam com o mesmo `ftyp`: olhar a marca.
 - HEIC de iPhone: o `sharp` deste projeto **não decodifica** (HEVC). Converter para JPEG **no navegador**; no servidor custou
   ~5 s e ~650 MB por foto num Mac e derrubaria a VPS.
+- Entrada de arquivo nova usa `usePrepararImagens`/`prepararImagens`; mostrar arquivo guardado usa `ImagemGuardada`. Não criar regex própria.
 - Chrome e Windows não mostram HEIC em `<img>`. Aceitar sem converter é trocar a recusa por imagem quebrada.
 - Um arquivo ruim não derruba o lote; a frase diz nome, motivo e o que fazer. Limite escrito antes, num lugar só.
 
