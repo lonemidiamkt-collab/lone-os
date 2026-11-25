@@ -3,7 +3,7 @@
 // components/social/OnboardingTab.tsx — etapas do cliente em onboarding. Saiu de app/social/page.tsx (Onda 2, 2.11):
 // a comemoração saía ANTES de gravar e, se as etapas não tivessem carregado, "todas prontas" valia para lista vazia.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckCircle } from "lucide-react";
 import ErroDaCarga from "@/components/social/ErroDaCarga";
 import { useRole } from "@/lib/context/RoleContext";
@@ -15,14 +15,18 @@ export default function OnboardingTab({ clients, onCompleto }: { clients: Client
   const erro = useOperationalStore((s) => s.erros.onboarding);
   const toggle = useOperationalStore((s) => s.toggleOnboardingItem);
   const { currentUser } = useRole();
-  const [marcando, setMarcando] = useState<string | null>(null);
+  // Trava por etapa: marcar várias em seguida grava todas.
+  const emCurso = useRef(new Map<string, string>()); // etapa → cliente
+  const [, atualizar] = useState(0);
 
   const alternar = async (client: Client, itemId: string) => {
-    if (marcando) return;
-    setMarcando(itemId);
-    try {
-      if (!(await toggle(client.id, itemId, currentUser))) return; // o store voltou o item e avisou
-    } finally { setMarcando(null); }
+    if (emCurso.current.has(itemId)) return;
+    emCurso.current.set(itemId, client.id); atualizar((n) => n + 1);
+    let gravou = false;
+    try { gravou = await toggle(client.id, itemId, currentUser); } // em falha o store volta o item e avisa
+    finally { emCurso.current.delete(itemId); atualizar((n) => n + 1); }
+    // Só comemora quando não há etapa deste cliente esperando resposta: a marca na tela vem antes da gravação.
+    if (!gravou || [...emCurso.current.values()].includes(client.id)) return;
     const items = useOperationalStore.getState().onboarding[client.id] ?? [];
     if (items.length > 0 && items.every((i) => i.completed) && client.status === "onboarding") onCompleto(client);
   };
@@ -71,7 +75,7 @@ export default function OnboardingTab({ clients, onCompleto }: { clients: Client
                   <input
                     type="checkbox"
                     checked={item.completed}
-                    disabled={marcando === item.id}
+                    disabled={emCurso.current.has(item.id)}
                     onChange={() => void alternar(client, item.id)}
                     className="w-4 h-4 rounded accent-primary mt-0.5 shrink-0"
                   />

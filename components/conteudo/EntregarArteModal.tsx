@@ -45,7 +45,8 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   // Um id por clique em "Entregar": repetição (rede caiu, clique duplo) reaproveita o mesmo id → mesma entrega.
-  const operationIdRef = useRef<string | null>(null);
+  /** Vale para aquelas artes: mudou o que vai, é outra entrega. */
+  const operacao = useRef<{ id: string; artes: string } | null>(null);
   const [error, setError] = useState("");
   // Foto convertendo ou arte subindo: entregar agora levaria a versão ANTERIOR (ou o carrossel pela metade).
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -114,15 +115,16 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
 
     setSaving(true);
     try {
-      if (!operationIdRef.current) operationIdRef.current = novoOperationId();
+      const artes = [...plano.entregar, usaLink ? link : ""].join(",");
+      if (operacao.current?.artes !== artes) operacao.current = { id: novoOperationId(), artes };
       const r = await entregarArte({
         cardId: card.id, designRequestId: card.designRequestId ?? null,
         attachmentIds: plano.entregar, urlsExternas: usaLink ? [link] : [],
-        operationId: operationIdRef.current,
+        operationId: operacao.current.id,
       });
       if (!r.ok || !r.data?.card) throw new Error(r.erro ?? r.data?.error ?? "não entregou");
       const estado = r.data;
-      operationIdRef.current = null;
+      operacao.current = null;
       aplicarEntregaNoStore(card, estado);
       trilha("entregar:ok", { card: card.id, artes: estado.delivery.urls.length });
       // A versão anterior sai do card, como no Modo foco (o arquivo fica para a comparação de versões).

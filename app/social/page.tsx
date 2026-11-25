@@ -163,7 +163,7 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
         format,
         dueDate,
         dueTime,
-      }, { criadoPor: currentUser, chave: chaveDoEnvio(formulario.current, { clientId, title, dueDate, dueTime, format }) });
+      }, { criadoPor: currentUser, chave: chaveDoEnvio(formulario.current) });
       formulario.current = novoFormulario(); // o próximo card desta barra é outro envio
       if (criado.jaExistia) return; // o store avisou; os campos ficam para a pessoa ajustar
       if (pedeArte && criado?.id) {
@@ -382,6 +382,7 @@ export default function SocialPage() {
   const cardBuscadoRef = useRef<string | null>(null);
   const subContent = useContentStore((s) => s.subscribeRealtime);
 
+  const [acessosSujos, setAcessosSujos] = useState(false);
   const errosDaCarga = useOperationalStore((s) => s.erros);
   const clientAccess = useOperationalStore((s) => s.clientAccess);
   const updateClientAccess = useOperationalStore((s) => s.updateClientAccess);
@@ -953,8 +954,11 @@ export default function SocialPage() {
         )}
 
         {/* ── ACESSOS TAB ──────────────────────────────────────────────────── */}
-        {activeTab === "acessos" && (
+        {/* Com acesso digitado e não salvo, trocar de aba só esconde: voltar encontra tudo lá. */}
+        {(activeTab === "acessos" || acessosSujos) && (
+          <div hidden={activeTab !== "acessos"}>
           <AcessosTab
+            onSujo={setAcessosSujos}
             // Inclui clientes em onboarding: é justamente na entrada que se coletam as
             // credenciais, e a AccessTab é a ÚNICA tela que vê/edita acesso de cliente.
             // Excluir onboarding aqui deixava esses clientes
@@ -965,6 +969,7 @@ export default function SocialPage() {
             isAdmin={isAdmin}
             erroCarga={errosDaCarga.acessos}
           />
+          </div>
         )}
 
         {/* ── RESULTADOS (Leva 5a) ─────────────────────────────────────────────

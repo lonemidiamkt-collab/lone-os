@@ -3,6 +3,7 @@
 // components/social/AcessosTab.tsx — acessos dos clientes (login e senha das redes). Saiu de app/social/page.tsx
 // (Onda 2) para poder ser testado.
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { toast } from "sonner";
 import { mudancasDeAcesso, type MudancasDeAcesso } from "@/lib/clients/mudancas-acesso";
 import { podeDescartar } from "@/lib/ui/descarte";
@@ -10,7 +11,7 @@ import ErroDaCarga from "@/components/social/ErroDaCarga";
 import EmptyState from "@/components/ui/EmptyState";
 import type { Client } from "@/lib/types";
 import { Instagram, BarChart2, Key, Eye, EyeOff, Save, Download, Palette, Lock, UsersRound, Music, FolderOpen, FileText } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 
@@ -22,11 +23,13 @@ interface AccessTabProps {
   /** Lança quando não gravou; devolve o aviso quando gravou só em parte. */
   onSave: (clientId: string, access: MudancasDeAcesso) => Promise<{ aviso: string | null }>;
   isAdmin: boolean;
+  /** Há acesso digitado e não salvo (a página mantém a aba montada para não perder). */
+  onSujo?: (sujo: boolean) => void;
   /** Os acessos não carregaram: sem o que está gravado não dá para dizer "nenhum" nem editar às cegas. */
   erroCarga?: string | null;
 }
 
-export default function AcessosTab({ clients, clientAccess, onSave, isAdmin, erroCarga = null }: AccessTabProps) {
+export default function AcessosTab({ clients, clientAccess, onSave, isAdmin, erroCarga = null, onSujo }: AccessTabProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [formData, setFormData] = useState<Record<string, string>>({});
@@ -72,6 +75,9 @@ export default function AcessosTab({ clients, clientAccess, onSave, isAdmin, err
   const mudancas = mudancasDeAcesso(abertura, formData);
   const sujo = editingId !== null && Object.keys(mudancas).length > 0;
 
+  useAvisarAoSair(sujo);
+  useEffect(() => { onSujo?.(sujo); }, [sujo, onSujo]);
+
   const startEdit = (clientId: string) => {
     if (salvando || !podeDescartar(sujo, "O acesso que você está editando")) return;
     const access = clientAccess[clientId] ?? {};
@@ -98,7 +104,8 @@ export default function AcessosTab({ clients, clientAccess, onSave, isAdmin, err
     setSalvando(true); setErro(null);
     try {
       const { aviso } = await onSave(clientId, mudancas);
-      if (aviso) toast.warning(aviso, { duration: 12_000 });
+      // Gravou só em parte: o formulário fica como está, para o "Salvar" mandar de novo o que faltou.
+      if (aviso) { setErro(aviso); return; }
       setEditingId(null);
       setSaved(clientId);
       setTimeout(() => setSaved(null), 1500);

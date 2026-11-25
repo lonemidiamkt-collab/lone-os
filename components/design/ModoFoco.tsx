@@ -10,6 +10,7 @@
 // alteração), o que pede ação primeiro e depois o prazo mais perto. A entrega é a operação única de
 // sempre (/api/upload-art com tipo "entrega" → /api/ops/entregar-arte); o card sai da fila sozinho.
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, ClipboardPaste, ExternalLink, Loader, Play, RotateCcw, Sparkles, Upload, X } from "lucide-react";
@@ -104,9 +105,12 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
   const [erroAnexos, setErroAnexos] = useState<string | null>(null);
   const [tentativaAnexos, setTentativaAnexos] = useState(0);
   const [arrastando, setArrastando] = useState(false);
-  const operacoes = useRef(new Map<string, string>());
-  // Artes que já subiram mas cuja entrega falhou: a nova tentativa reaproveita (não sobe de novo). Por card.
-  const subidas = useRef(new Map<string, CardAttachment[]>());
+  // A operação vale para AQUELAS artes: com outra arte é outra entrega (a mesma operação devolveria a anterior sem a nova).
+  const operacoes = useRef(new Map<string, { id: string; artes: string }>());
+  // Artes que já subiram mas cuja entrega falhou: a nova tentativa sobe só o que falta. Por card.
+  const subidas = useRef(new Map<string, { arquivos: File[]; anexos: CardAttachment[] }>());
+  /** O card que está sendo entregue agora. */
+  const emEntrega = useRef<string | null>(null);
 
   // A lista do card: carrega na troca de card e no "Tentar de novo" (sem apagar o que foi colado).
   useEffect(() => {
@@ -138,13 +142,17 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
   const receber = useCallback(async (arquivos: File[]) => {
     const doCard = cardAtual.current;
     if (!arquivos.length || !doCard) return;
+    // Colar no meio da entrega: não entra nesta (já saiu) nem é adivinhado para o próximo card. A imagem continua copiada.
+    if (emEntrega.current === doCard) {
+      toast.warning("Esta arte ainda está sendo entregue. Espere terminar e cole de novo — a imagem continua copiada.", { duration: 8000 });
+      return;
+    }
     const titulo = ultimoItem.current?.card.id === doCard ? ultimoItem.current.card.title : "outro card";
     const { prontos, recusados: naoConvertidos } = await preparar(arquivos);
     const { aceitos, recusados } = separarArquivos(prontos, (coladasAtuais.current[doCard] ?? SEM_ARTES).length);
     const recusa = frasesDeRecusa([...naoConvertidos, ...recusados]);
     if (recusa) toast.error(recusa, { duration: 12_000 });
     if (!aceitos.length) return;
-    subidas.current.delete(doCard);
     mudarColadas(doCard, (c) => [...c, ...aceitos]);
     if (cardAtual.current !== doCard) toast.info(`A foto terminou de converter e ficou em "${titulo}", onde você colou.`, { duration: 10_000 });
   }, [preparar, mudarColadas]);
@@ -159,12 +167,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
     `Você colou arte em ${pendentes.length === 1 ? "1 card e ainda não entregou" : `${pendentes.length} cards e ainda não entregou`}. Sair descarta o que foi colado.\n\nSair mesmo assim?`), [pendentes.length]);
   const sair = useCallback(() => { if (podeSair()) onClose(); }, [podeSair, onClose]);
   const temPendente = pendentes.length > 0;
-  useEffect(() => {
-    if (!temPendente) return;
-    const perguntar = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener("beforeunload", perguntar);
-    return () => window.removeEventListener("beforeunload", perguntar);
-  }, [temPendente]);
+  useAvisarAoSair(temPendente);
 
   const bloqueio = bloqueioDoFoco({ carregando: anexos === null && !erroAnexos, erro: erroAnexos });
 
@@ -174,24 +177,31 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
     // Sem a lista do card não dá pra saber o que substituir — entregar agora deixaria as duas versões.
     if (anexos === null) { toast.error(bloqueioDoFoco({ carregando: !erroAnexos, erro: erroAnexos }) ?? "Espere carregar as artes do card."); return; }
     const card = atual.card;
+    const enviadas = coladas;
     setEntregando(true);
+    emEntrega.current = card.id;
     try {
       // 1) Sobe as artes como ENTREGA do card (ou reaproveita as que subiram numa tentativa que falhou).
-      let novos = subidas.current.get(card.id) ?? [];
-      if (!novos.length) {
+      const antes = subidas.current.get(card.id);
+      const faltam = enviadas.filter((f) => !antes?.arquivos.includes(f));
+      let novos = antes?.anexos ?? [];
+      if (faltam.length) {
         const fd = new FormData();
         fd.append("cardId", card.id);
         fd.append("tipo", "entrega");
-        for (const f of coladas) fd.append("file", f);
+        for (const f of faltam) fd.append("file", f);
         const up = await chamar<{ attachments?: CardAttachment[] }>("/api/upload-art", fd);
-        novos = up.data?.attachments ?? [];
-        if (!up.ok || !novos.length) { toast.error(up.erro ?? "Não consegui subir a arte."); return; }
-        subidas.current.set(card.id, novos);
+        const subiram = up.data?.attachments ?? [];
+        if (!up.ok || !subiram.length) { toast.error(up.erro ?? "Não consegui subir a arte."); return; }
+        novos = [...novos, ...subiram];
+        subidas.current.set(card.id, { arquivos: enviadas, anexos: novos });
       }
 
       // 2) A operação única de entrega (versão, pedido fechado, card na Revisão interna).
-      const operationId = operacoes.current.get(card.id) ?? novoOperationId();
-      operacoes.current.set(card.id, operationId);
+      const artes = novos.map((a) => a.id).join(",");
+      const anterior = operacoes.current.get(card.id);
+      const operationId = anterior?.artes === artes ? anterior.id : novoOperationId();
+      operacoes.current.set(card.id, { id: operationId, artes });
       const r = await entregarArte({ cardId: card.id, designRequestId: card.designRequestId ?? null, attachmentIds: novos.map((a) => a.id), operationId });
       if (!r.ok || !r.data?.card) { toast.error(r.erro ?? r.data?.error ?? "Não consegui entregar."); return; }
       operacoes.current.delete(card.id);
@@ -221,11 +231,17 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
 
       pushNotification("content", "Arte entregue pelo Designer", `"${card.title}" (${card.clientName}) — arte pronta para conferir.`, card.clientId, card.id);
       depoisDaEntrega(card);
+      // Sai só o que foi entregue. Se sobrou arte (entrou no último instante), ela fica à vista e a tela não anda.
+      mudarColadas(card.id, (c) => c.filter((f) => !enviadas.includes(f)));
+      if (coladasAtuais.current[card.id]?.length) {
+        toast.warning(`Entregue: "${card.title}". Uma arte colada durante o envio não entrou e continua aqui.`, { duration: 12_000 });
+        return;
+      }
       toast.success(`Entregue: "${card.title}".${proximo ? " Próximo da fila." : " Fila terminada."}`);
-      mudarColadas(card.id, () => []);
       // Só anda se a pessoa continua no card que entregou (ela pode ter ido para outro durante o envio).
       if (cardAtual.current === card.id) { setCardId(proximo); setIdsVistos(filaAtual.current.filter((x) => x !== card.id)); }
     } finally {
+      emEntrega.current = null;
       setEntregando(false);
     }
   }, [atual, coladas, entregando, convertendo, foraDaFila, substituir, anexos, erroAnexos, pushNotification, mudarColadas]);
@@ -372,7 +388,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
                         {/* eslint-disable-next-line @next/next/no-img-element -- blob local da arte colada */}
                         <img src={u} alt={`Arte ${i + 1}`} className="w-full h-full object-cover" />
                         <span className="absolute top-1 left-1 text-[10px] px-1.5 rounded bg-overlay text-overlay-foreground tabular-nums">{i + 1}</span>
-                        <button type="button" onClick={() => { subidas.current.delete(card.id); mudarColadas(card.id, (c) => c.filter((_, j) => j !== i)); }} aria-label={`Tirar a arte ${i + 1}`}
+                        <button type="button" onClick={() => { subidas.current.delete(card.id); mudarColadas(card.id, (c) => c.filter((_, j) => j !== i)); }} disabled={entregando} aria-label={`Tirar a arte ${i + 1}`}
                           className="absolute top-1 right-1 w-5 h-5 rounded-full bg-overlay text-overlay-foreground flex items-center justify-center"><X size={11} /></button>
                       </div>
                     ))}

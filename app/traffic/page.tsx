@@ -81,8 +81,7 @@ export default function TrafficPage() {
 
   const criarDemanda = async (req: Omit<import("@/lib/types").DesignRequest, "id">): Promise<boolean> => {
     try {
-      await addDesignRequest(req);
-      return true;
+      return !(await addDesignRequest(req)).jaExistia; // já existia: o store avisou e o pedido continua aberto
     } catch (err) {
       toast.error(`Não consegui criar a demanda${err instanceof Error && err.message ? ` (${err.message})` : ""}. O pedido continua aberto — tente de novo.`);
       return false;

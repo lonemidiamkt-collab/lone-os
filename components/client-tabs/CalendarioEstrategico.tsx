@@ -72,7 +72,8 @@ function Calendario({ clientId }: { clientId: string }) {
   const vivo = useRef(true);
 
   const faltaram = resposta?.falharam ?? [];
-  const criado = !!resposta && !faltaram.length;
+  const ocupadas = resposta?.ocupadas ?? [];
+  const criado = !!resposta && !faltaram.length && !ocupadas.length;
 
   // Feedback vira REGRA do cliente (cs_client_rules escopo social) — o motor obedece na próxima geração.
   const salvarFeedback = async () => {
@@ -92,7 +93,7 @@ function Calendario({ clientId }: { clientId: string }) {
     const datas = r.plano.decisoes.map((d) => d.data);
     const ja = r.plano.decisoes.filter((d) => abertos[d.data]).map((d) => ({ data: d.data, titulo: d.tema, cardId: abertos[d.data] }));
     const tudo = datas.length > 0 && ja.length === datas.length;
-    setResposta(tudo ? { criados: [], jaExistiam: ja, falharam: [] } : null);
+    setResposta(tudo ? { criados: [], jaExistiam: ja, falharam: [], ocupadas: [] } : null);
   };
 
   /** Espera a geração. Queda de rede no meio não desiste; o tempo esgotado oferece continuar. */
@@ -165,14 +166,16 @@ function Calendario({ clientId }: { clientId: string }) {
     if (!plano || saving || criado) return;
     setSaving(true); setMsg(""); setErro(null);
     // Na segunda vez vão só os que faltaram. Os que já estão no board o servidor reconhece e não repete.
-    const datas = new Set(faltaram.map((f) => f.data));
-    const decisoes = faltaram.length ? plano.decisoes.filter((d) => datas.has(d.data)) : plano.decisoes;
-    const r = await chamar<Resposta>(`/api/cs/calendario`, { clientId, criar: true, jobId, periodo, objetivo: plano.objetivo, decisoes, pecas, diagnostico: plano.diagnostico });
+    // Dia que já tem outro card do plano só entra depois de a pessoa ver a lista e pedir.
+    const mesmoOcupado = !faltaram.length && ocupadas.length > 0;
+    const datas = new Set((mesmoOcupado ? ocupadas : faltaram).map((f) => f.data));
+    const decisoes = datas.size ? plano.decisoes.filter((d) => datas.has(d.data)) : plano.decisoes;
+    const r = await chamar<Resposta>(`/api/cs/calendario`, { clientId, criar: true, jobId, periodo, objetivo: plano.objetivo, decisoes, pecas, diagnostico: plano.diagnostico, mesmoOcupado });
     if (!vivo.current) return;
     setSaving(false);
     if (!r.ok || !r.data) { setErro(`${r.erro ?? "O servidor não respondeu."} O plano continua aqui — pode tentar de novo, sem duplicar.`); return; }
     const novo = r.data;
-    setResposta((a) => ({ ...novo, criados: [...(a?.criados ?? []), ...novo.criados], jaExistiam: [...(a?.jaExistiam ?? []), ...novo.jaExistiam] }));
+    setResposta((a) => ({ ...novo, criados: [...(a?.criados ?? []), ...novo.criados], jaExistiam: [...(a?.jaExistiam ?? []), ...novo.jaExistiam], ocupadas: [...(a?.ocupadas ?? []).filter((o) => !datas.has(o.data)), ...novo.ocupadas] }));
     setMsg(fraseDoResultado(novo));
     if (novo.aviso) setErro(novo.aviso);
   };
@@ -265,12 +268,21 @@ function Calendario({ clientId }: { clientId: string }) {
               {faltaram.map((f, i) => <li key={`${f.data}-${i}`}>{ddmm(f.data)} · {f.titulo}: {f.motivo}</li>)}
             </ul>
           )}
+          {ocupadas.length > 0 && (
+            <div role="status" className="rounded-lg border border-lone-warning-border bg-lone-warning-bg p-3 text-sm text-lone-warning space-y-1">
+              <p>Estes dias já têm outro card do plano. Estas peças ainda não foram criadas:</p>
+              <ul className="space-y-1">
+                {ocupadas.map((o, i) => <li key={`${o.data}-${i}`}>{ddmm(o.data)} · “{o.titulo}” (no board: <a className="underline" href={`/social?card=${o.cardId}`}>“{o.tituloAtual}”</a>)</li>)}
+              </ul>
+              <p>Para trocar, arquive o card antigo no board. Para ter os dois, use o botão abaixo.</p>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-border">
             {/* O resultado também aqui embaixo: o aviso de cima fica fora da tela num mês inteiro. */}
             {resposta && <span className="text-sm text-muted-foreground mr-auto">{fraseDoResultado(resposta)}</span>}
             <Button variant="outline" onClick={() => void baixarPdf()}>Baixar PDF</Button>
             <Button onClick={() => void criar()} disabled={saving || loading || criado}>
-              {saving ? "Criando…" : criado ? "No board ✓" : faltaram.length ? `Tentar ${faltaram.length === 1 ? "o que faltou" : `os ${faltaram.length} que faltaram`}` : "Criar no board"}
+              {saving ? "Criando…" : criado ? "No board ✓" : faltaram.length ? `Tentar ${faltaram.length === 1 ? "o que faltou" : `os ${faltaram.length} que faltaram`}` : ocupadas.length ? `Criar ${ocupadas.length === 1 ? "esta peça" : `estas ${ocupadas.length} peças`} mesmo assim` : "Criar no board"}
             </Button>
           </div>
         </div>

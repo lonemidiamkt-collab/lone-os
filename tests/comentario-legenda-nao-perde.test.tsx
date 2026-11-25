@@ -54,6 +54,19 @@ describe("comentário", () => {
     expect(m.push).toHaveBeenCalledWith("content", expect.stringContaining("Zoé"), expect.anything(), "k", `c${n}`);
     expect(screen.getByText("@Zoé")).toBeInTheDocument();
   });
+  it("a resposta se perdeu e enviou de novo: a mesma chave vai junto; o próximo comentário tem outra", async () => {
+    const chaves = () => m.chamar.mock.calls.map((x) => x[1].chave);
+    m.chamar.mockResolvedValueOnce(nao).mockResolvedValue(ok());
+    abrir(); escrever();
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Enviar comentário" }));
+    await waitFor(() => expect(campo()).toHaveValue(""));
+    fireEvent.change(campo(), { target: { value: "trocar o preço" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar comentário" }));
+    await waitFor(() => expect(chaves()).toHaveLength(3));
+    expect(chaves()[0]).toBe(chaves()[1]);
+    expect(chaves()[2]).not.toBe(chaves()[1]);
+  });
   it("fechou o card sem enviar: ao reabrir, o texto está lá", () => {
     const { unmount } = abrir();
     fireEvent.change(campo(), { target: { value: "rascunho" } });
@@ -80,9 +93,21 @@ describe("legendas em lote", () => {
     expect(campo).toHaveValue("Antiga");
     fireEvent.change(campo, { target: { value: "Escrita à mão" } });
     fireEvent.change(screen.getByLabelText("Hashtags de Post l1"), { target: { value: "" } });
-    fireEvent.click(screen.getByLabelText("Salvar a legenda de Post l1"));
+    // Digitar numa linha que a IA não fez já a marca para salvar.
     salvar();
     await waitFor(() => expect(enviado()).toEqual({ id: "l1", caption: "Escrita à mão", hashtags: null, base: { caption: "Antiga", hashtags: "#velha" } }));
+  });
+  it("só as hashtags mudaram: salva sem a legenda virar vazio à força; apagar a legenda envia null", async () => {
+    const r = { cardId: "l1", titulo: "Post l1", data: todaySP(), formato: "Post", legenda: "Antiga", hashtags: "#nova", legendaAtual: "Antiga", contatoAcrescentado: false };
+    const campo = await abrir(ok({ contato: null, rascunhos: [r] }));
+    const marca = () => screen.getByLabelText("Salvar a legenda de Post l1") as HTMLInputElement;
+    if (!marca().checked) fireEvent.click(marca());
+    salvar();
+    await waitFor(() => expect(enviado()).toMatchObject({ caption: "Antiga", hashtags: "#nova" }));
+    fireEvent.change(campo, { target: { value: "" } });
+    if (!marca().checked) fireEvent.click(marca());
+    salvar();
+    await waitFor(() => expect(enviado()).toMatchObject({ caption: null, hashtags: "#nova" }));
   });
   it("outra pessoa mudou no meio: mostra o que está no card e a sua continua no campo", async () => {
     const rascunho = { cardId: "l1", titulo: "Post l1", data: todaySP(), formato: "Post", legenda: "Da IA", hashtags: "#nova", legendaAtual: "Antiga", contatoAcrescentado: false };

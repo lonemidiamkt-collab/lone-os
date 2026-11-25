@@ -2,6 +2,7 @@
 
 // components/social/LoteDeCardsModal.tsx — vários cards de uma vez. Saiu de app/social/page.tsx (Onda 2) para poder ser testado.
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { toast } from "sonner";
 import MateriaisResumo from "@/components/clients/MateriaisResumo";
 import { useFecharComEsc } from "@/lib/hooks/useFecharComEsc";
@@ -46,6 +47,7 @@ export default function LoteDeCardsModal({ clients, onClose }: { clients: Client
   };
 
   useFecharComEsc(fechar);
+  useAvisarAoSair(filledRows.length > 0);
 
   const addRow = () => {
     const ds = proximoSlot(rows[rows.length - 1]?.dueDate ?? todaySP());

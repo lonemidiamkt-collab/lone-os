@@ -3,6 +3,7 @@
 // components/calendar/CriacaoRapidaModal.tsx — criação rápida da agenda (tarefa, card, lembrete, reunião).
 // Saiu de app/calendar/Agenda.tsx (Onda 2) para poder ser testado.
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Calendar, Check, X, User, Save, Plus, Bell, Instagram, Palette, TrendingUp, Briefcase, Clock, ExternalLink, CalendarClock, Video, MapPin } from "lucide-react";
@@ -143,12 +144,14 @@ export default function CriacaoRapidaModal({
 
   const formulario = useRef(novoFormulario());
   const [criando, setCriando] = useState(false);
+  const escreveu = !!(title.trim() || description.trim() || briefing.trim() || linkReuniao.trim());
   /** Clique fora, Esc, X e Cancelar: no meio do envio não fecha; com algo digitado, pergunta (2.8). */
   const fechar = () => {
     if (criando || salvandoReuniao) return;
-    if (podeDescartar(!!(title.trim() || description.trim() || briefing.trim() || linkReuniao.trim()), "O que você escreveu")) onClose();
+    if (podeDescartar(escreveu, "O que você escreveu")) onClose();
   };
   useFecharComEsc(fechar);
+  useAvisarAoSair(escreveu);
 
   const handleSave = async (openDetails = false) => {
     if (criando || salvandoReuniao) return;
@@ -220,7 +223,7 @@ export default function CriacaoRapidaModal({
         columnEnteredAt: { ideas: new Date().toISOString() },
       } as Omit<ContentCard, "id">;
       try {
-        if (await onCreateContent(card, chaveDoEnvio(formulario.current, { clientId, title, dueDate: endDate, format }))) onClose();
+        if (await onCreateContent(card, chaveDoEnvio(formulario.current))) onClose();
       } catch (err) {
         toast.error(`Não consegui criar o card "${title.trim()}"${motivo(err)} O que você escreveu continua aqui.`);
       }

@@ -1,13 +1,19 @@
 // lib/conteudo/chave-envio.ts — a chave de um envio de formulário (Onda 2, 2.3).
 //
-// Uma por formulário aberto, mais o conteúdo: repetir o MESMO envio (duplo clique, resposta que se
-// perdeu) devolve o card que já nasceu; mudar título, data, hora ou formato e enviar de novo é outro
-// card — devolver o antigo engoliria a mudança calado.
+// Uma por formulário aberto (ou por linha do lote), SEM o conteúdo. O formulário só envia de novo quando não teve
+// resposta: o card que essa chave já criou é o dele. Igual = devolve; mudou algo = o servidor atualiza aquele card.
+// Com o conteúdo na chave, corrigir o título criava um segundo card; sem conferir o conteúdo, a correção sumia calada.
 
 export function novoFormulario(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function chaveDoEnvio(formulario: string, c: { clientId: string; title: string; dueDate?: string | null; dueTime?: string | null; format?: string | null }): string {
-  return ["form", formulario, c.clientId, c.title.trim().toLowerCase(), c.dueDate ?? "", c.dueTime ?? "", c.format ?? ""].join("|");
+export function chaveDoEnvio(formulario: string): string {
+  return `form|${formulario}`;
+}
+
+/** Prefixo comum às linhas do mesmo lote (duas linhas iguais são dois cards de propósito). null = não é lote. */
+export function prefixoDoLote(chave: string): string | null {
+  const p = chave.split("|");
+  return p[0] === "lote" && p.length === 3 ? `lote|${p[1]}|` : null;
 }

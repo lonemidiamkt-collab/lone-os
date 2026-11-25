@@ -4,13 +4,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ContentCard, DesignRequest } from "@/lib/types";
 import { depoisDeEntregar, destinoNaFila, oQueMudouNaFila } from "@/lib/conteudo/fila-do-foco";
 
-const m = vi.hoisted(() => ({ chamar: vi.fn(), entregar: vi.fn(), converter: vi.fn(), toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }) }));
+const m = vi.hoisted(() => ({ ops: 0, chamar: vi.fn(), entregar: vi.fn(), converter: vi.fn(), toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }) }));
 vi.mock("@/lib/api/chamar", () => ({ chamar: m.chamar }));
 vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("@/lib/obs/trilha", () => ({ trilha: () => {} }));
 vi.mock("@/lib/upload/converter-heic", () => ({ heicParaJpeg: m.converter }));
 vi.mock("@/lib/supabase/client", () => ({ supabase: {}, REALTIME_ENABLED: false }));
-vi.mock("@/lib/ops/entregar-arte", () => ({ entregarArte: m.entregar, novoOperationId: () => "op-1" }));
+vi.mock("@/lib/ops/entregar-arte", () => ({ entregarArte: m.entregar, novoOperationId: () => `op-${++m.ops}` }));
 vi.mock("@/components/shared/SignedImage", () => ({ default: () => null }));
 vi.mock("@/components/conteudo/KitDaMarca", () => ({ default: () => null }));
 vi.mock("@/components/conteudo/CompararVersoes", () => ({ default: () => null }));
@@ -38,7 +38,7 @@ const artes = () => screen.queryAllByAltText(/^Arte \d/).length;
 const abrir = async () => { const fechar = vi.fn(); render(<ModoFoco pessoa="Zoé" onClose={fechar} />); await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); return fechar; };
 
 beforeEach(() => {
-  for (const f of [m.chamar, m.entregar, m.converter, m.toast.error, m.toast.info, m.toast.success]) f.mockReset();
+  for (const f of [m.chamar, m.entregar, m.converter, m.toast.error, m.toast.info, m.toast.success, m.toast.warning]) f.mockReset();
   URL.createObjectURL = vi.fn(() => `blob:${Math.random()}`); URL.revokeObjectURL = vi.fn();
   m.chamar.mockImplementation(async (u: string) => u === "/api/upload-art"
     ? { ok: true, status: 200, erro: null, data: { attachments: [{ id: "n1", url: "u", tipo: "entrega" }] } }
@@ -134,6 +134,39 @@ describe("depois de entregar", () => {
     expect(screen.queryByText(/A fila mudou/)).not.toBeInTheDocument(); // foi a própria pessoa
   });
 
+  it("colar no meio da entrega: recusa com aviso, e a arte não some nem vai para outro card", async () => {
+    let soltar!: (v: unknown) => void;
+    m.entregar.mockImplementationOnce(() => new Promise((f) => { soltar = f; }));
+    await abrir();
+    await colar(png("a.png"));
+    fireEvent.click(screen.getByRole("button", { name: "Entregar 1 arte" }));
+    await waitFor(() => expect(m.entregar).toHaveBeenCalled());
+    await colar(png("outra.png"));
+    expect(m.toast.warning.mock.calls[0][0]).toMatch(/Espere terminar e cole de novo/);
+    expect(artes()).toBe(1);
+    expect(screen.getByRole("button", { name: "Tirar a arte 1" })).toBeDisabled();
+    await act(async () => { soltar({ ok: true, data: { card: {} } }); });
+    await waitFor(() => expect([titulo(), artes()]).toEqual(["Card B", 0]));
+  });
+  it("falhou, colou mais uma e tentou: sobe só a nova, entrega as duas, com outra operação", async () => {
+    let n = 0;
+    m.chamar.mockImplementation(async (u: string) => u === "/api/upload-art"
+      ? { ok: true, status: 200, erro: null, data: { attachments: [{ id: `n${++n}`, url: "u", tipo: "entrega" }] } }
+      : { ok: true, status: 200, erro: null, data: { attachments: [] } });
+    m.entregar.mockResolvedValueOnce({ ok: false, erro: "caiu", data: null });
+    await abrir();
+    await colar(png("a.png"));
+    fireEvent.click(screen.getByRole("button", { name: "Entregar 1 arte" }));
+    await waitFor(() => expect(m.toast.error).toHaveBeenCalled());
+    await colar(png("b.png"));
+    fireEvent.click(await screen.findByRole("button", { name: "Entregar 2 artes" }));
+    await waitFor(() => expect(m.entregar).toHaveBeenCalledTimes(2));
+    const uploads = m.chamar.mock.calls.filter((c) => c[0] === "/api/upload-art").map((c) => (c[1] as FormData).getAll("file").map((f) => (f as File).name));
+    expect(uploads).toEqual([["a.png"], ["b.png"]]);
+    const [um, dois] = m.entregar.mock.calls.map((c) => c[0]);
+    expect(dois.attachmentIds).toEqual(["n1", "n2"]);
+    expect(dois.operationId).not.toBe(um.operationId);
+  });
   it("entregou o último: fila vazia", async () => {
     por(A);
     await abrir();

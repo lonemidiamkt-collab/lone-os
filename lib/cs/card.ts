@@ -5,6 +5,7 @@
 // o "responsável" da demanda (designer p/ arte) serve só pro @ na sugestão — o designer enxerga
 // o card pelo board dele (filtra por assigned_designer), independente do social_media.
 
+import { MAX_MOTIVO } from "@/lib/conteudo/motivo-alteracao";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { executarTransicao } from "@/lib/conteudo/producao-server";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
@@ -114,14 +115,25 @@ export async function aplicarAjusteNoCard(opts: {
   /** Por onde o pedido chegou. "portal" = botão "Pedir alteração" do portal do cliente (Leva 7D). */
   canal?: "whatsapp" | "portal";
 }): Promise<boolean> {
-  const { data: card } = await supabaseAdmin
-    .from("content_cards").select("briefing, title").eq("id", opts.cardId).is("archived_at", null).maybeSingle();
-  if (!card) return false;
   const viaPortal = opts.canal === "portal";
   const via = viaPortal ? "pelo portal do cliente" : "via Agente CS";
-  const briefingNovo = `${(card.briefing as string) || ""}\n\n---\n✏️ AJUSTE DO CLIENTE (${via}): ${opts.correcao}`.slice(0, 6000);
-  const { error } = await supabaseAdmin.from("content_cards").update({ briefing: briefingNovo }).eq("id", opts.cardId);
-  if (error) { console.error("[CS] aplicar ajuste no card (briefing):", error.message); return false; }
+  // Soma no fim do briefing sem apagar o que o social gravou no meio (trava no updated_at) e sem cortar: o limite de
+  // 6000 tirava justamente o ajuste do fim (25/11/2026, revisão da Onda 2).
+  let card: { title: unknown } | null = null;
+  for (let tentativa = 0; !card && tentativa < 4; tentativa++) {
+    const { data: lido, error: erroLer } = await supabaseAdmin
+      .from("content_cards").select("briefing, title, updated_at").eq("id", opts.cardId).is("archived_at", null).maybeSingle();
+    if (erroLer) { console.error("[CS] aplicar ajuste no card (leitura):", erroLer.message); return false; }
+    if (!lido) return false;
+    const gravar = supabaseAdmin.from("content_cards").update({
+      briefing: `${(lido.briefing as string) || ""}\n\n---\n✏️ AJUSTE DO CLIENTE (${via}): ${opts.correcao.slice(0, MAX_MOTIVO)}`,
+      updated_at: new Date().toISOString(),
+    }).eq("id", opts.cardId);
+    const { data: gravado, error } = await (lido.updated_at ? gravar.eq("updated_at", lido.updated_at as string) : gravar.is("updated_at", null)).select("id");
+    if (error) { console.error("[CS] aplicar ajuste no card (briefing):", error.message); return false; }
+    if (gravado?.length) card = lido;
+  }
+  if (!card) { console.error("[CS] aplicar ajuste no card: o card está sendo mexido por outras pessoas"); return false; }
   const r = await executarTransicao(opts.cardId, { tipo: "pedir_alteracao", motivo: opts.correcao }, {
     quem: opts.clienteNome ? `${opts.clienteNome} (cliente)` : "Cliente", origem: "cliente",
   });

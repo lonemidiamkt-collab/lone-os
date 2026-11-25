@@ -25,7 +25,7 @@ Leia antes: `docs/PLAYBOOK_SOCIAL.md` (regra do negócio), `docs/PROCESSO_SOCIAL
 | Post no ar | `lib/conteudo/no-ar.ts`, `lib/conteudo/dados.ts` |
 | Calendário estratégico | `components/client-tabs/CalendarioEstrategico.tsx`, `/api/cs/calendario` |
 | Salvar o card aberto | `lib/conteudo/edicao-card.ts` (+ `-server`) e `useEdicaoDoCard` — só o que mudou, com a base |
-| Plano vira card (uma vez por data) | `lib/cs/plano-abrir-server.ts` — painel e WhatsApp usam o mesmo `criarCardDaDecisao` |
+| Plano vira card (uma vez por peça; dia com outro card de plano volta em `ocupadas` e a pessoa decide) | `lib/cs/plano-abrir-server.ts` — painel e WhatsApp usam o mesmo `criarCardDaDecisao` |
 | Acessos do cliente | `components/social/AcessosTab.tsx`, `lib/clients/mudancas-acesso.ts` (`null` apaga) |
 | Quem contratou social | `lib/clients/servico.ts` (o banco repete: `limpar_social_sem_servico`) |
 
@@ -43,7 +43,7 @@ Leia antes: `docs/PLAYBOOK_SOCIAL.md` (regra do negócio), `docs/PROCESSO_SOCIAL
 
 9. **O que foi digitado não se perde.** Fechar usa `podeDescartar` + `useFecharComEsc`; falha mantém o texto no campo; sucesso e notificação
    só depois do servidor. Texto com base não é otimista.
-10. **Repetir o envio não repete o efeito:** `chaveDoEnvio` ao criar card; alteração pendente soma (`lib/conteudo/motivo-alteracao.ts`).
+10. **Repetir o envio não repete o efeito:** `chaveDoEnvio` (por formulário, sem o conteúdo: repetir igual devolve o card, corrigido atualiza só o que mudou) ao criar card; alteração pendente soma (`lib/conteudo/motivo-alteracao.ts`).
 11. **Não carregou ≠ vazio:** leitura que pode falhar lança (`ler…`), a rota manda `null` + motivo em `erros`, a tela usa `ErroDaCarga`.
 
 ## Ao mexer

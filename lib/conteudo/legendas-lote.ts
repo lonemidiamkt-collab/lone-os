@@ -11,6 +11,7 @@
 //
 // Módulo puro (testado em tests/conteudo-legendas-lote.test.ts).
 
+import { mesmoTexto } from "./edicao-card";
 import { segundaDaSemana } from "./lacunas";
 import { somarDias } from "./no-ar";
 
@@ -87,13 +88,18 @@ export function cardsDaSemana<T extends { clientId: string; dueDate?: string | n
     .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!) || (a.dueTime ?? "99").localeCompare(b.dueTime ?? "99"));
 }
 
+/** O que está escrito na linha é diferente do que está no card? (legenda OU hashtags; apagar também é mudança) */
+export function mudouNoLote(l: { legenda: string; hashtags: string; base: { caption: string | null; hashtags: string | null } }): boolean {
+  return !mesmoTexto(l.legenda, l.base.caption) || !mesmoTexto(l.hashtags, l.base.hashtags);
+}
+
 /**
- * Quantas legendas escritas ainda NÃO estão salvas no card (rascunho da IA ou editado à mão).
+ * Quantas linhas ainda NÃO estão salvas no card (rascunho da IA ou editado à mão).
  *
  * 24/10/2026 (auditoria de erro recuperável, 2.14): fechar, ESC, clicar fora, trocar de cliente ou
  * de semana e "Escrever legendas" de novo apagavam a semana inteira de rascunhos sem perguntar — dez
  * minutos de IA e de revisão. A tela pergunta antes quando este número é maior que zero.
  */
-export function legendasNaoSalvas(linhas: readonly Pick<RascunhoLegenda, "legenda" | "legendaAtual">[]): number {
-  return linhas.filter((l) => l.legenda.trim() && l.legenda.trim() !== (l.legendaAtual ?? "").trim()).length;
+export function legendasNaoSalvas(linhas: readonly Parameters<typeof mudouNoLote>[0][]): number {
+  return linhas.filter(mudouNoLote).length;
 }

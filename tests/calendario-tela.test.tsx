@@ -18,7 +18,7 @@ const criacoes = () => m.chamar.mock.calls.filter((c) => c[1]?.criar).map((c) =>
 beforeEach(() => {
   sessionStorage.clear(); vi.useFakeTimers();
   job = () => ok({ status: "done", clientId: "k", result: result() });
-  criar = (c) => ok({ criados: c.decisoes.map((d) => ({ data: d.data, titulo: "t", cardId: d.data })), jaExistiam: [], falharam: [], aviso: null });
+  criar = (c) => ok({ criados: c.decisoes.map((d) => ({ data: d.data, titulo: "t", cardId: d.data })), jaExistiam: [], falharam: [], ocupadas: [], aviso: null });
   m.chamar.mockReset();
   m.chamar.mockImplementation(async (u: string, c?: { criar?: boolean; decisoes: { data: string }[] }) => (u.includes("jobId=") ? job() : c?.criar ? criar(c) : ok({ jobId: "j1" })));
 });
@@ -35,15 +35,27 @@ describe("criar no board", () => {
     expect(criacoes()[0]).toMatchObject({ jobId: "j1", clientId: "k" });
   });
   it("um faltou: nomeia, e a nova tentativa manda só ele", async () => {
-    criar = () => ok({ criados: [{ data: D[0], titulo: "a", cardId: "1" }], jaExistiam: [], falharam: [{ data: D[1], titulo: "Peça B", motivo: "valor inválido" }], aviso: null });
+    criar = () => ok({ criados: [{ data: D[0], titulo: "a", cardId: "1" }], jaExistiam: [], falharam: [{ data: D[1], titulo: "Peça B", motivo: "valor inválido" }], ocupadas: [], aviso: null });
     await abrir();
     await clicar("Criar no board");
     expect(screen.getByText(/11\/12 · Peça B: valor inválido/)).toBeInTheDocument();
-    criar = (c) => ok({ criados: c.decisoes.map((d) => ({ data: d.data, titulo: "t", cardId: "2" })), jaExistiam: [], falharam: [], aviso: null });
+    criar = (c) => ok({ criados: c.decisoes.map((d) => ({ data: d.data, titulo: "t", cardId: "2" })), jaExistiam: [], falharam: [], ocupadas: [], aviso: null });
     await clicar("Tentar o que faltou");
     expect(criacoes()[1].decisoes.map((d: { data: string }) => d.data)).toEqual([D[1]]);
     expect(screen.getByRole("button", { name: "No board ✓" })).toBeDisabled();
     expect(screen.getAllByText(/2 cards criados no board/).length).toBeGreaterThan(0);
+  });
+  it("dia que já tem outro card do plano: mostra, não diz que criou, e só cria se a pessoa pedir", async () => {
+    criar = () => ok({ criados: [{ data: D[0], titulo: "a", cardId: "1" }], jaExistiam: [], falharam: [], ocupadas: [{ data: D[1], titulo: "Peça B", cardId: "velho", tituloAtual: "Antiga" }], aviso: null });
+    await abrir();
+    await clicar("Criar no board");
+    expect(screen.queryByRole("button", { name: "No board ✓" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Antiga/ })).toHaveAttribute("href", "/social?card=velho");
+    criar = (c) => ok({ criados: c.decisoes.map((d) => ({ data: d.data, titulo: "t", cardId: "2" })), jaExistiam: [], falharam: [], ocupadas: [], aviso: null });
+    await clicar("Criar esta peça mesmo assim");
+    expect(criacoes()[0].mesmoOcupado).toBe(false);
+    expect(criacoes()[1]).toMatchObject({ mesmoOcupado: true, decisoes: [{ data: D[1] }] });
+    expect(screen.getByRole("button", { name: "No board ✓" })).toBeDisabled();
   });
   it("resposta perdida: o plano fica e dá para tentar", async () => {
     criar = () => fora;

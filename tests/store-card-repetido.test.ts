@@ -27,6 +27,12 @@ describe("addContentCard", () => {
     expect(m.toast.warning).not.toHaveBeenCalled();
     expect(useContentStore.getState().contentCards).toHaveLength(1);
   });
+  it("já existia com outro conteúdo: a tela mostra o card do servidor, nunca texto não gravado", async () => {
+    m.resposta = { id: "v", dedupe: true, motivo: "igual", card: { ...novo("2026-12-01"), id: "v", briefing: "de quem criou" } };
+    const r = await criar({ ...novo("2026-12-01"), briefing: "o meu" } as Omit<ContentCard, "id">);
+    expect(useContentStore.getState().contentCards.map((c) => c.briefing)).toEqual(["de quem criou"]);
+    expect(r.jaExistia).toBe(true);
+  });
   it("duplo clique = uma chamada; datas diferentes ao mesmo tempo = duas", async () => {
     await Promise.all([criar(novo("2026-12-01")), criar(novo("2026-12-01"))]);
     expect(m.corpos).toHaveLength(1);

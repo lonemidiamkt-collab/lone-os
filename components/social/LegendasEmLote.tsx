@@ -5,6 +5,7 @@
 // contato) e tudo fica EDITÁVEL aqui. Só o que a pessoa marcar é salvo nos cards — pelo mesmo
 // caminho de sempre (store → /api/content-cards/update). Nada é publicado nem enviado.
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { useMemo, useState } from "react";
 import { Captions, Download, Loader, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +16,7 @@ import { chamar } from "@/lib/api/chamar";
 import { cn, todaySP } from "@/lib/utils";
 import { somarDias } from "@/lib/conteudo/no-ar";
 import { ddmm, segundaDaSemana } from "@/lib/conteudo/lacunas";
-import { cardsDaSemana, legendasNaoSalvas, MAX_CARDS_POR_LOTE, type RascunhoLegenda } from "@/lib/conteudo/legendas-lote";
+import { cardsDaSemana, legendasNaoSalvas, mudouNoLote, MAX_CARDS_POR_LOTE, type RascunhoLegenda } from "@/lib/conteudo/legendas-lote";
 import { baixarArtesZip } from "@/components/conteudo/ParaAgendar";
 import type { Client } from "@/lib/types";
 
@@ -52,13 +53,14 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
     [cards, clientId, semana],
   );
   const gerando = progresso !== null;
-  const marcadas = linhas.filter((l) => l.salvar && l.legenda.trim());
+  const marcadas = linhas.filter((l) => l.salvar && mudouNoLote(l));
   const naoSalvas = legendasNaoSalvas(linhas);
 
   // O QUE FOI ESCRITO NÃO SE PERDE (24/10/2026, 2.14): fechar, ESC, clicar fora, trocar cliente ou
   // semana e escrever de novo apagavam os rascunhos sem perguntar. Agora pergunta antes.
   const podeDescartar = (acao: string): boolean => naoSalvas === 0
     || window.confirm(`${naoSalvas === 1 ? "1 legenda escrita ainda não foi salva" : `${naoSalvas} legendas escritas ainda não foram salvas`} nos cards. ${acao} apaga o que foi escrito.\n\nDescartar mesmo assim? (Cancelar = continuar aqui e usar "Salvar nos cards".)`);
+  useAvisarAoSair(naoSalvas > 0);
   const fechar = () => { if (!gerando && !salvando && podeDescartar("Fechar")) onClose(); };
 
   const gerar = async () => {
@@ -88,9 +90,9 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
   const salvar = async () => {
     if (!marcadas.length || salvando) return;
     setSalvando(true);
-    // null APAGA as hashtags; `undefined` sumia do JSON e as antigas ficavam no card.
+    // null APAGA; `undefined` sumia do JSON e as antigas ficavam no card.
     const r = await Promise.allSettled(marcadas.map((l) =>
-      updateContentCard(l.cardId, { caption: l.legenda.trim(), hashtags: (l.hashtags.trim() || null) as string | undefined }, { base: l.base })));
+      updateContentCard(l.cardId, { caption: (l.legenda.trim() || null) as string | undefined, hashtags: (l.hashtags.trim() || null) as string | undefined }, { base: l.base })));
     setSalvando(false);
     const falhas = marcadas.filter((_, i) => r[i].status === "rejected");
     const motivo = new Map(marcadas.map((l, i) => [l.cardId, r[i].status === "rejected" ? (r[i] as PromiseRejectedResult).reason as unknown : null]));
@@ -98,7 +100,7 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
     setLinhas((ls) => ls.map((l) => {
       if (!motivo.has(l.cardId)) return l;
       const e = motivo.get(l.cardId);
-      if (!e) return { ...l, salvar: false, falhou: undefined, erro: undefined, legendaAtual: l.legenda.trim(), base: { caption: l.legenda.trim(), hashtags: l.hashtags.trim() || null } };
+      if (!e) return { ...l, salvar: false, falhou: undefined, erro: undefined, legendaAtual: l.legenda.trim(), base: { caption: l.legenda.trim() || null, hashtags: l.hashtags.trim() || null } };
       if (!(e instanceof ConflitoDeEdicao)) return { ...l, falhou: e instanceof Error ? e.message : "não salvou" };
       const no = (c: "caption" | "hashtags") => e.conflitos.find((x) => x.campo === c);
       return {
@@ -168,7 +170,7 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
             <article key={l.cardId} className={cn("rounded-xl border p-4 space-y-2", l.erro ? "border-destructive/30" : l.salvar ? "border-primary/40" : "border-border")}>
               <header className="flex flex-wrap items-center gap-2">
                 <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={l.salvar} disabled={!l.legenda.trim()} onChange={(e) => mudar(l.cardId, { salvar: e.target.checked })}
+                  <input type="checkbox" checked={l.salvar} disabled={!mudouNoLote(l)} onChange={(e) => mudar(l.cardId, { salvar: e.target.checked })}
                     className="w-4 h-4 accent-primary" aria-label={`Salvar a legenda de ${l.titulo}`} />
                   <span className="text-sm font-medium text-foreground">{l.titulo || "Sem título"}</span>
                 </label>
@@ -178,8 +180,8 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
               </header>
               {l.erro && <p className="text-xs text-destructive">{l.erro} Escreva à mão aqui embaixo ou peça de novo.</p>}
               {l.falhou && <p role="alert" className="text-xs text-destructive whitespace-pre-wrap">{l.falhou}</p>}
-              <textarea value={l.legenda} readOnly={salvando} onChange={(e) => mudar(l.cardId, { legenda: e.target.value })} rows={7} aria-label={`Legenda de ${l.titulo}`} className={cn(campo, "leading-relaxed resize-y")} />
-              <input value={l.hashtags} readOnly={salvando} onChange={(e) => mudar(l.cardId, { hashtags: e.target.value })} aria-label={`Hashtags de ${l.titulo}`} placeholder="#hashtags" className={cn(campo, "h-9 py-0 text-xs")} />
+              <textarea value={l.legenda} readOnly={salvando} onChange={(e) => mudar(l.cardId, { legenda: e.target.value, ...(l.erro ? { salvar: true } : {}) })} rows={7} aria-label={`Legenda de ${l.titulo}`} className={cn(campo, "leading-relaxed resize-y")} />
+              <input value={l.hashtags} readOnly={salvando} onChange={(e) => mudar(l.cardId, { hashtags: e.target.value, ...(l.erro ? { salvar: true } : {}) })} aria-label={`Hashtags de ${l.titulo}`} placeholder="#hashtags" className={cn(campo, "h-9 py-0 text-xs")} />
               <p className="text-[10px] text-muted-foreground tabular-nums">{l.legenda.trim().length} caracteres{l.legenda.trim().length > 125 ? " · o feed corta em 125" : ""}</p>
             </article>
           ))}

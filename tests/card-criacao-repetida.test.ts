@@ -7,12 +7,14 @@ vi.mock("@/lib/supabase/auth-server", () => ({ getServerUser: async () => ({ id:
 vi.mock("@/lib/conteudo/producao-server", () => ({ executarTransicao: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/supabase/server", () => ({
   supabaseAdmin: { from: (t: string) => {
-    let novo: Record<string, unknown> | null = null; const filtros: [string, unknown][] = [];
+    let novo: Record<string, unknown> | null = null; let mudar: Record<string, unknown> | null = null; const filtros: [string, unknown][] = [];
     const lista = () => (b.erroLer ? { data: null, error: { message: b.erroLer } }
-      : { data: b.cards.filter((c) => filtros.every(([k, v]) => (c[k] ?? null) === v)), error: null });
+      : { data: b.cards.filter((c) => filtros.every(([k, v]) => (c[k] ?? null) === v)).map((x) => (mudar ? Object.assign(x, mudar) : x)), error: null });
     const c: Record<string, unknown> = {
       select: () => c, order: () => c, gte: () => c,
       eq: (k: string, v: unknown) => { filtros.push([k, v]); return c; }, is: (k: string, v: unknown) => { filtros.push([k, v]); return c; },
+      update: (p: Record<string, unknown>) => { mudar = p; return c; },
+      then: (ok: (v: unknown) => unknown) => Promise.resolve(lista()).then(ok),
       insert: (l: Record<string, unknown>) => { novo = l; return t === "content_cards" ? c : Promise.resolve({ error: null }); },
       limit: async () => lista(),
       maybeSingle: async () => { const r = lista(); return { data: r.data?.[0] ?? null, error: r.error }; },
@@ -74,10 +76,48 @@ describe("com a chave do formulário", () => {
     const c = await criar({ idempotencyKey: k });
     expect(c.id).not.toBe(a.id);
   });
-  it("mudar o conteúdo e reenviar é outro envio; espaço e caixa do título não são", () => {
-    const base = { clientId: "k", title: "Oi", dueDate: "2026-12-01", dueTime: "10:00", format: "Post" };
-    expect(chaveDoEnvio("f", base)).toBe(chaveDoEnvio("f", { ...base, title: " oi " }));
-    expect(chaveDoEnvio("f", base)).not.toBe(chaveDoEnvio("f", { ...base, dueDate: "2026-12-02" }));
-    expect(chaveDoEnvio("f", base)).not.toBe(chaveDoEnvio("g", base));
+  it("corrigiu e reenviou: atualiza o card do formulário (antes: a correção sumia calada ou nascia outro card)", async () => {
+    const k = chave(); const a = await criar({ idempotencyKey: k, title: "Promoçao", dueDate: "2026-12-07" });
+    const c = await criar({ idempotencyKey: k, title: "Promoção de verão", dueDate: "2026-12-09" });
+    expect(c).toMatchObject({ id: a.id, motivo: "atualizado" });
+    expect(c.card).toMatchObject({ title: "Promoção de verão", dueDate: "2026-12-09" });
+    expect(b.cards).toHaveLength(1);
+  });
+  it("a correção não desfaz o que outra pessoa gravou no card no meio", async () => {
+    const k = chave(); await criar({ idempotencyKey: k, briefing: "v1" });
+    b.cards[0].caption = "legenda do social";
+    await criar({ idempotencyKey: k, briefing: "v2" });
+    expect(b.cards[0]).toMatchObject({ briefing: "v2", caption: "legenda do social" });
+  });
+  it("corrigiu a etapa, mas outra pessoa já moveu o card: avisa, não volta", async () => {
+    const k = chave(); await criar({ idempotencyKey: k, status: "ideas" });
+    b.cards[0].status = "scheduled";
+    expect(await criar({ idempotencyKey: k, status: "script" })).toMatchObject({ status: 409 });
+    expect(b.cards[0].status).toBe("scheduled");
+  });
+  it("outro formulário (ou servidor reiniciado) com tudo igual: aponta o existente, e a chave não fica com ele", async () => {
+    const a = await criar({ idempotencyKey: chave() }); const k = chave();
+    expect(await criar({ idempotencyKey: k })).toMatchObject({ id: a.id, motivo: "igual" });
+    // Corrigir o segundo formulário cria outro; não reescreve o card alheio.
+    const c = await criar({ idempotencyKey: k, title: "Outro" });
+    expect(c.id).not.toBe(a.id);
+    expect(b.cards.map((x) => x.title)).toEqual(["Promoção", "Outro"]);
+  });
+  it("duas abas com tudo igual, ao mesmo tempo: um card", async () => {
+    b.lento = 15;
+    await Promise.all([criar({ idempotencyKey: chave() }), criar({ idempotencyKey: chave() })]);
+    expect(b.cards).toHaveLength(1);
+  });
+  it("lote: duas linhas iguais são dois cards; repetir uma linha não vira terceiro; trocar o cliente atualiza", async () => {
+    const l = chave();
+    await criar({ idempotencyKey: `lote|${l}|1` }); await criar({ idempotencyKey: `lote|${l}|2` });
+    await criar({ idempotencyKey: `lote|${l}|2` });
+    expect(b.cards).toHaveLength(2);
+    expect(await criar({ idempotencyKey: `lote|${l}|2`, clientId: "z" })).toMatchObject({ motivo: "atualizado" });
+    expect(b.cards.map((x) => x.client_id)).toEqual(["k", "z"]);
+  });
+  it("a chave é do formulário: não muda com o conteúdo", () => {
+    expect(chaveDoEnvio("f")).toBe(chaveDoEnvio("f"));
+    expect(chaveDoEnvio("f")).not.toBe(chaveDoEnvio("g"));
   });
 });

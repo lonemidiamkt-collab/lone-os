@@ -11,6 +11,7 @@ import { useContentStore } from "@/stores/useContentStore";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { useRole } from "@/lib/context/RoleContext";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
+import { novoFormulario } from "@/lib/conteudo/chave-envio";
 import { cn } from "@/lib/utils";
 import type { ContentCard } from "@/lib/types";
 
@@ -42,6 +43,7 @@ export default function ComentariosDoCard({ card, className }: {
   const [texto, setTexto] = useState(() => rascunhos.get(card.id)?.texto ?? "");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const envio = useRef(novoFormulario());
   const fimRef = useRef<HTMLDivElement>(null);
 
   const guardar = (t: string, m: string[]) => {
@@ -66,13 +68,14 @@ export default function ComentariosDoCard({ card, className }: {
     setEnviando(true); setErro(null);
     // Prefixa o comentário com @PrimeiroNome de quem foi marcado (fica visível na conversa).
     const prefixo = marcados.length ? marcados.map((m) => `@${m.split(" ")[0]}`).join(" ") + " " : "";
-    const falha = await addCardComment(card.id, currentUser, role, prefixo + corpo);
+    const falha = await addCardComment(card.id, currentUser, role, prefixo + corpo, `${envio.current}|${prefixo}${corpo}`);
     setEnviando(false);
     if (falha) { setErro(`Não enviei o comentário: ${falha} O texto continua aqui.`); return; }
     // Com o card: quem foi marcado abre o comentário, não a ficha do cliente.
     marcados.forEach((nome) => {
       pushNotification("content", `${nome}, você foi marcado`, `${currentUser} te marcou em "${card.title}" (${card.clientName}): "${corpo.slice(0, 80)}${corpo.length > 80 ? "..." : ""}"`, card.clientId, card.id);
     });
+    envio.current = novoFormulario();
     rascunhos.delete(card.id);
     if (cardVisto.current === card.id) { setTexto(""); setMarcados([]); }
     setTimeout(() => fimRef.current?.scrollIntoView({ behavior: "smooth" }), 100);

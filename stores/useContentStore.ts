@@ -55,7 +55,7 @@ interface ContentState {
   /** true = gravou. Em falha, desfaz na tela e avisa no sino (nunca lança). */
   rejectContent: (cardId: string, reviewer: string, reason: string) => Promise<boolean>;
 
-  addDesignRequest: (req: Omit<DesignRequest, "id"> & { contentCardId?: string }) => Promise<DesignRequest>;
+  addDesignRequest: (req: Omit<DesignRequest, "id"> & { contentCardId?: string }) => Promise<DesignRequest & { jaExistia?: true }>;
   updateDesignRequest: (id: string, updates: Partial<DesignRequest>) => Promise<void>;
   deleteDesignRequest: (id: string) => Promise<void>;
 
@@ -70,7 +70,7 @@ interface ContentState {
 
 
   /** Grava e só então mostra. Devolve a frase do erro quando não gravou (null = gravou). */
-  addCardComment: (cardId: string, author: string, role: Role, text: string) => Promise<string | null>;
+  addCardComment: (cardId: string, author: string, role: Role, text: string, chave?: string) => Promise<string | null>;
 }
 
 export const selectContentCards = (s: ContentState) => s.contentCards;
@@ -234,7 +234,7 @@ export const useContentStore = create<ContentState>()(
         marcarMutacao();
         set((s) => ({ contentCards: [...s.contentCards, optimistic] }), false, "content/card/add/optimistic");
         try {
-          const r = await chamar<{ id: string; dedupe?: boolean; motivo?: "mesmo_envio" | "igual" }>("/api/content-cards/create", {
+          const r = await chamar<{ id: string; dedupe?: boolean; motivo?: "mesmo_envio" | "igual" | "atualizado"; card?: ContentCard | null }>("/api/content-cards/create", {
             ...card,
             ...(opcoes?.chave ? { idempotencyKey: opcoes.chave } : {}),
             ...(opcoes?.criadoPor ? { createdBy: opcoes.criadoPor } : {}),
@@ -244,14 +244,18 @@ export const useContentStore = create<ContentState>()(
           trilha("card:criar:ok", { titulo: card.title, id, dedupe: !!dedupe });
           marcarMutacao();
           const jaNaTela = get().contentCards.find((c) => c.id === id);
-          const confirmed = jaNaTela ?? { ...optimistic, id };
+          // Repetido: vale o que está no banco, nunca o que a tela tem — senão mostraria um texto que não foi gravado.
+          const doBanco = dedupe ? r.data.card ?? null : null;
+          const confirmed: ContentCard = doBanco ? { ...(jaNaTela ?? {}), ...doBanco, comments: jaNaTela?.comments, cardAttachments: jaNaTela?.cardAttachments, imageUrl: doBanco.imageUrl || jaNaTela?.imageUrl } : jaNaTela ?? { ...optimistic, id };
           set((s) => ({
             // O card que já existia pode estar na lista: não aparece duas vezes.
-            contentCards: jaNaTela ? s.contentCards.filter((c) => c.id !== tempId) : s.contentCards.map((c) => c.id === tempId ? confirmed : c),
+            contentCards: jaNaTela
+              ? s.contentCards.filter((c) => c.id !== tempId).map((c) => c.id === id ? confirmed : c)
+              : s.contentCards.map((c) => c.id === tempId ? confirmed : c),
           }), false, "content/card/add/confirmed");
           // Igual a um card que outra pessoa (ou outra tela) acabou de criar: diz — antes era "Criado!".
           if (dedupe && motivo === "igual") {
-            toast.warning(`"${confirmed.title}" já existia com a mesma data, hora e formato. Não criei outro.`, {
+            toast.warning(`"${confirmed.title}" já existia com a mesma data, hora e formato. Não criei outro — para criar mesmo assim, mude o título.`, {
               duration: 10_000, action: { label: "Abrir", onClick: () => { window.location.href = `/social?card=${id}`; } },
             });
           }
@@ -441,8 +445,8 @@ export const useContentStore = create<ContentState>()(
       },
 
       addDesignRequest: async (req) => {
-        const chave = `demanda|${req.contentCardId ?? `${req.clientId}|${req.title.trim().toLowerCase()}`}`;
-        const emVoo = criacoesEmVoo.get(chave) as Promise<DesignRequest> | undefined;
+        const chave = `demanda|${req.contentCardId ?? [req.clientId, req.title.trim().toLowerCase(), req.format ?? "", req.deadline ?? "", req.briefing ?? ""].join("|")}`;
+        const emVoo = criacoesEmVoo.get(chave) as Promise<DesignRequest & { jaExistia?: true }> | undefined;
         if (emVoo) return emVoo;
         const p = (async () => {
         trilha("demanda:criar:inicio", { titulo: req.title, card: req.contentCardId ?? null, clientId: req.clientId });
@@ -474,6 +478,11 @@ export const useContentStore = create<ContentState>()(
           }), false, "content/design/add/confirmed");
           // O card do pedido (o que já existia, agora "Com o designer"; ou o que nasceu com o pedido).
           if (card) get().aplicarDoServidor({ card });
+          // Pedido sem card igual a outro de agora há pouco: diz — "criada" por cima de nada era mentira (2.3).
+          if (dedupe && !req.contentCardId) {
+            toast.warning(`"${req.title}" já tinha sido pedida agora há pouco com o mesmo formato, prazo e briefing. Não criei outra.`, { duration: 10_000 });
+            return { ...confirmed, jaExistia: true as const };
+          }
           return confirmed;
         } catch (err) {
           set((s) => ({ designRequests: s.designRequests.filter((r) => r.id !== tempId) }), false, "content/design/add/rollback");
@@ -504,8 +513,8 @@ export const useContentStore = create<ContentState>()(
       },
 
       // Não é otimista (Onda 2, 2.7): o comentário entra na lista depois do sim; na falha, o texto fica no campo.
-      addCardComment: async (cardId, author, role, text) => {
-        const r = await chamar("/api/data/content/mutations", { action: "addCardComment", cardId, author, role, text });
+      addCardComment: async (cardId, author, role, text, chave) => {
+        const r = await chamar("/api/data/content/mutations", { action: "addCardComment", cardId, author, role, text, chave });
         if (!r.ok) return r.erro ?? "o servidor não respondeu.";
         marcarMutacao();
         const comment: CardComment = {

@@ -88,15 +88,15 @@ export async function POST(req: NextRequest) {
 
     let r: ResultadoDoPlano;
     try {
-      r = await abrirPlano({ clientId, clienteNome: nome, jobId: typeof body?.jobId === "string" ? body.jobId : null, decisoes, pecas });
+      r = await abrirPlano({ clientId, clienteNome: nome, jobId: typeof body?.jobId === "string" ? body.jobId : null, decisoes, pecas, mesmoOcupado: body?.mesmoOcupado === true });
     } catch (e) {
       return NextResponse.json({ error: `Não consegui conferir se os cards já existiam (${e instanceof Error ? e.message : "erro"}). Nada foi criado.` }, { status: 500 });
     }
-    if (!r.criados.length && !r.jaExistiam.length) {
+    if (!r.criados.length && !r.jaExistiam.length && r.falharam.length) {
       return NextResponse.json({ error: `Nenhum card foi criado: ${r.falharam[0]?.motivo ?? "erro no banco"}.`, ...r }, { status: 500 });
     }
     let aviso: string | null = null;
-    if (objetivo && periodo) {
+    if (objetivo && periodo && (r.criados.length || r.jaExistiam.length)) {
       const diag = body?.diagnostico as DiagnosticoEstrategico | undefined;
       const { error } = await supabaseAdmin.from("content_period_plans").upsert({
         client_id: clientId, periodo, objetivo_principal: objetivo.objetivoPrincipal, narrativa: objetivo.narrativa,

@@ -3,6 +3,7 @@
 // components/design/NovaTarefaModal.tsx — tarefa que o próprio designer abre. Saiu de app/design/page.tsx (Onda 2)
 // para poder ser testado.
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { MarkdownEditor } from "@/components/Markdown";
 import { trilha } from "@/lib/obs/trilha";
 import { chamar } from "@/lib/api/chamar";
@@ -29,7 +30,7 @@ export default function NovaTarefaModal({
   clients: Client[];
   preselectedClient: Client | null;
   requestedBy: string;
-  addDesignRequest: (req: Omit<DesignRequest, "id">) => DesignRequest | Promise<DesignRequest>;
+  addDesignRequest: (req: Omit<DesignRequest, "id">) => Promise<DesignRequest & { jaExistia?: true }>;
   pushNotification: (type: "sla" | "status" | "content" | "checkin" | "system", title: string, body: string, clientId?: string) => void | Promise<void>;
   onClose: () => void;
 }) {
@@ -39,7 +40,7 @@ export default function NovaTarefaModal({
   const [format, setFormat] = useState("Post");
   const [priority, setPriority] = useState<"low" | "medium" | "high" | "critical">("medium");
   const [deadline, setDeadline] = useState("");
-  // REFERÊNCIA JÁ NA CRIAÇÃO (pedido do Roberto). Antes: criava a demanda, reabria e só então
+  // REFERÊNCIA JÁ NA CRIAÇÃO (pedido da gestão). Antes: criava a demanda, reabria e só então
   // anexava — e nesse meio-tempo o designer já podia ter puxado a tarefa sem a referência.
   // A referência da DEMANDA mora em design_requests.attachments (é o que o designer vê), por isso
   // sobe com o id da demanda, não o do card.
@@ -74,7 +75,7 @@ export default function NovaTarefaModal({
   const [saving, setSaving] = useState(false);
 
   const client = clients.find((c) => c.id === clientId);
-  // DATA OBRIGATÓRIA (Roberto, 03/08). Sem ela a demanda não entra em nenhum controle: o
+  // DATA OBRIGATÓRIA (gestão, 03/08). Sem ela a demanda não entra em nenhum controle: o
   // Fechamento do dia se guia pela data escolhida, e card sem data é trabalho que ninguém cobra
   // e ninguém vê faltar. Era o único formulário que ainda deixava passar.
   const canSubmit = !!clientId && title.trim().length > 0 && !!deadline;
@@ -82,6 +83,9 @@ export default function NovaTarefaModal({
   // RETRY SEM DUPLICAR: se a demanda já foi criada e só a referência falhou, o segundo clique
   // retoma daqui — antes ele criava outra demanda igual.
   const criadaRef = useRef<DesignRequest | null>(null);
+  const semResposta = useRef(false);
+  /** Já criada: os campos travam (mudar aqui não mudaria a tarefa) e só as referências seguem. */
+  const [criou, setCriou] = useState(false);
   const enviadasRef = useRef(new Map<File, string>());
 
   const handleSubmit = async () => {
@@ -91,7 +95,7 @@ export default function NovaTarefaModal({
     let criada = criadaRef.current;
     if (!criada) {
       try {
-        criada = await addDesignRequest({
+        const nova = await addDesignRequest({
           title: title.trim(),
           clientId: client.id,
           clientName: client.nomeFantasia || client.name,
@@ -102,11 +106,15 @@ export default function NovaTarefaModal({
           briefing: briefing.trim(),
           deadline: deadline || undefined,
         });
-        criadaRef.current = criada;
+        // Já existia: se a tentativa anterior ficou sem resposta, é esta mesma (as referências seguem nela); senão o store avisou.
+        if (nova.jaExistia && !semResposta.current) { setSaving(false); return; }
+        criada = nova;
+        criadaRef.current = criada; setCriou(true);
       } catch (err) {
         const m = err instanceof Error ? err.message : "erro";
+        semResposta.current = true;
         trilha("nova-demanda:erro", { msg: m });
-        setErroRef(`Não consegui criar a demanda (${m}). Nada foi salvo — tenta de novo.`);
+        setErroRef(`Não consegui criar a demanda (${m}). O que você escreveu continua aqui; tentar de novo não duplica.`);
         setSaving(false);
         return;
       }
@@ -156,11 +164,12 @@ export default function NovaTarefaModal({
     }, 400);
   };
 
+  const semEnviar = () => (criadaRef.current ? refs.some((f) => !enviadasRef.current.has(f)) : !!(title.trim() || briefing.trim() || refs.length || convertendo));
+  useAvisarAoSair(semEnviar());
   /** Clique fora, Esc, X e Cancelar (2.8): no meio do envio não fecha; com algo digitado ou colado, pergunta. */
   const fechar = () => {
     if (saving) return;
-    const semEnviar = criadaRef.current ? refs.some((f) => !enviadasRef.current.has(f)) : !!(title.trim() || briefing.trim() || refs.length || convertendo);
-    if (podeDescartar(semEnviar, criadaRef.current ? "A referência que falta enviar" : "Esta tarefa")) onClose();
+    if (podeDescartar(semEnviar(), criadaRef.current ? "A referência que falta enviar" : "Esta tarefa")) onClose();
   };
   useFecharComEsc(fechar);
 
@@ -190,6 +199,7 @@ export default function NovaTarefaModal({
         </div>
 
         <div className="p-6 space-y-4">
+          <fieldset disabled={criou || saving} className="space-y-4 min-w-0 disabled:opacity-70">
           {/* Cliente */}
           <div className="space-y-1.5">
             <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Cliente *</label>
@@ -286,6 +296,9 @@ export default function NovaTarefaModal({
               className="bg-muted"
             />
           </div>
+
+          </fieldset>
+          {criou && <p role="status" className="text-xs text-muted-foreground">A tarefa já foi criada. Para mudar o texto ou a data, abra o card no quadro.</p>}
 
           {/* Referência JÁ aqui — antes só dava pra anexar reabrindo a demanda depois de criada. */}
           <CampoReferencias

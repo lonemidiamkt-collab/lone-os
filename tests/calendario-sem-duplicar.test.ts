@@ -39,8 +39,8 @@ const { GET, POST } = await import("@/app/api/cs/calendario/route");
 
 const dec = (data: string, tema = `tema ${data}`) => ({ clienteId: "k", data, formato: "post", pilar: "autoridade", objetivo: "x", posicaoFunil: "topo", tema, angulo: "a", dorAlvo: "d", porQueAgora: "p" });
 const DIAS = ["2026-12-07", "2026-12-11", "2026-12-14"];
-const criar = async (decisoes = DIAS.map((d) => dec(d)), jobId: string | null = "job1") => {
-  const r = await POST(new NextRequest("http://x/api", { method: "POST", body: JSON.stringify({ clientId: "k", criar: true, jobId, periodo: "dezembro", objetivo: { objetivoPrincipal: "o", narrativa: "n", mixPilares: {} }, decisoes, pecas: [] }) }));
+const criar = async (decisoes = DIAS.map((d) => dec(d)), jobId: string | null = "job1", extra: object = {}) => {
+  const r = await POST(new NextRequest("http://x/api", { method: "POST", body: JSON.stringify({ clientId: "k", criar: true, jobId, periodo: "dezembro", objetivo: { objetivoPrincipal: "o", narrativa: "n", mixPilares: {} }, decisoes, pecas: [], ...extra }) }));
   return { status: r.status, corpo: await r.json() };
 };
 const ler = async () => { const r = await GET(new NextRequest("http://x/api?jobId=job1")); return { status: r.status, corpo: await r.json() }; };
@@ -79,7 +79,19 @@ describe("criar no board", () => {
     expect((await criar()).corpo.jaExistiam).toHaveLength(3);
     expect(cards()).toHaveLength(3);
   });
-  it("plano gerado de novo para as mesmas datas (outro job) não duplica; card solto do dia não conta", async () => {
+  it("plano NOVO na mesma data (outro título): não diz que criou, não anota o card velho, e cria se a pessoa pedir", async () => {
+    await criar();
+    b.db.content_calendar_jobs.push({ id: "job2", client_id: "k", status: "done", result: {} });
+    const novo = [dec(DIAS[0], "assunto novo")];
+    const r = await criar(novo, "job2");
+    expect(r).toMatchObject({ status: 200, corpo: { criados: [], jaExistiam: [], ocupadas: [{ data: DIAS[0], titulo: "assunto novo", tituloAtual: `tema ${DIAS[0]}` }] } });
+    expect(b.db.content_calendar_jobs[1].result).toEqual({ cardsPorData: {} });
+    expect(cards()).toHaveLength(3);
+    expect((await criar(novo, "job2", { mesmoOcupado: true })).corpo.criados).toHaveLength(1);
+    expect((await criar(novo, "job2", { mesmoOcupado: true })).corpo.jaExistiam).toHaveLength(1);
+    expect(cards()).toHaveLength(4);
+  });
+  it("plano do mesmo conteúdo em outro job (a anotação se perdeu) não duplica; card solto do dia não conta", async () => {
     b.db.content_cards.push({ id: "solto", client_id: "k", due_date: DIAS[0], pilar: null, archived_at: null });
     await criar();
     expect(cards()).toHaveLength(4);

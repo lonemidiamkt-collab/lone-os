@@ -1,5 +1,6 @@
 "use client";
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { useState, useEffect } from "react";
 import {
   Upload, Calendar, FileText, User, Tag,
@@ -338,6 +339,7 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
   // Tem edição não salva? (os campos que só persistem no "Salvar alterações".) Se sim, confirmar
   // antes de fechar — senão fechar/ESC/clique-fora descartava legenda/briefing digitados em silêncio.
   const isDirty = edicao.mudados.length > 0;
+  useAvisarAoSair(isDirty);
   // O que não foi salvo, em palavras — o aviso diz o que vai se perder.
   const naoSalvos = edicao.mudados.map((c) => ROTULO_DO_CAMPO[c]);
 

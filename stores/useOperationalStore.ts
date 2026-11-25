@@ -21,6 +21,11 @@ import { supabase, REALTIME_ENABLED } from "@/lib/supabase/client";
 export interface ErrosDaCarga { onboarding: string | null; acessos: string | null; marca: string | null }
 const SEM_ERROS: ErrosDaCarga = { onboarding: null, acessos: null, marca: null };
 
+let falhasSeguidas = 0;
+let proximaTentativaEm = 0;
+/** Conta as gravações daqui: serve para reconhecer busca que saiu antes delas. */
+let mexidas = 0;
+
 interface OperationalState {
   timeline: Record<string, TimelineEntry[]>;
   onboarding: Record<string, OnboardingItem[]>;
@@ -107,7 +112,10 @@ export const useOperationalStore = create<OperationalState>()(
 
       init: async () => {
         // Tarefas com erro também recarregam: o casco chama init a cada 45 s e assim tenta de novo sozinho.
-        if (get().initialized && !get().tarefasErro && !Object.values(get().erros).some(Boolean)) return;
+        if (get().initialized && !get().tarefasErro) {
+          // Uma parte que falha sempre não pode fazer o time inteiro recarregar tudo a cada 45 s: espera cada vez mais.
+          if (!Object.values(get().erros).some(Boolean) || Date.now() < proximaTentativaEm) return;
+        }
         await get().recarregar();
       },
 
@@ -116,6 +124,7 @@ export const useOperationalStore = create<OperationalState>()(
       recarregar: () => {
         if (carregando) return carregando;
         carregando = (async () => {
+          const antesDaBusca = mexidas;
           type Payload = {
             timeline: Record<string, TimelineEntry[]>; onboardingItems: Record<string, OnboardingItem[]> | null;
             tasks: Task[] | null; tarefasErro?: string | null; notices: Notice[];
@@ -130,9 +139,15 @@ export const useOperationalStore = create<OperationalState>()(
             return;
           }
           const d = r.data;
+          falhasSeguidas = d.erros && Object.values(d.erros).some(Boolean) ? falhasSeguidas + 1 : 0;
+          proximaTentativaEm = Date.now() + Math.min(45_000 * 2 ** (falhasSeguidas - 1), 10 * 60_000);
+          // Resposta que saiu antes de uma gravação daqui é velha: nos clientes já na tela vale o que está nela.
+          const velha = mexidas !== antesDaBusca;
+          const juntar = <T,>(servidor: Record<string, T> | null, tela: Record<string, T>) =>
+            (servidor ? (velha ? { ...servidor, ...tela } : servidor) : tela);
           set((s) => ({
-            timeline: d.timeline, onboarding: d.onboardingItems ?? s.onboarding, notices: d.notices, creativeAssets: d.creativeAssets ?? s.creativeAssets,
-            socialProofs: d.socialProofs, quinzReports: d.quinzReports, moodHistory: d.moodEntries, clientAccess: d.clientAccess ?? s.clientAccess,
+            timeline: d.timeline, onboarding: juntar(d.onboardingItems, s.onboarding), notices: d.notices, creativeAssets: juntar(d.creativeAssets, s.creativeAssets),
+            socialProofs: d.socialProofs, quinzReports: d.quinzReports, moodHistory: d.moodEntries, clientAccess: juntar(d.clientAccess, s.clientAccess),
             erros: { ...SEM_ERROS, ...d.erros },
             // Tarefas que não vieram mantêm as que já estavam na tela (se havia), com o aviso de erro por cima.
             tasks: d.tasks ?? s.tasks,
@@ -186,6 +201,7 @@ export const useOperationalStore = create<OperationalState>()(
         const item = items.find((i) => i.id === itemId);
         if (!item) return false;
         const completed = !item.completed;
+        mexidas++;
         set((s) => ({
           onboarding: {
             ...s.onboarding,
@@ -207,6 +223,7 @@ export const useOperationalStore = create<OperationalState>()(
           const motivo = (r.erro ?? "erro desconhecido").replace(/[.?!\s]+$/, "");
           toast.error(`Não salvei "${item.label}" ${completed ? "como feito" : "como pendente"}: ${motivo}. O item voltou como estava.`);
         }
+        mexidas++;
         return r.ok;
       },
 
@@ -236,6 +253,7 @@ export const useOperationalStore = create<OperationalState>()(
       updateClientAccess: async (clientId, access, actor) => {
         const r = await chamar<{ aviso?: string | null }>("/api/data/operational/mutations", { action: "upsertClientAccess", clientId, access, actor });
         if (!r.ok) throw new Error(r.erro ?? "o servidor não respondeu.");
+        mexidas++;
         const mudou = Object.fromEntries(Object.entries(access).map(([k, v]) => [k, v ?? undefined]));
         set((s) => ({
           clientAccess: {
@@ -249,6 +267,7 @@ export const useOperationalStore = create<OperationalState>()(
       addCreativeAsset: async (asset) => {
         const r = await chamar<{ creativeAssets?: Record<string, CreativeAsset[]> | null }>("/api/data/operational/mutations", { action: "insertCreativeAsset", asset });
         if (!r.ok) throw new Error(r.erro ?? "o servidor não respondeu.");
+        mexidas++;
         const lista = r.data?.creativeAssets;
         // Gravou mas a lista não voltou: soma o item (trocar por vazio apagava da tela o que existe).
         set((s) => ({

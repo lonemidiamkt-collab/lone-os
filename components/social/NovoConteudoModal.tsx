@@ -3,12 +3,14 @@
 // components/social/NovoConteudoModal.tsx — "Novo conteúdo": o card e as referências do designer num envio só.
 // Saiu de app/social/page.tsx (Onda 2) para poder ser testado.
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { toast } from "sonner";
 import { trilha } from "@/lib/obs/trilha";
 import MateriaisResumo from "@/components/clients/MateriaisResumo";
 import { MarkdownEditor } from "@/components/Markdown";
 import { chaveDoEnvio, novoFormulario } from "@/lib/conteudo/chave-envio";
+import { mesmoTexto } from "@/lib/conteudo/edicao-card";
 import { podeDescartar } from "@/lib/ui/descarte";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
 import type { ContentCard, Client, Priority } from "@/lib/types";
@@ -137,6 +139,8 @@ export default function NovoConteudoModal({ defaultDate, defaultClient, onClose 
   };
 
   const fecharLimpo = () => {
+    formulario.current = novoFormulario();
+    semResposta.current = false;
     setTitle("");
     setRefs([]);
     setCardCriado(null);
@@ -151,6 +155,7 @@ export default function NovoConteudoModal({ defaultDate, defaultClient, onClose 
 
   /** Um por janela aberta: repetir o envio não cria outro card (2.3). */
   const formulario = useRef(novoFormulario());
+  const semResposta = useRef(false);
   const [criando, setCriando] = useState(false);
   const handleSubmit = async () => {
     trilha("novo-conteudo:submit", { canSubmit: !!canSubmit, subindoRef, criando, clientId: clientId || null, faltando, jaCriado: !!cardCriado });
@@ -189,13 +194,17 @@ export default function NovoConteudoModal({ defaultDate, defaultClient, onClose 
       dueDate,
       dueTime,
       briefing: briefing.trim() || undefined,
-    } as Omit<ContentCard, "id">, { criadoPor: currentUser, chave: chaveDoEnvio(formulario.current, { clientId, title: titulo, dueDate, dueTime, format }) }).catch((err: unknown) => {
+    } as Omit<ContentCard, "id">, { criadoPor: currentUser, chave: chaveDoEnvio(formulario.current) }).catch((err: unknown) => {
+      semResposta.current = true;
       // Antes: .catch(() => null) e o modal fechava como se tivesse criado — a pessoa só descobria
       // quando o card não aparecia no quadro.
-      toast.error(`Não consegui criar o card${err instanceof Error && err.message ? ` (${err.message})` : ""}. Nada foi salvo — tenta de novo.`);
+      toast.error(`Não consegui criar o card${err instanceof Error && err.message ? ` (${err.message})` : ""}. O que você escreveu continua aqui; tentar de novo não duplica.`);
       return null;
     });
     if (criado === null) return; // modal fica aberto com tudo preenchido
+    // Já existia: se a tentativa anterior ficou sem resposta e o briefing é o mesmo, é este card (as referências seguem
+    // nele); senão é de outra pessoa, o store avisou e nada se perde.
+    if (criado.jaExistia && !(semResposta.current && mesmoTexto(criado.briefing, briefing))) return;
     trilha("novo-conteudo:criado", { id: criado?.id, refs: refs.length });
     if (criado?.id && refs.length) {
       setCardCriado({ id: criado.id, titulo });
@@ -209,12 +218,13 @@ export default function NovoConteudoModal({ defaultDate, defaultClient, onClose 
   };
 
   /** Esc, clique fora e Cancelar: no meio do envio não fecha; com algo digitado ou colado, pergunta (2.8). */
+  const escreveu = cardCriado
+    ? refs.length > 0
+    : !!(title.trim() || briefing.trim() || refs.length || dueTime || convertendo)
+      || clientId !== (defaultClient?.id ?? "") || dueDate !== (defaultDate ?? "");
+  useAvisarAoSair(escreveu);
   const fechar = () => {
     if (criando || subindoRef) return;
-    const escreveu = cardCriado
-      ? refs.length > 0
-      : !!(title.trim() || briefing.trim() || refs.length || dueTime || convertendo)
-        || clientId !== (defaultClient?.id ?? "") || dueDate !== (defaultDate ?? "");
     if (!podeDescartar(escreveu, cardCriado ? "A referência que falta enviar" : "Este conteúdo")) return;
     if (cardCriado) fecharLimpo(); else onClose();
   };

@@ -58,6 +58,17 @@ describe("Acessos", () => {
     expect(screen.getByLabelText("Instagram Senha")).toHaveValue("nova");
     expect(screen.queryByText("Salvo!")).not.toBeInTheDocument();
   });
+  it("gravou só em parte: não diz 'Salvo!', o formulário fica e salvar de novo reenvia", async () => {
+    const onSave = abrir(vi.fn(async () => ({ aviso: "a senha não chegou ao Cofre." })));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Acessos" }));
+    fireEvent.change(screen.getByLabelText("Instagram Senha"), { target: { value: "nova" } });
+    salvar();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/não chegou ao Cofre/);
+    expect(screen.queryByText("Salvo!")).not.toBeInTheDocument();
+    salvar();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(onSave).toHaveBeenLastCalledWith("a", { instagramPassword: "nova" });
+  });
   it("abrir outro cliente com edição no meio pergunta antes", () => {
     const perguntar = vi.spyOn(window, "confirm").mockReturnValue(false);
     abrir();
@@ -109,8 +120,27 @@ describe("store", () => {
     expect(s.onboarding).toEqual({ a: [item] });
     expect(s.clientAccess).toEqual({ a: acesso });
     expect(s.erros).toEqual({ onboarding: "timeout", acessos: "timeout", marca: null });
-    await s.init(); // com erro, tenta de novo sozinho
-    expect(m.chamar).toHaveBeenCalledTimes(2);
+    // Com erro tenta de novo sozinho, mas cada vez mais espaçado (o casco chama init a cada 45 s).
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    const depoisDe = async (ms: number) => { vi.setSystemTime(Date.now() + ms); await useOperationalStore.getState().init(); return m.chamar.mock.calls.length; };
+    expect(await depoisDe(0)).toBe(1);
+    expect(await depoisDe(46_000)).toBe(2);
+    expect(await depoisDe(46_000)).toBe(2);
+    expect(await depoisDe(46_000)).toBe(3);
+    vi.useRealTimers();
+  });
+  it("marcou no meio da carga: a resposta velha não desmarca; os outros clientes entram", async () => {
+    const item = (id: string, completed: boolean) => ({ id, label: id, completed }) as OnboardingItem;
+    useOperationalStore.setState({ onboarding: { a: [item("i", false)] } });
+    let soltar!: (v: unknown) => void;
+    m.chamar.mockImplementation((u: string) => (u === "/api/data/operational" ? new Promise((f) => { soltar = f; }) : Promise.resolve({ ok: true, status: 200, erro: null, data: { ok: true } })));
+    const carga = useOperationalStore.getState().recarregar();
+    await useOperationalStore.getState().toggleOnboardingItem("a", "i", "Sol");
+    soltar({ ok: true, status: 200, erro: null, data: { timeline: {}, onboardingItems: { a: [item("i", false)], b: [item("j", false)] }, tasks: [], notices: [], creativeAssets: {}, socialProofs: {}, quinzReports: [], moodEntries: {}, clientAccess: {} } });
+    await carga;
+    const o = useOperationalStore.getState().onboarding;
+    expect(o.a[0].completed).toBe(true);
+    expect(o.b).toHaveLength(1);
   });
 });
 
@@ -130,6 +160,19 @@ describe("Onboarding", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(pronto).not.toHaveBeenCalled();
     soltar({ ok: true, status: 200, erro: null, data: { ok: true } });
+    await waitFor(() => expect(pronto).toHaveBeenCalledTimes(1));
+  });
+  it("marcou as duas últimas seguidas: grava as duas e comemora uma vez, no fim", async () => {
+    const soltar: ((v: unknown) => void)[] = [];
+    m.chamar.mockImplementation(() => new Promise((f) => { soltar.push(f); }));
+    const pronto = abrir([item("Contrato", false), item("Acessos", false)]);
+    screen.getAllByRole("checkbox").forEach((c) => fireEvent.click(c));
+    expect(m.chamar).toHaveBeenCalledTimes(2);
+    const sim = { ok: true, status: 200, erro: null, data: { ok: true } };
+    soltar[0](sim);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(pronto).not.toHaveBeenCalled();
+    soltar[1](sim);
     await waitFor(() => expect(pronto).toHaveBeenCalledTimes(1));
   });
   it("a gravação falhou: não comemora, a etapa volta e o erro aparece", async () => {

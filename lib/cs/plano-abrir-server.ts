@@ -3,7 +3,8 @@
 // "Criar no board" clicado de novo (resposta que se perdeu, tela reaberta, tentar os que faltaram) criava o mês
 // inteiro outra vez, e o card que falhava só sumia da conta. A identidade é cliente + data dentro do plano:
 //   1. o que este plano já abriu (content_calendar_jobs.result.cardsPorData), mesmo que o card tenha mudado de dia;
-//   2. senão, um card de plano (tem pilar) deste cliente nessa data — plano gerado de novo não duplica a semana.
+//   2. senão, um card de plano (tem pilar) deste cliente nessa data: mesmo título, é ele (a anotação se perdeu);
+//      título diferente, é outro plano — não cria por cima nem finge que criou: volta em `ocupadas` e a pessoa escolhe.
 // Card arquivado não conta: a pessoa tirou do quadro e pode querer outro.
 
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -15,6 +16,8 @@ import type { ResultadoDoPlano } from "@/lib/cs/plano-abrir";
 export interface PlanoParaAbrir {
   clientId: string; clienteNome: string; jobId?: string | null;
   decisoes: DecisaoDeConteudo[]; pecas: PecaFinal[];
+  /** A pessoa viu que o dia já tem outro card e quer este também. */
+  mesmoOcupado?: boolean;
 }
 
 /** O card de uma decisão do plano (a mesma regra no painel e no WhatsApp). */
@@ -41,7 +44,7 @@ export function abrirPlano(p: PlanoParaAbrir): Promise<ResultadoDoPlano> {
 }
 
 /** Cards no quadro que já são deste plano/data. Leitura que falha LANÇA: sem saber, não se cria nada. */
-async function jaAbertos(p: PlanoParaAbrir): Promise<{ doJob: Map<string, string>; porData: Map<string, string[]> }> {
+async function jaAbertos(p: PlanoParaAbrir): Promise<{ doJob: Map<string, string>; porData: Map<string, { id: string; titulo: string }[]> }> {
   let mapa: Record<string, string> = {};
   if (p.jobId) {
     const { data, error } = await supabaseAdmin.from("content_calendar_jobs").select("result").eq("id", p.jobId).eq("client_id", p.clientId).maybeSingle();
@@ -55,22 +58,28 @@ async function jaAbertos(p: PlanoParaAbrir): Promise<{ doJob: Map<string, string
     for (const c of data ?? []) vivos.add(c.id as string);
   }
   const datas = [...new Set(p.decisoes.map((d) => d.data))];
-  const { data: cards, error } = await supabaseAdmin.from("content_cards").select("id, due_date, pilar")
+  const { data: cards, error } = await supabaseAdmin.from("content_cards").select("id, title, due_date, pilar")
     .eq("client_id", p.clientId).in("due_date", datas).is("archived_at", null);
   if (error) throw new Error(error.message);
-  const porData = new Map<string, string[]>();
+  const porData = new Map<string, { id: string; titulo: string }[]>();
   for (const c of cards ?? []) {
     // Já é de outra data deste plano (foi arrastado para cá): não ocupa o lugar do card deste dia.
     if (!c.pilar || vivos.has(c.id as string)) continue;
     const dia = String(c.due_date).slice(0, 10);
-    porData.set(dia, [...(porData.get(dia) ?? []), c.id as string]);
+    porData.set(dia, [...(porData.get(dia) ?? []), { id: c.id as string, titulo: String(c.title ?? "") }]);
   }
   return { doJob: new Map(Object.entries(mapa).filter(([, id]) => vivos.has(id))), porData };
 }
 
+/** O card guarda o título cortado em 80 e, no modo piloto, com "[TESTE] " na frente. */
+const mesmoTitulo = (noCard: string, doPlano: string) => {
+  const limpo = (t: string) => t.replace(/^\[TESTE\] /, "").slice(0, 80).trim().toLowerCase();
+  return limpo(noCard) === limpo(doPlano);
+};
+
 async function abrir(p: PlanoParaAbrir): Promise<ResultadoDoPlano> {
   const { doJob, porData } = await jaAbertos(p);
-  const r: ResultadoDoPlano = { criados: [], jaExistiam: [], falharam: [] };
+  const r: ResultadoDoPlano = { criados: [], jaExistiam: [], falharam: [], ocupadas: [] };
   const vezes = new Map<string, number>();
   const abertos: Record<string, string> = Object.fromEntries(doJob);
   for (const d of p.decisoes) {
@@ -78,8 +87,11 @@ async function abrir(p: PlanoParaAbrir): Promise<ResultadoDoPlano> {
     vezes.set(d.data, n);
     const chave = n === 1 ? d.data : `${d.data}#${n}`; // duas peças no mesmo dia são duas
     const item = { data: d.data, titulo: p.pecas.find((x) => x.data === d.data)?.titulo || d.tema };
-    const existente = doJob.get(chave) ?? porData.get(d.data)?.shift();
+    const noDia = porData.get(d.data) ?? [];
+    const igual = noDia.findIndex((c) => mesmoTitulo(c.titulo, item.titulo));
+    const existente = doJob.get(chave) ?? (igual >= 0 ? noDia.splice(igual, 1)[0].id : undefined);
     if (existente) { r.jaExistiam.push({ ...item, cardId: existente }); abertos[chave] = existente; continue; }
+    if (noDia.length && !p.mesmoOcupado) { r.ocupadas.push({ ...item, cardId: noDia[0].id, tituloAtual: noDia[0].titulo }); continue; }
     try {
       const c = await criarCardDaDecisao(p, d);
       if (c.id) { r.criados.push({ ...item, cardId: c.id }); abertos[chave] = c.id; }

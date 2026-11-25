@@ -33,7 +33,7 @@ async function syncAccessToClients(clientId: string, access: Acessos): Promise<s
   } catch (err) {
     delete patch.instagram_password;
     delete patch.facebook_password;
-    aviso = "Os acessos foram salvos aqui, mas a senha não chegou ao Cofre da gestão (a cifra falhou). Avise a gestão.";
+    aviso = "Os acessos foram salvos aqui, mas a senha não chegou ao Cofre da gestão (a cifra falhou). Salve de novo; se repetir, avise a gestão.";
     console.error("[syncAccessToClients] encryptVault falhou — senha NÃO sincronizada p/ clients:", err);
   }
 
@@ -41,7 +41,7 @@ async function syncAccessToClients(clientId: string, access: Acessos): Promise<s
   const { data, error } = await supabaseAdmin.from("clients").update(patch).eq("id", clientId).select("id");
   if (error || !data?.length) {
     console.error("[syncAccessToClients] falhou:", error?.message ?? "0 linhas");
-    return "Os acessos foram salvos aqui, mas o Cofre da gestão não foi atualizado. Salve de novo ou avise a gestão.";
+    return "Os acessos foram salvos aqui, mas o Cofre da gestão não foi atualizado. Salve de novo; se repetir, avise a gestão.";
   }
   return aviso;
 }

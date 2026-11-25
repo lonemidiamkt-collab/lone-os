@@ -4,6 +4,7 @@
 // o servidor cria o card já em "Com o designer" (app/api/design-requests/create, Leva 5b).
 // Era o "Solicitar Design" que só existia dentro da Creative Wallet (e só o admin via).
 
+import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { useState } from "react";
 import { Palette } from "lucide-react";
 import { toast } from "sonner";
@@ -26,11 +27,12 @@ export default function PedirArteModal({ client, currentUser, aoFechar }: { clie
     if (!pronto || enviando) return;
     setEnviando(true);
     try {
-      await addDesignRequest({
+      const r = await addDesignRequest({
         title: f.title.trim(), clientId: client.id, clientName: client.name, requestedBy: currentUser,
         priority: f.priority, status: "queued", format: f.format, briefing: f.briefing.trim(),
         deadline: f.deadline || undefined,
       });
+      if (r.jaExistia) return; // o store avisou; o que foi escrito continua aqui
       toast.success(`"${f.title.trim()}" foi pro designer.`);
       aoFechar();
     } catch (err) {
@@ -44,6 +46,7 @@ export default function PedirArteModal({ client, currentUser, aoFechar }: { clie
     if (!enviando && podeDescartar(!!(f.title.trim() || f.briefing.trim()), "Este pedido de arte")) aoFechar();
   };
   useFecharComEsc(fechar);
+  useAvisarAoSair(!!(f.title.trim() || f.briefing.trim()));
 
   const campo = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring";
   return (

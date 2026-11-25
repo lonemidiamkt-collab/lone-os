@@ -225,4 +225,10 @@ describe("pedido que chega sem card", () => {
     expect(a.ok && b.ok && b.dedupe && a.pedidoId === b.pedidoId).toBe(true);
     expect(db.design_requests).toHaveLength(1);
   });
+  it("prazo diferente é outro pedido", async () => {
+    const a = await pedirArteSemCard({ clientId: "k1", titulo: "Capa", quem: "Ana", prazo: "2026-12-01" });
+    const b = await pedirArteSemCard({ clientId: "k1", titulo: "Capa", quem: "Ana", prazo: "2026-12-08" });
+    expect(a.ok && b.ok && !b.dedupe).toBe(true);
+    expect(db.design_requests).toHaveLength(2);
+  });
 });
