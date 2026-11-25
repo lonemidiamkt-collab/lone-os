@@ -22,6 +22,7 @@ import { pareceHeic } from "@/lib/upload/imagem";
 import { prepararImagens, prepararOuOriginal } from "@/lib/upload/preparar-imagens";
 import ImagemGuardada from "@/components/shared/ImagemGuardada";
 import { ACEITA_LOGO, DICA_LOGO, validarLogo } from "@/lib/clients/logo-upload";
+import { opcoesDePessoa } from "@/lib/equipe/pessoa";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import MarcaDoCliente from "@/components/clients/MarcaDoCliente";
 import CofreStatus from "@/components/client/ficha/CofreStatus";
@@ -916,6 +917,12 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
             <Settings size={11} className="text-primary" /> Configuração Operacional
           </p>
+          {editing && team.erro && (
+            <p role="alert" className="text-xs text-destructive">
+              Não consegui carregar a equipe — a lista de responsáveis pode estar incompleta.{" "}
+              <button type="button" onClick={() => void team.recarregar()} className="underline">Tentar de novo</button>
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-x-6 gap-y-3">
             <div className="space-y-1 col-span-2">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Serviço</p>
@@ -963,7 +970,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 <select value={form.assignedTraffic || ""} onChange={(e) => setForm((p) => ({ ...p, assignedTraffic: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50">
                   <option value="">Nenhum</option>
-                  {team.forField("assignedTraffic").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                  {opcoesDePessoa(client.assignedTraffic, team.forField("assignedTraffic")).map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : (
                 <p className="text-sm text-foreground">{form.assignedTraffic || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
@@ -975,7 +982,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 <select value={form.assignedSocial || ""} onChange={(e) => setForm((p) => ({ ...p, assignedSocial: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50">
                   <option value="">Nenhum</option>
-                  {team.forField("assignedSocial").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                  {opcoesDePessoa(client.assignedSocial, team.forField("assignedSocial")).map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : (
                 <p className="text-sm text-foreground">{form.assignedSocial || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
@@ -987,7 +994,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 <select value={form.assignedDesigner || ""} onChange={(e) => setForm((p) => ({ ...p, assignedDesigner: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50">
                   <option value="">Nenhum</option>
-                  {team.forField("assignedDesigner").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                  {opcoesDePessoa(client.assignedDesigner, team.forField("assignedDesigner")).map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : (
                 <p className="text-sm text-foreground">{form.assignedDesigner || <span className="text-muted-foreground italic">Não atribuído</span>}</p>

@@ -9,6 +9,7 @@
 // Arrastar só faz o que é do designer: soltar em "Fazendo" pega a arte; soltar em "Entregue" abre o
 // "Entregar arte". Tudo pela mesma transição do quadro de produção (useProducao → producao-server).
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock, Download, FolderOpen, Loader, Play, RotateCcw, Undo2, Upload, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -256,7 +257,7 @@ function CartaoFila({ item: it, coluna, hoje, eu, podeAgir, mostrarDesigner, cli
               <Zap size={9} aria-hidden="true" /> {/agente cs/i.test(card.requestedByTraffic) ? "Agente CS" : "Tráfego"}
             </span>
           )}
-          {pedido?.requestedBy === eu && <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">Tarefa sua</span>}
+          {mesmaPessoa(pedido?.requestedBy, eu) && <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">Tarefa sua</span>}
           {mostrarDesigner && it.designer && <span className="text-[10px] text-muted-foreground truncate">{it.designer.split(" ")[0]}</span>}
           <span className="ml-auto flex items-center gap-1">
             {cliente?.driveLink && (

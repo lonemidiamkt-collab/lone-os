@@ -21,6 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import CampoResponsavel from "@/components/clients/CampoResponsavel";
+import { carteiraDe, exigencia, motivoDaEquipe, resolverEquipe, type CampoDaEquipe } from "@/lib/clients/equipe-do-servico";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
@@ -192,20 +194,14 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
     { value: "assessoria_design", label: "Assessoria de Design", icon: Palette, desc: "Apenas Design" },
   ] as const;
 
-  const needsTraffic = form.serviceType === "lone_growth" || form.serviceType === "assessoria_trafego";
-  const needsSocial = form.serviceType === "lone_growth" || form.serviceType === "assessoria_social";
-  const needsDesigner = form.serviceType === "lone_growth" || form.serviceType === "assessoria_design";
-
-  useEffect(() => {
-    if (!team.loading && team.members.length > 0) {
-      setForm((prev) => ({
-        ...prev,
-        assignedTraffic: prev.assignedTraffic || team.forField("assignedTraffic")[0]?.name || "",
-        assignedSocial: prev.assignedSocial || team.forField("assignedSocial")[0]?.name || "",
-        assignedDesigner: prev.assignedDesigner || team.forField("assignedDesigner")[0]?.name || "",
-      }));
-    }
-  }, [team.loading, team.members]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Quem cuida: uma regra só (lib/clients/equipe-do-servico.ts). Onde é obrigatório e ninguém foi escolhido,
+  // vale a sugestão por carga — antes era o primeiro em ordem alfabética, sempre a mesma pessoa.
+  const carteira = useClientsStore((s) => s.clients);
+  const [escolhas, setEscolhas] = useState<Partial<Record<CampoDaEquipe, string>>>({});
+  const camposEquipe = resolverEquipe({ servico: form.serviceType, escolhas, candidatos: (c) => team.forField(c), carteira: carteira ?? [] });
+  const faltaNaEquipe = motivoDaEquipe(camposEquipe, team);
+  const responsavel = (c: CampoDaEquipe) => camposEquipe.find((x) => x.campo === c)?.valor ?? "";
+  const needsTraffic = exigencia(form.serviceType, "assignedTraffic") !== "nao_se_aplica";
 
   // ─── Quick Link ───────────────────────────────
   const handleGenerateLink = async () => {
@@ -286,6 +282,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
     if (salvandoRef.current) return;
     const name = form.nomeFantasia.trim() || form.razaoSocial.trim();
     if (!name) { setErroCadastro("Nome Fantasia ou Razão Social é obrigatório — preencha na fase Empresa."); return; }
+    if (faltaNaEquipe) { setErroCadastro(faltaNaEquipe); return; }
 
     salvandoRef.current = true;
     setSalvando(true);
@@ -310,9 +307,9 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
         monthlyBudget: 0,
         paymentMethod: form.paymentMethod,
         leadSource: form.leadSource,
-        assignedTraffic: needsTraffic ? form.assignedTraffic : "",
-        assignedSocial: needsSocial ? form.assignedSocial : "",
-        assignedDesigner: needsDesigner ? form.assignedDesigner : "",
+        assignedTraffic: responsavel("assignedTraffic"),
+        assignedSocial: responsavel("assignedSocial"),
+        assignedDesigner: responsavel("assignedDesigner"),
         notes: form.notes || undefined,
         // Documentos NÃO vão aqui: sobem logo abaixo, com o id que esta criação devolve.
         metaAdAccountId: form.metaAdAccountId || undefined,
@@ -343,14 +340,14 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
     const today = new Date().toISOString().slice(0, 10);
     const weekFromNow = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
     const tarefas: Promise<unknown>[] = [];
-    if (needsDesigner && form.assignedDesigner) {
-      tarefas.push(addTask({ title: `[Setup] Identidade Visual — ${name}`, clientId: newClient.id, clientName: name, assignedTo: form.assignedDesigner, role: "designer", status: "pending", priority: "high", startDate: today, dueDate: weekFromNow }));
+    if (responsavel("assignedDesigner")) {
+      tarefas.push(addTask({ title: `[Setup] Identidade Visual — ${name}`, clientId: newClient.id, clientName: name, assignedTo: responsavel("assignedDesigner"), role: "designer", status: "pending", priority: "high", startDate: today, dueDate: weekFromNow }));
     }
-    if (needsSocial && form.assignedSocial) {
-      tarefas.push(addTask({ title: `[Setup] Grade Editorial — ${name}`, clientId: newClient.id, clientName: name, assignedTo: form.assignedSocial, role: "social", status: "pending", priority: "high", startDate: today, dueDate: weekFromNow }));
+    if (responsavel("assignedSocial")) {
+      tarefas.push(addTask({ title: `[Setup] Grade Editorial — ${name}`, clientId: newClient.id, clientName: name, assignedTo: responsavel("assignedSocial"), role: "social", status: "pending", priority: "high", startDate: today, dueDate: weekFromNow }));
     }
-    if (needsTraffic && form.assignedTraffic) {
-      tarefas.push(addTask({ title: `[Setup] Auditoria de Contas — ${name}`, clientId: newClient.id, clientName: name, assignedTo: form.assignedTraffic, role: "traffic", status: "pending", priority: "high", startDate: today, dueDate: weekFromNow }));
+    if (responsavel("assignedTraffic")) {
+      tarefas.push(addTask({ title: `[Setup] Auditoria de Contas — ${name}`, clientId: newClient.id, clientName: name, assignedTo: responsavel("assignedTraffic"), role: "traffic", status: "pending", priority: "high", startDate: today, dueDate: weekFromNow }));
     }
     const falhasTarefa = (await Promise.allSettled(tarefas)).filter((t) => t.status === "rejected").length;
     if (falhasTarefa) avisos.push(`${falhasTarefa} de ${tarefas.length} tarefas de setup não foram criadas — crie em Tarefas.`);
@@ -658,18 +655,10 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
 
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider pt-2">Equipe Responsável</p>
               <div className="space-y-3">
-                {([
-                  { key: "assignedTraffic" as const, label: "Gestor de Tráfego", members: team.forField("assignedTraffic"), show: needsTraffic },
-                  { key: "assignedSocial" as const, label: "Social Media", members: team.forField("assignedSocial"), show: needsSocial },
-                  { key: "assignedDesigner" as const, label: "Designer", members: team.forField("assignedDesigner"), show: needsDesigner },
-                ]).filter((f) => f.show).map((field) => (
-                  <div key={field.key} className="space-y-1.5">
-                    <Label className="flex items-center gap-1.5"><Users size={12} /> {field.label}</Label>
-                    <Select value={form[field.key]} onValueChange={(v) => set(field.key, v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{field.members.map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </div>
+                {camposEquipe.filter((c) => c.exigencia !== "nao_se_aplica").map((c) => (
+                  <CampoResponsavel key={c.campo} rotulo={c.rotulo} valor={c.valor} candidatos={team.forField(c.campo)} equipe={team}
+                    permiteNenhum={c.exigencia === "opcional"} onChange={(v) => setEscolhas((p) => ({ ...p, [c.campo]: v }))}
+                    dica={c.sugerido ? `Sugestão: menos clientes hoje (${carteiraDe(c.valor, c.campo, carteira ?? [])}). Troque se for outra pessoa.` : c.exigencia === "opcional" ? "Opcional neste serviço." : null} />
                 ))}
               </div>
 

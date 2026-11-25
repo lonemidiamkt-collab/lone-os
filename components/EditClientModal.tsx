@@ -12,6 +12,8 @@ import { toast } from "sonner";
 import type { Client } from "@/lib/types";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { useRole } from "@/lib/context/RoleContext";
+import CampoResponsavel from "@/components/clients/CampoResponsavel";
+import { resumoDaEquipe } from "@/lib/clients/equipe-do-servico";
 import { camposDaEquipe, formDoCliente, senhasDigitadas, soOQueMudou } from "@/lib/clients/editar-cliente";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -41,9 +43,6 @@ interface Props {
    */
   salvar?: (id: string, patch: ClientPatch) => Promise<void>;
 }
-
-/** O Select do Radix não aceita item com value="" — "Nenhum" usa um valor sentinela e vira "" ao gravar. */
-const NENHUM = "__nenhum__";
 
 export default function EditClientModal({ client, onClose, salvar }: Props) {
   const updateClientStore = useClientsStore((s) => s.updateClient);
@@ -114,7 +113,8 @@ export default function EditClientModal({ client, onClose, salvar }: Props) {
         toast.error(`${Object.keys(mudancas).length ? "Dados salvos, mas a senha não" : "A senha não foi salva"}: ${falhas.join(" · ")}`);
         return;
       }
-      toast.success("Cliente salvo.");
+      const equipe = resumoDaEquipe(mudancas);
+      toast.success(equipe ? `Cliente salvo. ${equipe}.` : "Cliente salvo.");
       onClose();
     } catch (e) {
       toast.error(e instanceof Error && e.message ? e.message : "Não foi possível salvar.");
@@ -248,28 +248,12 @@ export default function EditClientModal({ client, onClose, salvar }: Props) {
 
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider pt-2">Equipe Responsável</p>
               {needsTraffic && (
-                <div className="space-y-1.5">
-                  <Label className="flex items-center gap-1"><Users size={10} /> Gestor de Tráfego</Label>
-                  <Select value={form.assignedTraffic || NENHUM} onValueChange={(v) => set("assignedTraffic", v === NENHUM ? "" : v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NENHUM}>Nenhum</SelectItem>
-                      {team.forField("assignedTraffic").map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <CampoResponsavel rotulo="Gestor de Tráfego" valor={form.assignedTraffic} gravado={client.assignedTraffic} candidatos={team.forField("assignedTraffic")} equipe={team}
+                  onChange={(v) => set("assignedTraffic", v)} />
               )}
               {needsSocial && (
-                <div className="space-y-1.5">
-                  <Label className="flex items-center gap-1"><Users size={10} /> Social Media</Label>
-                  <Select value={form.assignedSocial || NENHUM} onValueChange={(v) => set("assignedSocial", v === NENHUM ? "" : v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NENHUM}>Nenhum</SelectItem>
-                      {team.forField("assignedSocial").map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <CampoResponsavel rotulo="Social Media" valor={form.assignedSocial} gravado={client.assignedSocial} candidatos={team.forField("assignedSocial")} equipe={team}
+                  onChange={(v) => set("assignedSocial", v)} />
               )}
               {saiDoSocial && (
                 <p className="text-xs text-muted-foreground rounded-lg border border-border px-3 py-2">
@@ -278,16 +262,8 @@ export default function EditClientModal({ client, onClose, salvar }: Props) {
                 </p>
               )}
               {needsDesigner && (
-                <div className="space-y-1.5">
-                  <Label className="flex items-center gap-1"><Users size={10} /> Designer</Label>
-                  <Select value={form.assignedDesigner || NENHUM} onValueChange={(v) => set("assignedDesigner", v === NENHUM ? "" : v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NENHUM}>Nenhum</SelectItem>
-                      {team.forField("assignedDesigner").map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <CampoResponsavel rotulo="Designer" valor={form.assignedDesigner} gravado={client.assignedDesigner} candidatos={team.forField("assignedDesigner")} equipe={team}
+                  onChange={(v) => set("assignedDesigner", v)} />
               )}
             </div>
           )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useMemo, useState, useEffect } from "react";
 import {
   Inbox, Check, Clock, AlertTriangle, FileText, Palette,
@@ -102,7 +103,7 @@ export default function Hoje() {
   // Tasks: Admin/Manager = ALL open tasks, Staff = only assigned to me
   const myTasks = useMemo(() =>
     tasks
-      .filter((t) => t.status !== "done" && (isAdmin || t.assignedTo === currentUser))
+      .filter((t) => t.status !== "done" && (isAdmin || mesmaPessoa(t.assignedTo, currentUser)))
       .sort(pSort),
     [tasks, currentUser, isAdmin]
   );
@@ -111,7 +112,7 @@ export default function Hoje() {
   const myCards = useMemo(() =>
     contentCards
       // exclui os em aprovação (já contam em "Aprovações") — evita contar/renderizar 2x
-      .filter((c) => !statusNaEtapa(c.status, "no_ar", ...ETAPAS_DE_APROVACAO) && (isAdmin || c.socialMedia === currentUser))
+      .filter((c) => !statusNaEtapa(c.status, "no_ar", ...ETAPAS_DE_APROVACAO) && (isAdmin || mesmaPessoa(c.socialMedia, currentUser)))
       .sort(pSort),
     [contentCards, currentUser, isAdmin]
   );
@@ -122,7 +123,7 @@ export default function Hoje() {
     montarItens(contentCards, designRequests, clients.map((c) => ({ id: c.id, assignedDesigner: c.assignedDesigner })))
       .filter((it) => it.etapa === "com_designer" && (designerDeve(it.estado) || it.estado === "bloqueado"))
       .filter((it) => isAdmin
-        || (role === "designer" ? it.designer === currentUser : (it.card.socialMedia === currentUser || it.pedido?.requestedBy === currentUser))),
+        || (role === "designer" ? mesmaPessoa(it.designer, currentUser) : (mesmaPessoa(it.card.socialMedia, currentUser) || mesmaPessoa(it.pedido?.requestedBy, currentUser)))),
     [contentCards, designRequests, clients, currentUser, role, isAdmin]
   );
   // Sem a carteira, a regra de dono não sabe o que é do designer — não pode afirmar "tudo em dia".
@@ -131,7 +132,7 @@ export default function Hoje() {
   const agendaArte = useMemo(() => {
     if (!ehDesigner) return null;
     const meus = montarItens(contentCards, designRequests, clients.map((c) => ({ id: c.id, assignedDesigner: c.assignedDesigner })))
-      .filter((it) => it.designer === currentUser);
+      .filter((it) => mesmaPessoa(it.designer, currentUser));
     return agendaDoDesigner(meus, todaySP());
   }, [ehDesigner, contentCards, designRequests, clients, currentUser]);
   const [verTodasTarefas, setVerTodasTarefas] = useState(false);
@@ -142,7 +143,7 @@ export default function Hoje() {
   const pendingApprovals = useMemo(() =>
     contentCards.filter((c) =>
       statusNaEtapa(c.status, ...ETAPAS_DE_APROVACAO) &&
-      (isAdmin || c.socialMedia === currentUser)
+      (isAdmin || mesmaPessoa(c.socialMedia, currentUser))
     ),
     [contentCards, isAdmin, currentUser]
   );

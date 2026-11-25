@@ -1,5 +1,6 @@
 "use client";
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { toast } from "sonner";
 import { trilha } from "@/lib/obs/trilha";
 import Header from "@/components/Header";
@@ -154,7 +155,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
     if (role === "social") {
       // Social no contrato E na carteira. Só o nome gravado não basta: cliente que virou só-tráfego
       // ficava com o social antigo (Dr. Júnior e JP no quadro do Carlos, 30/09).
-      return clients.filter((c) => c.assignedSocial === currentUser && temSocial({ service_type: c.serviceType }));
+      return clients.filter((c) => mesmaPessoa(c.assignedSocial, currentUser) && temSocial({ service_type: c.serviceType }));
     }
     return clients;
   }, [clients, role, currentUser]);
@@ -1300,11 +1301,11 @@ export default function SocialPage() {
 
   // O quadro do social é de quem CONTRATOU social — em "Todos" também (só-tráfego não tem pauta aqui).
   const filteredClients = clients.filter((c) =>
-    temSocial({ service_type: c.serviceType }) && (activeWorkspace === "Todos" || c.assignedSocial === activeWorkspace));
+    temSocial({ service_type: c.serviceType }) && (activeWorkspace === "Todos" || mesmaPessoa(c.assignedSocial, activeWorkspace)));
 
   const filteredCards = contentCards.filter((c) => {
     if (c.archivedAt) return false;
-    if (activeWorkspace !== "Todos" && c.socialMedia !== activeWorkspace) return false;
+    if (activeWorkspace !== "Todos" && !mesmaPessoa(c.socialMedia, activeWorkspace)) return false;
     return true;
   });
 

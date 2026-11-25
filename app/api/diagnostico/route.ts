@@ -3,7 +3,18 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { mesmaPessoa, nomesParecidos } from "@/lib/equipe/pessoa";
+import { lerTodasAsLinhas, type PaginaLida } from "@/lib/scores/ler-tudo";
 import { getServerUser } from "@/lib/supabase/auth-server";
+
+/** O pedaço do construtor do Supabase usado aqui (o tipo real não aceita nome de tabela variável). */
+interface Consulta {
+  neq(c: string, v: string): Consulta;
+  not(c: string, op: string, v: null): Consulta;
+  is(c: string, v: null): Consulta;
+  order(c: string): Consulta;
+  range(de: number, ate: number): PromiseLike<PaginaLida<Record<string, string | null>>>;
+}
 
 // GET /api/diagnostico — "o que EU deveria estar vendo, e por quê não estou vendo?"
 //
@@ -60,25 +71,39 @@ export async function GET(req: NextRequest) {
     supabaseAdmin.from("cs_demandas").select("id", { count: "exact", head: true }).eq("responsavel", nome).eq("status", "pendente"),
   ]);
 
-  // Nomes parecidos com o seu em outros campos. É aqui que aparece o acento perdido, o sobrenome a
-  // mais, o espaço no fim — a causa clássica de "está tudo vazio e não há erro".
-  const primeiro = nome.split(/\s+/)[0];
-  const [{ data: socialParecido }, { data: taskParecido }] = await Promise.all([
-    supabaseAdmin.from("clients").select("assigned_social").ilike("assigned_social", `%${primeiro}%`),
-    supabaseAdmin.from("tasks").select("assigned_to").ilike("assigned_to", `%${primeiro}%`),
+  // Todo nome gravado nos campos que decidem de quem é o trabalho. Antes só olhava assigned_social e tarefas, e só
+  // quem continha o seu primeiro nome: "Matheus" não aparecia para "Mateus", nem o campo de designer.
+  const naoLi: string[] = [];
+  const ler = async (oQue: string, tabela: string, colunas: string[], filtro: (q: Consulta) => Consulta = (q) => q) => {
+    try {
+      const linhas = await lerTodasAsLinhas<Record<string, string | null>>((de, ate, contar) =>
+        filtro(supabaseAdmin.from(tabela).select(colunas.join(", "), contar ? { count: "exact" } : undefined) as unknown as Consulta)
+          .order("id").range(de, ate));
+      return linhas.flatMap((l) => colunas.map((c) => l[c]));
+    } catch {
+      naoLi.push(oQue);
+      return [];
+    }
+  };
+  const [cliNomes, drNomes, taskNomes, cardNomes, time] = await Promise.all([
+    ler("clientes", "clients", ["assigned_social", "assigned_designer", "assigned_traffic"]),
+    ler("pedidos de arte", "design_requests", ["assigned_designer"], (q) => q.neq("status", "done").not("assigned_designer", "is", null)),
+    ler("tarefas", "tasks", ["assigned_to"], (q) => q.neq("status", "done")),
+    ler("cards", "content_cards", ["social_media"], (q) => q.is("archived_at", null).neq("status", "published")),
+    ler("equipe", "team_members", ["name"], (q) => q.is("deleted_at", null)),
   ]);
-  const variantes = [...new Set([
-    ...(socialParecido ?? []).map((x) => x.assigned_social as string),
-    ...(taskParecido ?? []).map((x) => x.assigned_to as string),
-  ].filter(Boolean))];
-  const divergentes = variantes.filter((v) => v !== nome);
+  const gravados = [...cliNomes, ...drNomes, ...taskNomes, ...cardNomes];
+  const divergentes = nomesParecidos(nome, gravados, time.map((name) => ({ name: name ?? "" })));
+  const grafias = [...new Set(gravados.filter((g): g is string => mesmaPessoa(g, nome)))];
+  const variantes = [...grafias, ...divergentes];
 
   const problemas: string[] = [];
   if (membro?.is_active === false) problemas.push("Seu cadastro está marcado como INATIVO em team_members.");
+  if (naoLi.length) problemas.push(`Não consegui ler: ${naoLi.join(", ")}. A conferência de nomes está incompleta — tente de novo.`);
   if (divergentes.length) {
     problemas.push(
       `Existem nomes PARECIDOS com o seu gravados de forma diferente: ${divergentes.map((d) => `"${d}"`).join(", ")}. `
-      + `Seu nome no cadastro é "${nome}". Os filtros comparam texto exato, então o que estiver com a outra grafia não aparece para você.`,
+      + `Seu nome no cadastro é "${nome}". O que estiver com a outra grafia não aparece para você — se for você, a gestão corrige no cadastro do cliente.`,
     );
   }
   const carteira = (clientesSocial.count ?? 0) + (clientesDesigner.count ?? 0) + (clientesTraffic.count ?? 0);

@@ -1,5 +1,6 @@
 "use client";
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import {
   Calendar,
@@ -525,7 +526,7 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
     return allEvents.filter((e) => {
       if (!filterTypes.includes(e.type)) return false;
       if (filterClient !== "all" && e.clientName !== filterClient) return false;
-      if (filterSocial !== "all" && e.type === "content" && (e.raw as ContentCard).socialMedia !== filterSocial) return false;
+      if (filterSocial !== "all" && e.type === "content" && !mesmaPessoa((e.raw as ContentCard).socialMedia, filterSocial)) return false;
       return true;
     });
   }, [allEvents, filterTypes, filterClient, filterSocial]);
@@ -1358,9 +1359,9 @@ function QuickCreateModal({
       : { tom: "text-lone-warning", texto: "Nenhum cliente na sua carteira. Fale com a gestão — é o cadastro do cliente que define quem cuida dele." };
   // Social/designer/traffic só veem seus próprios clientes na carteira
   const visibleClients = useMemo(() => {
-    if (role === "social") return clients.filter((c) => c.assignedSocial === currentUser);
-    if (role === "designer") return clients.filter((c) => c.assignedDesigner === currentUser);
-    if (role === "traffic") return clients.filter((c) => c.assignedTraffic === currentUser);
+    if (role === "social") return clients.filter((c) => mesmaPessoa(c.assignedSocial, currentUser));
+    if (role === "designer") return clients.filter((c) => mesmaPessoa(c.assignedDesigner, currentUser));
+    if (role === "traffic") return clients.filter((c) => mesmaPessoa(c.assignedTraffic, currentUser));
     return clients;
   }, [clients, role, currentUser]);
 

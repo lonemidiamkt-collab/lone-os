@@ -10,6 +10,7 @@
 // exportadas: o card do designer (components/design/CardDoDesigner.tsx) monta a mesma arte na ordem
 // de quem faz — briefing e referências primeiro.
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useEffect, useState } from "react";
 import {
   Calendar, CheckCircle, Download, ExternalLink, History, Palette, Play, RotateCcw, Sparkles, ThumbsDown,
@@ -233,7 +234,7 @@ export default function EtapaDesign({ card, briefingIa }: {
 
   const assumir = async () => {
     if (!pedido) return;
-    const meu = dono === eu && !!(pedido.assignedDesigner ?? "").trim();
+    const meu = mesmaPessoa(dono, eu) && !!(pedido.assignedDesigner ?? "").trim();
     const novo = meu ? "" : eu;
     try {
       await updateDesignRequest(pedido.id, { assignedDesigner: novo });
@@ -367,7 +368,7 @@ export default function EtapaDesign({ card, briefingIa }: {
           )}
           {ehDesigner && pedido && (
             <button type="button" onClick={() => void assumir()} className={cn(botao, "text-muted-foreground hover:text-foreground hover:bg-accent ml-auto")}>
-              {dono === eu && pedido.assignedDesigner ? "Devolver à carteira" : dono === eu ? "É sua" : "Assumir esta arte"}
+              {mesmaPessoa(dono, eu) && pedido.assignedDesigner ? "Devolver à carteira" : mesmaPessoa(dono, eu) ? "É sua" : "Assumir esta arte"}
             </button>
           )}
         </div>

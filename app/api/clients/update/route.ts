@@ -102,7 +102,7 @@ const ClientUpdateSchema = z.object({
   enderecoCidade: txt(128),
   enderecoEstado: txt(32),
   enderecoCep: txt(16),
-  serviceType: z.enum(["lone_growth", "assessoria_trafego", "assessoria_social", "assessoria_design"]).optional(),
+  serviceType: z.enum(["lone_growth", "assessoria_trafego", "assessoria_social", "assessoria_design", "trafego_pago", "trafego_social_site", "site"]).optional(),
   idade: txt(16),
   docLogo: txt(1024),
   docContratoSocial: txt(1024),

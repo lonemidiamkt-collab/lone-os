@@ -5,6 +5,7 @@ import type { Client, ClientStatus, ChatMessage } from "@/lib/types";
 import { supabase, REALTIME_ENABLED } from "@/lib/supabase/client";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import { equipeQueNaoFicou, fraseDoQueNaoFicou } from "@/lib/clients/equipe-do-servico";
 import { rotuloResultadoAnuncio, TITULO_RESULTADO_ANUNCIO } from "@/lib/scores/resultado-anuncio";
 
 /** Patch de cliente: `null` apaga o campo no banco (undefined = não mexe). */
@@ -146,13 +147,15 @@ export const useClientsStore = create<ClientsState>()(
 
       // ── updateClient ──────────────────────────────────────────────────────
       updateClient: async (id, updates) => {
+        let naoFicou: ReturnType<typeof equipeQueNaoFicou> = [];
         const prev = get().clients.find((c) => c.id === id);
         set((s) => ({
           clients: s.clients.map((c) => c.id === id ? ({ ...c, ...updates } as Client) : c),
         }), false, "clients/update/optimistic");
         try {
-          const r = await chamar("/api/clients/update", { id, ...updates });
+          const r = await chamar<{ client?: Record<string, unknown> }>("/api/clients/update", { id, ...updates });
           if (!r.ok) throw new Error(r.erro ?? "Não consegui salvar o cliente.");
+          naoFicou = equipeQueNaoFicou(updates, r.data?.client);
         } catch (err) {
           if (prev) {
             set((s) => ({
@@ -160,6 +163,14 @@ export const useClientsStore = create<ClientsState>()(
             }), false, "clients/update/rollback");
           }
           throw err;
+        }
+        // Salvou, mas o banco guardou outra pessoa (gatilho): a tela mostra o que FICOU e diz.
+        if (naoFicou.length) {
+          const real = Object.fromEntries(naoFicou.map((x) => [x.campo, x.ficou]));
+          set((s) => ({
+            clients: s.clients.map((c) => c.id === id ? ({ ...c, ...real } as Client) : c),
+          }), false, "clients/update/equipe-real");
+          throw new Error(fraseDoQueNaoFicou(naoFicou));
         }
       },
 

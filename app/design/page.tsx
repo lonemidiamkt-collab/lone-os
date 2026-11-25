@@ -9,6 +9,7 @@
 // quadro (lib/conteudo/fila-designer.ts). O card abre no modo arte (components/design/CardDoDesigner.tsx).
 // A gestão e o social trocam para o "Quadro de produção" (as seis etapas, Por cliente, Por designer).
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import Header from "@/components/Header";
 import SignedImage from "@/components/shared/SignedImage";
 import CsAgentInbox from "@/components/cs/CsAgentInbox";
@@ -190,16 +191,19 @@ export default function DesignPage() {
     return () => { vivo = false; };
   }, [quadro, ehDesigner, currentUser, hydrated]);
 
-  const quadroAtivo = quadro ?? (ehDesigner ? currentUser : "Todos");
+  const quadroPedido = quadro ?? (ehDesigner ? currentUser : "Todos");
+  // A preferência salva (ou o nome do login) pode ter outra grafia: vale o nome do quadro que existe.
+  const quadroAtivo = quadros.find((q) => mesmaPessoa(q, quadroPedido)) ?? quadroPedido;
   // O valor ativo TEM que existir entre as opções: senão a pessoa lê um nome e está vendo outra fila.
   // O designer sempre tem a própria fila, mesmo sem nada nela ainda.
   const opcoesQuadro = useMemo(() => {
-    const base = quadroAtivo !== "Todos" && !quadros.includes(quadroAtivo) ? [quadroAtivo, ...quadros] : quadros;
-    const comigo = ehDesigner && !base.includes(currentUser) ? [currentUser, ...base] : base;
+    const tem = (lista: string[], n: string) => lista.some((q) => q === n || mesmaPessoa(q, n));
+    const base = quadroAtivo !== "Todos" && !tem(quadros, quadroAtivo) ? [quadroAtivo, ...quadros] : quadros;
+    const comigo = ehDesigner && !tem(base, currentUser) ? [currentUser, ...base] : base;
     // A própria fila primeiro; "sem designer" por último.
-    return [...comigo].sort((a, b) => Number(b === currentUser) - Number(a === currentUser) || Number(a === SEM_DONO) - Number(b === SEM_DONO));
+    return [...comigo].sort((a, b) => Number(mesmaPessoa(b, currentUser)) - Number(mesmaPessoa(a, currentUser)) || Number(a === SEM_DONO) - Number(b === SEM_DONO));
   }, [quadros, quadroAtivo, ehDesigner, currentUser]);
-  const quadroDeOutro = ehDesigner && quadroAtivo !== currentUser;
+  const quadroDeOutro = ehDesigner && !mesmaPessoa(quadroAtivo, currentUser);
 
   // Clientes da carteira da fila ativa (para o alerta de datas e a Nova Tarefa).
   const myClientIds = useMemo(() => {
@@ -207,7 +211,7 @@ export default function DesignPage() {
     return new Set(
       clients.filter((c) => {
         const dono = (c.assignedDesigner ?? "").trim();
-        return quadroAtivo === SEM_DONO ? !dono : dono === quadroAtivo;
+        return quadroAtivo === SEM_DONO ? !dono : mesmaPessoa(dono, quadroAtivo);
       }).map((c) => c.id),
     );
   }, [clients, quadroAtivo]);
@@ -256,7 +260,7 @@ export default function DesignPage() {
     return cargaPorDesigner(todosItens, hoje, { designers: nomes });
   }, [todosItens, clients, hoje]);
 
-  const rotuloFila = (nome: string) => (nome === currentUser ? "Minha fila" : nome === SEM_DONO ? "Sem designer" : nome.split(" ")[0]);
+  const rotuloFila = (nome: string) => (mesmaPessoa(nome, currentUser) ? "Minha fila" : nome === SEM_DONO ? "Sem designer" : nome.split(" ")[0]);
   const opcoesPessoa = [...opcoesQuadro, "Todos"];
   const carregandoCarteira = !clientesCarregados && quadroAtivo !== "Todos";
 
