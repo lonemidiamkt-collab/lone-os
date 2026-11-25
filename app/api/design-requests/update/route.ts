@@ -7,7 +7,7 @@ import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { snakeToContentCard, snakeToDesignRequest } from "@/lib/supabase/queries";
 import { executarTransicao } from "@/lib/conteudo/producao-server";
 import type { AcaoDesign } from "@/lib/conteudo/producao";
-import { podeAtualizarDemanda } from "../permissao";
+import { deveAssumir, podeAtualizarDemanda } from "../permissao";
 
 /**
  * POST /api/design-requests/update — campos do PEDIDO de arte (briefing, prazo, anexos, comentário do
@@ -48,17 +48,20 @@ export async function POST(req: NextRequest) {
     if (erroDr) return NextResponse.json({ error: erroDr.message }, { status: 500 });
     if (!dr) return NextResponse.json({ error: "Demanda não encontrada." }, { status: 404 });
 
-    const [{ data: cli }, { data: membro }] = await Promise.all([
+    const [{ data: cli, error: erroCli }, { data: membro, error: erroMembro }] = await Promise.all([
       supabaseAdmin.from("clients").select("assigned_designer").eq("id", dr.client_id as string).maybeSingle(),
       supabaseAdmin.from("team_members").select("name").eq("email", (gate.user.email || "").toLowerCase()).maybeSingle(),
     ]);
+    // Sem saber de quem é, não decide: "não li" virava "sem dono".
+    if (erroCli || erroMembro) return NextResponse.json({ error: `Não consegui conferir de quem é a demanda (${(erroCli ?? erroMembro)!.message}). Nada mudou.` }, { status: 500 });
     const quem = (membro?.name as string) ?? "";
-    const decisao = podeAtualizarDemanda(gate.papel, quem, {
+    const contexto = {
       clientId: dr.client_id as string,
       assignedDesigner: (dr.assigned_designer as string) ?? null,
       clienteDesigner: (cli?.assigned_designer as string) ?? null,
       anexosAtuais: (dr.attachments as string[]) ?? [],
-    }, updates);
+    };
+    const decisao = podeAtualizarDemanda(gate.papel, quem, contexto, updates);
     if (!decisao.ok) return NextResponse.json({ error: decisao.erro }, { status: decisao.status });
 
     if (Object.keys(row).length > 0) {
@@ -76,7 +79,7 @@ export async function POST(req: NextRequest) {
       }
       const cardId = dr.content_card_id as string | null;
       if (!cardId) return NextResponse.json({ error: "Pedido sem card — rode a migration da produção única." }, { status: 409 });
-      const r = await executarTransicao(cardId, acao, { quem: quem || gate.user.email || "equipe" });
+      const r = await executarTransicao(cardId, acao, { quem: quem || gate.user.email || "equipe", assumir: !row.assigned_designer && deveAssumir(gate.papel, quem, contexto) });
       if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status });
       const [{ data: card }, { data: pedido }] = await Promise.all([
         supabaseAdmin.from("content_cards").select("*").eq("id", cardId).maybeSingle(),

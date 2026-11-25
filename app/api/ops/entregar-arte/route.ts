@@ -1,11 +1,12 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+import { deveAssumir } from "@/app/api/design-requests/permissao";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { comExecucao, anotar, idCorrelacao } from "@/lib/obs/correlacao";
-import { executarTransicao } from "@/lib/conteudo/producao-server";
+import { contextoDoPedido, executarTransicao } from "@/lib/conteudo/producao-server";
 
 // POST /api/ops/entregar-arte — a OPERAÇÃO de entregar arte (Fase 1 do domínio criativo).
 // { cardId, designRequestId?, attachmentIds[], urlsExternas?[], operationId }
@@ -39,6 +40,17 @@ export async function POST(req: NextRequest) {
     // A entrega já está gravada (arte, versão, pedido concluído). Falta a ETAPA: o card sai de "Com o
     // designer" pra "Revisão interna". Idempotente — na repetição não muda nada.
     const etapa = await executarTransicao(b.cardId!, { tipo: "entregue", quem }, { quem, operationId: `${b.operationId}:etapa` });
+    // Entregou arte sem dono: fica gravado quem fez (3.3). O pedido já está concluído; só preenche o vazio.
+    if (gate.papel === "designer" && etapa.ok && etapa.pedido?.id && !String(etapa.pedido.assigned_designer ?? "").trim()) {
+      try {
+        const ctx = await contextoDoPedido(etapa.pedido.id as string);
+        if (ctx && deveAssumir(gate.papel, quem, ctx)) {
+          const { error: e } = await supabaseAdmin.from("design_requests").update({ assigned_designer: quem })
+            .eq("id", etapa.pedido.id as string).is("assigned_designer", null);
+          if (e) throw new Error(e.message);
+        }
+      } catch (e) { anotar(`entregue: não gravei o responsável (${e instanceof Error ? e.message : "erro"})`); }
+    }
     if (etapa.ok) estado.card.status = etapa.card.status as string;
     else anotar(`entregue: a arte foi gravada mas a etapa não andou (${etapa.erro})`);
     if (!estado.repetida) {

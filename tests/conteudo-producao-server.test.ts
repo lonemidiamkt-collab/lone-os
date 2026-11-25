@@ -8,6 +8,8 @@ const db: Record<string, Linha[]> = {};
 let seq = 0;
 /** Roda antes de aplicar um update em content_cards — simula alguém mexendo no meio. */
 let antesDoUpdateDoCard: (() => void) | null = null;
+/** Idem, para a gravação do pedido. */
+let antesDoPedido: (() => void) | null = null;
 
 class Consulta {
   private filtros: ((r: Linha) => boolean)[] = [];
@@ -38,6 +40,7 @@ class Consulta {
       return { data: [nova], error: null };
     }
     if (this.op === "update" && this.tabela === "content_cards" && antesDoUpdateDoCard) { antesDoUpdateDoCard(); antesDoUpdateDoCard = null; }
+    if ((this.op === "update" || this.op === "delete") && this.tabela === "design_requests" && antesDoPedido) { const f = antesDoPedido; antesDoPedido = null; f(); }
     let alvo = t.filter((r) => this.filtros.every((f) => f(r)));
     if (this.op === "update") { alvo.forEach((r) => Object.assign(r, this.dados)); return { data: alvo, error: null }; }
     if (this.op === "delete") { db[this.tabela] = t.filter((r) => !alvo.includes(r)); return { data: alvo, error: null }; }
@@ -70,6 +73,53 @@ beforeEach(() => {
   db.design_requests = [];
   db.clients = [{ id: "k1", name: "Padaria", nome_fantasia: null, assigned_social: "Carlos", assigned_designer: "Rodrigo" }];
   antesDoUpdateDoCard = null;
+  antesDoPedido = null;
+});
+
+describe("pegar a arte: uma pessoa só (Onda 3, 3.3/3.4)", () => {
+  const pedido = (p: Linha = {}) => { db.design_requests = [{ id: "dr", content_card_id: "card-1", client_id: "k1", status: "queued", assigned_designer: null, ...p }]; return db.design_requests[0]; };
+  const pegar = (quem: string) => executarTransicao("card-1", { tipo: "iniciar" }, { quem, assumir: true });
+  it("sem dono: pega, inicia e fica gravado", async () => {
+    const p = pedido();
+    expect((await pegar("Zoé")).ok).toBe(true);
+    expect(p).toMatchObject({ status: "in_progress", assigned_designer: "Zoé" });
+  });
+  it("dois pegam juntos: o segundo recebe 409 com o nome, e o card dele não anda", async () => {
+    const p = pedido();
+    antesDoPedido = () => Object.assign(p, { status: "in_progress", assigned_designer: "Ana" });
+    expect(await pegar("Zoé")).toMatchObject({ ok: false, status: 409, erro: "Ana pegou esta arte agora há pouco." });
+    expect(p.assigned_designer).toBe("Ana");
+    expect(card()).toMatchObject({ status: "ideas", column_entered_at: { ideas: "2026-09-20T10:00:00Z" } });
+  });
+  it("já em andamento sem responsável gravado: só um assume", async () => {
+    const p = pedido({ status: "in_progress" });
+    antesDoPedido = () => Object.assign(p, { assigned_designer: "Ana" });
+    expect(await pegar("Zoé")).toMatchObject({ ok: false, status: 409 });
+  });
+  it("clique duplo da mesma pessoa não é erro; cancelado no meio diz que foi cancelado", async () => {
+    const p = pedido();
+    antesDoPedido = () => Object.assign(p, { status: "in_progress", assigned_designer: "Zoé" });
+    expect(await pegar("Zoé")).toMatchObject({ ok: true, semEfeito: true });
+    pedido();
+    antesDoPedido = () => { db.design_requests.length = 0; };
+    expect(await pegar("Zoé")).toMatchObject({ ok: false, erro: expect.stringMatching(/cancelado/) });
+  });
+  it("cancelar enquanto o designer pega: 409, o pedido fica e o card volta", async () => {
+    db.content_cards = [umCard({ status: "in_production", design_request_id: "dr" })];
+    const p = pedido();
+    antesDoPedido = () => Object.assign(p, { status: "in_progress", assigned_designer: "Ana" });
+    expect(await executarTransicao("card-1", { tipo: "cancelar_pedido" }, { quem: "Sol" })).toMatchObject({ ok: false, status: 409, erro: expect.stringMatching(/Ana pegou/) });
+    expect(db.design_requests).toHaveLength(1);
+    expect(card()).toMatchObject({ status: "in_production", design_request_id: "dr" });
+  });
+  it("entregar no meio de um 'pegar' vale em cima dele", async () => {
+    db.content_cards = [umCard({ status: "in_production", design_request_id: "dr" })];
+    const p = pedido();
+    antesDoPedido = () => Object.assign(p, { status: "in_progress" });
+    expect((await executarTransicao("card-1", { tipo: "entregue", quem: "Zoé" }, { quem: "Zoé" })).ok).toBe(true);
+    expect(p.status).toBe("done");
+    expect(card()).toMatchObject({ status: "approval", designer_delivered_by: "Zoé" });
+  });
 });
 
 describe("pedir alteração com outra pendente (Onda 2, 2.10)", () => {

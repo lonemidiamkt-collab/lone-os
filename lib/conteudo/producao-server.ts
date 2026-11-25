@@ -11,6 +11,7 @@
 //   · /api/cs/inbound .................. "Lone, marca a arte como pronta" e a aprovação que prova a entrega
 //   · lib/traffic/replicar-executar.ts . variação de criativo vencedor (pedido sem card → nasce o card)
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { mesmoTexto } from "@/lib/conteudo/edicao-card";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -41,6 +42,8 @@ export interface OpcoesTransicao {
   briefing?: string | null;
   /** Só pedir_alteracao: "social" também grava a reprovação em content_approvals + retrabalho. */
   origem?: OrigemAlteracao;
+  /** Pegar, por um designer: grava-o como responsável se ninguém estiver gravado (deveAssumir). */
+  assumir?: boolean;
   /** Id da operação (idempotência de quem chama e trilha no ops_log). */
   operationId?: string | null;
 }
@@ -52,12 +55,14 @@ export async function lerCardEPedido(cardId: string): Promise<{ card: Linha | nu
   if (!card) return { card: null, pedido: null };
   let pedido: Linha | null = null;
   if (card.design_request_id) {
-    const { data } = await supabaseAdmin.from("design_requests").select(COLS_PEDIDO).eq("id", card.design_request_id as string).maybeSingle();
+    const { data, error: e } = await supabaseAdmin.from("design_requests").select(COLS_PEDIDO).eq("id", card.design_request_id as string).maybeSingle();
+    if (e) return { card: null, pedido: null, erro: e.message };
     pedido = data ?? null;
   }
   if (!pedido) {
-    const { data } = await supabaseAdmin.from("design_requests").select(COLS_PEDIDO)
+    const { data, error: e } = await supabaseAdmin.from("design_requests").select(COLS_PEDIDO)
       .eq("content_card_id", cardId).order("created_at", { ascending: false }).limit(5);
+    if (e) return { card: null, pedido: null, erro: e.message };
     const lista = data ?? [];
     pedido = lista.find((p) => p.status !== "done") ?? lista[0] ?? null;
   }
@@ -101,7 +106,8 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
   const r = planejarTransicao(acao, paraCardDesign(card), paraPedidoDesign(pedido), agora);
   if (!r.ok) return { ok: false, status: r.status, erro: r.erro };
   const { plano } = r;
-  if (plano.semEfeito) return { ok: true, card, pedido, semEfeito: true };
+  const assumir = !!op.assumir && acao.tipo === "iniciar" && !!pedido && !String(pedido.assigned_designer ?? "").trim();
+  if (plano.semEfeito && !assumir) return { ok: true, card, pedido, semEfeito: true };
 
   const patchCard: Linha = { ...plano.card };
   let pedidoId = (pedido?.id as string) ?? null;
@@ -154,20 +160,26 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
     }
   }
 
-  // 3) Pedido existente: muda o status (trava no status lido) ou apaga.
-  if (plano.pedido && pedido && !("criar" in plano.pedido)) {
-    if ("apagar" in plano.pedido) {
-      // Trava no status lido (24/10/2026, 2.6): o social cancela só o pedido NA FILA — se o designer
-      // pegou no meio do clique, o pedido dele não some.
-      const { data: apagado, error } = await supabaseAdmin.from("design_requests").delete()
-        .eq("id", pedido.id as string).eq("status", pedido.status as string).select("id");
-      if (error) console.error("[producao] cancelar pedido:", error.message);
-      else if (!apagado?.length) console.error("[producao] cancelar pedido: o pedido mudou de status no meio — ficou de pé", pedido.id);
-    } else {
-      const { error } = await supabaseAdmin.from("design_requests")
-        .update({ status: plano.pedido.status, updated_at: agora })
-        .eq("id", pedido.id as string).eq("status", pedido.status as string);
-      if (error) console.error("[producao] status do pedido:", error.message);
+  // 3) Pedido existente: muda o status (e o responsável) ou apaga — só se ainda está como foi lido. Antes o erro e o
+  //    "0 linhas" iam para o log e a tela dizia "Você pegou" para os dois designers (25/11/2026, 3.4).
+  const mudaPedido = plano.pedido && pedido && !("criar" in plano.pedido) ? plano.pedido : null;
+  if (pedido && (mudaPedido || assumir)) {
+    const statusNovo = mudaPedido && "status" in mudaPedido ? mudaPedido.status : null;
+    let q = mudaPedido && "apagar" in mudaPedido
+      ? supabaseAdmin.from("design_requests").delete()
+      : supabaseAdmin.from("design_requests").update({
+        ...(statusNovo ? { status: statusNovo } : {}), ...(assumir ? { assigned_designer: op.quem } : {}), updated_at: agora,
+      });
+    q = q.eq("id", pedido.id as string).eq("status", pedido.status as string);
+    if (assumir) q = pedido.assigned_designer == null ? q.is("assigned_designer", null) : q.eq("assigned_designer", pedido.assigned_designer as string);
+    const { data: gravado, error } = await q.select("id");
+    if (error || !gravado?.length) {
+      await desfazerCard(cardId, card, patchCard, agora);
+      if (error) return { ok: false, status: 500, erro: `Não consegui gravar o pedido de arte (${error.message}). Nada mudou.` };
+      if (acao.tipo === "iniciar" || acao.tipo === "cancelar_pedido") return await quemChegouAntes(cardId, acao.tipo, op.quem);
+      // As outras ações valem em cima do que entrou no meio: relê e refaz.
+      if (tentativa < 3) return executarTransicao(cardId, pedida, op, tentativa + 1);
+      return { ok: false, status: 409, erro: "Alguém mexeu neste pedido agora há pouco. Recarreguei — confira e tente de novo." };
     }
   }
 
@@ -188,6 +200,26 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
     // Só o pedido que nasceu NESTA transição pode ser desfeito pelo "Desfazer" (24/10/2026, 2.6).
     pedidoCriado: criado,
   };
+}
+
+/** O pedido não gravou: o card volta ao que era (só se ninguém mexeu nele depois desta gravação). */
+async function desfazerCard(cardId: string, antes: Linha, patch: Linha, gravadoEm: string) {
+  if (!Object.keys(patch).length) return;
+  const voltar = Object.fromEntries(Object.keys(patch).map((k) => [k, antes[k] ?? null]));
+  const { data, error } = await supabaseAdmin.from("content_cards").update({ ...voltar, updated_at: new Date().toISOString() })
+    .eq("id", cardId).eq("updated_at", gravadoEm).select("id");
+  if (error || !data?.length) console.error("[producao] o pedido não gravou e o card não voltou:", error?.message ?? "outra pessoa mexeu", cardId);
+}
+
+/** Perdeu a corrida: diz quem pegou. Se quem pegou foi a própria pessoa (clique duplo), está feito. */
+async function quemChegouAntes(cardId: string, tipo: "iniciar" | "cancelar_pedido", eu: string): Promise<ResultadoTransicao> {
+  const { card, pedido } = await lerCardEPedido(cardId);
+  const dono = String(pedido?.assigned_designer ?? "").trim();
+  if (tipo === "iniciar" && card && pedido && pedido.status === "in_progress" && mesmaPessoa(dono, eu)) return { ok: true, card, pedido, semEfeito: true };
+  const erro = !pedido ? "Este pedido foi cancelado agora há pouco."
+    : pedido.status === "done" ? "Esta arte foi entregue agora há pouco."
+    : `${dono || "Outra pessoa"} pegou esta arte agora há pouco.`;
+  return { ok: false, status: 409, erro };
 }
 
 function resumo(c: Linha) {
@@ -329,9 +361,12 @@ export async function pedirArteSemCard(p: PedidoSemCard): Promise<ResultadoPedid
 // ─── Dono do pedido (para a regra de permissão do designer) ──────────────────
 
 export async function contextoDoPedido(pedidoId: string): Promise<{ clientId: string; assignedDesigner: string | null; clienteDesigner: string | null; anexosAtuais: string[] } | null> {
-  const { data: dr } = await supabaseAdmin.from("design_requests").select("client_id, assigned_designer, attachments").eq("id", pedidoId).maybeSingle();
+  // Leitura que falha LANÇA: devolver null pulava a conferência de permissão.
+  const { data: dr, error } = await supabaseAdmin.from("design_requests").select("client_id, assigned_designer, attachments").eq("id", pedidoId).maybeSingle();
+  if (error) throw new Error(`Não consegui ler o pedido de arte (${error.message}).`);
   if (!dr) return null;
-  const { data: cli } = await supabaseAdmin.from("clients").select("assigned_designer").eq("id", dr.client_id as string).maybeSingle();
+  const { data: cli, error: erroCli } = await supabaseAdmin.from("clients").select("assigned_designer").eq("id", dr.client_id as string).maybeSingle();
+  if (erroCli) throw new Error(`Não consegui ler o designer do cliente (${erroCli.message}).`);
   return {
     clientId: dr.client_id as string,
     assignedDesigner: (dr.assigned_designer as string) ?? null,

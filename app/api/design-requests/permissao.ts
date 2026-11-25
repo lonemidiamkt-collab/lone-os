@@ -5,7 +5,7 @@
 // passar a demanda do Gabriel pro Rodrigo. A regra:
 //   · gestão (admin/manager): tudo
 //   · social: mexe no pedido (status, briefing, prazo, anexos), mas não troca o designer
-//   · designer: só nas demandas dele; pode ASSUMIR uma (é o "um ajuda o outro") e devolver a que
+//   · designer: só nas demandas dele ou nas SEM DONO (pegar = assumir e iniciar, 3.3); pode ASSUMIR uma (é o "um ajuda o outro") e devolver a que
 //     assumiu — mas não entrega a demanda pra um terceiro
 //   · resto: não mexe
 
@@ -30,6 +30,16 @@ export interface ContextoDemanda {
 export type Decisao = { ok: true } | { ok: false; status: 400 | 403; erro: string };
 
 const GESTAO: Papel[] = ["admin", "manager"];
+
+/**
+ * Pegar ou entregar grava o designer como responsável? Só quando a demanda não tem ninguém gravado e não é da carteira
+ * de outro. É o que faz "pegar" uma arte sem dono tirá-la de "(sem designer)" e mostra a todos quem está fazendo.
+ */
+export function deveAssumir(papel: Papel | null, nomeDoUsuario: string, d: Pick<ContextoDemanda, "assignedDesigner" | "clienteDesigner">): boolean {
+  if (papel !== "designer" || !nomeDoUsuario.trim() || (d.assignedDesigner ?? "").trim()) return false;
+  const carteira = (d.clienteDesigner ?? "").trim();
+  return !carteira || mesmaPessoa(carteira, nomeDoUsuario);
+}
 
 export function podeAtualizarDemanda(
   papel: Papel | null,
@@ -61,8 +71,9 @@ export function podeAtualizarDemanda(
 
   if (papel === "designer") {
     const assumindo = pedido.assignedDesigner !== undefined && mesmaPessoa(String(pedido.assignedDesigner ?? ""), eu);
-    if (!eu || (!mesmaPessoa(dono, eu) && !assumindo)) {
-      return { ok: false, status: 403, erro: `Esta demanda é de ${dono ?? "outro designer"}. Assuma a demanda para mexer nela.` };
+    if (!eu) return { ok: false, status: 403, erro: "Não achei seu nome na equipe. Peça à gestão para conferir seu cadastro." };
+    if (dono && !mesmaPessoa(dono, eu) && !assumindo) {
+      return { ok: false, status: 403, erro: `Esta demanda é de ${dono}. Assuma a demanda para mexer nela.` };
     }
   }
 

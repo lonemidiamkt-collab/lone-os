@@ -16,7 +16,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { snakeToContentCard, snakeToDesignRequest } from "@/lib/supabase/queries";
 import { lerAcao, papelPode, podeCancelarPedido, type StatusDoPedido } from "@/lib/conteudo/producao";
 import { executarTransicao, lerCardEPedido, contextoDoPedido, nomeDoMembro } from "@/lib/conteudo/producao-server";
-import { podeAtualizarDemanda } from "@/app/api/design-requests/permissao";
+import { deveAssumir, podeAtualizarDemanda } from "@/app/api/design-requests/permissao";
 
 export async function POST(req: NextRequest) {
   const gate = await requireRole(req, [...GESTAO, "social", "designer", "traffic"]);
@@ -43,13 +43,21 @@ export async function POST(req: NextRequest) {
     if (!pode.ok) return NextResponse.json({ error: pode.motivo }, { status: 409 });
   }
 
-  // Designer só inicia o pedido que é dele (ou que assumiu) — a mesma regra do /design-requests/update.
-  if (acao.tipo === "iniciar" && gate.papel === "designer") {
-    const { pedido } = await lerCardEPedido(cardId);
-    const ctx = pedido ? await contextoDoPedido(pedido.id as string) : null;
-    if (ctx) {
-      const d = podeAtualizarDemanda(gate.papel, quem, ctx, { status: "in_progress" });
-      if (!d.ok) return NextResponse.json({ error: d.erro }, { status: d.status });
+  // Designer pega, devolve e responde só o que é dele, o que assumiu ou o que não tem dono (3.3) — a mesma regra do
+  // /design-requests/update. Pegar sem dono = assumir.
+  let assumir = false;
+  if (gate.papel === "designer" && ["iniciar", "bloquear", "desbloquear"].includes(acao.tipo)) {
+    try {
+      const { pedido, erro } = await lerCardEPedido(cardId);
+      if (erro) throw new Error(erro);
+      const ctx = pedido ? await contextoDoPedido(pedido.id as string) : null;
+      if (ctx) {
+        const d = podeAtualizarDemanda(gate.papel, quem, ctx, {});
+        if (!d.ok) return NextResponse.json({ error: d.erro }, { status: d.status });
+        assumir = deveAssumir(gate.papel, quem, ctx);
+      }
+    } catch (e) {
+      return NextResponse.json({ error: `${e instanceof Error ? e.message : "Não consegui conferir de quem é a arte."} Nada mudou.` }, { status: 500 });
     }
   }
 
@@ -58,6 +66,7 @@ export async function POST(req: NextRequest) {
     briefing: body?.briefing ?? null,
     origem: acao.tipo === "pedir_alteracao" ? "social" : undefined,
     operationId: body?.operationId ?? null,
+    assumir,
   });
   if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status });
 

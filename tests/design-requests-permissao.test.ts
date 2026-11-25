@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { podeAtualizarDemanda, type ContextoDemanda } from "@/app/api/design-requests/permissao";
+import { deveAssumir, podeAtualizarDemanda, type ContextoDemanda } from "@/app/api/design-requests/permissao";
 
 const doRodrigo: ContextoDemanda = { clientId: "c1", assignedDesigner: null, clienteDesigner: "Rodrigo", anexosAtuais: [] };
 
@@ -22,6 +22,17 @@ describe("podeAtualizarDemanda", () => {
   it("designer só mexe na própria demanda", () => {
     expect(podeAtualizarDemanda("designer", "Rodrigo", doRodrigo, { status: "in_progress" }).ok).toBe(true);
     expect(podeAtualizarDemanda("designer", "Gabriel", doRodrigo, { status: "in_progress" })).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("sem dono: qualquer designer pega, devolve e entrega; cliente de outro continua barrado", () => {
+    const orfa = { ...doRodrigo, clienteDesigner: null };
+    expect(podeAtualizarDemanda("designer", "Gabriel", orfa, { status: "in_progress" }).ok).toBe(true);
+    expect(podeAtualizarDemanda("designer", "", orfa, { status: "in_progress" })).toMatchObject({ ok: false, status: 403 });
+    expect(deveAssumir("designer", "Gabriel", orfa)).toBe(true);
+    expect(deveAssumir("designer", "Rodrigo", doRodrigo)).toBe(true);
+    expect(deveAssumir("designer", "Gabriel", doRodrigo)).toBe(false);
+    expect(deveAssumir("designer", "Gabriel", { ...orfa, assignedDesigner: "Rodrigo" })).toBe(false);
+    expect(deveAssumir("manager", "Gabriel", orfa)).toBe(false);
   });
 
   it("designer pode assumir e devolver, mas não passar pra um terceiro", () => {
