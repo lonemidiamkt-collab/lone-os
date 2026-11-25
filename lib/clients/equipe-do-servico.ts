@@ -72,7 +72,8 @@ export function resolverEquipe(p: {
   escolhas: Partial<Record<CampoDaEquipe, string>>;
   gravado?: Partial<Record<CampoDaEquipe, string | null>>;
   candidatos: (campo: CampoDaEquipe) => readonly Candidato[];
-  carteira: readonly ClienteDaCarteira[];
+  /** null = a carteira não foi lida: sem ela todo mundo teria zero cliente e a "sugestão" seria o alfabeto. */
+  carteira: readonly ClienteDaCarteira[] | null;
 }): CampoResolvido[] {
   return CAMPOS_DA_EQUIPE.map(({ campo, rotulo }) => {
     const ex = exigencia(p.servico, campo);
@@ -82,7 +83,7 @@ export function resolverEquipe(p: {
     const gravado = (p.gravado?.[campo] ?? "") || "";
     let valor = escolhido ?? gravado;
     let sugerido = false;
-    if (!valor && escolhido === undefined && ex === "obrigatorio") {
+    if (!valor && escolhido === undefined && ex === "obrigatorio" && p.carteira) {
       valor = sugerirResponsavel(campo, candidatos, p.carteira) ?? "";
       sugerido = !!valor;
     }
@@ -128,4 +129,11 @@ export function resumoDaEquipe(mudancas: object): string {
   const m = mudancas as Record<string, unknown>;
   return CAMPOS_DA_EQUIPE.filter(({ campo }) => campo in m && m[campo] !== undefined)
     .map(({ campo, rotulo }) => `${rotulo}: ${String(m[campo] ?? "").trim() || "ninguém"}`).join(" · ");
+}
+
+/** A frase embaixo do campo: de onde veio a sugestão, ou por que não há uma. */
+export function dicaDoCampo(c: CampoResolvido, carteira: readonly ClienteDaCarteira[] | null): string | null {
+  if (c.sugerido && carteira) return `Sugestão: menos clientes hoje (${carteiraDe(c.valor, c.campo, carteira)}). Troque se for outra pessoa.`;
+  if (c.exigencia === "opcional") return "Opcional neste serviço.";
+  return !carteira && !c.valor ? "A lista de clientes ainda não carregou — sem sugestão, escolha a pessoa." : null;
 }

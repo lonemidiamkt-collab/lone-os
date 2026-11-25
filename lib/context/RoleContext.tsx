@@ -234,6 +234,33 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => { void carregarRoster(); }, [carregarRoster]);
 
+  // Renomearam a pessoa com a página dela aberta (25/11/2026): o quadro e a carteira comparam pelo nome, e ela ficava
+  // com o antigo — tudo vazio até recarregar. Confere ao voltar para a aba e de 5 em 5 minutos. Só nome e iniciais:
+  // papel continua mudando no login. Nada de supabase.auth aqui (ver o travamento de 18/09 abaixo).
+  useEffect(() => {
+    let vivo = true;
+    let ultima = Date.now();
+    const conferir = async () => {
+      if (!autenticadoRef.current || document.visibilityState !== "visible" || Date.now() - ultima < 60_000) return;
+      ultima = Date.now();
+      const d = await fetch("/api/team/roster").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const lista = d?.profiles as UserProfile[] | undefined;
+      if (!vivo || !lista?.length) return; // não leu: fica como está
+      profilesRef.current = lista;
+      setProfiles(lista);
+      const comNomeNovo = (p: UserProfile): UserProfile => {
+        const agora = lista.find((x) => x.email.toLowerCase() === p.email.toLowerCase());
+        return agora && agora.name !== p.name ? { ...p, name: agora.name, initials: agora.initials } : p;
+      };
+      setCurrentProfileState(comNomeNovo);
+      if (perfilAtualRef.current) perfilAtualRef.current = comNomeNovo(perfilAtualRef.current);
+    };
+    const aoVoltar = () => { void conferir(); };
+    document.addEventListener("visibilitychange", aoVoltar);
+    const relogio = setInterval(aoVoltar, 5 * 60_000);
+    return () => { vivo = false; document.removeEventListener("visibilitychange", aoVoltar); clearInterval(relogio); };
+  }, []);
+
   /**
    * Põe esta sessão para dentro: perfil, id da equipe e — se a conta tem autenticador e a sessão está
    * em aal1 — o pedido do código. Um caminho só para restaurar, login, reentrada e outra aba.

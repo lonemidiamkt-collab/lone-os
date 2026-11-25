@@ -8,6 +8,7 @@
 // todos os canais (WhatsApp, PDF, Início), a menos que piore. Embaixo, o checklist da semana.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { toast } from "sonner";
 import { CheckCircle2, ChevronDown, Loader2, RefreshCw, Sun, UserCheck } from "lucide-react";
 import EmptyState from "@/components/ui/EmptyState";
@@ -245,7 +246,7 @@ export default function HojeTrafego({ clientes, routineChecks, onCheck, currentU
       ) : null}
 
       <RotinaSemana
-        clientes={soMeus ? clientes.filter((c) => c.assignedTraffic === currentUser) : clientes}
+        clientes={soMeus ? clientes.filter((c) => mesmaPessoa(c.assignedTraffic, currentUser)) : clientes}
         checks={routineChecks}
         onCheck={onCheck}
         currentUser={currentUser}

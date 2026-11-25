@@ -61,7 +61,7 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
   // Quem vê o quê: gestão vê tudo; staff vê o que é DELE (recebeu) ou o que ELE criou.
   const visiveis = useMemo(() => {
     let arr = tasks.filter((t) => !isGestao ? (mesmaPessoa(t.assignedTo, currentUser) || mesmaPessoa(t.createdBy, currentUser)) : true);
-    if (isGestao && filtroPessoa !== "todos") arr = arr.filter((t) => t.assignedTo === filtroPessoa);
+    if (isGestao && filtroPessoa !== "todos") arr = arr.filter((t) => mesmaPessoa(t.assignedTo, filtroPessoa));
     if (filtroArea) arr = arr.filter((t) => t.role === filtroArea.papel);
     return arr;
   }, [tasks, isGestao, currentUser, filtroPessoa, filtroArea]);

@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CampoResponsavel from "@/components/clients/CampoResponsavel";
-import { carteiraDe, exigencia, motivoDaEquipe, resolverEquipe, type CampoDaEquipe } from "@/lib/clients/equipe-do-servico";
+import { dicaDoCampo, exigencia, motivoDaEquipe, resolverEquipe, type CampoDaEquipe } from "@/lib/clients/equipe-do-servico";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
@@ -196,9 +196,9 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
 
   // Quem cuida: uma regra só (lib/clients/equipe-do-servico.ts). Onde é obrigatório e ninguém foi escolhido,
   // vale a sugestão por carga — antes era o primeiro em ordem alfabética, sempre a mesma pessoa.
-  const carteira = useClientsStore((s) => s.clients);
+  const carteira = useClientsStore((s) => (s.initialized && !s.erro ? s.clients : null));
   const [escolhas, setEscolhas] = useState<Partial<Record<CampoDaEquipe, string>>>({});
-  const camposEquipe = resolverEquipe({ servico: form.serviceType, escolhas, candidatos: (c) => team.forField(c), carteira: carteira ?? [] });
+  const camposEquipe = resolverEquipe({ servico: form.serviceType, escolhas, candidatos: (c) => team.forField(c), carteira });
   const faltaNaEquipe = motivoDaEquipe(camposEquipe, team);
   const responsavel = (c: CampoDaEquipe) => camposEquipe.find((x) => x.campo === c)?.valor ?? "";
   const needsTraffic = exigencia(form.serviceType, "assignedTraffic") !== "nao_se_aplica";
@@ -658,7 +658,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
                 {camposEquipe.filter((c) => c.exigencia !== "nao_se_aplica").map((c) => (
                   <CampoResponsavel key={c.campo} rotulo={c.rotulo} valor={c.valor} candidatos={team.forField(c.campo)} equipe={team}
                     permiteNenhum={c.exigencia === "opcional"} onChange={(v) => setEscolhas((p) => ({ ...p, [c.campo]: v }))}
-                    dica={c.sugerido ? `Sugestão: menos clientes hoje (${carteiraDe(c.valor, c.campo, carteira ?? [])}). Troque se for outra pessoa.` : c.exigencia === "opcional" ? "Opcional neste serviço." : null} />
+                    dica={dicaDoCampo(c, carteira)} />
                 ))}
               </div>
 

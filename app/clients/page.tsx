@@ -1,6 +1,6 @@
 "use client";
 
-import { mesmaPessoa } from "@/lib/equipe/pessoa";
+import { chaveDaPessoa, mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Header";
@@ -267,7 +267,7 @@ export default function ClientsPage() {
 
   // Collect unique responsible names for the dropdown (for operator roles) — sem vazios nem arquivados
   const responsibleNames = isOperator
-    ? [...new Set(clients.filter((c) => c.active !== false).map(getAssignedField).filter(Boolean))].sort()
+    ? [...new Map(clients.filter((c) => c.active !== false).map(getAssignedField).filter((n) => !!n?.trim()).map((n) => [chaveDaPessoa(n), n])).values()].sort()
     : [];
 
   const filtered = clients.filter((c) => {
@@ -570,7 +570,7 @@ export default function ClientsPage() {
               >
                 <option value="mine">Meus clientes</option>
                 <option value="all">Todos os clientes</option>
-                {responsibleNames.filter((n) => n !== currentUser).map((name) => (
+                {responsibleNames.filter((n) => !mesmaPessoa(n, currentUser)).map((name) => (
                   <option key={name} value={name}>{name}</option>
                 ))}
               </select>

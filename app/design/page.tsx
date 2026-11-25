@@ -9,7 +9,7 @@
 // quadro (lib/conteudo/fila-designer.ts). O card abre no modo arte (components/design/CardDoDesigner.tsx).
 // A gestão e o social trocam para o "Quadro de produção" (as seis etapas, Por cliente, Por designer).
 
-import { mesmaPessoa } from "@/lib/equipe/pessoa";
+import { chaveDaPessoa, mesmaPessoa } from "@/lib/equipe/pessoa";
 import Header from "@/components/Header";
 import SignedImage from "@/components/shared/SignedImage";
 import CsAgentInbox from "@/components/cs/CsAgentInbox";
@@ -227,10 +227,10 @@ export default function DesignPage() {
     [itens, clienteFiltro, busca],
   );
   const myContentCards = useMemo(() => itens.map((it) => it.card), [itens]);
-  const socialPeople = useMemo(() => [...new Set(myContentCards.map((c) => c.socialMedia).filter(Boolean))].sort(), [myContentCards]);
+  const socialPeople = useMemo(() => [...new Map(myContentCards.filter((c) => c.socialMedia?.trim()).map((c) => [chaveDaPessoa(c.socialMedia), c.socialMedia.trim()])).values()].sort(), [myContentCards]);
   const cardsBySocial = useMemo(() => {
     const map: Record<string, ContentCard[]> = {};
-    for (const p of socialPeople) map[p] = myContentCards.filter((c) => c.socialMedia === p);
+    for (const p of socialPeople) map[p] = myContentCards.filter((c) => mesmaPessoa(c.socialMedia, p));
     return map;
   }, [myContentCards, socialPeople]);
   // Clientes que aparecem na fila (o filtro de cliente não lista quem não tem arte nenhuma).

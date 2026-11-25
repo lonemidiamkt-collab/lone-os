@@ -34,7 +34,8 @@ async function quantosNoNomeAntigo(nome: string): Promise<{ total: number; erro:
     const ns = await Promise.all([
       ...(["assigned_traffic", "assigned_social", "assigned_designer"] as const).map((col) =>
         contar(col, (de, ate, c) => supabaseAdmin.from("clients").select(col, op(c)).order("id").range(de, ate) as unknown as PromiseLike<PaginaLida<Linha>>)),
-      contar("assigned_designer", (de, ate, c) => supabaseAdmin.from("design_requests").select("assigned_designer", op(c)).neq("status", "done").order("id").range(de, ate)),
+      // Na dúvida sobre pedido concluído (o ajuste reabre o mesmo), conta: recusar é melhor que separar.
+      contar("assigned_designer", (de, ate, c) => supabaseAdmin.from("design_requests").select("assigned_designer", op(c)).order("id").range(de, ate)),
       contar("social_media", (de, ate, c) => supabaseAdmin.from("content_cards").select("social_media", op(c)).is("archived_at", null).neq("status", "published").order("id").range(de, ate)),
       contar("assigned_to", (de, ate, c) => supabaseAdmin.from("tasks").select("assigned_to", op(c)).neq("status", "done").order("id").range(de, ate)),
       contar("responsavel", (de, ate, c) => supabaseAdmin.from("cs_demandas").select("responsavel", op(c)).eq("status", "pendente").order("id").range(de, ate)),

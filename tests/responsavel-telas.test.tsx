@@ -7,11 +7,11 @@ import type { Client } from "@/lib/types";
 const m = vi.hoisted(() => ({
   chamar: vi.fn(), addClient: vi.fn(), toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
   equipe: { loading: false, erro: null as string | null, recarregar: vi.fn(), gente: [] as { id: string; name: string; role: string }[] },
-  carteira: [] as Partial<Client>[],
+  carteira: [] as Partial<Client>[], carteiraPronta: true,
 }));
 vi.mock("@/lib/api/chamar", () => ({ chamar: m.chamar }));
 vi.mock("sonner", () => ({ toast: m.toast }));
-vi.mock("@/stores/useClientsStore", () => ({ useClientsStore: (s: (x: unknown) => unknown) => s({ addClient: m.addClient, updateClient: vi.fn(), clients: m.carteira }) }));
+vi.mock("@/stores/useClientsStore", () => ({ useClientsStore: (s: (x: unknown) => unknown) => s({ addClient: m.addClient, updateClient: vi.fn(), clients: m.carteira, initialized: m.carteiraPronta, erro: null }) }));
 vi.mock("@/stores/useOperationalStore", () => ({ useOperationalStore: (s: (x: unknown) => unknown) => s({ addTask: vi.fn(async () => ({})) }) }));
 vi.mock("@/stores/useNotificationsStore", () => ({ useNotificationsStore: (s: (x: unknown) => unknown) => s({ push: vi.fn() }) }));
 vi.mock("@/lib/context/RoleContext", () => ({ useRole: () => ({ role: "admin", currentUser: "Gestora" }) }));
@@ -37,6 +37,7 @@ beforeEach(() => {
   m.chamar.mockReset(); m.addClient.mockReset(); m.toast.success.mockReset(); m.toast.warning.mockReset(); m.equipe.recarregar.mockReset();
   m.equipe.loading = false; m.equipe.erro = null; m.equipe.gente = gente;
   // "Abel" viria primeiro no alfabeto, mas já tem cliente: a sugestão é quem tem menos.
+  m.carteiraPronta = true;
   m.carteira = [{ id: "x", assignedDesigner: "ABEL" }];
 });
 
@@ -56,6 +57,14 @@ describe("Novo cliente", () => {
     fireEvent.click(screen.getByRole("button", { name: /cadastrar cliente/i }));
     await waitFor(() => expect(m.addClient).toHaveBeenCalled());
     expect(m.addClient.mock.calls[0][0]).toMatchObject({ assignedSocial: "Sol", assignedDesigner: "Zoé" });
+  });
+  it("carteira ainda não lida: não inventa sugestão (todo mundo teria 0) e não cadastra sem escolher", () => {
+    m.carteiraPronta = false;
+    abrir(/^Assessoria.*Social/i);
+    expect(screen.getByRole("combobox", { name: "Designer" })).not.toHaveTextContent(/Abel|Zoé/);
+    expect(screen.getAllByText(/sem sugestão, escolha a pessoa/).length).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: /cadastrar cliente/i }));
+    expect(m.addClient).not.toHaveBeenCalled();
   });
   it("só tráfego: Designer aparece como opcional, sem sugerir ninguém", () => {
     abrir(/^Assessoria.*Tráfego/i);

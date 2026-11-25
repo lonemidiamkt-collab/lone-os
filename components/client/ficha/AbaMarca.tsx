@@ -29,7 +29,7 @@ const TOM: Record<string, string> = { formal: "Formal", funny: "Engraçado", aut
 export default function AbaMarca({ ctx, dadosCompletos, updateClientData, onNavigateTab, aoMudarLinkPublico }: {
   ctx: FichaCtx;
   dadosCompletos: boolean;
-  updateClientData: (id: string, data: ClientPatch) => Promise<void>;
+  updateClientData: (id: string, data: ClientPatch) => Promise<unknown>;
   onNavigateTab: (tab: string) => void;
   /** Token/datas da Ficha Viva são campos sensíveis: a mudança precisa chegar à junção da página. */
   aoMudarLinkPublico: (patch: Partial<Client>) => void;

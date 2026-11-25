@@ -4,9 +4,10 @@
 -- team_members: a pessoa entrava no sistema com o nome novo e o quadro, a carteira e as tarefas continuavam no
 -- antigo — tudo vazio, sem erro (Onda 1.2, 25/11/2026). Aqui é uma transação só: ou muda tudo, ou nada.
 --
--- Muda: clients (tráfego, social, designer), design_requests não concluídos, content_cards não publicados e não
--- arquivados, tasks não concluídas, cs_demandas pendentes. NÃO muda histórico: publicado, concluído, autoria
--- (criado por, entregue por) e mensagens ficam com o nome da época.
+-- Muda: clients (tráfego, social, designer), content_cards não publicados e não arquivados,
+-- design_requests abertos ou de card vivo, tasks não concluídas (de quem e quem criou), cs_demandas pendentes.
+-- NÃO muda histórico: publicado, concluído, entregue por e mensagens ficam com o nome da época — de propósito: um
+-- registro já foi renomeado para passar a carteira de quem saiu a quem entrou.
 -- Casa o nome antigo ignorando acento, caixa e espaço, igual à tela (lib/equipe/pessoa.ts). Homônimo na equipe = recusa (não dá para saber de quem é).
 --
 -- Só ACRESCENTA duas funções. O código (app/api/team) funciona sem ela: recusa a renomeação com frase quando há
@@ -14,9 +15,10 @@
 
 create or replace function public.chave_da_pessoa(p text) returns text
 language sql immutable set search_path = public as $$
-  select lower(translate(trim(regexp_replace(coalesce(p, ''), '\s+', ' ', 'g')),
-    'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑáàâãäéèêëíìîïóòôõöúùûüçñ',
-    'AAAAAEEEEIIIIOOOOOUUUUCNaaaaaeeeeiiiiooooouuuucn'))
+  -- Decompõe (NFD) e tira os sinais: vale para acento escrito de qualquer um dos dois jeitos, como no JS da tela.
+  select lower(trim(regexp_replace(
+    regexp_replace(normalize(replace(coalesce(p, ''), chr(160), ' '), NFD), U&'[\0300-\036F]', '', 'g'),
+    '\s+', ' ', 'g')))
 $$;
 
 create or replace function public.renomear_pessoa_equipe(
@@ -57,8 +59,13 @@ begin
     where public.chave_da_pessoa(assigned_designer) = v_chave;
   get diagnostics v_designer = row_count;
 
-  update design_requests set assigned_designer = v_nome
-    where status::text <> 'done' and public.chave_da_pessoa(assigned_designer) = v_chave;
+  -- "done" não é o fim: pedir ajuste reabre o MESMO pedido (lib/conteudo/producao.ts). Enquanto o card vive, o
+  -- pedido acompanha — senão o ajuste cairia na fila do nome antigo.
+  update design_requests d set assigned_designer = v_nome
+    where public.chave_da_pessoa(d.assigned_designer) = v_chave
+      and (d.status::text <> 'done' or exists (
+        select 1 from content_cards c
+        where c.design_request_id = d.id and c.archived_at is null and c.status::text <> 'published'));
   get diagnostics v_pedidos = row_count;
 
   update content_cards set social_media = v_nome
@@ -69,6 +76,9 @@ begin
   update tasks set assigned_to = v_nome
     where status::text <> 'done' and public.chave_da_pessoa(assigned_to::text) = v_chave;
   get diagnostics v_tarefas = row_count;
+  -- Quem criou a tarefa aberta a vê e a edita pelo nome (app/tarefas).
+  update tasks set created_by = v_nome
+    where status::text <> 'done' and public.chave_da_pessoa(created_by::text) = v_chave;
 
   update cs_demandas set responsavel = v_nome
     where status::text = 'pendente' and public.chave_da_pessoa(responsavel) = v_chave;

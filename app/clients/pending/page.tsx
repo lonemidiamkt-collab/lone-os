@@ -28,7 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { useClientsStore } from "@/stores/useClientsStore";
 import CampoResponsavel from "@/components/clients/CampoResponsavel";
-import { carteiraDe, equipeQueNaoFicou, fraseDoQueNaoFicou, motivoDaEquipe, resolverEquipe, resumoDaEquipe, type CampoDaEquipe } from "@/lib/clients/equipe-do-servico";
+import { dicaDoCampo, equipeQueNaoFicou, fraseDoQueNaoFicou, motivoDaEquipe, resolverEquipe, resumoDaEquipe, type CampoDaEquipe } from "@/lib/clients/equipe-do-servico";
 
 const INDUSTRIES = [
   "Tecnologia", "Saude", "Imobiliario", "Fitness", "Gastronomia",
@@ -148,7 +148,7 @@ export default function PendingClientsPage() {
     serviceType: "lone_growth",
   });
   // Quem cuida: a mesma regra de Novo cliente e Editar (lib/clients/equipe-do-servico.ts).
-  const carteira = useClientsStore((s) => s.clients);
+  const carteira = useClientsStore((s) => (s.initialized && !s.erro ? s.clients : null));
   const [escolhas, setEscolhas] = useState<Partial<Record<CampoDaEquipe, string>>>({});
   const [erroAprovar, setErroAprovar] = useState<string | null>(null);
   const setEdit = (k: string, v: string) => setEditForm((p) => ({ ...p, [k]: v }));
@@ -273,7 +273,7 @@ export default function PendingClientsPage() {
 
   const camposEquipe = resolverEquipe({
     servico: editForm.serviceType, escolhas, gravado: selected ?? undefined,
-    candidatos: (c) => team.forField(c), carteira: carteira ?? [],
+    candidatos: (c) => team.forField(c), carteira,
   });
   const faltaNaEquipe = motivoDaEquipe(camposEquipe, team);
   const responsavel = (c: CampoDaEquipe) => camposEquipe.find((x) => x.campo === c)?.valor ?? "";
@@ -710,7 +710,7 @@ export default function PendingClientsPage() {
                   {camposEquipe.filter((c) => c.exigencia !== "nao_se_aplica").map((c) => (
                     <CampoResponsavel key={c.campo} rotulo={c.rotulo} valor={c.valor} gravado={selected[c.campo]} candidatos={team.forField(c.campo)} equipe={team}
                       permiteNenhum={c.exigencia === "opcional"} onChange={(v) => setEscolhas((p) => ({ ...p, [c.campo]: v }))}
-                      dica={c.sugerido ? `Sugestão: menos clientes hoje (${carteiraDe(c.valor, c.campo, carteira ?? [])}). Troque se for outra pessoa.` : c.exigencia === "opcional" ? "Opcional neste serviço." : null} />
+                      dica={dicaDoCampo(c, carteira)} />
                   ))}
                 </div>
               </div>

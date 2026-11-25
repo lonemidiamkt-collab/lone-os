@@ -29,7 +29,7 @@ type Lista =
 
 export default function ContaMetaAds({ client, updateClientData }: {
   client: Client;
-  updateClientData: (id: string, data: ClientPatch) => Promise<void>;
+  updateClientData: (id: string, data: ClientPatch) => Promise<unknown>;
 }) {
   const meta = useMetaConnection();
   const patchClientLocal = useClientsStore((s) => s.patchClientLocal);

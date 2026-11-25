@@ -9,6 +9,7 @@ import { getServerUser } from "@/lib/supabase/auth-server";
 
 /** O pedaço do construtor do Supabase usado aqui (o tipo real não aceita nome de tabela variável). */
 interface Consulta {
+  eq(c: string, v: string): Consulta;
   neq(c: string, v: string): Consulta;
   not(c: string, op: string, v: null): Consulta;
   is(c: string, v: null): Consulta;
@@ -60,39 +61,34 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // Cada consulta é a MESMA que a tela correspondente faz.
-  const [clientesSocial, clientesDesigner, clientesTraffic, tarefas, cards, reunioes, demandas] = await Promise.all([
-    supabaseAdmin.from("clients").select("id", { count: "exact", head: true }).eq("assigned_social", nome),
-    supabaseAdmin.from("clients").select("id", { count: "exact", head: true }).eq("assigned_designer", nome),
-    supabaseAdmin.from("clients").select("id", { count: "exact", head: true }).eq("assigned_traffic", nome),
-    supabaseAdmin.from("tasks").select("id", { count: "exact", head: true }).eq("assigned_to", nome).neq("status", "done"),
-    supabaseAdmin.from("content_cards").select("id", { count: "exact", head: true }).eq("social_media", nome).is("archived_at", null),
-    supabaseAdmin.from("meetings").select("id", { count: "exact", head: true }).eq("responsavel", nome),
-    supabaseAdmin.from("cs_demandas").select("id", { count: "exact", head: true }).eq("responsavel", nome).eq("status", "pendente"),
-  ]);
-
   // Todo nome gravado nos campos que decidem de quem é o trabalho. Antes só olhava assigned_social e tarefas, e só
   // quem continha o seu primeiro nome: "Matheus" não aparecia para "Mateus", nem o campo de designer.
   const naoLi: string[] = [];
-  const ler = async (oQue: string, tabela: string, colunas: string[], filtro: (q: Consulta) => Consulta = (q) => q) => {
+  const ler = async (oQue: string, tabela: string, coluna: string, filtro: (q: Consulta) => Consulta = (q) => q) => {
     try {
       const linhas = await lerTodasAsLinhas<Record<string, string | null>>((de, ate, contar) =>
-        filtro(supabaseAdmin.from(tabela).select(colunas.join(", "), contar ? { count: "exact" } : undefined) as unknown as Consulta)
+        filtro(supabaseAdmin.from(tabela).select(coluna, contar ? { count: "exact" } : undefined) as unknown as Consulta)
           .order("id").range(de, ate));
-      return linhas.flatMap((l) => colunas.map((c) => l[c]));
+      return linhas.map((l) => l[coluna]);
     } catch {
       naoLi.push(oQue);
       return [];
     }
   };
-  const [cliNomes, drNomes, taskNomes, cardNomes, time] = await Promise.all([
-    ler("clientes", "clients", ["assigned_social", "assigned_designer", "assigned_traffic"]),
-    ler("pedidos de arte", "design_requests", ["assigned_designer"], (q) => q.neq("status", "done").not("assigned_designer", "is", null)),
-    ler("tarefas", "tasks", ["assigned_to"], (q) => q.neq("status", "done")),
-    ler("cards", "content_cards", ["social_media"], (q) => q.is("archived_at", null).neq("status", "published")),
-    ler("equipe", "team_members", ["name"], (q) => q.is("deleted_at", null)),
+  const [cSocial, cDesigner, cTrafego, drNomes, taskNomes, cardNomes, reunNomes, demNomes, time] = await Promise.all([
+    ler("clientes (social)", "clients", "assigned_social"),
+    ler("clientes (designer)", "clients", "assigned_designer"),
+    ler("clientes (tráfego)", "clients", "assigned_traffic"),
+    ler("pedidos de arte", "design_requests", "assigned_designer", (q) => q.neq("status", "done").not("assigned_designer", "is", null)),
+    ler("tarefas", "tasks", "assigned_to", (q) => q.neq("status", "done")),
+    ler("cards", "content_cards", "social_media", (q) => q.is("archived_at", null)),
+    ler("reuniões", "meetings", "responsavel", (q) => q.not("responsavel", "is", null)),
+    ler("pedidos de cliente", "cs_demandas", "responsavel", (q) => q.eq("status", "pendente")),
+    ler("equipe", "team_members", "name", (q) => q.is("deleted_at", null)),
   ]);
-  const gravados = [...cliNomes, ...drNomes, ...taskNomes, ...cardNomes];
+  // As contagens comparam como as telas (acento, caixa e espaço não separam ninguém).
+  const meus = (nomes: (string | null)[]) => nomes.filter((n) => mesmaPessoa(n, nome)).length;
+  const gravados = [...cSocial, ...cDesigner, ...cTrafego, ...drNomes, ...taskNomes, ...cardNomes];
   const divergentes = nomesParecidos(nome, gravados, time.map((name) => ({ name: name ?? "" })));
   const grafias = [...new Set(gravados.filter((g): g is string => mesmaPessoa(g, nome)))];
   const variantes = [...grafias, ...divergentes];
@@ -106,8 +102,8 @@ export async function GET(req: NextRequest) {
       + `Seu nome no cadastro é "${nome}". O que estiver com a outra grafia não aparece para você — se for você, a gestão corrige no cadastro do cliente.`,
     );
   }
-  const carteira = (clientesSocial.count ?? 0) + (clientesDesigner.count ?? 0) + (clientesTraffic.count ?? 0);
-  if (carteira === 0 && membro?.role !== "admin" && membro?.role !== "manager" && membro?.role !== "comercial") {
+  const carteira = meus(cSocial) + meus(cDesigner) + meus(cTrafego);
+  if (carteira === 0 && !naoLi.some((n) => n.startsWith("clientes")) && membro?.role !== "admin" && membro?.role !== "manager" && membro?.role !== "comercial") {
     problemas.push(`Nenhum cliente está atribuído a "${nome}" em nenhuma função — por isso as telas de carteira aparecem vazias.`);
   }
 
@@ -122,13 +118,13 @@ export async function GET(req: NextRequest) {
     },
     // O que cada área devolveria para você, agora.
     voceDeveriaVer: {
-      clientes_como_social: clientesSocial.count ?? 0,
-      clientes_como_designer: clientesDesigner.count ?? 0,
-      clientes_como_trafego: clientesTraffic.count ?? 0,
-      tarefas_abertas: tarefas.count ?? 0,
-      cards_de_conteudo: cards.count ?? 0,
-      reunioes: reunioes.count ?? 0,
-      pedidos_de_cliente_pendentes: demandas.count ?? 0,
+      clientes_como_social: meus(cSocial),
+      clientes_como_designer: meus(cDesigner),
+      clientes_como_trafego: meus(cTrafego),
+      tarefas_abertas: meus(taskNomes),
+      cards_de_conteudo: meus(cardNomes),
+      reunioes: meus(reunNomes),
+      pedidos_de_cliente_pendentes: meus(demNomes),
     },
     grafiasEncontradas: variantes,
     problemas,

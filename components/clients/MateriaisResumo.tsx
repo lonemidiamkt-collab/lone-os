@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { urlEhHeic } from "@/lib/upload/imagem";
 import { ExternalLink, FolderOpen, Image as ImageIcon, Loader2 } from "lucide-react";
 import { chamar } from "@/lib/api/chamar";
 
@@ -48,7 +49,7 @@ export default function MateriaisResumo({ clientId, clientName }: { clientId: st
     <div className={`rounded-lg border p-2.5 text-[10px] ${temAlgo ? "border-border bg-card/[0.03]" : "border-lone-warning-border bg-lone-warning-bg"}`}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-          {d?.capa && !/\.pdf(\?|$)/i.test(d.capa) ? <img src={d.capa} alt="" className="h-full w-full object-contain" /> : d?.capa ? <span className="text-[9px] font-medium text-muted-foreground">PDF</span> : <ImageIcon size={14} className="text-muted-foreground" />}
+          {d?.capa && urlEhHeic(d.capa) ? <span className="text-[9px] font-medium text-muted-foreground" title="Logo em HEIC: abra a ficha para converter">HEIC</span> : d?.capa && !/\.pdf(\?|$)/i.test(d.capa) ? <img src={d.capa} alt="" className="h-full w-full object-contain" /> : d?.capa ? <span className="text-[9px] font-medium text-muted-foreground">PDF</span> : <ImageIcon size={14} className="text-muted-foreground" />}
         </div>
         <div className="min-w-0 flex-1">
           <p className="font-medium text-foreground">Materiais {clientName ? `— ${clientName}` : "do cliente"}</p>

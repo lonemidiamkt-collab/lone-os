@@ -28,21 +28,32 @@ async function pelaBiblioteca(f: File): Promise<ImageBitmap> {
   } catch {
     throw new ErroDeConversao("o conversor não carregou — confira a internet e tente de novo");
   }
+  return heicTo({ blob: f, type: "bitmap" });
+}
+
+async function abrir(f: File): Promise<ImageBitmap> {
+  try {
+    const b = await createImageBitmap(f);
+    if (b.width) return b;
+  } catch { /* o navegador não abre HEIC: vai pela biblioteca */ }
+  return pelaBiblioteca(f);
+}
+
+/** Nenhum passo pode ficar sem resposta: a fila é uma só e uma foto presa travaria todas as telas. */
+async function comEspera<T>(tarefa: Promise<T>): Promise<T> {
   let relogio: ReturnType<typeof setTimeout> | undefined;
   const limite = new Promise<never>((_, recusar) => {
     relogio = setTimeout(() => recusar(new ErroDeConversao("demorou demais neste aparelho")), ESPERA_MS);
   });
   try {
-    return await Promise.race([heicTo({ blob: f, type: "bitmap" }), limite]);
+    return await Promise.race([tarefa, limite]);
   } finally {
     clearTimeout(relogio);
   }
 }
 
 export async function heicParaJpeg(f: File): Promise<File> {
-  let bitmap: ImageBitmap | null = null;
-  try { bitmap = await createImageBitmap(f); } catch { /* o navegador não abre HEIC: vai pela biblioteca */ }
-  if (!bitmap || !bitmap.width) bitmap = await pelaBiblioteca(f);
+  const bitmap = await comEspera(abrir(f));
 
   const canvas = document.createElement("canvas");
   try {
@@ -55,7 +66,7 @@ export async function heicParaJpeg(f: File): Promise<File> {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, t.largura, t.altura);
     ctx.drawImage(bitmap, 0, 0, t.largura, t.altura);
-    const gerar = (q: number) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", q));
+    const gerar = (q: number) => comEspera(new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", q)));
     let jpeg = await gerar(QUALIDADE);
     if (jpeg && jpeg.size > MAX_BYTES_ARTE) jpeg = await gerar(QUALIDADE_MENOR);
     if (!jpeg || !jpeg.size) throw new ErroDeConversao("faltou memória neste aparelho");

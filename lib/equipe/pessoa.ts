@@ -17,7 +17,7 @@ export function mesmaPessoa(a: string | null | undefined, b: string | null | und
 
 /**
  * Quem da equipe é este nome gravado: o nome por extenso ou, se for uma palavra só, o primeiro nome quando
- * só UMA pessoa tem esse primeiro nome ("Carlos" com dois Carlos na equipe não é ninguém).
+ * só UMA pessoa tem esse primeiro nome ("Davi" com dois Davis na equipe não é ninguém).
  */
 export function membroDaEquipe<T extends { name: string }>(nome: string | null | undefined, equipe: readonly T[]): T | null {
   const k = chaveDaPessoa(nome);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { formatoDoArquivo, type Formato } from "@/lib/upload/imagem";
 import { limiteDoDocumento } from "@/lib/onboarding/etapas";
 import { valorAposUpload } from "@/lib/onboarding/docs";
 import { LIMITE_UPLOAD, ESPERA_SUGERIDA_S } from "@/lib/onboarding/upload";
@@ -85,15 +86,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "clientId inválido." }, { status: 400 });
   }
 
-  // Extensão E tipo precisam bater com a lista, e o content-type gravado vem daqui, não do
-  // navegador: antes um "x.pdf" enviado como text/html era servido como HTML pelo domínio do painel.
+  // O formato sai dos BYTES quando dá para reconhecer (25/11/2026): HEIC do iPhone chega como .heif com tipo
+  // image/heic, ou com nome .jpg, e era recusado ou guardado com o rótulo errado. O que não se reconhece pelos bytes
+  // segue a regra antiga (extensão E tipo na lista). O content-type gravado vem sempre daqui, nunca do navegador: um
+  // "x.pdf" enviado como text/html era servido como HTML pelo domínio do painel.
   const CONTENT_TYPE_BY_EXT: Record<string, string> = {
     jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
     heic: "image/heic", heif: "image/heif", pdf: "application/pdf",
   };
-  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+  const EXT_POR_FORMATO: Partial<Record<Formato, string>> = {
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "application/pdf": "pdf",
+  };
+  const formato = await formatoDoArquivo(file).catch(() => null);
+  const extDoNome = (file.name.split(".").pop() ?? "").toLowerCase();
+  const ext = formato ? EXT_POR_FORMATO[formato] ?? "" : extDoNome;
   const contentType = CONTENT_TYPE_BY_EXT[ext];
-  const tipoDeclaradoOk = !file.type || file.type === contentType || (ext === "jpg" && file.type === "image/jpeg");
+  const tipoDeclaradoOk = !!formato || !file.type || file.type === contentType;
   if (!contentType || !tipoDeclaradoOk) {
     return NextResponse.json({ error: "Formato não suportado. Use JPG, PNG, WEBP, HEIC ou PDF." }, { status: 400 });
   }

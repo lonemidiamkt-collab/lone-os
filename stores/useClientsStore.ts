@@ -9,6 +9,9 @@ import { equipeQueNaoFicou, fraseDoQueNaoFicou } from "@/lib/clients/equipe-do-s
 import { rotuloResultadoAnuncio, TITULO_RESULTADO_ANUNCIO } from "@/lib/scores/resultado-anuncio";
 
 /** Patch de cliente: `null` apaga o campo no banco (undefined = não mexe). */
+/** `aviso`: gravou, mas o banco guardou outro responsável (já foi dito na tela). */
+export interface ResultadoDoSalvar { aviso: string | null }
+
 export type ClientPatch = { [K in keyof Client]?: Client[K] | null };
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -28,7 +31,7 @@ interface ClientsState {
   subscribeRealtime: () => () => void;
 
   addClient: (data: Omit<Client, "id" | "status" | "attentionLevel" | "tags" | "joinDate" | "lastPostDate"> & Partial<Pick<Client, "status" | "attentionLevel" | "tags" | "joinDate" | "lastPostDate">>) => Promise<Client>;
-  updateClient: (id: string, updates: ClientPatch) => Promise<void>;
+  updateClient: (id: string, updates: ClientPatch) => Promise<ResultadoDoSalvar>;
   /** Só o estado local — para quem já gravou por rota própria (portal, ficha viva, pausa). */
   patchClientLocal: (id: string, patch: ClientPatch) => void;
   updateClientStatus: (id: string, status: ClientStatus, actor: string) => Promise<void>;
@@ -170,8 +173,12 @@ export const useClientsStore = create<ClientsState>()(
           set((s) => ({
             clients: s.clients.map((c) => c.id === id ? ({ ...c, ...real } as Client) : c),
           }), false, "clients/update/equipe-real");
-          throw new Error(fraseDoQueNaoFicou(naoFicou));
+          // Não lança: o resto FOI gravado e quem chama ainda tem passos (senhas, campos da ficha).
+          const aviso = fraseDoQueNaoFicou(naoFicou);
+          toast.warning(aviso, { duration: 15_000 });
+          return { aviso };
         }
+        return { aviso: null };
       },
 
       patchClientLocal: (id, patch) => {

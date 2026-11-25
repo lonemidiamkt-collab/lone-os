@@ -7,7 +7,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const espias = vi.hoisted(() => ({ addClient: vi.fn(), addTask: vi.fn(), push: vi.fn(), chamar: vi.fn(), equipe: [] as { id: string; name: string }[] }));
-vi.mock("@/stores/useClientsStore", () => ({ useClientsStore: (sel: (s: unknown) => unknown) => sel({ addClient: espias.addClient }) }));
+vi.mock("@/stores/useClientsStore", () => ({ useClientsStore: (sel: (s: unknown) => unknown) => sel({ addClient: espias.addClient, clients: [], initialized: true, erro: null }) }));
 vi.mock("@/stores/useOperationalStore", () => ({ useOperationalStore: (sel: (s: unknown) => unknown) => sel({ addTask: espias.addTask }) }));
 vi.mock("@/stores/useNotificationsStore", () => ({ useNotificationsStore: (sel: (s: unknown) => unknown) => sel({ push: espias.push }) }));
 vi.mock("@/lib/context/RoleContext", () => ({ useRole: () => ({ role: "admin", currentUser: "Roberto" }) }));

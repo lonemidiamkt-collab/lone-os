@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { X, Plus, Upload, ImageIcon, ChevronLeft, ChevronRight, Download, Loader2, AlertCircle } from "lucide-react";
 import type { CardAttachment } from "@/lib/types";
+import { toast } from "sonner";
 import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
 import { useImagePaste } from "@/lib/hooks/useImagePaste";
@@ -28,6 +29,11 @@ interface CardArtAttachmentsProps {
    * com `entrega,null`), que a publicação recusa e o quadro não sabe ler.
    */
   tipo?: "entrega" | "referencia";
+  /**
+   * Frase do que está em andamento (convertendo, subindo); null = nada. Quem decide com base na lista de artes
+   * (o "Entregar") espera: com a foto ainda convertendo, o clique reentregava a versão anterior.
+   */
+  onOcupado?: (frase: string | null) => void;
 }
 
 interface PendingUpload {
@@ -190,6 +196,7 @@ export default function CardArtAttachments({
   maxItems = MAX_ARTES,
   readOnly = false,
   tipo,
+  onOcupado,
 }: CardArtAttachmentsProps) {
   const [attachments, setAttachments] = useState<CardAttachment[]>(() =>
     buildVisibleArts(existingAttachments, cardId, legacyImageUrl),
@@ -250,20 +257,36 @@ export default function CardArtAttachments({
   // que falta mandar.
 
   const { preparar, convertendo } = usePrepararImagens();
-  const handleUpload = useCallback(
+  // Um envio por vez, na ordem em que a pessoa escolheu: dois em paralelo trocavam a ordem do carrossel.
+  const filaDeEnvio = useRef<Promise<unknown>>(Promise.resolve());
+  const [enviosNaFila, setEnviosNaFila] = useState(0);
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+  // Fechou antes de terminar: o motivo não pode ficar num componente que não está mais na tela.
+  const dizerErro = useCallback((frase: string) => {
+    if (montado.current) setGlobalError(frase);
+    else toast.error(frase, { duration: 15_000 });
+  }, []);
+  const ocupado = convertendo ?? (enviosNaFila > 0 ? "Subindo as artes…" : null);
+  const avisarOcupado = useRef(onOcupado);
+  avisarOcupado.current = onOcupado;
+  useEffect(() => { avisarOcupado.current?.(ocupado); }, [ocupado]);
+
+  const enviarAgora = useCallback(
     async (files: File[]) => {
-      setGlobalError(null);
+      if (montado.current) setGlobalError(null);
 
       // HEIC do iPhone vira JPEG aqui, antes da regra de tamanho.
       const { prontos, recusados: naoConvertidos } = await preparar(files);
 
-      // Conta só attachments reais (ignora a capa legada)
+      // Conta só attachments reais (ignora a capa legada). A lista de AGORA: o envio anterior pode ter acabado de mudá-la.
+      const attachments = atuaisRef.current;
       const realCount = attachments.filter((a) => a.id !== LEGACY_ID).length;
       // Teto menor que o do servidor (prop maxItems) conta como se o card já tivesse a diferença.
       const { aceitos, recusados } = separarArquivos(prontos, realCount + Math.max(0, MAX_ARTES_POR_CARD - maxItems));
       const recusa = frasesDeRecusa([...naoConvertidos, ...recusados]);
       if (!aceitos.length) {
-        setGlobalError(recusa ?? "Nenhum arquivo para enviar.");
+        dizerErro(recusa ?? "Nenhum arquivo para enviar.");
         return;
       }
 
@@ -295,17 +318,28 @@ export default function CardArtAttachments({
           const resumo = fresh
             ? resumoDoUploadParcial({ nomes: aceitos.map((f) => f.name), subiram, erro: res.erro ?? "erro no upload" })
             : `O envio falhou (${res.erro ?? "erro no upload"}) e não consegui atualizar a lista — feche e abra o card para ver o que subiu antes de mandar de novo.`;
-          setGlobalError([resumo, recusa].filter(Boolean).join(" "));
+          dizerErro([resumo, recusa].filter(Boolean).join(" "));
           return;
         }
-        if (!fresh) setGlobalError(["A arte subiu, mas não consegui atualizar a lista. Feche e abra o card pra ver.", recusa].filter(Boolean).join(" "));
-        else if (recusa) setGlobalError(`${aceitos.length === 1 ? "1 arte subiu" : `${aceitos.length} artes subiram`}. ${recusa}`);
+        if (!fresh) dizerErro(["A arte subiu, mas não consegui atualizar a lista. Feche e abra o card pra ver.", recusa].filter(Boolean).join(" "));
+        else if (recusa) dizerErro(`${aceitos.length === 1 ? "1 arte subiu" : `${aceitos.length} artes subiram`}. ${recusa}`);
       } finally {
         setPending((prev) => prev.filter((p) => !tempIds.includes(p.tempId)));
       }
     },
-    [cardId, attachments, maxItems, reloadAttachments, updateAttachments, tipo, preparar],
+    [cardId, maxItems, reloadAttachments, updateAttachments, tipo, preparar, dizerErro],
   );
+  const envioAtual = useRef(enviarAgora);
+  envioAtual.current = enviarAgora;
+  const handleUpload = useCallback((files: File[]): Promise<void> => {
+    setEnviosNaFila((n) => n + 1);
+    const vez = filaDeEnvio.current
+      .then(() => envioAtual.current(files))
+      .catch((e) => dizerErro(`O envio falhou: ${e instanceof Error ? e.message : "erro"}. Mande de novo.`))
+      .finally(() => setEnviosNaFila((n) => n - 1));
+    filaDeEnvio.current = vez;
+    return vez;
+  }, [dizerErro]);
 
   // ── paste ──────────────────────────────────────────────────────────────────
 

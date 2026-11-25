@@ -41,7 +41,7 @@ interface Props {
    * Quem grava. A ficha passa o dela, que além do store atualiza os campos sensíveis que ela
    * mostra (lib/clients/ficha-sensiveis.ts) — sem isso o CPF salvo continuava aparecendo o antigo.
    */
-  salvar?: (id: string, patch: ClientPatch) => Promise<void>;
+  salvar?: (id: string, patch: ClientPatch) => Promise<{ aviso: string | null } | void>;
 }
 
 export default function EditClientModal({ client, onClose, salvar }: Props) {
@@ -98,9 +98,11 @@ export default function EditClientModal({ client, onClose, salvar }: Props) {
       return;
     }
     setSaving(true);
+    let avisou = false; // o banco guardou outro responsável: a confirmação não repete o nome pedido
     try {
       if (Object.keys(mudancas).length) {
-        await updateClientData(client.id, mudancas);
+        const r = await updateClientData(client.id, mudancas);
+        avisou = !!r?.aviso;
         // Já gravado: se a senha falhar abaixo e a pessoa salvar de novo, não reenvia o que já foi.
         setInicial({ ...form, facebookPassword: "", googleAdsPassword: "", instagramPassword: "" });
       }
@@ -114,7 +116,7 @@ export default function EditClientModal({ client, onClose, salvar }: Props) {
         return;
       }
       const equipe = resumoDaEquipe(mudancas);
-      toast.success(equipe ? `Cliente salvo. ${equipe}.` : "Cliente salvo.");
+      toast.success(equipe && !avisou ? `Cliente salvo. ${equipe}.` : "Cliente salvo.");
       onClose();
     } catch (e) {
       toast.error(e instanceof Error && e.message ? e.message : "Não foi possível salvar.");

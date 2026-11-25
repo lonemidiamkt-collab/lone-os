@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { exigencia } from "@/lib/clients/equipe-do-servico";
 import { toast } from "sonner";
 import type { Client, Role, ServiceType, ContentProfile } from "@/lib/types";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
@@ -32,7 +33,7 @@ interface Props {
   client: Client;
   role: Role;
   currentUser: string;
-  updateClientData: (id: string, data: ClientPatch) => Promise<void>;
+  updateClientData: (id: string, data: ClientPatch) => Promise<unknown>;
   onNavigateTab: (tab: string) => void;
   generateOnboardingLink: () => void;
   generatingLink: boolean;
@@ -209,7 +210,8 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
         serviceType: (form.serviceType as ServiceType) || undefined,
         perfilConteudo: (form.perfilConteudo as ContentProfile) || null,
         assignedTraffic: v(form.assignedTraffic),
-        assignedSocial: v(form.assignedSocial),
+        // Serviço sem social: vai vazio daqui (o banco limparia de qualquer jeito, em trg_social_so_com_servico).
+        assignedSocial: exigencia(form.serviceType, "assignedSocial") === "nao_se_aplica" ? null : v(form.assignedSocial),
         assignedDesigner: v(form.assignedDesigner),
       });
 

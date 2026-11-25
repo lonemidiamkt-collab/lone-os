@@ -14,6 +14,7 @@
 // designer" pede a arte, voltar pra lá pede alteração, e sair dela exige a entrega.
 
 import { useEffect, useMemo, useState } from "react";
+import { chaveDaPessoa } from "@/lib/equipe/pessoa";
 import { FileWarning, Loader, Plus, Search, Target, X } from "lucide-react";
 import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import { toast } from "sonner";
@@ -284,7 +285,7 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
         const nomes = [...new Set(todosClientes.map((c) => (c.assignedDesigner ?? "").trim()).filter(Boolean))];
         const cols = colunasPorDesigner(itens, nomes);
         // Carga diária de cada designer (N18): artes que ele deve, pelo prazo, nos próximos dias úteis.
-        const cargas = new Map(cargaPorDesigner(itens, hoje, { designers: nomes }).map((c) => [c.designer, c]));
+        const cargas = new Map(cargaPorDesigner(itens, hoje, { designers: nomes }).map((c) => [chaveDaPessoa(c.designer), c]));
         return (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">Cards em <span className="text-foreground font-medium">{infoEtapa("com_designer").rotulo}</span>, por dono da arte. O que pede ação vem primeiro; depois o prazo mais perto.</p>
@@ -302,7 +303,7 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
                       <p className="text-[11px] text-muted-foreground">
                         {fila} na fila · {fazendo} fazendo{alt > 0 && <span className="text-destructive font-medium"> · {alt} alteraç{alt > 1 ? "ões" : "ão"}</span>}
                       </p>
-                      {cargas.get(col.id) && <FaixaDeCarga carga={cargas.get(col.id)!} hoje={hoje} className="mt-2" />}
+                      {cargas.get(chaveDaPessoa(col.id)) && <FaixaDeCarga carga={cargas.get(chaveDaPessoa(col.id))!} hoje={hoje} className="mt-2" />}
                     </header>
                     <div className="p-2 space-y-2 overflow-y-auto" style={{ maxHeight: "70vh" }}>
                       {col.itens.length === 0 && <p className="text-[11px] text-muted-foreground text-center py-6">Nada na fila</p>}

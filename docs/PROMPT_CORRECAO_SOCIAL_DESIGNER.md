@@ -83,7 +83,8 @@ Prova manual: foto real de iPhone no Chrome/Windows e no Mac, da referência à 
 **Feito (25/11/2026, branch `feature/onda1-heic-designer`).** `lib/upload/imagem.ts` (reconhece), `preparar-imagens.ts` (lote),
 `converter-heic.ts` (navegador; nativo primeiro, depois `heic-to` 1.6.7, LGPL-3.0, ~3,2 MB carregados só quando aparece um HEIC),
 `components/shared/ImagemGuardada.tsx` (HEIC já guardado). Conversão conferida no Chrome: foto de 12 MP em 5,6 s.
-**Falta:** prova manual com iPhone real em Windows/Chrome e Safari.
+**Falta:** prova manual com iPhone real em Windows/Chrome e Safari. Cadastro, portal, Pendentes e ficha convertem, mas mostram só
+"Enviando…" (sem "Convertendo 2 de 5…").
 
 ### 1.2 O designer não entra no cliente — Conferido (cinco causas no código)
 1. **Campo escondido no cadastro.** `NewClientModal.tsx:196` não mostra Designer para `assessoria_social` (e grava vazio);
@@ -116,9 +117,11 @@ Prova manual: foto real de iPhone no Chrome/Windows e no Mac, da referência à 
 - **Fase 2 (proposta, não fazer sem ok):** colunas `*_member_id` com o id da pessoa, nome só para mostrar.
   Já existem `clients.default_designer_id` e `design_requests.assignee_id` (20260918120000), preenchidas uma vez e não mantidas.
 
-**Feito (25/11/2026, mesma branch).** Tudo acima, menos "mover os N cards abertos", que fica com a 3.2. Renomear depende da migração
+**Feito (25/11/2026, mesma branch).** Menos: "mover os N cards abertos" (fica com a 3.2); primeiro nome único na leitura ("Ana" não vira
+"Ana Silva" sozinha: com uma segunda Ana na equipe o trabalho trocaria de dono — a ficha e o diagnóstico apontam a grafia para alguém corrigir);
+"Designer: Fulano" conferido depois de criar em Novo cliente (Editar e Pendentes conferem). Renomear depende da migração
 `20261125120000_renomear_pessoa_equipe.sql` (o dono aplica). Sem ela, quem tem trabalho no nome atual não é renomeado e a tela diz por quê.
-Não mudam de nome: publicado, concluído, arquivado, autoria, reuniões e o responsável de ações fora da área (tráfego, prospecção).
+Pedido concluído de card vivo muda junto (o ajuste reabre o mesmo pedido). Não mudam de nome: publicado, arquivado, entregue por, reuniões e o responsável de ações fora da área (tráfego, prospecção).
 
 **Testes.** Tabela serviço × campo para os 7 serviços nas três telas; cliente só-social criado com designer; tráfego sem
 designer pode receber o primeiro; nome fora da equipe aparece; equipe com erro ≠ lista vazia; renomear move tudo e não toca

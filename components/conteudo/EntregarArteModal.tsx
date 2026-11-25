@@ -47,6 +47,8 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
   // Um id por clique em "Entregar": repetição (rede caiu, clique duplo) reaproveita o mesmo id → mesma entrega.
   const operationIdRef = useRef<string | null>(null);
   const [error, setError] = useState("");
+  // Foto convertendo ou arte subindo: entregar agora levaria a versão ANTERIOR (ou o carrossel pela metade).
+  const [ocupado, setOcupado] = useState<string | null>(null);
 
   const clientDriveLink = clients.find((c) => c.id === card.clientId)?.driveLink;
   const isImageUrl = (url: string) => /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
@@ -85,8 +87,15 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
 
   const plano = planejarEntrega((attachments ?? []).filter((a) => a.id !== "legacy"), { substituirAnterior: substituir });
 
+  const fechar = () => {
+    if (saving) return;
+    if (ocupado && !window.confirm("Ainda há arte sendo convertida ou subindo. Fechar agora não entrega o card. Fechar mesmo assim?")) return;
+    onClose();
+  };
+
   const handleDeliver = async () => {
     setError("");
+    if (ocupado) { setError("Espere a arte terminar de subir para entregar."); return; }
     const link = artLink.trim();
     trilha("entregar:clique", { card: card.id, artes: plano.entregar.length, refs: plano.referencias, anteriores: plano.anteriores, link: !!link, dr: card.designRequestId ?? null });
     const falta = faltaParaEntregar(plano, link);
@@ -160,7 +169,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
 
   // Dialog do Radix: abre por cima do card aberto (camadas empilhadas) sem perder foco nem clique.
   return (
-    <Dialog open onOpenChange={(aberto) => { if (!aberto && !saving) onClose(); }}>
+    <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
       <DialogContent className="max-w-md max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
         <div className="p-5 pr-12 border-b border-border">
           <DialogTitle className="text-lone-h2 text-foreground flex items-center gap-2">
@@ -195,6 +204,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
                 legacyImageUrl={card.imageUrl}
                 onAttachmentsChange={handleAttachmentsChange}
                 tipo="entrega"
+                onOcupado={setOcupado}
               />
             )}
             {plano.novas > 0 && plano.anteriores > 0 && (
@@ -265,19 +275,20 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
 
         <div className="p-5 border-t border-border space-y-3">
           {/* O que vai antes do clique (21/10/2026): a entrega decide o que o cliente vai receber. */}
-          {podeEntregar && resumo.length > 0 && (
+          {podeEntregar && !ocupado && resumo.length > 0 && (
             <ul className="space-y-0.5 text-[11px] text-muted-foreground" aria-label="O que vai nesta entrega">
               {resumo.map((linha) => <li key={linha}>{linha}</li>)}
             </ul>
           )}
           {/* Botão desabilitado diz o que falta (só depois de carregar as artes, para não assustar à toa). */}
-          {attachments && falta && <p className="text-[11px] text-lone-warning">{falta}</p>}
+          {ocupado && <p role="status" className="text-[11px] text-muted-foreground">{ocupado} O botão libera quando terminar.</p>}
+          {attachments && falta && !ocupado && <p className="text-[11px] text-lone-warning">{falta}</p>}
           <div className="flex gap-2">
-            <button onClick={onClose} className="flex-1 h-9 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">Cancelar</button>
+            <button onClick={fechar} className="flex-1 h-9 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">Cancelar</button>
             <button
               type="button"
               onClick={handleDeliver}
-              disabled={saved || saving || !podeEntregar}
+              disabled={saved || saving || !podeEntregar || !!ocupado}
               className="flex-1 flex items-center justify-center gap-2 h-9 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-40"
             >
               {saved ? <><CheckCircle size={14} /> Entregue</> : saving ? <><Upload size={14} className="animate-pulse" /> Entregando…</> : <><Upload size={14} /> Entregar arte</>}
