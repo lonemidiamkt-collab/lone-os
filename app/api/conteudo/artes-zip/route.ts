@@ -6,15 +6,17 @@ export const maxDuration = 120;
 // (Leva 7B, N14). Um .zip com uma pasta por card ("2026-09-26-cliente-titulo"), as artes na ordem
 // do carrossel (arte-01, arte-02…) e a legenda completa em legenda.txt.
 //
-// Só vão as ENTREGAS do designer — a referência do social nunca (lib/conteudo/previa.ts →
-// artesParaAgendar). Arquivo do bucket "arts" é lido pelo Storage (não depende de URL pública);
+// Só vão as artes da ENTREGA ATUAL (lib/conteudo/artes-da-entrega.ts) — referência, versão anterior e arte sem
+// "Entregar arte" ficam de fora, e o LEIA-ME diz. Arquivo do bucket "arts" é lido pelo Storage (não depende de URL pública);
 // link externo é baixado; o que não der para baixar vira uma linha em LEIA-ME.txt, sem derrubar o resto.
 
 import JSZip from "jszip";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { artesParaAgendar, extensaoDaArte, legendaCompleta, nomeDaArte, pastaDoCard } from "@/lib/conteudo/previa";
+import { lerArtesDaEntrega } from "@/lib/conteudo/artes-da-entrega-server";
+import { frasesDoQueFicaDeFora } from "@/lib/cs/envio-aprovacao";
+import { ehLinkDoDrive, extensaoDaArte, legendaCompleta, nomeDaArte, pastaDoCard } from "@/lib/conteudo/previa";
 
 const BUCKET = "arts";
 const MAX_CARDS = 30;
@@ -48,12 +50,13 @@ export async function POST(req: NextRequest) {
   if (!ids.length) return NextResponse.json({ error: "Nenhum card escolhido." }, { status: 400 });
   if (ids.length > MAX_CARDS) return NextResponse.json({ error: `No máximo ${MAX_CARDS} cards por vez.` }, { status: 400 });
 
-  const [{ data: cards, error }, { data: anexos }] = await Promise.all([
-    supabaseAdmin.from("content_cards").select("id, title, client_name, due_date, due_time, caption, hashtags, image_url").in("id", ids),
-    supabaseAdmin.from("card_attachments").select("card_id, url, path, position, tipo").in("card_id", ids),
-  ]);
+  const { data: cards, error } = await supabaseAdmin.from("content_cards")
+    .select("id, title, client_name, due_date, due_time, caption, hashtags, image_url, alteracao_pendente_em").in("id", ids);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!cards?.length) return NextResponse.json({ error: "Card não encontrado." }, { status: 404 });
+  // Falha de leitura não vira "nenhuma arte entregue".
+  const lidas = await lerArtesDaEntrega(cards as { id: string; image_url: string | null }[]);
+  if (!lidas.ok) return NextResponse.json({ error: `Não montei o pacote: ${lidas.erro}. Tente de novo.` }, { status: 500 });
 
   const zip = new JSZip();
   const avisos: string[] = [];
@@ -68,9 +71,14 @@ export async function POST(req: NextRequest) {
     if (legenda) dir.file("legenda.txt", legenda);
     else avisos.push(`${pasta}: sem legenda no card.`);
 
-    const artesDoCard = artesParaAgendar((anexos ?? []).filter((a) => a.card_id === c.id) as { url: string; path: string | null; position: number; tipo: string | null }[], c.image_url as string | null);
+    const escolha = lidas.porCard.get(c.id as string);
+    const artesDoCard = escolha?.artes ?? [];
+    // Alteração pedida: esta arte foi recusada, e o pacote é o que vai ao ar.
+    if (c.alteracao_pendente_em) { avisos.push(`${pasta}: há alteração pedida — a arte entra no pacote depois da nova entrega.`); continue; }
     if (!artesDoCard.length) { avisos.push(`${pasta}: nenhuma arte entregue.`); continue; }
+    for (const f of frasesDoQueFicaDeFora({ ...escolha!.fora, semImagem: 0, acimaDoLimite: 0 }, escolha!.legado)) avisos.push(`${pasta}: ${f}`);
     for (const [i, a] of artesDoCard.entries()) {
+      if (ehLinkDoDrive(a.url)) { avisos.push(`${pasta}: a arte ${i + 1} é um link do Drive (${a.url}) — baixe por lá.`); continue; }
       const arq = await baixar(a);
       if (!arq) { avisos.push(`${pasta}: não consegui baixar a arte ${i + 1} (${a.url}).`); continue; }
       total += arq.bytes.byteLength;
@@ -83,7 +91,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (artes === 0) return NextResponse.json({ error: avisos[0] ?? "Nenhuma arte para baixar." }, { status: 404 });
-  if (avisos.length) zip.file("LEIA-ME.txt", `Faltou no pacote:\n${avisos.map((a) => `- ${a}`).join("\n")}\n`);
+  if (avisos.length) zip.file("LEIA-ME.txt", `Confira antes de agendar:\n${avisos.map((a) => `- ${a}`).join("\n")}\n`);
 
   const conteudo = await zip.generateAsync({ type: "uint8array", compression: "STORE" }); // imagem já é comprimida
   const nome = ordenados.length === 1

@@ -1,7 +1,7 @@
 // Prévia no Instagram e pacote para agendar (lib/conteudo/previa.ts, Leva 7B N13/N14).
 import { describe, it, expect } from "vitest";
 import {
-  artesParaAgendar, cortarLegenda, extensaoDaArte, legendaCompleta, nomeDaArte, paraNomeDeArquivo, pastaDoCard,
+  artesDaPrevia, cortarLegenda, extensaoDaArte, legendaCompleta, nomeDaArte, paraNomeDeArquivo, pastaDoCard,
 } from "@/lib/conteudo/previa";
 
 describe("legenda completa", () => {
@@ -43,16 +43,14 @@ describe("pacote do mLabs", () => {
     expect(extensaoDaArte("https://x/a.webp?t=1", null)).toBe("webp");
     expect(extensaoDaArte("https://x/a", null)).toBe("png");
   });
-  it("só entregas; sem entrega, os legados; referência nunca; capa antiga por último", () => {
+  it("as artes da prévia vêm da regra única; capa no Drive não é imagem", () => {
     const anexos = [
-      { url: "ref", tipo: "referencia", position: 0 },
-      { url: "e2", tipo: "entrega", position: 2 },
-      { url: "e1", tipo: "entrega", position: 1 },
+      { id: "r", url: "https://x/ref", tipo: "referencia" as const, position: 0 },
+      { id: "e2", url: "https://x/e2", tipo: "entrega" as const, position: 2 },
+      { id: "e1", url: "https://x/e1", tipo: "entrega" as const, position: 1 },
     ];
-    expect(artesParaAgendar(anexos).map((a) => a.url)).toEqual(["e1", "e2"]);
-    expect(artesParaAgendar([{ url: "leg", tipo: null }, { url: "ref", tipo: "referencia" }]).map((a) => a.url)).toEqual(["leg"]);
-    expect(artesParaAgendar([{ url: "ref", tipo: "referencia" }])).toEqual([]);
-    expect(artesParaAgendar([], "https://storage/capa.png")).toEqual([{ url: "https://storage/capa.png", path: null }]);
-    expect(artesParaAgendar([], "https://drive.google.com/file/d/x")).toEqual([]);
+    expect(artesDaPrevia(anexos, null, null)).toEqual(["https://x/e1", "https://x/e2"]);
+    expect(artesDaPrevia([anexos[0]], null, "https://storage/capa.png")).toEqual(["https://storage/capa.png"]);
+    expect(artesDaPrevia([], null, "https://drive.google.com/file/d/x")).toEqual([]);
   });
 });

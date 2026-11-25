@@ -12,6 +12,7 @@ export const maxDuration = 300;
 // o bloco de contato é conferido e acrescentado no fim quando a IA não fechou com ele.
 // O uso de modelo fica registrado em llm_calls / agent_runs (lib/obs) com a origem desta rota.
 
+import { lerArtesDaEntrega } from "@/lib/conteudo/artes-da-entrega-server";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -71,11 +72,11 @@ export async function POST(req: NextRequest) {
     }
 
     const cliente = (cli.nome_fantasia as string) || (cli.name as string) || "Cliente";
-    const [briefing, regras, { data: brief }, { data: anexos }] = await Promise.all([
+    const [briefing, regras, { data: brief }, lidas] = await Promise.all([
       loadBriefingCombinado(clientId, (cli.fixed_briefing as string) || (cli.campaign_briefing as string)),
       fetchClientCsRules(clientId),
       supabaseAdmin.from("client_briefings").select("contato").eq("client_id", clientId).eq("is_current", true).maybeSingle(),
-      supabaseAdmin.from("card_attachments").select("card_id, url, position, tipo").in("card_id", doFeed.map((c) => c.id as string)).order("position", { ascending: true }),
+      lerArtesDaEntrega(doFeed as { id: string; image_url: string | null }[]),
     ]);
     const contato = blocoDeContato({
       ficha: fichaDoCliente(cliente),
@@ -84,12 +85,10 @@ export async function POST(req: NextRequest) {
       telefone: cli.phone as string | null,
     });
     const regrasTexto = regras.filter((r) => r.escopo !== "roteiro").map((r) => `${r.texto} (${r.escopo})`);
-    // A arte que vale é a ENTREGA (referência do social não é o assunto do post).
+    // A arte que vale é a da entrega atual. Sem conseguir ler, a legenda sairia de uma arte errada: para aqui.
+    if (!lidas.ok) return NextResponse.json({ error: `Não escrevi as legendas: ${lidas.erro}. Tente de novo.` }, { status: 500 });
     const arteDoCard = new Map<string, string>();
-    for (const a of anexos ?? []) {
-      if (a.tipo === "referencia" || arteDoCard.has(a.card_id as string)) continue;
-      arteDoCard.set(a.card_id as string, a.url as string);
-    }
+    for (const [id, e] of lidas.porCard) if (e.artes[0]) arteDoCard.set(id, e.artes[0].url);
 
     const rascunhos: RascunhoLegenda[] = [];
     // Um por vez: 12 chamadas em paralelo estouram o limite de taxa da OpenAI e a semana volta pela metade.
@@ -98,7 +97,7 @@ export async function POST(req: NextRequest) {
         cardId: c.id as string, titulo: (c.title as string) ?? "", data: (c.due_date as string) ?? null,
         formato: (c.format as string) || "Post", legendaAtual: ((c.caption as string) ?? "").trim() || null,
       };
-      const arteDescricao = await descreverArte(arteDoCard.get(c.id as string) ?? (c.image_url as string | null));
+      const arteDescricao = await descreverArte(arteDoCard.get(c.id as string) ?? null);
       const r = await gerarLegenda({
         clienteNome: cliente,
         clienteNicho: (cli.nicho as string) || (cli.industry as string) || undefined,

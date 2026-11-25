@@ -5,7 +5,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { clienteDoLink, FRASE_INDISPONIVEL } from "@/lib/portal/token";
 import { criarLimite } from "@/lib/portal/limite";
-import { capasDosAnexos, janelaDaAgenda, mesValido, montarAgenda, type LinhaCardAgenda } from "@/lib/portal/agenda";
+import { lerArtesDaEntrega } from "@/lib/conteudo/artes-da-entrega-server";
+import { urlMostravel } from "@/lib/conteudo/artes-da-entrega";
+import { janelaDaAgenda, mesValido, montarAgenda, type LinhaCardAgenda } from "@/lib/portal/agenda";
 import { hojeSP } from "@/lib/clients/pausa";
 import { temColunasIg } from "@/lib/conteudo/dados";
 
@@ -55,22 +57,27 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   }
   const cards = (data ?? []) as unknown as (LinhaCardAgenda & { ig_permalink?: string | null })[];
 
-  const semCapa = cards.filter((c) => !(c.image_url ?? "").trim()).map((c) => c.id);
   const links = new Map<string, string>();
   for (const c of cards) {
     if (c.ig_media_id && c.ig_permalink?.startsWith("https://")) links.set(c.ig_media_id, c.ig_permalink);
   }
   // Link que o card não guardou: procura no post sincronizado.
   const midias = [...new Set(cards.map((c) => c.ig_media_id).filter((x): x is string => !!x && !links.has(x)))];
-  const [anexosR, postsR] = await Promise.all([
-    semCapa.length
-      ? supabaseAdmin.from("card_attachments").select("card_id, url, position, tipo").in("card_id", semCapa).order("position", { ascending: true })
-      : Promise.resolve({ data: [] as { card_id: string; url: string; tipo: string | null }[] }),
+  const [lidas, postsR] = await Promise.all([
+    lerArtesDaEntrega(cards),
     midias.length
       ? supabaseAdmin.from("client_ig_posts").select("media_id, permalink").eq("client_id", cliente.id).in("media_id", midias)
       : Promise.resolve({ data: [] as { media_id: string; permalink: string | null }[] }),
   ]);
-  const capas = capasDosAnexos((anexosR.data ?? []) as { card_id: string; url: string; tipo: string | null }[]);
+  if (!lidas.ok) {
+    console.error("[portal/agenda]", cliente.id, lidas.erro);
+    return NextResponse.json({ error: "Não consegui carregar sua agenda agora." }, { status: 503 });
+  }
+  const capas = new Map<string, string>();
+  for (const [id, e] of lidas.porCard) {
+    const url = e.artes.map((a) => urlMostravel(a.url)).find(Boolean);
+    if (url) capas.set(id, url);
+  }
   for (const p of (postsR.data ?? []) as { media_id: string; permalink: string | null }[]) {
     if (p.permalink?.startsWith("https://")) links.set(p.media_id, p.permalink);
   }

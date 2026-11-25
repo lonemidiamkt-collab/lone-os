@@ -7,15 +7,15 @@ export const dynamic = "force-dynamic";
 // O card aberto mostra isto no lugar do modal de "demanda" que o designer tinha à parte.
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerUser } from "@/lib/supabase/auth-server";
+import { exigirPapelDoCard } from "@/lib/api/papel-do-card";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 export interface EntregaArte { versao: number; por: string; em: string; substituida: boolean; motivoRevisao: string | null }
 export interface AlteracaoArte { em: string; por: string | null; motivo: string | null; origem: "social" | "transicao" }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getServerUser(req);
-  if (!user) return NextResponse.json({ error: "Sessão inválida" }, { status: 401 });
+  const gate = await exigirPapelDoCard(req);
+  if (gate instanceof NextResponse) return gate;
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Card inválido" }, { status: 400 });
 
@@ -27,7 +27,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     supabaseAdmin.from("ops_log").select("created_at, actor, after")
       .eq("card_id", id).eq("action", "design:pedir_alteracao").order("created_at", { ascending: false }).limit(30),
   ]);
-  if (entregas.error) return NextResponse.json({ error: entregas.error.message }, { status: 500 });
+  const falha = entregas.error ?? retrabalho.error ?? ops.error;
+  if (falha) return NextResponse.json({ error: `Não consegui ler o histórico da arte (${falha.message}).` }, { status: 500 });
 
   const alteracoes: AlteracaoArte[] = [];
   for (const r of retrabalho.data ?? []) {

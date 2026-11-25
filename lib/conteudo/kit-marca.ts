@@ -43,6 +43,8 @@ export interface KitDaMarca {
   regrasDeArte: string[];
   resumoVisual: string | null;
   aprovadas: PecaAprovada[];
+  /** Partes que o banco não devolveu (falha) — diferente de "não tem". */
+  naoCarregou: string[];
 }
 
 const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -128,8 +130,8 @@ export function arteAprovada(c: CardAprovavel): boolean {
 }
 
 /**
- * As últimas peças aprovadas, da mais nova para a mais velha, com a 1ª arte ENTREGUE de cada card
- * (a capa legada só quando o card é de antes dos anexos). `excluir` = o card que está aberto.
+ * As últimas peças aprovadas, da mais nova para a mais velha. `artes` = a 1ª arte da entrega atual de cada card
+ * (lib/conteudo/artes-da-entrega.ts, capa legada inclusive). `excluir` = o card que está aberto.
  */
 export function ultimasAprovadas(
   cards: readonly CardAprovavel[],
@@ -139,7 +141,7 @@ export function ultimasAprovadas(
   const quando = (c: CardAprovavel) => c.client_approved_at ?? c.publish_verified_at ?? c.scheduled_at ?? c.status_changed_at ?? c.designer_delivered_at ?? "";
   return cards
     .filter((c) => c.id !== opts.excluir && arteAprovada(c))
-    .map((c) => ({ c, url: artes.get(c.id) ?? (c.designer_delivered_at && c.image_url && !/drive\.google\.com/.test(c.image_url) ? c.image_url : null) }))
+    .map((c) => ({ c, url: artes.get(c.id) ?? null }))
     .filter((x): x is { c: CardAprovavel; url: string } => !!x.url)
     .sort((a, b) => quando(b.c).localeCompare(quando(a.c)))
     .slice(0, opts.limite ?? PECAS_APROVADAS)

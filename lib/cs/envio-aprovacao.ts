@@ -12,6 +12,8 @@
 // O que sai pelo WhatsApp não volta. Então: prévia exata, registro ANTES de mandar, repetição só
 // com "reenviar" explícito, e a resposta diz exatamente o que saiu.
 
+import { artesDaEntrega, type AnexoDoCard } from "@/lib/conteudo/artes-da-entrega";
+
 export const MAX_ARTES_ENVIO = 20;
 /** Não começa arte nova depois disto: a rota tem ~60 s e cada imagem pode levar até TIMEOUT_ARTE_MS. */
 export const ORCAMENTO_ENVIO_MS = 38_000;
@@ -20,15 +22,7 @@ export const PAUSA_ENTRE_ARTES_MS = 700;
 /** "Enviando" há mais que isso = o processo morreu no meio (deploy, queda). */
 export const ENVIO_TRAVADO_MS = 3 * 60_000;
 
-export type TipoAnexo = "referencia" | "entrega" | null | undefined;
-
-export interface AnexoDoCard {
-  id: string;
-  url: string;
-  tipo?: TipoAnexo;
-  delivery_id?: string | null;
-  position?: number | null;
-}
+export type { AnexoDoCard, TipoAnexo } from "@/lib/conteudo/artes-da-entrega";
 
 /** Uma arte que vai (ou foi) ao grupo. id null = a capa legada do card (image_url). */
 export interface ArteDoEnvio { id: string | null; url: string }
@@ -87,45 +81,15 @@ export interface EscolhaDeArtes {
   erro: string | null;
 }
 
-/**
- * As artes da ENTREGA ATUAL — e só elas.
- *
- * Com versão registrada (creative_deliveries, desde 18/09): os anexos ligados a ela; se ela foi por
- * link, a capa do card. Sem versão registrada (cards antigos): o que está marcado como entrega, e
- * na falta disso o que não tem classificação (782 anexos são anteriores à separação de 09/08).
- * Referência não sai em nenhum caso — nem disfarçada de capa do card.
- */
+/** As artes da ENTREGA ATUAL (lib/conteudo/artes-da-entrega.ts) que o WhatsApp consegue mandar: só imagem, até o teto. */
 export function escolherArtesParaCliente(
   anexos: readonly AnexoDoCard[],
   entregaAtualId: string | null,
   capaDoCard: string | null | undefined,
 ): EscolhaDeArtes {
-  const ordenados = [...anexos].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-  const referencias = ordenados.filter((a) => a.tipo === "referencia");
-  const entregas = ordenados.filter((a) => a.tipo === "entrega");
-  const semTipo = ordenados.filter((a) => !a.tipo);
-  const urlsDeReferencia = new Set(referencias.map((a) => a.url));
-  const capa = capaDoCard && !urlsDeReferencia.has(capaDoCard) ? capaDoCard : null;
-
-  const fora: ForaDoEnvio = { referencias: referencias.length, versaoAnterior: 0, naoEntregues: 0, semClassificacao: 0, semImagem: 0, acimaDoLimite: 0 };
-  let candidatos: ArteDoEnvio[];
-  let legado = false;
-
-  if (entregaAtualId) {
-    const daAtual = ordenados.filter((a) => a.delivery_id === entregaAtualId && a.tipo !== "referencia");
-    candidatos = daAtual.length ? daAtual.map(arte) : capa ? [{ id: null, url: capa }] : [];
-    fora.versaoAnterior = entregas.filter((a) => a.delivery_id && a.delivery_id !== entregaAtualId).length;
-    fora.naoEntregues = entregas.filter((a) => !a.delivery_id).length;
-    fora.semClassificacao = semTipo.filter((a) => a.delivery_id !== entregaAtualId).length;
-  } else if (entregas.length) {
-    candidatos = entregas.map(arte);
-    fora.semClassificacao = semTipo.length;
-  } else if (semTipo.length) {
-    candidatos = semTipo.map(arte);
-    legado = true;
-  } else {
-    candidatos = capa ? [{ id: null, url: capa }] : [];
-  }
+  const { artes: daEntrega, fora: deFora, legado } = artesDaEntrega(anexos, entregaAtualId, capaDoCard);
+  const fora: ForaDoEnvio = { ...deFora, semImagem: 0, acimaDoLimite: 0 };
+  const candidatos: ArteDoEnvio[] = daEntrega.map(({ id, url }) => ({ id, url }));
 
   const imagens = candidatos.filter((a) => ehImagemDireta(a.url));
   fora.semImagem = candidatos.length - imagens.length;
@@ -136,15 +100,11 @@ export function escolherArtesParaCliente(
   if (!artes.length) {
     erro = fora.semImagem
       ? "A arte entregue é um link (ex.: Google Drive), não uma imagem — o envio automático só manda imagem. Anexe a arte no card ou mande o link pelo WhatsApp."
-      : referencias.length
-        ? `Este card só tem referência do social (${referencias.length}) — a arte final ainda não foi entregue.`
+      : fora.referencias
+        ? `Este card só tem referência do social (${fora.referencias}) — a arte final ainda não foi entregue.`
         : "Não há arte entregue com imagem para enviar.";
   }
   return { artes, fora, legado, erro };
-}
-
-function arte(a: AnexoDoCard): ArteDoEnvio {
-  return { id: a.id, url: a.url };
 }
 
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios);

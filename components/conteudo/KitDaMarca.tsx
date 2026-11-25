@@ -18,6 +18,7 @@ export function useKitDaMarca(clientId: string | null | undefined, cardId?: stri
   const chave = clientId ? `${clientId}|${cardId ?? ""}` : "";
   const [kit, setKit] = useState<Kit | null>(chave ? cache.get(chave) ?? null : null);
   const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!clientId) return;
     let vivo = true;
@@ -28,12 +29,12 @@ export function useKitDaMarca(clientId: string | null | undefined, cardId?: stri
     chamar<Kit>(`/api/conteudo/kit-marca?${q}`).then((r) => {
       if (!vivo) return;
       if (!r.ok || !r.data) { setErro(r.erro ?? "Não consegui carregar o kit."); return; }
-      cache.set(chave, r.data);
+      if (!r.data.naoCarregou?.length) cache.set(chave, r.data); // kit pela metade não fica guardado
       setKit(r.data);
     });
     return () => { vivo = false; };
-  }, [clientId, cardId, chave]);
-  return { kit, erro };
+  }, [clientId, cardId, chave, tentativa]);
+  return { kit, erro, tentarDeNovo: () => setTentativa((t) => t + 1) };
 }
 
 function Bloco({ icone: Icone, titulo, children }: { icone: typeof Palette; titulo: string; children: React.ReactNode }) {
@@ -45,6 +46,16 @@ function Bloco({ icone: Icone, titulo, children }: { icone: typeof Palette; titu
   );
 }
 
+/** Falha dita, com a saída. */
+function NaoCarregou({ frase, onTentar }: { frase: string; onTentar: () => void }) {
+  return (
+    <p role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-lone-warning-border bg-lone-warning-bg px-3 py-2 text-[11px] text-foreground">
+      <span className="min-w-0 flex-1 basis-40">{frase}</span>
+      <button type="button" onClick={onTentar} className="rounded-md border border-border bg-card px-2 py-1 font-medium text-foreground outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring">Tentar de novo</button>
+    </p>
+  );
+}
+
 export default function KitDaMarca({ clientId, cardId, className, compacto }: {
   clientId: string;
   cardId?: string | null;
@@ -52,14 +63,15 @@ export default function KitDaMarca({ clientId, cardId, className, compacto }: {
   /** No card aberto: começa recolhido. */
   compacto?: boolean;
 }) {
-  const { kit, erro } = useKitDaMarca(clientId, cardId);
+  const { kit, erro, tentarDeNovo } = useKitDaMarca(clientId, cardId);
   const [aberto, setAberto] = useState(!compacto);
 
   const corpo = !kit ? (
-    erro ? <p className="text-xs text-destructive">{erro}</p>
+    erro ? <NaoCarregou frase={`O kit da marca não carregou: ${erro}`} onTentar={tentarDeNovo} />
       : <div className="flex items-center gap-2 text-xs text-muted-foreground py-2"><Loader size={13} className="animate-spin" aria-hidden="true" /> Carregando o kit…</div>
   ) : (
     <div className="space-y-4">
+      {kit.naoCarregou.length > 0 && <NaoCarregou frase={`Não carregou: ${kit.naoCarregou.join(", ")}. O que falta abaixo pode existir.`} onTentar={tentarDeNovo} />}
       {kit.logos.length > 0 && (
         <Bloco icone={ImageIcon} titulo="Logo">
           <div className="flex flex-wrap gap-2">
@@ -117,7 +129,9 @@ export default function KitDaMarca({ clientId, cardId, className, compacto }: {
       )}
 
       <Bloco icone={ImageIcon} titulo={`Últimas aprovadas${kit.aprovadas.length ? ` (${kit.aprovadas.length})` : ""}`}>
-        {kit.aprovadas.length === 0 ? (
+        {kit.aprovadas.length === 0 && kit.naoCarregou.includes("as últimas aprovadas") ? (
+          <p className="text-[11px] text-muted-foreground">Não carregou agora.</p>
+        ) : kit.aprovadas.length === 0 ? (
           <p className="text-[11px] text-muted-foreground">Nenhuma peça aprovada com arte no painel ainda.</p>
         ) : (
           <div className="grid grid-cols-3 gap-1.5">
@@ -131,7 +145,7 @@ export default function KitDaMarca({ clientId, cardId, className, compacto }: {
         )}
       </Bloco>
 
-      {!kit.logos.length && !kit.paleta.length && !kit.tom && !kit.naoUsar.length && (
+      {!kit.naoCarregou.length && !kit.logos.length && !kit.paleta.length && !kit.tom && !kit.naoUsar.length && (
         <p className="text-[11px] text-lone-warning bg-lone-warning-bg border border-lone-warning-border rounded-lg px-3 py-2">
           O briefing deste cliente não tem logo, paleta nem tom cadastrados. Peça ao social para completar a ficha.
         </p>
