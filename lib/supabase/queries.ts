@@ -787,8 +787,13 @@ export async function insertClientChatMessage(clientId: string, user: string, te
 // ═══════════════════════════════════════════════════════════
 
 export async function fetchOnboardingItems(): Promise<Record<string, OnboardingItem[]>> {
+  try { return await lerOnboardingItems(); } catch { return {}; }
+}
+
+/** Como `fetchOnboardingItems`, mas a falha LANÇA: erro de leitura não é "0 etapas" (Onda 2, 2.11). */
+export async function lerOnboardingItems(): Promise<Record<string, OnboardingItem[]>> {
   const { data, error } = await db.from("onboarding_items").select("*").order("sort_order");
-  if (error) { console.error("[DB] fetchOnboardingItems:", error); return {}; }
+  if (error) { console.error("[DB] fetchOnboardingItems:", error); throw new Error(error.message); }
   const result: Record<string, OnboardingItem[]> = {};
   for (const row of data ?? []) {
     const clientId = row.client_id as string;
@@ -864,9 +869,20 @@ export async function insertMoodEntry(clientId: string, mood: MoodType, note: st
 // CREATIVE ASSETS
 // ═══════════════════════════════════════════════════════════
 
+/** Coluna que não existe nesta base (as duas migrations antigas divergem). */
+const semColuna = (e: { code?: string }) => e.code === "42703";
+/** Nome onde a coluna é UUID: a base da migration antiga guarda o id da pessoa. */
+const nomeNaoServe = (e: { code?: string }) => e.code === "22P02";
+
 export async function fetchCreativeAssets(): Promise<Record<string, CreativeAsset[]>> {
-  const { data, error } = await db.from("creative_assets").select("*").order("created_at", { ascending: false });
-  if (error) { console.error("[DB] fetchCreativeAssets:", error); return {}; }
+  try { return await lerCreativeAssets(); } catch { return {}; }
+}
+
+/** Como `fetchCreativeAssets`, mas a falha LANÇA (25/11/2026, Onda 2, 2.6). */
+export async function lerCreativeAssets(): Promise<Record<string, CreativeAsset[]>> {
+  let { data, error } = await db.from("creative_assets").select("*").order("created_at", { ascending: false });
+  if (error && semColuna(error)) ({ data, error } = await db.from("creative_assets").select("*").order("uploaded_at", { ascending: false }));
+  if (error) { console.error("[DB] fetchCreativeAssets:", error); throw new Error(error.message); }
   const result: Record<string, CreativeAsset[]> = {};
   for (const row of data ?? []) {
     const clientId = row.client_id as string;
@@ -884,16 +900,12 @@ export async function fetchCreativeAssets(): Promise<Record<string, CreativeAsse
   return result;
 }
 
+/** Falha LANÇA (2.6): só ia para o log e a tela dizia "Referência salva." */
 export async function insertCreativeAsset(asset: Omit<CreativeAsset, "id">): Promise<void> {
-  const { error } = await db.from("creative_assets").insert({
-    client_id: asset.clientId,
-    type: asset.type,
-    url: asset.url,
-    label: asset.label,
-    uploaded_by: asset.uploadedBy,
-    uploaded_at: asset.uploadedAt,
-  });
-  if (error) console.error("[DB] insertCreativeAsset:", error);
+  const linha = { client_id: asset.clientId, type: asset.type, url: asset.url, label: asset.label, uploaded_at: asset.uploadedAt };
+  let { error } = await db.from("creative_assets").insert({ ...linha, uploaded_by: asset.uploadedBy });
+  if (error && nomeNaoServe(error)) ({ error } = await db.from("creative_assets").insert(linha));
+  if (error) { console.error("[DB] insertCreativeAsset:", error); throw new Error(error.message); }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -936,7 +948,7 @@ export async function insertSocialProof(entry: Omit<SocialProofEntry, "id" | "cr
     period: entry.period,
     created_by: entry.createdBy,
   });
-  if (error) console.error("[DB] insertSocialProof:", error);
+  if (error) { console.error("[DB] insertSocialProof:", error); throw new Error(error.message); }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1028,8 +1040,13 @@ export async function insertQuinzReport(report: Omit<QuinzReport, "id" | "create
  * sem acesso enquanto ela acontece.
  */
 export async function fetchClientAccess(): Promise<Record<string, ClientAccess>> {
+  try { return await lerClientAccess(); } catch { return {}; }
+}
+
+/** Como `fetchClientAccess`, mas a falha LANÇA: erro de leitura não é "nenhum acesso cadastrado" (2.5). */
+export async function lerClientAccess(): Promise<Record<string, ClientAccess>> {
   const { data, error } = await db.from("client_access").select("*");
-  if (error) { console.error("[DB] fetchClientAccess:", error); return {}; }
+  if (error) { console.error("[DB] fetchClientAccess:", error.message); throw new Error(error.message); }
   // NÃO DECIFRA AQUI. Este arquivo é importado por página de cliente (app/clients/page.tsx), então
   // qualquer referência a node:crypto vai parar no pacote do navegador — o build quebra, e se
   // passasse seria pior: a chave do cofre indo pro lado de fora. Quem decifra é a rota de servidor
@@ -1062,7 +1079,8 @@ export async function fetchClientAccess(): Promise<Record<string, ClientAccess>>
   return result;
 }
 
-export async function upsertClientAccess(clientId: string, access: Partial<ClientAccess>, actor: string): Promise<void> {
+/** undefined = não mexe; null = apaga o campo. Falha LANÇA (2.5). */
+export async function upsertClientAccess(clientId: string, access: { [K in keyof ClientAccess]?: ClientAccess[K] | null }, actor: string): Promise<void> {
   // NO NAVEGADOR, NÃO ESCREVE DIRETO. A chave é do servidor; gravar daqui produziria texto puro
   // de novo, desfazendo a cifra a cada edição. Vai pela rota, que cifra lá.
   if (typeof window !== "undefined") {
@@ -1071,13 +1089,13 @@ export async function upsertClientAccess(clientId: string, access: Partial<Clien
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "upsertClientAccess", clientId, access, actor }),
     }).catch(() => null);
-    if (!r?.ok) console.error("[DB] upsertClientAccess: rota recusou");
+    if (!r?.ok) throw new Error("a rota não gravou os acessos");
     return;
   }
 
   // Quem chama do servidor já manda o valor CIFRADO (a rota de mutations cuida disso). Este
   // arquivo não importa cripto: ele é compartilhado com o navegador.
-  const cifrar = (v: string | undefined) => v;
+  const cifrar = (v: string | null | undefined) => v;
   const row: Record<string, unknown> = { client_id: clientId, updated_by: actor, updated_at: new Date().toISOString() };
   if (access.instagramLogin !== undefined) row.instagram_login = access.instagramLogin;
   if (access.instagramPassword !== undefined) row.instagram_password = cifrar(access.instagramPassword);
@@ -1095,8 +1113,12 @@ export async function upsertClientAccess(clientId: string, access: Partial<Clien
   if (access.driveLink !== undefined) row.drive_link = access.driveLink;
   if (access.otherNotes !== undefined) row.other_notes = access.otherNotes;
 
-  const { error } = await db.from("client_access").upsert(row, { onConflict: "client_id" });
-  if (error) console.error("[DB] upsertClientAccess:", error);
+  let { error } = await db.from("client_access").upsert(row, { onConflict: "client_id" });
+  if (error && nomeNaoServe(error)) {
+    const { updated_by: _nome, ...semAutor } = row;
+    ({ error } = await db.from("client_access").upsert(semAutor, { onConflict: "client_id" }));
+  }
+  if (error) { console.error("[DB] upsertClientAccess:", error.message); throw new Error(error.message); }
 }
 
 // ═══════════════════════════════════════════════════════════

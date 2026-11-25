@@ -21,7 +21,7 @@ import { avisoDoPedidoDeArte } from "@/lib/conteudo/producao";
 import { lerVista, type Vista } from "@/lib/conteudo/quadro";
 import type { ContentCard, Client, Priority } from "@/lib/types";
 import { todaySP } from "@/lib/utils";
-import { Calendar, Instagram, UserPlus, X, Zap, BarChart2, Check, Plus, ChevronDown, Key, Eye, EyeOff, Save, Download, CheckCircle, ShieldCheck, AlertCircle, Layers, Copy, Archive, Palette, Lock, UsersRound, Music, FolderOpen, FileText, Captions } from "lucide-react";
+import { Calendar, Instagram, UserPlus, X, Zap, Check, Plus, ChevronDown, Eye, CheckCircle, ShieldCheck, AlertCircle, Layers, Copy, Archive, Captions } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRole } from "@/lib/context/RoleContext";
 // AppStateContext removed — all state from Zustand stores
@@ -37,6 +37,8 @@ import { useContentStore } from "@/stores/useContentStore";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import NovoConteudoModal from "@/components/social/NovoConteudoModal";
 import LoteDeCardsModal from "@/components/social/LoteDeCardsModal";
+import OnboardingTab from "@/components/social/OnboardingTab";
+import AcessosTab from "@/components/social/AcessosTab";
 
 // ── Confetti ──────────────────────────────────────────────────────────────────
 
@@ -325,191 +327,6 @@ function AddMemberModal({ onAdd, onClose }: { onAdd: (name: string, password: st
   );
 }
 
-// ── Access Tab (Client Credentials) ──────────────────────────────────────────
-
-interface AccessTabProps {
-  clients: Client[];
-  clientAccess: Record<string, import("@/lib/types").ClientAccess>;
-  onSave: (clientId: string, access: Partial<import("@/lib/types").ClientAccess>) => void;
-  isAdmin: boolean;
-}
-
-function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
-  const [formData, setFormData] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState<string | null>(null);
-  const [logoBusy, setLogoBusy] = useState<string | null>(null);
-
-  // Baixar a logo crua do cliente (server-side) — pro social usar na arte/postagem.
-  const baixarLogo = async (client: { id: string; name: string; nomeFantasia?: string }) => {
-    setLogoBusy(client.id);
-    try {
-      const res = await authedFetch(`/api/clients/${client.id}/logo`);
-      if (!res.ok) return;
-      const blob = await res.blob();
-      const ext = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg");
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `logo-${(client.nomeFantasia || client.name || "cliente").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase()}.${ext}`;
-      document.body.appendChild(a); a.click(); a.remove();
-      URL.revokeObjectURL(url);
-    } catch { /* silencioso */ } finally { setLogoBusy(null); }
-  };
-
-  const FIELDS = [
-    { key: "instagramLogin", label: "Instagram Login", icon: Instagram },
-    { key: "instagramPassword", label: "Instagram Senha", icon: Lock, isPassword: true },
-    { key: "facebookLogin", label: "Facebook Login", icon: UsersRound },
-    { key: "facebookPassword", label: "Facebook Senha", icon: Lock, isPassword: true },
-    { key: "tiktokLogin", label: "TikTok Login", icon: Music },
-    { key: "tiktokPassword", label: "TikTok Senha", icon: Lock, isPassword: true },
-    { key: "mlabsLogin", label: "mLabs Login", icon: BarChart2 },
-    { key: "mlabsPassword", label: "mLabs Senha", icon: Lock, isPassword: true },
-    { key: "canvaLink", label: "Canva Link", icon: Palette },
-    { key: "driveLink", label: "Drive Link", icon: FolderOpen },
-    { key: "otherNotes", label: "Observações", icon: FileText },
-  ];
-
-  const startEdit = (clientId: string) => {
-    const access = clientAccess[clientId] ?? {};
-    const data: Record<string, string> = {};
-    FIELDS.forEach((f) => {
-      data[f.key] = (access as unknown as Record<string, string | undefined>)[f.key] ?? "";
-    });
-    setFormData(data);
-    setEditingId(clientId);
-  };
-
-  const handleSave = (clientId: string) => {
-    const updates: Record<string, string | undefined> = {};
-    FIELDS.forEach((f) => {
-      updates[f.key] = formData[f.key] || undefined;
-    });
-    onSave(clientId, updates);
-    setEditingId(null);
-    setSaved(clientId);
-    setTimeout(() => setSaved(null), 1500);
-  };
-
-  return (
-    <div className="animate-fade-in space-y-4">
-      <div className="flex items-center gap-2 mb-2">
-        <Key size={15} className="text-primary" />
-        <h3 className="font-semibold text-sm tracking-tight">Acessos dos Clientes</h3>
-        <span className="text-xs text-muted-foreground ml-auto">Informações não financeiras · Editável pelo social media</span>
-      </div>
-
-      {clients.length === 0 && (
-        <EmptyState icon={<Key size={20} />} title="Nenhum cliente ativo neste workspace" subtitle="Quando houver clientes ativos na sua carteira, os acessos aparecem aqui." />
-      )}
-
-      {clients.map((client) => {
-        const access = clientAccess[client.id];
-        const isEditing = editingId === client.id;
-        const hasData = access && Object.values(access).some((v) => v && v !== client.id);
-
-        return (
-          <div key={client.id} className="card border border-border">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-sm font-semibold text-primary shrink-0">
-                {client.name[0]}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-foreground text-sm">{client.name}</p>
-                <p className="text-xs text-muted-foreground">{client.assignedSocial}</p>
-              </div>
-              {saved === client.id && (
-                <span className="text-xs text-primary font-medium animate-fade-in">Salvo!</span>
-              )}
-              {client.docLogo && !isEditing && (
-                <button
-                  onClick={() => baixarLogo(client)}
-                  disabled={logoBusy === client.id}
-                  title="Baixar logo do cliente pra usar na arte"
-                  className="btn-ghost text-xs flex items-center gap-1 disabled:opacity-40"
-                >
-                  <Download size={11} /> {logoBusy === client.id ? "..." : "Logo"}
-                </button>
-              )}
-              {!isEditing ? (
-                <button
-                  onClick={() => startEdit(client.id)}
-                  className="btn-ghost text-xs flex items-center gap-1"
-                >
-                  {hasData ? "Editar" : "Preencher"} Acessos
-                </button>
-              ) : (
-                <div className="flex gap-2">
-                  <button onClick={() => setEditingId(null)} className="btn-ghost text-xs">Cancelar</button>
-                  <button onClick={() => handleSave(client.id)} className="btn-primary text-xs flex items-center gap-1">
-                    <Save size={11} /> Salvar
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {isEditing ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {FIELDS.map((field) => (
-                  <div key={field.key}>
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
-                      <field.icon size={11} /> {field.label}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={field.isPassword && !showPasswords[field.key] ? "password" : "text"}
-                        value={formData[field.key] ?? ""}
-                        onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                        placeholder={field.isPassword ? "••••" : `${field.label}...`}
-                        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary pr-8"
-                      />
-                      {field.isPassword && (
-                        <button
-                          type="button"
-                          onClick={() => setShowPasswords((p) => ({ ...p, [field.key]: !p[field.key] }))}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        >
-                          {showPasswords[field.key] ? <EyeOff size={12} /> : <Eye size={12} />}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : hasData ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {FIELDS.filter((f) => (access as unknown as Record<string, string | undefined>)[f.key]).map((field) => {
-                  const val = (access as unknown as Record<string, string | undefined>)[field.key] ?? "";
-                  return (
-                    <div key={field.key} className="flex items-center gap-2 text-xs bg-muted/50 rounded-lg px-3 py-2 border border-border/50">
-                      <field.icon size={12} className="shrink-0 text-muted-foreground" />
-                      <span className="text-muted-foreground">{field.label}:</span>
-                      <span className="text-foreground font-medium truncate">
-                        {field.isPassword ? "••••••" : val}
-                      </span>
-                    </div>
-                  );
-                })}
-                {access?.updatedBy && (
-                  <p className="text-[10px] text-muted-foreground col-span-full mt-1">
-                    Atualizado por {access.updatedBy} {access.updatedAt ? `· ${new Date(access.updatedAt).toLocaleDateString("pt-BR")}` : ""}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground text-center py-3 border border-dashed border-border rounded-lg">
-                Nenhum acesso cadastrado ainda. Clique em "Preencher Acessos" para adicionar.
-              </p>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function SocialPage() {
@@ -565,9 +382,8 @@ export default function SocialPage() {
   const cardBuscadoRef = useRef<string | null>(null);
   const subContent = useContentStore((s) => s.subscribeRealtime);
 
-  const onboarding = useOperationalStore((s) => s.onboarding);
+  const errosDaCarga = useOperationalStore((s) => s.erros);
   const clientAccess = useOperationalStore((s) => s.clientAccess);
-  const toggleOnboardingItem = useOperationalStore((s) => s.toggleOnboardingItem);
   const updateClientAccess = useOperationalStore((s) => s.updateClientAccess);
   const initOps = useOperationalStore((s) => s.init);
   const subOps = useOperationalStore((s) => s.subscribeRealtime);
@@ -739,21 +555,6 @@ export default function SocialPage() {
   });
 
   const onboardingClients = filteredClients.filter((c) => c.status === "onboarding");
-
-  const handleOnboardingToggle = (clientId: string, itemId: string) => {
-    const client = clients.find((c) => c.id === clientId);
-    if (!client) return;
-    toggleOnboardingItem(clientId, itemId, currentUser);
-    // Check if this toggle completes all items
-    const items = onboarding[clientId] ?? [];
-    const updatedItems = items.map((it) =>
-      it.id === itemId ? { ...it, completed: !it.completed } : it
-    );
-    const allDone = updatedItems.every((it) => it.completed);
-    if (allDone && client.status === "onboarding") {
-      setOnboardingCompleteClient(client);
-    }
-  };
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
@@ -1148,85 +949,21 @@ export default function SocialPage() {
 
         {/* ── ONBOARDING TAB ────────────────────────────────────────────────── */}
         {activeTab === "onboarding" && (
-          <div className="animate-fade-in space-y-4">
-            {onboardingClients.length === 0 && (
-              <p className="text-muted-foreground text-sm">Nenhum cliente em onboarding neste workspace.</p>
-            )}
-            {onboardingClients.map((client) => {
-              const items = onboarding[client.id] ?? [];
-              const done = items.filter((i) => i.completed).length;
-              const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
-              return (
-                <div key={client.id} className="card">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-9 h-9 rounded-xl bg-primary/15 flex items-center justify-center text-sm font-semibold text-primary">
-                      {client.name[0]}
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-foreground">{client.name}</p>
-                      <p className="text-xs text-muted-foreground">Social: {client.assignedSocial}</p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-lg font-semibold text-primary">{pct}%</span>
-                      <p className="text-xs text-muted-foreground">{done}/{items.length} etapas</p>
-                    </div>
-                  </div>
-                  <div className="h-2 bg-border rounded-full overflow-hidden mb-4">
-                    <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
-                  </div>
-
-                  {pct === 100 && (
-                    <div className="mb-4 p-3 bg-card border border-primary/20 rounded-lg text-center">
-                      <p className="text-sm font-semibold text-primary inline-flex items-center gap-1.5"><CheckCircle size={14} /> Onboarding concluído!</p>
-                      <p className="text-xs text-primary/70 mt-0.5">Todas as etapas foram finalizadas.</p>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    {items.map((item) => (
-                      <label key={item.id} className="flex items-start gap-3 cursor-pointer group">
-                        <input
-                          type="checkbox"
-                          checked={item.completed}
-                          onChange={() => handleOnboardingToggle(client.id, item.id)}
-                          className="w-4 h-4 rounded accent-primary mt-0.5 shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <span className={`text-sm transition-colors ${item.completed ? "text-muted-foreground line-through" : "text-foreground group-hover:text-foreground"}`}>
-                            {item.label}
-                          </span>
-                          {item.completed && item.completedBy && (
-                            <div className="flex items-center gap-2 mt-1.5">
-                              <div className="w-5 h-5 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-                                <span className="text-[8px] font-semibold text-primary">
-                                  {item.completedBy.split(" ").map((w: string) => w[0]).join("").slice(0, 2)}
-                                </span>
-                              </div>
-                              <span className="text-[11px] text-muted-foreground">{item.completedBy}</span>
-                              {item.completedAt && <span className="text-[10px] text-muted-foreground">· {item.completedAt}</span>}
-                            </div>
-                          )}
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <OnboardingTab clients={onboardingClients} onCompleto={setOnboardingCompleteClient} />
         )}
 
         {/* ── ACESSOS TAB ──────────────────────────────────────────────────── */}
         {activeTab === "acessos" && (
-          <AccessTab
+          <AcessosTab
             // Inclui clientes em onboarding: é justamente na entrada que se coletam as
             // credenciais, e a AccessTab é a ÚNICA tela que vê/edita acesso de cliente.
-            // Excluir onboarding aqui deixava esses clientes (ex: Léo Carros, Complexo Vida)
+            // Excluir onboarding aqui deixava esses clientes
             // invisíveis pro social atribuído, mesmo com login/senha já cadastrados.
             clients={filteredClients}
             clientAccess={clientAccess}
             onSave={(clientId, access) => updateClientAccess(clientId, access, currentUser)}
             isAdmin={isAdmin}
+            erroCarga={errosDaCarga.acessos}
           />
         )}
 

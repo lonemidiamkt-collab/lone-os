@@ -8,10 +8,14 @@ import { encryptVault } from "@/lib/crypto/vault";
 import * as db from "@/lib/supabase/queries";
 import type { ClientAccess } from "@/lib/types";
 
+type Acessos = { [K in keyof ClientAccess]?: ClientAccess[K] | null };
+
 // Mantém o cadastro do admin (tabela `clients`) em sincronia com o Cofre do social
 // (tabela `client_access`). Assim, quando o social atualiza uma senha que o cliente
 // trocou, o admin vê a mesma coisa. Login fica plano; senha é criptografada (vault).
-async function syncAccessToClients(clientId: string, access: Partial<ClientAccess>) {
+/** Devolve o que NÃO foi sincronizado (null = tudo certo). */
+async function syncAccessToClients(clientId: string, access: Acessos): Promise<string | null> {
+  let aviso: string | null = null;
   const patch: Record<string, unknown> = {};
   if (access.instagramLogin !== undefined) patch.instagram_login = access.instagramLogin || null;
   if (access.facebookLogin !== undefined) patch.facebook_login = access.facebookLogin || null;
@@ -29,13 +33,20 @@ async function syncAccessToClients(clientId: string, access: Partial<ClientAcces
   } catch (err) {
     delete patch.instagram_password;
     delete patch.facebook_password;
+    aviso = "Os acessos foram salvos aqui, mas a senha não chegou ao Cofre da gestão (a cifra falhou). Avise a gestão.";
     console.error("[syncAccessToClients] encryptVault falhou — senha NÃO sincronizada p/ clients:", err);
   }
 
-  if (Object.keys(patch).length === 0) return;
-  const { error } = await supabaseAdmin.from("clients").update(patch).eq("id", clientId);
-  if (error) console.error("[syncAccessToClients] falhou:", error.message);
+  if (Object.keys(patch).length === 0) return aviso;
+  const { data, error } = await supabaseAdmin.from("clients").update(patch).eq("id", clientId).select("id");
+  if (error || !data?.length) {
+    console.error("[syncAccessToClients] falhou:", error?.message ?? "0 linhas");
+    return "Os acessos foram salvos aqui, mas o Cofre da gestão não foi atualizado. Salve de novo ou avise a gestão.";
+  }
+  return aviso;
 }
+
+const frase = (e: unknown) => (e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "erro desconhecido");
 
 export async function POST(req: NextRequest) {
   const user = await getServerUser(req);
@@ -55,8 +66,7 @@ export async function POST(req: NextRequest) {
       try {
         await db.updateOnboardingItemDb(body.itemId, body.completed, body.actor);
       } catch (e) {
-        const msg = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "erro no banco";
-        return NextResponse.json({ error: `o banco não gravou (${msg})` }, { status: 500 });
+        return NextResponse.json({ error: `o banco não gravou (${frase(e)})` }, { status: 500 });
       }
       return NextResponse.json({ ok: true });
     }
@@ -70,21 +80,30 @@ export async function POST(req: NextRequest) {
       const CAMPOS_SENHA = ["instagramPassword", "facebookPassword", "tiktokPassword",
                             "linkedinPassword", "youtubePassword", "mlabsPassword"] as const;
       const acesso = { ...(body.access ?? {}) } as Record<string, unknown>;
-      for (const campo of CAMPOS_SENHA) {
-        const v = acesso[campo];
-        if (typeof v === "string" && v.trim()) acesso[campo] = encryptVault(v.trim());
+      // Falha volta como falha (25/11/2026, Onda 2, 2.5): respondia ok com o banco recusando, e a chave
+      // do cofre ausente derrubava a rota sem mensagem.
+      try {
+        for (const campo of CAMPOS_SENHA) {
+          const v = acesso[campo];
+          if (typeof v === "string" && v.trim()) acesso[campo] = encryptVault(v.trim());
+        }
+        await db.upsertClientAccess(body.clientId, acesso, body.actor);
+      } catch (e) {
+        console.error("[mutations] upsertClientAccess:", frase(e));
+        return NextResponse.json({ error: `o banco não gravou os acessos (${frase(e)}).` }, { status: 500 });
       }
-      await db.upsertClientAccess(body.clientId, acesso, body.actor);
-      await syncAccessToClients(body.clientId, body.access);
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, aviso: await syncAccessToClients(body.clientId, body.access ?? {}) });
     }
     case "insertCreativeAsset": {
-      await db.insertCreativeAsset(body.asset);
-      const creativeAssets = await db.fetchCreativeAssets();
+      try { await db.insertCreativeAsset(body.asset); }
+      catch (e) { return NextResponse.json({ error: `o banco não gravou a referência (${frase(e)}).` }, { status: 500 }); }
+      // Gravou: se só a releitura falhar, quem chamou soma o item — não troca a lista por vazio.
+      const creativeAssets = await db.lerCreativeAssets().catch(() => null);
       return NextResponse.json({ creativeAssets });
     }
     case "insertSocialProof": {
-      await db.insertSocialProof(body.entry);
+      try { await db.insertSocialProof(body.entry); }
+      catch (e) { return NextResponse.json({ error: `o banco não gravou o resultado (${frase(e)}).` }, { status: 500 }); }
       const socialProofs = await db.fetchSocialProofs();
       return NextResponse.json({ socialProofs });
     }

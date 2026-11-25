@@ -14,8 +14,12 @@ import type {
 } from "@/lib/types";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import type { MudancasDeAcesso } from "@/lib/clients/mudancas-acesso";
 import { toast } from "sonner";
 import { supabase, REALTIME_ENABLED } from "@/lib/supabase/client";
+
+export interface ErrosDaCarga { onboarding: string | null; acessos: string | null; marca: string | null }
+const SEM_ERROS: ErrosDaCarga = { onboarding: null, acessos: null, marca: null };
 
 interface OperationalState {
   timeline: Record<string, TimelineEntry[]>;
@@ -32,6 +36,8 @@ interface OperationalState {
   loadError: string | null;
   /** As tarefas não carregaram (carga inteira ou só elas): a lista NÃO é "nenhuma tarefa" (25/10/2026, 13.4/6.4). */
   tarefasErro: string | null;
+  /** O que não carregou (null = carregou). A tela mostra o erro, não "nenhum". */
+  erros: ErrosDaCarga;
 
   init: () => Promise<void>;
   /** Recarrega mesmo já carregado — o botão "Tentar de novo". */
@@ -39,13 +45,15 @@ interface OperationalState {
   subscribeRealtime: () => () => void;
 
   addTimelineEntry: (entry: Omit<TimelineEntry, "id">) => Promise<void>;
-  toggleOnboardingItem: (clientId: string, itemId: string, actor: string) => Promise<void>;
+  /** true = gravou. Em falha volta o item e avisa. */
+  toggleOnboardingItem: (clientId: string, itemId: string, actor: string) => Promise<boolean>;
 
   addCreativeAsset: (asset: Omit<CreativeAsset, "id">) => Promise<void>;
   addSocialProof: (entry: Omit<SocialProofEntry, "id" | "createdAt">) => Promise<void>;
   addQuinzReport: (report: Omit<QuinzReport, "id" | "createdAt">) => Promise<void>;
   addMoodEntry: (clientId: string, mood: MoodType, note: string, actor: string) => void;
-  updateClientAccess: (clientId: string, access: Partial<ClientAccess>, actor: string) => Promise<void>;
+  /** Lança quando não gravou (a tela mantém o formulário). `aviso` = gravou só em parte. */
+  updateClientAccess: (clientId: string, access: MudancasDeAcesso, actor: string) => Promise<{ aviso: string | null }>;
 
   addTask: (task: Omit<Task, "id">) => Promise<Task>;
   updateTask: (id: string, updates: Partial<Task>) => Promise<void>;
@@ -95,10 +103,11 @@ export const useOperationalStore = create<OperationalState>()(
       initialized: false,
       loadError: null,
       tarefasErro: null,
+      erros: SEM_ERROS,
 
       init: async () => {
         // Tarefas com erro também recarregam: o casco chama init a cada 45 s e assim tenta de novo sozinho.
-        if (get().initialized && !get().tarefasErro) return;
+        if (get().initialized && !get().tarefasErro && !Object.values(get().erros).some(Boolean)) return;
         await get().recarregar();
       },
 
@@ -108,21 +117,23 @@ export const useOperationalStore = create<OperationalState>()(
         if (carregando) return carregando;
         carregando = (async () => {
           type Payload = {
-            timeline: Record<string, TimelineEntry[]>; onboardingItems: Record<string, OnboardingItem[]>;
+            timeline: Record<string, TimelineEntry[]>; onboardingItems: Record<string, OnboardingItem[]> | null;
             tasks: Task[] | null; tarefasErro?: string | null; notices: Notice[];
-            creativeAssets: Record<string, CreativeAsset[]>; socialProofs: Record<string, SocialProofEntry[]>;
-            quinzReports: QuinzReport[]; moodEntries: Record<string, MoodEntry[]>; clientAccess: Record<string, ClientAccess>;
+            creativeAssets: Record<string, CreativeAsset[]> | null; socialProofs: Record<string, SocialProofEntry[]>;
+            quinzReports: QuinzReport[]; moodEntries: Record<string, MoodEntry[]>; clientAccess: Record<string, ClientAccess> | null;
+            erros?: Partial<ErrosDaCarga>;
           };
           const r = await chamar<Payload>("/api/data/operational");
           if (!r.ok || !r.data) {
             const motivo = r.erro ?? "O servidor não devolveu os dados.";
-            set({ loadError: motivo, tarefasErro: `Não consegui carregar as tarefas: ${motivo}` }, false, "ops/init/error");
+            set({ loadError: motivo, tarefasErro: `Não consegui carregar as tarefas: ${motivo}`, erros: { onboarding: motivo, acessos: motivo, marca: motivo } }, false, "ops/init/error");
             return;
           }
           const d = r.data;
           set((s) => ({
-            timeline: d.timeline, onboarding: d.onboardingItems, notices: d.notices, creativeAssets: d.creativeAssets,
-            socialProofs: d.socialProofs, quinzReports: d.quinzReports, moodHistory: d.moodEntries, clientAccess: d.clientAccess,
+            timeline: d.timeline, onboarding: d.onboardingItems ?? s.onboarding, notices: d.notices, creativeAssets: d.creativeAssets ?? s.creativeAssets,
+            socialProofs: d.socialProofs, quinzReports: d.quinzReports, moodHistory: d.moodEntries, clientAccess: d.clientAccess ?? s.clientAccess,
+            erros: { ...SEM_ERROS, ...d.erros },
             // Tarefas que não vieram mantêm as que já estavam na tela (se havia), com o aviso de erro por cima.
             tasks: d.tasks ?? s.tasks,
             tarefasErro: d.tasks ? null : `Não consegui carregar as tarefas: ${d.tarefasErro || "o servidor não devolveu a lista"}`,
@@ -173,7 +184,7 @@ export const useOperationalStore = create<OperationalState>()(
       toggleOnboardingItem: async (clientId, itemId, actor) => {
         const items = get().onboarding[clientId] ?? [];
         const item = items.find((i) => i.id === itemId);
-        if (!item) return;
+        if (!item) return false;
         const completed = !item.completed;
         set((s) => ({
           onboarding: {
@@ -196,6 +207,7 @@ export const useOperationalStore = create<OperationalState>()(
           const motivo = (r.erro ?? "erro desconhecido").replace(/[.?!\s]+$/, "");
           toast.error(`Não salvei "${item.label}" ${completed ? "como feito" : "como pendente"}: ${motivo}. O item voltou como estava.`);
         }
+        return r.ok;
       },
 
       addMoodEntry: (clientId, mood, note, actor) => {
@@ -219,37 +231,32 @@ export const useOperationalStore = create<OperationalState>()(
         }).catch(() => {});
       },
 
+      // A tela só muda depois do sim do servidor (Onda 2, 2.5): era otimista, o erro era engolido e, no primeiro
+      // acesso do cliente, nem o desfazer rodava.
       updateClientAccess: async (clientId, access, actor) => {
-        const prev = get().clientAccess[clientId];
+        const r = await chamar<{ aviso?: string | null }>("/api/data/operational/mutations", { action: "upsertClientAccess", clientId, access, actor });
+        if (!r.ok) throw new Error(r.erro ?? "o servidor não respondeu.");
+        const mudou = Object.fromEntries(Object.entries(access).map(([k, v]) => [k, v ?? undefined]));
         set((s) => ({
           clientAccess: {
             ...s.clientAccess,
-            [clientId]: { ...(s.clientAccess[clientId] ?? { clientId }), ...access, clientId, updatedBy: actor, updatedAt: new Date().toISOString() },
+            [clientId]: { ...(s.clientAccess[clientId] ?? { clientId }), ...mudou, clientId, updatedBy: actor, updatedAt: new Date().toISOString() },
           },
-        }), false, "ops/access/update/optimistic");
-        try {
-          const res = await authedFetch("/api/data/operational/mutations", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "upsertClientAccess", clientId, access, actor }),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        } catch {
-          if (prev !== undefined) {
-            set((s) => ({ clientAccess: { ...s.clientAccess, [clientId]: prev } }), false, "ops/access/update/rollback");
-          }
-        }
+        }), false, "ops/access/update");
+        return { aviso: r.data?.aviso ?? null };
       },
 
       addCreativeAsset: async (asset) => {
-        const res = await authedFetch("/api/data/operational/mutations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "insertCreativeAsset", asset }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const { creativeAssets } = await res.json();
-        set({ creativeAssets }, false, "ops/creative/add");
+        const r = await chamar<{ creativeAssets?: Record<string, CreativeAsset[]> | null }>("/api/data/operational/mutations", { action: "insertCreativeAsset", asset });
+        if (!r.ok) throw new Error(r.erro ?? "o servidor não respondeu.");
+        const lista = r.data?.creativeAssets;
+        // Gravou mas a lista não voltou: soma o item (trocar por vazio apagava da tela o que existe).
+        set((s) => ({
+          creativeAssets: lista ?? {
+            ...s.creativeAssets,
+            [asset.clientId]: [{ ...asset, id: `novo-${Date.now()}` }, ...(s.creativeAssets[asset.clientId] ?? [])],
+          },
+        }), false, "ops/creative/add");
       },
 
       addSocialProof: async (entry) => {

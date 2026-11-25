@@ -13,6 +13,7 @@ import { ACEITA_IMAGEM } from "@/lib/upload/imagem";
 import ImagemGuardada from "@/components/shared/ImagemGuardada";
 import { todaySP } from "@/lib/utils";
 import type { CreativeAsset } from "@/lib/types";
+import ErroDaCarga from "@/components/social/ErroDaCarga";
 import { Vazio } from "./Secao";
 
 const TIPOS: Record<CreativeAsset["type"], { rotulo: string; plural: string; icone: LucideIcon }> = {
@@ -25,6 +26,7 @@ const ORDEM: CreativeAsset["type"][] = ["reference", "palette", "typography", "l
 
 export default function CreativeWallet({ clientId, currentUser }: { clientId: string; currentUser: string }) {
   const assets = useOperationalStore((s) => s.creativeAssets[clientId]) ?? [];
+  const erro = useOperationalStore((s) => s.erros.marca);
   const addCreativeAsset = useOperationalStore((s) => s.addCreativeAsset);
   const { preparar, convertendo } = usePrepararImagens();
 
@@ -47,8 +49,8 @@ export default function CreativeWallet({ clientId, currentUser }: { clientId: st
       } else {
         toast.error(data.error || "Não foi possível subir o arquivo.");
       }
-    } catch {
-      toast.error("Falha no upload. Verifique a conexão.");
+    } catch (e) {
+      toast.error(`A referência não foi salva${e instanceof Error && e.message ? `: ${e.message}` : "."} Tente de novo.`, { duration: 12_000 });
     }
   };
 
@@ -68,7 +70,8 @@ export default function CreativeWallet({ clientId, currentUser }: { clientId: st
 
       {convertendo && <p role="status" className="text-lone-caption text-muted-foreground">{convertendo}</p>}
 
-      {assets.length === 0 && <Vazio>Nenhuma referência visual ainda. Suba inspirações, paletas e tipografias pelos botões acima.</Vazio>}
+      <ErroDaCarga oQue="as referências da marca" motivo={erro} />
+      {assets.length === 0 && !erro && <Vazio>Nenhuma referência visual ainda. Suba inspirações, paletas e tipografias pelos botões acima.</Vazio>}
 
       {ORDEM.map((type) => {
         const lista = assets.filter((a) => a.type === type);
