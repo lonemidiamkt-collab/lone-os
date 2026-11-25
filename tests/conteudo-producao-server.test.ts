@@ -10,6 +10,7 @@ let seq = 0;
 let antesDoUpdateDoCard: (() => void) | null = null;
 /** Idem, para a gravação do pedido. */
 let antesDoPedido: (() => void) | null = null;
+let pedidoNaoGrava = false;
 
 class Consulta {
   private filtros: ((r: Linha) => boolean)[] = [];
@@ -18,7 +19,9 @@ class Consulta {
   private ordem: { col: string; asc: boolean } | null = null;
   private max: number | null = null;
   constructor(private tabela: string) { db[tabela] ??= []; }
-  select() { return this; }
+  private cols: string[] | null = null;
+  /** Como o banco: só volta o que foi pedido. */
+  select(c?: string) { this.cols = c && c !== "*" ? c.split(",").map((x) => x.trim()) : null; return this; }
   eq(c: string, v: unknown) { this.filtros.push((r) => r[c] === v); return this; }
   neq(c: string, v: unknown) { this.filtros.push((r) => r[c] !== v); return this; }
   is(c: string, v: unknown) { this.filtros.push((r) => (r[c] ?? null) === v); return this; }
@@ -41,6 +44,7 @@ class Consulta {
     }
     if (this.op === "update" && this.tabela === "content_cards" && antesDoUpdateDoCard) { antesDoUpdateDoCard(); antesDoUpdateDoCard = null; }
     if ((this.op === "update" || this.op === "delete") && this.tabela === "design_requests" && antesDoPedido) { const f = antesDoPedido; antesDoPedido = null; f(); }
+    if (pedidoNaoGrava && this.op === "update" && this.tabela === "design_requests") return { data: [], error: { message: "timeout" } as never };
     let alvo = t.filter((r) => this.filtros.every((f) => f(r)));
     // O gatilho do banco troca o updated_at que mandamos (trg_content_cards_updated_at).
     if (this.op === "update") { alvo.forEach((r) => Object.assign(r, this.dados, this.tabela === "content_cards" ? { updated_at: `banco-${++seq}` } : {})); return { data: alvo, error: null }; }
@@ -50,7 +54,8 @@ class Consulta {
       alvo = [...alvo].sort((a, b) => (String(a[col] ?? "") < String(b[col] ?? "") ? -1 : 1) * (asc ? 1 : -1));
     }
     if (this.max != null) alvo = alvo.slice(0, this.max);
-    return { data: alvo.map((r) => ({ ...r })), error: null };
+    const cols = this.cols;
+    return { data: alvo.map((r) => (cols ? Object.fromEntries(cols.map((k) => [k, r[k] ?? null])) : { ...r })), error: null };
   }
 }
 
@@ -75,6 +80,7 @@ beforeEach(() => {
   db.clients = [{ id: "k1", name: "Padaria", nome_fantasia: null, assigned_social: "Carlos", assigned_designer: "Rodrigo" }];
   antesDoUpdateDoCard = null;
   antesDoPedido = null;
+  pedidoNaoGrava = false;
 });
 
 describe("pegar a arte: uma pessoa só (Onda 3, 3.3/3.4)", () => {
@@ -112,6 +118,21 @@ describe("pegar a arte: uma pessoa só (Onda 3, 3.3/3.4)", () => {
     expect(await executarTransicao("card-1", { tipo: "cancelar_pedido" }, { quem: "Sol" })).toMatchObject({ ok: false, status: 409, erro: expect.stringMatching(/Ana pegou/) });
     expect(db.design_requests).toHaveLength(1);
     expect(card()).toMatchObject({ status: "in_production", design_request_id: "dr" });
+  });
+  it("o desfazer devolve o card INTEIRO: aprovação, agendamento e datas não viram vazio", async () => {
+    const marcas = { status_changed_at: "t0", social_confirmed_at: "t1", social_confirmed_by: "Sol", client_approved_at: "t2", scheduled_at: "t3", publish_verified_at: "t4", publish_verified_by: "Sol", blocked_by: "Ana", blocked_at: "t5", blocked_reason: "falta texto" };
+    // Cancelar perde a corrida.
+    db.content_cards = [umCard({ status: "blocked", design_request_id: "dr", ...marcas })];
+    const p = pedido();
+    antesDoPedido = () => Object.assign(p, { status: "in_progress", assigned_designer: "Ana" });
+    expect(await executarTransicao("card-1", { tipo: "cancelar_pedido" }, { quem: "Sol" })).toMatchObject({ ok: false, status: 409 });
+    expect(card()).toMatchObject({ status: "blocked", ...marcas });
+    // Pedir alteração num agendado, e o banco recusa a gravação do pedido.
+    db.content_cards = [umCard({ status: "scheduled", design_request_id: "dr", designer_delivered_at: "x", ...marcas })];
+    pedido({ status: "done" });
+    pedidoNaoGrava = true;
+    expect(await executarTransicao("card-1", { tipo: "pedir_alteracao", motivo: "trocar" }, { quem: "Sol" })).toMatchObject({ ok: false, status: 500, erro: expect.stringMatching(/Nada mudou/) });
+    expect(card()).toMatchObject({ status: "scheduled", alteracao_motivo: null, ...marcas });
   });
   it("entregar no meio de um 'pegar' vale em cima dele", async () => {
     db.content_cards = [umCard({ status: "in_production", design_request_id: "dr" })];

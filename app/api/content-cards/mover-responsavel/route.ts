@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { cardAberto } from "@/lib/conteudo/dono-social";
-import { mesmaPessoa, membroDaEquipe } from "@/lib/equipe/pessoa";
+import { chaveDaPessoa, mesmaPessoa, membroDaEquipe } from "@/lib/equipe/pessoa";
 
 type Linha = { id: string; title: string | null; social_media: string | null; status: string | null; archived_at: string | null; client_id: string | null; client_name: string | null };
 const COLUNAS = "id, title, social_media, status, archived_at, client_id, client_name";
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       if (!data) return NextResponse.json({ error: "Card não encontrado." }, { status: 404 });
       const c = data as Linha;
       // Trocou no meio: a gestão decide de novo, vendo com quem está.
-      if (b!.de !== undefined && !mesmaPessoa(c.social_media, b!.de) && !mesmaPessoa(c.social_media, pessoa.name)) {
+      if (b!.de !== undefined && chaveDaPessoa(c.social_media) !== chaveDaPessoa(b!.de) && !mesmaPessoa(c.social_media, pessoa.name)) {
         return NextResponse.json({ error: `Este card está com ${c.social_media || "ninguém"} agora — outra pessoa trocou no meio. Atualize e confira.` }, { status: 409 });
       }
       lista = [c];

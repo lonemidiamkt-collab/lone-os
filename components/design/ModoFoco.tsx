@@ -170,10 +170,10 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard, pedeSair = fals
     `Você colou arte em ${pendentes.length === 1 ? "1 card e ainda não entregou" : `${pendentes.length} cards e ainda não entregou`}. Sair descarta o que foi colado.\n\nSair mesmo assim?`), [pendentes.length]);
   const sair = useCallback(() => { if (podeSair()) onClose(); }, [podeSair, onClose]);
   useEffect(() => {
-    if (!pedeSair) return;
+    if (!pedeSair || entregando) return; // entregando: espera terminar, como o Esc
     if (podeSair()) onClose(); else onFicar?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- pergunta uma vez por clique no aviso
-  }, [pedeSair]);
+  }, [pedeSair, entregando]);
   const temPendente = pendentes.length > 0;
   useAvisarAoSair(temPendente);
 

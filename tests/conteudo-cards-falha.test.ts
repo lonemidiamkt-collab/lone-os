@@ -71,9 +71,15 @@ describe("fetchContentCards: falha lança, não devolve lista vazia", () => {
     expect(await db.fetchContentApprovals()).toHaveLength(1200);
     dados.content_cards = Array.from({ length: 1200 }, (_, i) => ({ ...dados.content_cards[0], id: `c${i}` }));
     expect((await db.fetchContentCards()).at(-1)?.id).toBe("c1199");
-    teto.linhas = 500; // servidor com teto menor que a página
-    expect((await db.fetchContentCards()).at(-1)?.id).toBe("c1199");
-    expect(await db.fetchDesignRequests()).toHaveLength(1200);
+  });
+  it("servidor com teto menor que a página (250): ainda chega ao fim", async () => {
+    vi.resetModules();
+    const limpo = await import("@/lib/supabase/queries");
+    teto.linhas = 250;
+    dados.design_requests = Array.from({ length: 1200 }, (_, i) => ({ id: `d${i}`, client_id: "k1", title: "x", status: "queued" }));
+    dados.content_cards = Array.from({ length: 1200 }, (_, i) => ({ ...dados.content_cards[0], id: `c${i}` }));
+    expect((await limpo.fetchContentCards()).at(-1)?.id).toBe("c1199");
+    expect(await limpo.fetchDesignRequests()).toHaveLength(1200);
   });
   it("card arquivado aberto por link vem com comentários e artes; falha não vira 'sem comentários' (3.8)", async () => {
     const rota = await import("@/app/api/data/content/card/route");

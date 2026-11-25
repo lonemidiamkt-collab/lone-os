@@ -26,6 +26,7 @@ import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { useCardAberto } from "@/lib/hooks/useCardAberto";
 import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import { chamar } from "@/lib/api/chamar";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
@@ -65,7 +66,6 @@ export default function DesignPage() {
   // Rodrigo (11/09/2026): "todas as demandas sumiram". O dono da arte é resolvido pela lista de
   // clientes; enquanto ela não chega, a fila não pode afirmar que está vazia.
   const clientesCarregados = useClientsStore((s) => s.initialized);
-  const clientesCarregando = useClientsStore((s) => s.loading);
   const clientesErro = useClientsStore((s) => s.erro);
   const initClients = useClientsStore((s) => s.init);
   const subClients = useClientsStore((s) => s.subscribeRealtime);
@@ -145,7 +145,7 @@ export default function DesignPage() {
     setCurrentTab(tab);
   }, [tab, setCurrentTab]);
 
-  const [detailCard, setDetailCard] = useState<ContentCard | null>(null);
+  const { card: detailCard, setCard: setDetailCard, abrirPeloLink, fechar: fecharCard } = useCardAberto();
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   // Modo foco (Leva 7B, N19): um card por vez, em tela cheia, com a entrega por colar.
   const [focoAberto, setFocoAberto] = useState(false);
@@ -171,14 +171,14 @@ export default function DesignPage() {
     const id = cardBuscadoRef.current = cardDoLink;
     const card = contentCards.find((c) => c.id === id);
     window.history.replaceState(null, "", window.location.pathname);
-    if (card) { setDetailCard(card); return; }
+    if (card) { abrirPeloLink(card); return; }
     // Fora do quadro (arquivado): busca o card e diz, como o /social. Antes o clique no aviso não fazia nada.
     void chamar<{ card: ContentCard; archived: boolean }>(`/api/data/content/card?id=${encodeURIComponent(id)}`).then((r) => {
       if (!r.ok || !r.data) { toast.error(r.status === 404 ? "Essa arte não existe mais — o card foi excluído." : `Não consegui abrir a arte: ${r.erro}`); return; }
-      setDetailCard(r.data.card);
+      abrirPeloLink(r.data.card);
       if (r.data.archived) toast.info("Esse card está arquivado. Ele abre aqui, mas não aparece na fila.");
     });
-  }, [cardDoLink, contentCards, conteudoCarregado, focoAberto]);
+  }, [cardDoLink, contentCards, conteudoCarregado, focoAberto, abrirPeloLink]);
 
   // ── Filas que existem hoje, tiradas do dado (ver lib/design/dono.ts).
   const quadros = useMemo(() => quadrosDisponiveis(designRequests, clients), [designRequests, clients]);
@@ -393,7 +393,7 @@ export default function DesignPage() {
         {/* ═══ FILA / QUADRO ═══ */}
         {tab === "producao" && carregandoCarteira && (
           <div className="card text-center py-14 animate-fade-in">
-            {clientesCarregando ? (
+            {!clientesErro ? (
               <>
                 <Loader size={18} className="mx-auto text-primary animate-spin mb-3" />
                 <p className="text-sm text-muted-foreground">Carregando sua carteira para montar a fila…</p>
@@ -644,7 +644,7 @@ export default function DesignPage() {
       {/* O designer abre o card no modo arte (briefing, referências, kit da marca, entrega); a gestão
           também, quando está na fila. O social fica no card completo — cada um troca pelo botão do topo. */}
       {detailCard && (
-        <ContentCardModal card={detailCard} onClose={() => setDetailCard(null)}
+        <ContentCardModal key={detailCard.id} card={detailCard} onClose={fecharCard}
           modo={modo === "fila" && (role === "admin" || role === "manager") ? "arte" : undefined} />
       )}
       {focoAberto && <ModoFoco pessoa={quadroAtivo} onClose={() => setFocoAberto(false)} onAbrirCard={setDetailCard}

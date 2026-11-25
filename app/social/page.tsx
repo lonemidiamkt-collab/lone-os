@@ -15,6 +15,7 @@ import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
+import { useCardAberto } from "@/lib/hooks/useCardAberto";
 import { arteEmAvaliacao, avaliacaoDaRodada } from "@/lib/conteudo/avaliacao";
 import SignedImage from "@/components/shared/SignedImage";
 import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
@@ -345,7 +346,7 @@ export default function SocialPage() {
       body: JSON.stringify({ key: "social_workspace", value }),
     }).catch(() => { /* silent — preference failure is non-critical */ });
   };
-  const [selectedCard, setSelectedCard] = useState<ContentCard | null>(null);
+  const { card: selectedCard, setCard: setSelectedCard, abrirPeloLink, fechar: fecharCard } = useCardAberto();
   const [nonDeliveryCard, setNonDeliveryCard] = useState<ContentCard | null>(null);
   const [cardToDelete, setCardToDelete] = useState<ContentCard | null>(null);
   const [nonDeliveryReason, setNonDeliveryReason] = useState("");
@@ -497,7 +498,7 @@ export default function SocialPage() {
       cardBuscadoRef.current = cardId;
       const card = contentCards.find((c) => c.id === cardId);
       if (card) {
-        setSelectedCard(card);
+        abrirPeloLink(card);
         router.replace(pathname, { scroll: false });
       } else {
         (async () => {
@@ -509,7 +510,7 @@ export default function SocialPage() {
               return;
             }
             const { card: achado, archived } = JSON.parse(txt) as { card: ContentCard; archived: boolean };
-            setSelectedCard(achado);
+            abrirPeloLink(achado);
             if (archived) toast.info("Esse card está arquivado. Ele abre aqui, mas não aparece no quadro.");
           } catch {
             toast.error("Não consegui abrir a arte.");
@@ -532,7 +533,7 @@ export default function SocialPage() {
     // ?vista=meus|cliente|designer (e os nomes antigos: kanban, unificada…).
     const v = lerVista(searchParams.get("vista"));
     if (v) { setVista(v); setActiveTab("kanban"); router.replace(pathname, { scroll: false }); }
-  }, [searchParams, router, pathname, contentCards, clients]);
+  }, [searchParams, router, pathname, contentCards, clients, abrirPeloLink]);
 
   // Auth: use global session (no secondary login needed)
   const isDesigner = role === "designer";
@@ -586,7 +587,7 @@ export default function SocialPage() {
       )}
 
       {/* Modals */}
-      {selectedCard && <ContentCardModal card={selectedCard} onClose={() => setSelectedCard(null)} />}
+      {selectedCard && <ContentCardModal key={selectedCard.id} card={selectedCard} onClose={fecharCard} />}
 
       {/* Delete card confirmation */}
       {cardToDelete && (

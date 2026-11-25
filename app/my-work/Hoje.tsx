@@ -226,7 +226,7 @@ export default function Hoje() {
           {/* A FILA DE ARTE DO DESIGNER — primeiro: é o trabalho dele o dia todo. */}
           {ehDesigner && agendaArte && (filter === "all" || filter === "design") && (
             <HojeDoDesigner agenda={agendaArte} hoje={todaySP()} clientes={clients}
-              onTentar={() => { if (designerSemCarteira) void useClientsStore.getState().init(); if (!cardsCarregados) void useContentStore.getState().init(); }}
+              onTentar={() => Promise.all([designerSemCarteira ? useClientsStore.getState().init() : null, cardsCarregados ? null : useContentStore.getState().init()])}
               estado={(cardsErro && !cardsCarregados) || (designerSemCarteira && clientesErro) ? "erro" : !cardsCarregados || designerSemCarteira ? "carregando" : "pronto"} />
           )}
 

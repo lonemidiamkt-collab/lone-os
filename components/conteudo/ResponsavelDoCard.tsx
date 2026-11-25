@@ -27,7 +27,7 @@ export default function ResponsavelDoCard({ card }: { card: Pick<ContentCard, "i
     const r = await moverCards({ cardId: card.id, de: atual, para });
     setGravando(false);
     if (r.erro) toast.error(`Não troquei o responsável: ${r.erro}`);
-    else { setGravado({ id: card.id, nome: para }); if (r.movidos) toast.success(`Card passou para ${para}.`); }
+    else if (!r.aviso) { setGravado({ id: card.id, nome: para }); toast.success(r.movidos ? `Card passou para ${para}.` : `O card já estava com ${para}.`); }
   };
 
   return (

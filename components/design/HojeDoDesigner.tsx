@@ -6,6 +6,7 @@
 // ajustes pedidos (arte que já devia estar pronta), prazo de hoje ou vencido, e as próximas da fila.
 // A conta é a da fila do /design (lib/conteudo/fila-designer.ts → agendaDoDesigner).
 
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Focus, Palette, RotateCcw, Undo2 } from "lucide-react";
 import LogoDoCliente from "@/components/design/LogoDoCliente";
@@ -63,13 +64,15 @@ function Grupo({ titulo, icone: Icone, tom, itens, hoje, clientes, ajuste }: {
 }
 
 /** `estado`: sem cards ou sem carteira a fila não é "zerada" — é "não sei" (Onda 3, 3.5). */
-export default function HojeDoDesigner({ agenda, hoje, clientes, estado = "pronto", onTentar }: { agenda: AgendaDoDesigner; hoje: string; clientes: Client[]; estado?: "carregando" | "erro" | "pronto"; onTentar?: () => void }) {
+export default function HojeDoDesigner({ agenda, hoje, clientes, estado = "pronto", onTentar }: { agenda: AgendaDoDesigner; hoje: string; clientes: Client[]; estado?: "carregando" | "erro" | "pronto"; onTentar?: () => Promise<unknown> }) {
+  const [tentando, setTentando] = useState(false);
+  const tentar = async () => { setTentando(true); try { await onTentar?.(); } finally { setTentando(false); } };
   if (estado !== "pronto") {
     return (
       <section aria-label="Sua fila de arte" className="card">
         {estado === "erro"
           ? <p role="alert" className="text-sm text-lone-danger">Não consegui carregar sua fila de arte. Não é que não tenha nada: a lista não chegou.
-              {onTentar && <button type="button" onClick={onTentar} className="btn-ghost ml-2 text-xs">Tentar de novo</button>}</p>
+              {onTentar && <button type="button" onClick={() => void tentar()} disabled={tentando} className="btn-ghost ml-2 text-xs">{tentando ? "Tentando…" : "Tentar de novo"}</button>}</p>
           : <p role="status" className="text-sm text-muted-foreground">Carregando sua fila de arte…</p>}
       </section>
     );

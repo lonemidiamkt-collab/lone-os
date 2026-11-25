@@ -465,6 +465,7 @@ export async function fetchContentCards(filter?: { socialMedia?: string; archive
 }
 
 const PAGINA = 1000; // teto padrão do PostgREST: sem página, a linha 1001 some calada (25/11/2026, Onda 3, 3.10)
+let maiorPagina = 0;
 type Consulta = { range: (de: number, ate: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> };
 
 /** Todas as páginas de uma consulta ordenada por algo único. Falha LANÇA: meia lista não é a lista. */
@@ -477,9 +478,9 @@ async function paginas(consulta: Consulta, oQue: string, max = 50): Promise<Reco
     for (const l of (data ?? []) as Record<string, unknown>[]) linhas.set(l.id, l);
     const vieram = data?.length ?? 0;
     de += vieram;
-    // Fim = página que não encheu. Se o teto do servidor for menor que 1000 (500, 200…), a página "cheia" vem com ele:
-    // número redondo pede mais uma, para não parar no meio.
-    if (!vieram || vieram % 100) break;
+    // Fim = página menor que a maior já vista. Comparar com 1000 pararia na 1ª se o teto do servidor fosse menor (250, 500…).
+    if (vieram < maiorPagina || !vieram) break;
+    maiorPagina = vieram;
   }
   return [...linhas.values()];
 }

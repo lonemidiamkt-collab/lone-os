@@ -23,7 +23,7 @@ import {
 } from "@/lib/conteudo/producao";
 import type { EscolhaDesigner } from "@/lib/design/atribuicao";
 
-const COLS_CARD = "id, title, client_id, client_name, social_media, status, priority, format, briefing, observations, due_date, archived_at, design_request_id, designer_delivered_at, designer_delivered_by, alteracao_pendente_em, alteracao_motivo, column_entered_at, blocked_reason";
+const COLS_CARD = "id, title, client_id, client_name, social_media, status, priority, format, briefing, observations, due_date, archived_at, design_request_id, designer_delivered_at, designer_delivered_by, alteracao_pendente_em, alteracao_motivo, column_entered_at, blocked_reason, blocked_by, blocked_at, status_changed_at, social_confirmed_at, social_confirmed_by, client_approved_at, scheduled_at, publish_verified_at, publish_verified_by";
 const COLS_PEDIDO = "id, status, content_card_id, assigned_designer, client_id, title, deadline, created_at";
 
 type Linha = Record<string, unknown>;
@@ -177,8 +177,8 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
     const { data: gravado, error } = await q.select("id");
     if (error || !gravado?.length) {
       const voltou = await desfazerCard(cardId, card, patchCard, gravadoEm);
-      if (error) return { ok: false, status: 500, erro: `Não consegui gravar o pedido de arte (${error.message}). ${voltou ? "Nada mudou." : "O card mudou de etapa sem o pedido — confira os dois."}` };
-      if (acao.tipo === "iniciar" || acao.tipo === "cancelar_pedido") return await quemChegouAntes(cardId, acao.tipo, op.quem);
+      if (error) return { ok: false, status: 500, erro: `Não consegui gravar o pedido de arte (${error.message}). ${voltou ? "Nada mudou." : O_CARD_NAO_VOLTOU}` };
+      if (acao.tipo === "iniciar" || acao.tipo === "cancelar_pedido") return await quemChegouAntes(cardId, acao.tipo, op.quem, voltou);
       // As outras ações valem em cima do que entrou no meio: relê e refaz.
       if (tentativa < 3) return executarTransicao(cardId, pedida, op, tentativa + 1);
       return { ok: false, status: 409, erro: "Alguém mexeu neste pedido agora há pouco. Recarreguei — confira e tente de novo." };
@@ -192,7 +192,9 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
     if (!av.ok) console.error("[producao] avaliação da alteração:", av.erro);
   }
 
-  const depois = await lerCardEPedido(cardId);
+  // Já está gravado: releitura que falha não pode dizer que não abriu o pedido.
+  const lidoDepois = await lerCardEPedido(cardId);
+  const depois = lidoDepois.erro ? { card: { ...card, ...patchCard }, pedido: pedidoId ? { ...(pedido ?? { status: "queued" }), id: pedidoId } as Linha : null } : lidoDepois;
   void registrarOperacao(acao, op, cardId, pedidoId, { card: resumo(card), pedido: pedido ? { status: pedido.status } : null },
     { ...(acao.tipo === "pedir_alteracao" ? { motivo: acao.motivo.trim() } : {}), card: depois.card ? resumo(depois.card) : null, pedido: depois.pedido ? { status: depois.pedido.status } : null });
   const cancelou = !!plano.pedido && "apagar" in plano.pedido;
@@ -204,9 +206,14 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
   };
 }
 
+const O_CARD_NAO_VOLTOU = "O card mudou de etapa sem o pedido — confira os dois.";
+
 /** O pedido não gravou: o card volta ao que era (só se ninguém mexeu nele depois desta gravação). */
 async function desfazerCard(cardId: string, antes: Linha, patch: Linha, gravadoEm: string | null): Promise<boolean> {
   if (!Object.keys(patch).length) return true;
+  // Só devolve o que foi lido: campo fora de COLS_CARD viraria null — apagaria aprovação e agendamento dizendo "nada mudou".
+  const naoLidos = Object.keys(patch).filter((k) => !(k in antes));
+  if (naoLidos.length) { console.error("[producao] o card não voltou: campos não lidos", naoLidos, cardId); return false; }
   const voltar = Object.fromEntries(Object.keys(patch).map((k) => [k, antes[k] ?? null]));
   const { data, error } = await supabaseAdmin.from("content_cards").update({ ...voltar, updated_at: new Date().toISOString() })
     .eq("id", cardId).eq("updated_at", gravadoEm as string).select("id");
@@ -216,7 +223,7 @@ async function desfazerCard(cardId: string, antes: Linha, patch: Linha, gravadoE
 }
 
 /** Perdeu a corrida: diz quem pegou. Se quem pegou foi a própria pessoa (clique duplo), está feito. */
-async function quemChegouAntes(cardId: string, tipo: "iniciar" | "cancelar_pedido", eu: string): Promise<ResultadoTransicao> {
+async function quemChegouAntes(cardId: string, tipo: "iniciar" | "cancelar_pedido", eu: string, voltou: boolean): Promise<ResultadoTransicao> {
   const { card, pedido, erro: naoLi } = await lerCardEPedido(cardId);
   // Não li ≠ "foi cancelado".
   if (naoLi) return { ok: false, status: 409, erro: "Alguém mexeu neste pedido agora há pouco, e não consegui ver quem. Atualize e confira." };
@@ -225,7 +232,7 @@ async function quemChegouAntes(cardId: string, tipo: "iniciar" | "cancelar_pedid
   const erro = !pedido ? "Este pedido foi cancelado agora há pouco."
     : pedido.status === "done" ? "Esta arte foi entregue agora há pouco."
     : `${dono || "Outra pessoa"} pegou esta arte agora há pouco.`;
-  return { ok: false, status: 409, erro };
+  return { ok: false, status: 409, erro: voltou ? erro : `${erro} ${O_CARD_NAO_VOLTOU}` };
 }
 
 function resumo(c: Linha) {

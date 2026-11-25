@@ -14,12 +14,14 @@ async function atualizarQuadro(r: Movidos) {
   useContentStore.setState((s) => ({ contentCards: s.contentCards.map((c) => (ids.has(c.id) ? { ...c, socialMedia: r.para } : c)) }));
 }
 
-export async function moverCards(corpo: { clientId: string; de: string; para: string } | { cardId: string; de: string; para: string }): Promise<{ erro: string | null; movidos: number }> {
+export async function moverCards(corpo: { clientId: string; de: string; para: string } | { cardId: string; de: string; para: string }): Promise<{ erro: string | null; movidos: number; aviso?: string }> {
   const r = await chamar<Movidos>(ROTA, corpo);
   if (!r.ok || !r.data) return { erro: r.erro ?? "o servidor não respondeu.", movidos: 0 };
-  await atualizarQuadro(r.data);
+  // Um card que já estava com a pessoa (outro gestor chegou antes): a tela mostra como está.
+  const jaEstava = "cardId" in corpo && !r.data.movidos && !r.data.ficaram;
+  await atualizarQuadro(jaEstava ? { ...r.data, ids: [(corpo as { cardId: string }).cardId] } : r.data);
   if (r.data.aviso) toast.warning(r.data.aviso, { duration: 12_000 });
-  return { erro: null, movidos: r.data.movidos };
+  return { erro: null, movidos: r.data.movidos, aviso: r.data.aviso };
 }
 
 export async function oferecerMoverCards(clientId: string, de: string | null | undefined, para: string | null | undefined): Promise<void> {
@@ -34,7 +36,7 @@ export async function oferecerMoverCards(clientId: string, de: string | null | u
   const mover = async () => {
     const m = await moverCards({ clientId, de: antes, para: depois });
     if (m.erro) toast.error(`Não movi os cards: ${m.erro}`, { duration: Infinity, action: { label: "Tentar de novo", onClick: () => { void mover(); } } });
-    else if (!m.movidos) toast.info("Nenhum card mudou: já não havia cards abertos para mover. Confira no quadro.");
+    else if (!m.movidos) { if (!m.aviso) toast.info("Nenhum card mudou: já não havia cards abertos para mover. Confira no quadro."); }
     else toast.success(`${m.movidos === 1 ? "1 card passou" : `${m.movidos} cards passaram`} para ${depois}.`);
   };
   toast.info(`${cards} deste cliente continua${n === 1 ? "" : "m"} com ${antes}.`, {

@@ -505,9 +505,9 @@ export const useContentStore = create<ContentState>()(
           designRequests: s.designRequests.map((r) => r.id === id ? { ...r, ...updates } : r),
         }), false, "content/design/update/optimistic");
         try {
-          const res = await authedFetch("/api/design-requests/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...updates }) });
-          const corpo = await res.json().catch(() => ({})) as { error?: string } & EstadoDoServidor;
-          if (!res.ok) throw new Error(corpo.error || `HTTP ${res.status}`);
+          const r = await chamar<EstadoDoServidor>("/api/design-requests/update", { id, ...updates });
+          if (!r.ok) throw new Error(r.erro ?? "Não consegui salvar. Tenta de novo?");
+          const corpo = r.data ?? {};
           // Mudança de status do pedido é transição do card: o servidor devolve os dois como ficaram.
           if (corpo.card || corpo.pedido) get().aplicarDoServidor(corpo);
         } catch (err) {
