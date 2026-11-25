@@ -156,7 +156,7 @@ select quote_literal(assigned_designer) grafia, count(*) from design_requests wh
 
 **Feito (25/11/2026, branch `feature/onda2-ninguem-perde-trabalho`, sobre a da Onda 1).** 2.1 `419e5664` · 2.2 `c2d4aa0b` ·
 2.3 e 2.8 `96509281` · 2.5, 2.6 e 2.11 `e3d3f400` · 2.7, 2.9 e 2.10 `246de70c` · 2.4 `68d9e4b6` ·
-correções da revisão `689e4f0f`. Sem migração nova.
+correções das revisões `689e4f0f` e `eaa5d56b`. Sem migração nova.
 Regras novas: `lib/conteudo/edicao-card.ts`, `fila-do-foco.ts`, `chave-envio.ts`, `motivo-alteracao.ts`, `lib/ui/descarte.ts`,
 `lib/clients/mudancas-acesso.ts`, `lib/cs/plano-abrir.ts` (e `-server`).
 - 2.4: a chave é o plano + data, sem o período: semana dentro do mês não repete o dia. Outro card de plano no mesmo dia só é "já
