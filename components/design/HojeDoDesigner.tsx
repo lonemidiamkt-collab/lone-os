@@ -12,6 +12,7 @@ import LogoDoCliente from "@/components/design/LogoDoCliente";
 import SeloPrazo from "@/components/design/SeloPrazo";
 import { cn } from "@/lib/utils";
 import { formatoDaPeca, type AgendaDoDesigner } from "@/lib/conteudo/fila-designer";
+import { resumoDoMotivo } from "@/lib/conteudo/motivo-alteracao";
 import type { ItemQuadro } from "@/lib/conteudo/quadro";
 import type { Client } from "@/lib/types";
 
@@ -30,7 +31,7 @@ function Linha({ it, hoje, cliente, ajuste }: { it: ItemQuadro; hoje: string; cl
           {nome} · {formato.rotulo}{formato.medida ? ` · ${formato.medida}` : ""}
           {it.estado === "em_andamento" ? " · fazendo" : ""}
         </p>
-        {ajuste && card.alteracaoMotivo && <p className="text-[11px] text-destructive truncate mt-0.5">{card.alteracaoMotivo}</p>}
+        {ajuste && card.alteracaoMotivo && <p className="text-[11px] text-destructive truncate mt-0.5">{resumoDoMotivo(card.alteracaoMotivo)}</p>}
       </div>
       <SeloPrazo prazo={it.prazoArte} hora={card.dueDate ? card.dueTime : null} hoje={hoje} className="shrink-0" />
       <ChevronRight size={13} className="text-muted-foreground shrink-0" aria-hidden="true" />

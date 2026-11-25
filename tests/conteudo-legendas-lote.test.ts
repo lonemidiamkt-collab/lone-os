@@ -55,9 +55,11 @@ describe("rascunho não se perde (2.14)", () => {
       { legenda: "Nova legenda", legendaAtual: null },
       { legenda: "Igual à salva", legendaAtual: "Igual à salva " },
       { legenda: "", legendaAtual: null },
-      { legenda: "x", legendaAtual: null, erro: "falhou" },
       { legenda: "Editada", legendaAtual: "Antiga" },
     ])).toBe(2);
+    // 2.9: escrita à mão depois de a IA falhar também é trabalho da pessoa.
+    const comErro = { legenda: "à mão", legendaAtual: null, erro: "falhou" };
+    expect(legendasNaoSalvas([comErro])).toBe(1);
     expect(legendasNaoSalvas([])).toBe(0);
   });
 });

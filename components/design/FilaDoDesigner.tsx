@@ -26,6 +26,7 @@ import {
   LIMITE_FAZENDO, DIAS_APROVADO, DIAS_ENTREGUE, acimaDoLimite, contextoDoSocial, esperaDesde, faltasNoPedido,
   formatoDaPeca, miniaturaDoItem, montarFila, type ColunaFila,
 } from "@/lib/conteudo/fila-designer";
+import { resumoDoMotivo } from "@/lib/conteudo/motivo-alteracao";
 import type { ItemQuadro } from "@/lib/conteudo/quadro";
 import type { Client, ContentCard } from "@/lib/types";
 
@@ -227,7 +228,7 @@ function CartaoFila({ item: it, coluna, hoje, eu, podeAgir, mostrarDesigner, cli
       {coluna === "ajustes" && (
         <div className="rounded-md border border-destructive/20 bg-destructive/10 px-2 py-1.5">
           <p className="text-[10px] font-medium text-destructive flex items-center gap-1"><RotateCcw size={10} aria-hidden="true" /> Ajuste pedido</p>
-          <p className="text-[11px] text-foreground leading-snug line-clamp-3 mt-0.5">{card.alteracaoMotivo || "Sem motivo registrado — abra o card."}</p>
+          <p className="text-[11px] text-foreground leading-snug line-clamp-3 mt-0.5">{resumoDoMotivo(card.alteracaoMotivo) || "Sem motivo registrado — abra o card."}</p>
         </div>
       )}
       {devolvido && (

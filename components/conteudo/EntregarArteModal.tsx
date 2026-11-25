@@ -252,7 +252,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
               <div className="flex items-center gap-2"><Clock size={11} className="text-muted-foreground" /><span className="text-muted-foreground">Data de postagem:</span><span className="text-foreground font-medium">{card.dueDate.slice(0, 10).split("-").reverse().join("/")}</span></div>
             )}
             {card.alteracaoMotivo && (
-              <p className="pt-1.5 border-t border-border text-destructive leading-relaxed">Alteração pedida: {card.alteracaoMotivo}</p>
+              <p className="pt-1.5 border-t border-border text-destructive leading-relaxed whitespace-pre-wrap">Alteração pedida: {card.alteracaoMotivo}</p>
             )}
             {card.briefing && (
               <p className="pt-1.5 border-t border-border text-muted-foreground leading-relaxed line-clamp-3">{markdownPlainText(card.briefing)}</p>

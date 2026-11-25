@@ -272,7 +272,7 @@ export default function EtapaDesign({ card, briefingIa }: {
         {estado === "alteracao" && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3">
             <p className="text-xs font-medium text-destructive flex items-center gap-1.5"><RotateCcw size={12} aria-hidden="true" /> Alteração pedida{card.alteracaoPendenteEm ? ` em ${dataHora(card.alteracaoPendenteEm)}` : ""}</p>
-            {card.alteracaoMotivo && <p className="mt-1 text-sm text-destructive leading-relaxed">{card.alteracaoMotivo}</p>}
+            {card.alteracaoMotivo && <p className="mt-1 text-sm text-destructive leading-relaxed whitespace-pre-wrap">{card.alteracaoMotivo}</p>}
           </div>
         )}
         {estado === "bloqueado" && (

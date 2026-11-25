@@ -72,6 +72,25 @@ beforeEach(() => {
   antesDoUpdateDoCard = null;
 });
 
+describe("pedir alteração com outra pendente (Onda 2, 2.10)", () => {
+  const pedir = (motivo: string, quem: string) => executarTransicao("card-1", { tipo: "pedir_alteracao", motivo }, { quem, origem: "cliente" });
+  it("dois pedidos seguidos: os dois chegam ao designer, e o histórico guarda cada um", async () => {
+    db.content_cards = [umCard({ status: "client_approval", designer_delivered_at: "x" })];
+    await pedir("trocar o preço", "Ana");
+    await pedir("trocar a foto", "Padaria (cliente)");
+    expect(card().alteracao_motivo).toMatch(/trocar o preço[\s\S]*\[Padaria \(cliente\) · \d\d\/\d\d \d\d:\d\d\]\ntrocar a foto$/);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(db.ops_log.map((o) => (o.after as { motivo: string }).motivo)).toEqual(["trocar o preço", "trocar a foto"]);
+  });
+  it("os dois no mesmo instante: quem gravou depois soma em cima, não apaga", async () => {
+    db.content_cards = [umCard({ status: "in_production" })];
+    antesDoUpdateDoCard = () => Object.assign(card(), { alteracao_pendente_em: "2026-11-25T12:00:00Z", alteracao_motivo: "preço" });
+    expect((await pedir("foto", "Ana")).ok).toBe(true);
+    expect(card().alteracao_motivo).toMatch(/preço[\s\S]*\nfoto$/);
+    expect(db.design_requests).toHaveLength(1); // a primeira tentativa não deixou pedido sobrando
+  });
+});
+
 describe("pedir arte", () => {
   it("abre o pedido (na fila, ligado ao card, com o dono e o prazo) e leva o card pra Com o designer", async () => {
     const r = await executarTransicao("card-1", { tipo: "pedir_arte" }, { quem: "Carlos" });

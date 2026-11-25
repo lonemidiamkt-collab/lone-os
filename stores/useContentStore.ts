@@ -4,6 +4,7 @@ import { devtools, subscribeWithSelector } from "zustand/middleware";
 import type { ContentCard, DesignRequest, ContentApproval, CardComment, Role } from "@/lib/types";
 import { supabase, REALTIME_ENABLED } from "@/lib/supabase/client";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
+import { somarMotivo } from "@/lib/conteudo/motivo-alteracao";
 import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
 import { avisoDeAtribuicao, type MotivoEscolha } from "@/lib/design/atribuicao";
@@ -68,7 +69,8 @@ interface ContentState {
   aplicarDoServidor: (estado: EstadoDoServidor) => void;
 
 
-  addCardComment: (cardId: string, author: string, role: Role, text: string) => void;
+  /** Grava e só então mostra. Devolve a frase do erro quando não gravou (null = gravou). */
+  addCardComment: (cardId: string, author: string, role: Role, text: string) => Promise<string | null>;
 }
 
 export const selectContentCards = (s: ContentState) => s.contentCards;
@@ -368,7 +370,7 @@ export const useContentStore = create<ContentState>()(
         set((s) => ({
           contentApprovals: [...s.contentApprovals.filter((a) => a.cardId !== cardId), approval],
           contentCards: s.contentCards.map((c) =>
-            c.id === cardId ? { ...c, status: statusDaEtapa("com_designer"), statusChangedAt: agora, alteracaoPendenteEm: agora, alteracaoMotivo: reason, designerDeliveredAt: undefined, socialConfirmedAt: undefined } : c
+            c.id === cardId ? { ...c, status: statusDaEtapa("com_designer"), statusChangedAt: agora, alteracaoPendenteEm: agora, alteracaoMotivo: somarMotivo({ motivo: c.alteracaoMotivo, em: c.alteracaoPendenteEm }, { motivo: reason, quem: reviewer, em: agora }), designerDeliveredAt: undefined, socialConfirmedAt: undefined } : c
           ),
         }), false, "content/reject");
         // Leva 5b: reprovar = PEDIR ALTERAÇÃO — uma transição só no servidor (card volta pro designer,
@@ -501,40 +503,24 @@ export const useContentStore = create<ContentState>()(
         }
       },
 
-      addCardComment: (cardId, author, role, text) => {
+      // Não é otimista (Onda 2, 2.7): o comentário entra na lista depois do sim; na falha, o texto fica no campo.
+      addCardComment: async (cardId, author, role, text) => {
+        const r = await chamar("/api/data/content/mutations", { action: "addCardComment", cardId, author, role, text });
+        if (!r.ok) return r.erro ?? "o servidor não respondeu.";
+        marcarMutacao();
         const comment: CardComment = {
-          id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          author,
-          role,
-          text,
-          createdAt: new Date().toISOString(),
+          id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, author, role, text, createdAt: new Date().toISOString(),
         };
         set((s) => ({
-          contentCards: s.contentCards.map((c) =>
-            c.id === cardId ? { ...c, comments: [...(c.comments ?? []), comment] } : c
-          ),
+          contentCards: s.contentCards.map((c) => c.id === cardId ? { ...c, comments: [...(c.comments ?? []), comment] } : c),
         }), false, "content/card/comment/add");
         const card = get().contentCards.find((c) => c.id === cardId);
-        // Comentário não pode sumir em silêncio: notifica só em sucesso; em falha, desfaz e avisa.
-        authedFetch("/api/data/content/mutations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "addCardComment", cardId, author, role, text }) })
-          .then((res) => {
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            if (card) {
-              import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
-                useNotificationsStore.getState().push("content", "Novo comentário", `${author} comentou em "${card.title}" — ${card.clientName}: "${text.slice(0, 60)}${text.length > 60 ? "..." : ""}"`, card.clientId);
-              });
-            }
-          })
-          .catch(() => {
-            set((s) => ({
-              contentCards: s.contentCards.map((c) =>
-                c.id === cardId ? { ...c, comments: (c.comments ?? []).filter((cm) => cm.id !== comment.id) } : c
-              ),
-            }), false, "content/card/comment/rollback");
-            import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
-              useNotificationsStore.getState().push("system", "Falha ao enviar comentário", `Não deu pra salvar seu comentário${card ? ` em "${card.title}"` : ""}. Tente de novo.`, card?.clientId);
-            });
+        if (card) {
+          void import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
+            useNotificationsStore.getState().push("content", "Novo comentário", `${author} comentou em "${card.title}" — ${card.clientName}: "${text.slice(0, 60)}${text.length > 60 ? "..." : ""}"`, card.clientId);
           });
+        }
+        return null;
       },
 
       deleteDesignRequest: async (id) => {

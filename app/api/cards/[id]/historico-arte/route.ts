@@ -40,8 +40,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   for (const o of ops.data ?? []) {
     const em = o.created_at as string;
     if (jaTem.has(minuto(em))) continue;
-    const depois = (o.after as { card?: { alteracao_motivo?: string | null } } | null)?.card;
-    alteracoes.push({ em, por: (o.actor as string) ?? null, motivo: depois?.alteracao_motivo ?? null, origem: "transicao" });
+    // `motivo` = só o deste pedido; o do card soma os pendentes (registros antigos não têm o primeiro).
+    const depois = o.after as { motivo?: string | null; card?: { alteracao_motivo?: string | null } } | null;
+    alteracoes.push({ em, por: (o.actor as string) ?? null, motivo: depois?.motivo ?? depois?.card?.alteracao_motivo ?? null, origem: "transicao" });
   }
   alteracoes.sort((a, b) => b.em.localeCompare(a.em));
 

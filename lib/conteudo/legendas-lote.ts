@@ -94,6 +94,6 @@ export function cardsDaSemana<T extends { clientId: string; dueDate?: string | n
  * de semana e "Escrever legendas" de novo apagavam a semana inteira de rascunhos sem perguntar — dez
  * minutos de IA e de revisão. A tela pergunta antes quando este número é maior que zero.
  */
-export function legendasNaoSalvas(linhas: readonly Pick<RascunhoLegenda, "legenda" | "legendaAtual" | "erro">[]): number {
-  return linhas.filter((l) => !l.erro && l.legenda.trim() && l.legenda.trim() !== (l.legendaAtual ?? "").trim()).length;
+export function legendasNaoSalvas(linhas: readonly Pick<RascunhoLegenda, "legenda" | "legendaAtual">[]): number {
+  return linhas.filter((l) => l.legenda.trim() && l.legenda.trim() !== (l.legendaAtual ?? "").trim()).length;
 }

@@ -4,7 +4,7 @@
 // quem precisa ver (designer e social) e a lista. Saiu do modal do card para servir também ao card do
 // designer, onde fica recolhida em "Contexto do post".
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AtSign, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useContentStore } from "@/stores/useContentStore";
@@ -13,6 +13,9 @@ import { useRole } from "@/lib/context/RoleContext";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { cn } from "@/lib/utils";
 import type { ContentCard } from "@/lib/types";
+
+// O que foi digitado e não enviado, por card: fechar o card (ESC, clique fora) e voltar não apaga (Onda 2, 2.7).
+const rascunhos = new Map<string, { texto: string; marcados: string[] }>();
 
 function timeAgo(iso: string): string {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -35,24 +38,43 @@ export default function ComentariosDoCard({ card, className }: {
   const comments = vivos ?? card.comments ?? [];
   // Quem pode ser marcado num comentário: designers e socials (quem mexe na arte).
   const marcaveis = [...team.designer, ...team.social].filter((m) => m.name && m.name !== currentUser);
-  const [marcados, setMarcados] = useState<string[]>([]);
-  const [texto, setTexto] = useState("");
+  const [marcados, setMarcados] = useState<string[]>(() => rascunhos.get(card.id)?.marcados ?? []);
+  const [texto, setTexto] = useState(() => rascunhos.get(card.id)?.texto ?? "");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   const fimRef = useRef<HTMLDivElement>(null);
 
-  const alternar = (nome: string) => setMarcados((m) => (m.includes(nome) ? m.filter((x) => x !== nome) : [...m, nome]));
+  const guardar = (t: string, m: string[]) => {
+    setTexto(t); setMarcados(m);
+    if (t.trim() || m.length) rascunhos.set(card.id, { texto: t, marcados: m }); else rascunhos.delete(card.id);
+  };
 
-  const enviar = () => {
+  // Trocou de card com a conversa montada (modo foco): cada card com o seu rascunho.
+  const cardVisto = useRef(card.id);
+  useEffect(() => {
+    if (cardVisto.current === card.id) return;
+    cardVisto.current = card.id;
+    setTexto(rascunhos.get(card.id)?.texto ?? ""); setMarcados(rascunhos.get(card.id)?.marcados ?? []); setErro(null);
+  }, [card.id]);
+
+  const alternar = (nome: string) => guardar(texto, marcados.includes(nome) ? marcados.filter((x) => x !== nome) : [...marcados, nome]);
+
+  // Salva, DEPOIS limpa e avisa quem foi marcado: antes o campo esvaziava e o aviso saía mesmo com a gravação falhando.
+  const enviar = async () => {
     const corpo = texto.trim();
-    if (!corpo) return;
+    if (!corpo || enviando) return;
+    setEnviando(true); setErro(null);
     // Prefixa o comentário com @PrimeiroNome de quem foi marcado (fica visível na conversa).
     const prefixo = marcados.length ? marcados.map((m) => `@${m.split(" ")[0]}`).join(" ") + " " : "";
-    addCardComment(card.id, currentUser, role, prefixo + corpo);
+    const falha = await addCardComment(card.id, currentUser, role, prefixo + corpo);
+    setEnviando(false);
+    if (falha) { setErro(`Não enviei o comentário: ${falha} O texto continua aqui.`); return; }
     // Com o card: quem foi marcado abre o comentário, não a ficha do cliente.
     marcados.forEach((nome) => {
       pushNotification("content", `${nome}, você foi marcado`, `${currentUser} te marcou em "${card.title}" (${card.clientName}): "${corpo.slice(0, 80)}${corpo.length > 80 ? "..." : ""}"`, card.clientId, card.id);
     });
-    setTexto("");
-    setMarcados([]);
+    rascunhos.delete(card.id);
+    if (cardVisto.current === card.id) { setTexto(""); setMarcados([]); }
     setTimeout(() => fimRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
   };
 
@@ -63,16 +85,18 @@ export default function ComentariosDoCard({ card, className }: {
           <input
             type="text"
             value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && enviar()}
+            readOnly={enviando}
+            onChange={(e) => guardar(e.target.value, marcados)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) void enviar(); }}
             placeholder="Escreva um comentário..."
             aria-label="Escreva um comentário"
             className="flex-1 bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
           />
-          <Button variant="ghost" size="sm" onClick={enviar} disabled={!texto.trim()} className="shrink-0 px-3" aria-label="Enviar comentário">
+          <Button variant="ghost" size="sm" onClick={() => void enviar()} disabled={!texto.trim() || enviando} className="shrink-0 px-3" aria-label="Enviar comentário">
             <Send size={14} />
           </Button>
         </div>
+        {erro && <p role="alert" className="mt-2 text-xs text-destructive">{erro}</p>}
         {marcaveis.length > 0 && (
           <div className="flex items-center gap-1 flex-wrap mt-2">
             <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><AtSign size={10} aria-hidden="true" /> Marcar:</span>

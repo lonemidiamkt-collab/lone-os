@@ -73,6 +73,7 @@ function paraCardDesign(c: Linha): CardDesign {
     designRequestId: (c.design_request_id as string) ?? null,
     designerDeliveredAt: (c.designer_delivered_at as string) ?? null,
     alteracaoPendenteEm: (c.alteracao_pendente_em as string) ?? null,
+    alteracaoMotivo: (c.alteracao_motivo as string) ?? null,
     columnEnteredAt: (c.column_entered_at as Record<string, string>) ?? null,
   };
 }
@@ -88,7 +89,8 @@ function paraPedidoDesign(p: Linha | null): PedidoDesign | null {
  * mexeu no meio (outro social arrastou, o designer entregou), devolve 409 e nada muda — melhor que
  * sobrescrever a mudança do colega.
  */
-export async function executarTransicao(cardId: string, acao: AcaoDesign, op: OpcoesTransicao): Promise<ResultadoTransicao> {
+export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: OpcoesTransicao, tentativa = 1): Promise<ResultadoTransicao> {
+  const acao: AcaoDesign = pedida.tipo === "pedir_alteracao" ? { ...pedida, quem: op.quem } : pedida;
   const lido = await lerCardEPedido(cardId);
   if (lido.erro) return { ok: false, status: 500, erro: lido.erro };
   if (!lido.card) return { ok: false, status: 404, erro: "Card não encontrado — ele pode ter sido apagado." };
@@ -138,9 +140,14 @@ export async function executarTransicao(cardId: string, acao: AcaoDesign, op: Op
   if (Object.keys(patchCard).length > 0) {
     let q = supabaseAdmin.from("content_cards").update({ ...patchCard, updated_at: agora }).eq("id", cardId);
     if ("status" in patchCard) q = q.eq("status", card.status as string);
+    // O motivo é SOMADO ao que foi lido: só grava se ninguém pediu outra alteração no meio (2.10).
+    const soma = acao.tipo === "pedir_alteracao";
+    if (soma) q = card.alteracao_pendente_em ? q.eq("alteracao_pendente_em", card.alteracao_pendente_em as string) : q.is("alteracao_pendente_em", null);
     const { data: gravado, error } = await q.select("id");
     if (error || !gravado?.length) {
       if (criado && pedidoId) await supabaseAdmin.from("design_requests").delete().eq("id", pedidoId);
+      // Dois pedidos de alteração ao mesmo tempo: relê e soma em cima do que entrou.
+      if (!error && soma && tentativa < 3) return executarTransicao(cardId, pedida, op, tentativa + 1);
       return error
         ? { ok: false, status: 500, erro: error.message }
         : { ok: false, status: 409, erro: "Alguém mexeu neste card agora há pouco. Recarreguei — confira e tente de novo." };
@@ -173,7 +180,7 @@ export async function executarTransicao(cardId: string, acao: AcaoDesign, op: Op
 
   const depois = await lerCardEPedido(cardId);
   void registrarOperacao(acao, op, cardId, pedidoId, { card: resumo(card), pedido: pedido ? { status: pedido.status } : null },
-    { card: depois.card ? resumo(depois.card) : null, pedido: depois.pedido ? { status: depois.pedido.status } : null });
+    { ...(acao.tipo === "pedir_alteracao" ? { motivo: acao.motivo.trim() } : {}), card: depois.card ? resumo(depois.card) : null, pedido: depois.pedido ? { status: depois.pedido.status } : null });
   const cancelou = !!plano.pedido && "apagar" in plano.pedido;
   return {
     ok: true, card: depois.card ?? card, pedido: cancelou ? null : depois.pedido, semEfeito: false, designer,

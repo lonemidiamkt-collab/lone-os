@@ -21,6 +21,7 @@
 // E `planejarMovimento` traduz o ARRASTE no quadro para uma dessas (ou para uma troca simples de
 // etapa, quando não há arte envolvida).
 
+import { somarMotivo } from "./motivo-alteracao";
 import { etapaDoStatus, estaBloqueado, infoEtapa, statusDaEtapa, type Etapa, type StatusDoCard } from "./etapas";
 
 // ─── O estado que as regras enxergam ─────────────────────────────────────────
@@ -35,6 +36,7 @@ export interface CardDesign {
   designRequestId?: string | null;
   designerDeliveredAt?: string | null;
   alteracaoPendenteEm?: string | null;
+  alteracaoMotivo?: string | null;
   columnEnteredAt?: Record<string, string> | null;
 }
 
@@ -81,7 +83,7 @@ export type AcaoDesign =
   | { tipo: "pedir_arte" }
   | { tipo: "iniciar" }
   | { tipo: "entregue"; quem?: string | null }
-  | { tipo: "pedir_alteracao"; motivo: string }
+  | { tipo: "pedir_alteracao"; motivo: string; quem?: string | null }
   | { tipo: "bloquear"; motivo: string; quem?: string | null }
   | { tipo: "desbloquear" }
   | { tipo: "cancelar_pedido" };
@@ -188,7 +190,8 @@ export function planejarTransicao(acao: AcaoDesign, card: CardDesign, pedido: Pe
         ...entrarEm(card, comDesigner, agora),
         ...(bloqueado ? LIMPA_BLOQUEIO : {}),
         alteracao_pendente_em: agora,
-        alteracao_motivo: motivo.slice(0, 1000),
+        // Pedido que chega com outro ainda pendente SOMA (25/11/2026, 2.10): trocar perdia o primeiro.
+        alteracao_motivo: somarMotivo({ motivo: card.alteracaoMotivo, em: card.alteracaoPendenteEm }, { motivo, quem: acao.quem, em: agora }),
         // A entrega anterior deixa de valer: sem isso a vigilância parava de cobrar o designer, o
         // portal mostrava a arte velha como "nova" e o Início dizia "arte pronta, falta postar".
         // O histórico das versões fica em creative_deliveries.
