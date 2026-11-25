@@ -155,17 +155,22 @@ select quote_literal(assigned_designer) grafia, count(*) from design_requests wh
 | 2.11 Relatado | `app/social/page.tsx:1306-1339` | Onboarding comemora antes de gravar | Comemora após o sim; erro ≠ 0 etapas | Falha não abre o modal |
 
 **Feito (25/11/2026, branch `feature/onda2-ninguem-perde-trabalho`, sobre a da Onda 1).** 2.1 `419e5664` · 2.2 `c2d4aa0b` ·
-2.3 e 2.8 `96509281` · 2.5, 2.6 e 2.11 `e3d3f400` · 2.7, 2.9 e 2.10 `246de70c` · 2.4 `68d9e4b6`. Sem migração nova.
+2.3 e 2.8 `96509281` · 2.5, 2.6 e 2.11 `e3d3f400` · 2.7, 2.9 e 2.10 `246de70c` · 2.4 `68d9e4b6` ·
+correções da revisão `689e4f0f`. Sem migração nova.
 Regras novas: `lib/conteudo/edicao-card.ts`, `fila-do-foco.ts`, `chave-envio.ts`, `motivo-alteracao.ts`, `lib/ui/descarte.ts`,
 `lib/clients/mudancas-acesso.ts`, `lib/cs/plano-abrir.ts` (e `-server`).
-- 2.4: a chave é cliente + data (e o próprio plano), sem o período: semana dentro do mês não repete o dia. Card arquivado libera a data.
-  A tela também deixava o plano de um cliente aberto ao trocar de cliente; corrigido.
+- 2.4: a chave é o plano + data, sem o período: semana dentro do mês não repete o dia. Outro card de plano no mesmo dia só é "já
+  existia" com o mesmo título; com título diferente a peça volta em `ocupadas`, a tela mostra o card que está lá e a pessoa pode criar
+  mesmo assim. Card arquivado libera a data. A tela também deixava o plano de um cliente aberto ao trocar de cliente; corrigido.
+- 2.3: a chave é do formulário, sem o conteúdo. Repetir igual devolve o card; corrigido atualiza só os campos que mudaram.
 - 2.3 e 2.4 seguram a repetição na memória do processo (1 container). Reinício no meio: a conferência no banco cobre.
 - 2.6: grava nos dois tipos de `uploaded_by`; onde a coluna é UUID, o autor fica vazio.
 - 2.7: o rascunho do comentário fica por card até recarregar a página.
 
 **Achado fora da onda.** `POST /api/data/operational/mutations` grava acessos sem conferir papel e usa o `actor` do corpo (vai com 4.12);
 conferir em produção as políticas RLS antigas de `client_access`.
+O plano confirmado pelo WhatsApp (`criarCardsDoPlano`) ainda não usa a conferência por data. A trava por `updated_at` foi testada com banco
+simulado, não com Postgres. A grade do lote não cabe em 375 px, e modais antigos não têm `role="dialog"` nem X com nome (Onda 7).
 
 ## Onda 3 — O card aparece para quem tem que fazer
 
