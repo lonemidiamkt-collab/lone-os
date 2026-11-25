@@ -19,6 +19,7 @@ import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { idsNaoLidos, textoMarcadas } from "@/lib/notificacoes/lidas";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
+import { destinoDaNotificacao } from "@/lib/notificacoes/destino";
 import { useRole, type UserProfile } from "@/lib/context/RoleContext";
 import { fotoDaPessoa } from "@/lib/equipe/fotos";
 import {
@@ -28,20 +29,6 @@ import {
 } from "@/lib/notificacoes/visual";
 import { cn } from "@/lib/utils";
 import type { AppNotification, Client, ContentCard, DesignRequest } from "@/lib/types";
-
-/**
- * Para onde o clique leva — null quando não há para onde ir.
- *
- * O null importa: 90 avisos no banco não têm card nem cliente ("Link de onboarding gerado",
- * "Cliente aprovado"). Eles renderizavam como botão, com hover, e clicar não fazia nada. Agora o
- * item aparece como texto, sem convite ao clique.
- */
-export function destinoDaNotificacao(n: { title?: string; cardId?: string; clientId?: string }): string | null {
-  if (/arquivad/i.test(n.title ?? "")) return "/social?arquivadas=1";
-  if (n.cardId) return `/social?card=${n.cardId}`;
-  if (n.clientId) return `/clients/${n.clientId}`;
-  return null;
-}
 
 type Gravidade = "critico" | "alerta" | "info";
 type Area = "trafego" | "conteudo" | "clientes" | "sistema";
@@ -343,7 +330,7 @@ export default function NotificationCenter({ filtro: filtroDeAvisos }: {
 
   const abrir = (l: Lida) => {
     if (!l.n.read) markRead(l.n.id);
-    const destino = destinoDaNotificacao(l.n);
+    const destino = destinoDaNotificacao(l.n, role);
     if (destino) { setOpen(false); router.push(destino); }
   };
 
@@ -455,7 +442,7 @@ export default function NotificationCenter({ filtro: filtroDeAvisos }: {
   };
 
   const renderItem = (l: Lida, compacto = false) => {
-    const clicavel = !!destinoDaNotificacao(l.n);
+    const clicavel = !!destinoDaNotificacao(l.n, role);
     const i = ordemAnim++;
     return (
       <motion.div

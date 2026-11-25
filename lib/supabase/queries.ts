@@ -456,76 +456,58 @@ export async function fetchContentCards(filter?: { socialMedia?: string; archive
   if (filter?.socialMedia) query = query.eq("social_media", filter.socialMedia);
   // Por padrão o board mostra só demandas ativas. archived=true traz só as arquivadas (tela "Arquivadas").
   query = filter?.archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
-  const { data, error } = await query;
   // 25/10/2026 (onda 5 do erro recuperável): leitura que falha LANÇA — cards, comentários ou anexos. Devolver []
   // fazia o raio-x dizer "nada travado" e o quadro abrir vazio (ou sem as artes, ou sem os comentários) como se
   // fosse verdade. Quem chama decide como mostrar a falha (rota: 503; rotina: ok:false).
-  if (error) { console.error("[DB] fetchContentCards:", error); throw new Error(`Não consegui ler os cards (${error.message}).`); }
-  // Also load comments for each card
-  const cards = (data ?? []).map(snakeToContentCard);
-  if (cards.length > 0) {
-    const { data: comments, error: errComments } = await db.from("card_comments").select("*").order("created_at");
-    if (errComments) { console.error("[DB] fetchContentCards comments:", errComments.message); throw new Error(`Não consegui ler os comentários dos cards (${errComments.message}).`); }
-    if (comments) {
-      const commentMap = new Map<string, Array<{ id: string; author: string; role: Role; text: string; createdAt: string }>>();
-      for (const c of comments) {
-        const cardId = c.card_id as string;
-        if (!commentMap.has(cardId)) commentMap.set(cardId, []);
-        commentMap.get(cardId)!.push({
-          id: c.id as string,
-          author: c.author as string,
-          role: (c.role as Role) ?? "social",
-          text: c.text as string,
-          createdAt: c.created_at as string,
-        });
-      }
-      for (const card of cards) {
-        if (commentMap.has(card.id)) {
-          card.comments = commentMap.get(card.id);
-        }
-      }
-    }
+  // Arquivadas: só as mais recentes (uma página) — a lista inteira tem milhares.
+  const linhas = await paginas(query.order("id") as unknown as Consulta, "os cards", filter?.archived ? 1 : undefined);
+  return completarCards(linhas.map(snakeToContentCard));
+}
 
-    // Multi-arte: carrega os anexos de todos os cards em lote e define a capa.
-    // Falha na leitura dos anexos LANÇA (25/10/2026): card sem as artes parecia "sem entrega" no quadro do
-    // designer e na fila. (A tolerância antiga era para a migration 044 ainda não aplicada; hoje o quadro depende dela.)
-    // EM LOTES DE 60: com 100+ cards o `in.(…)` virava uma URL de 3,8 KB, o PostgREST devolvia
-    // essa URL inteira no header Content-Location e o nginx respondia 502 ("upstream sent too big
-    // header"). O erro caía neste console.error e o quadro abria SEM as artes — foi o "clico e a
-    // arte não aparece, dou reload e às vezes volta" (13 × 502 em 48 h, 15–16/09).
-    const cardIds = cards.map((c) => c.id);
-    let atts: Record<string, unknown>[] | null = [];
-    let attErr: { message: string } | null = null;
-    for (let i = 0; i < cardIds.length; i += 60) {
-      const lote = await db
-        .from("card_attachments")
-        .select("id, card_id, url, path, position, created_at, tipo")
-        .in("card_id", cardIds.slice(i, i + 60))
-        .order("position", { ascending: true });
-      if (lote.error) { attErr = lote.error; atts = null; break; }
-      atts.push(...(lote.data ?? []));
-    }
-    if (attErr) {
-      console.error("[DB] fetchContentCards attachments:", attErr.message);
-      throw new Error(`Não consegui ler as artes dos cards (${attErr.message}).`);
-    } else if (atts) {
-      const attMap = new Map<string, CardAttachment[]>();
-      for (const a of atts) {
-        const cid = a.card_id as string;
-        if (!attMap.has(cid)) attMap.set(cid, []);
-        attMap.get(cid)!.push(a as unknown as CardAttachment);
-      }
-      for (const card of cards) {
-        const list = attMap.get(card.id);
-        if (list && list.length > 0) {
-          card.cardAttachments = list;
-          // Capa = 1ª arte (position 0). Mantém todos os leitores de imageUrl
-          // funcionando mesmo após a migração silenciosa zerar image_url.
-          // A arte ENTREGUE vence a referência do social quando as duas existem.
-          if (!card.imageUrl) card.imageUrl = (list.find((a) => a.tipo === "entrega") ?? list[0]).url;
-        }
-      }
-    }
+const PAGINA = 1000; // teto do PostgREST: sem página, a linha 1001 some calada (25/11/2026, Onda 3, 3.10)
+type Consulta = { range: (de: number, ate: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> };
+
+/** Todas as páginas de uma consulta ordenada por algo único. Falha LANÇA: meia lista não é a lista. */
+async function paginas(consulta: Consulta, oQue: string, max = 50): Promise<Record<string, unknown>[]> {
+  const linhas = new Map<unknown, Record<string, unknown>>(); // por id: linha nova no meio da leitura empurra a página e repetiria
+  for (let n = 0; n < max; n++) {
+    const { data, error } = await consulta.range(n * PAGINA, (n + 1) * PAGINA - 1);
+    if (error) { console.error(`[DB] ler ${oQue}:`, error.message); throw new Error(`Não consegui ler ${oQue} (${error.message}).`); }
+    for (const l of (data ?? []) as Record<string, unknown>[]) linhas.set(l.id, l);
+    if ((data?.length ?? 0) < PAGINA) break;
+  }
+  return [...linhas.values()];
+}
+
+/** As linhas de uma tabela filha, em lotes de 60 cards: `in.(…)` longo estourava o header do PostgREST (502, 15/09). */
+async function dosCards(ids: string[], montar: (lote: string[]) => Consulta, oQue: string) {
+  const out: Record<string, unknown>[] = [];
+  for (let i = 0; i < ids.length; i += 60) out.push(...await paginas(montar(ids.slice(i, i + 60)), oQue));
+  return out;
+}
+
+/** Comentários e artes de cada card. Usado no quadro e no card aberto por link (arquivado inclusive — 3.8). */
+export async function completarCards(cards: ContentCard[]): Promise<ContentCard[]> {
+  if (!cards.length) return cards;
+  const ids = cards.map((c) => c.id);
+  const porId = new Map(cards.map((c) => [c.id, c]));
+  // Comentários e artes ao mesmo tempo: o quadro busca isto a cada 20 s.
+  const [comentarios, artes] = await Promise.all([dosCards(ids, (lote) => db.from("card_comments").select("*").in("card_id", lote).order("created_at").order("id") as unknown as Consulta, "os comentários dos cards"),
+    // Falha na leitura das artes também lança: card sem as artes parecia "sem entrega" na fila do designer.
+    dosCards(ids, (lote) => db.from("card_attachments").select("id, card_id, url, path, position, created_at, tipo").in("card_id", lote)
+      .order("position", { ascending: true }).order("id") as unknown as Consulta, "as artes dos cards")]);
+  for (const c of comentarios) {
+    const card = porId.get(c.card_id as string);
+    if (card) (card.comments ??= []).push({ id: c.id as string, author: c.author as string, role: (c.role as Role) ?? "social", text: c.text as string, createdAt: c.created_at as string });
+  }
+  for (const a of artes) {
+    const card = porId.get(a.card_id as string);
+    if (card) (card.cardAttachments ??= []).push(a as unknown as CardAttachment);
+  }
+  // Capa = 1ª arte; a ENTREGUE vence a referência do social quando as duas existem.
+  for (const card of cards) {
+    const lista = card.cardAttachments;
+    if (lista?.length && !card.imageUrl) card.imageUrl = (lista.find((a) => a.tipo === "entrega") ?? lista[0]).url;
   }
   return cards;
 }
@@ -597,11 +579,9 @@ export async function fetchDesignRequests(filter?: { assignedSocialClients?: str
     const desde = new Date(Date.now() - 30 * 86_400_000).toISOString();
     query = query.or(`status.neq.done,updated_at.gte.${desde}`);
   }
-  const { data, error } = await query;
   // 25/10/2026 (onda 5): lança como fetchContentCards — vem no mesmo pacote do quadro (/api/data/content), e []
-  // fazia o polling apagar a fila do designer enquanto ele trabalhava.
-  if (error) { console.error("[DB] fetchDesignRequests:", error); throw new Error(`Não consegui ler os pedidos de arte (${error.message}).`); }
-  return (data ?? []).map(snakeToDesignRequest);
+  // fazia o polling apagar a fila do designer no meio do trabalho.
+  return (await paginas(query.order("id") as unknown as Consulta, "os pedidos de arte")).map(snakeToDesignRequest);
 }
 
 export async function insertDesignRequest(req: Omit<DesignRequest, "id">): Promise<{ id: string }> {
@@ -1365,10 +1345,9 @@ export async function fetchClientGroupMessageLog(sinceDateKey: string): Promise<
 // ═══════════════════════════════════════════════════════════
 
 export async function fetchContentApprovals(): Promise<ContentApproval[]> {
-  const { data, error } = await db.from("content_approvals").select("*").order("created_at", { ascending: false });
   // 25/10/2026 (onda 5): lança — a fila de aprovação vazia por falha parecia "nada para aprovar".
-  if (error) { console.error("[DB] fetchContentApprovals:", error); throw new Error(`Não consegui ler as aprovações dos cards (${error.message}).`); }
-  return (data ?? []).map((row: Record<string, unknown>) => ({
+  const linhas = await paginas(db.from("content_approvals").select("*").order("created_at", { ascending: false }).order("id") as unknown as Consulta, "as aprovações dos cards");
+  return linhas.map((row: Record<string, unknown>) => ({
     id: row.id as string,
     cardId: row.card_id as string,
     status: (row.status as ContentApproval["status"]) ?? "pending",

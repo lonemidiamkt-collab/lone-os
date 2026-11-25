@@ -15,6 +15,9 @@ import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
+import { avaliacaoDaRodada } from "@/lib/conteudo/avaliacao";
+import { artesParaAgendar } from "@/lib/conteudo/previa";
+import SignedImage from "@/components/shared/SignedImage";
 import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
 import { chaveDoEnvio, envioDaBarra, novoFormulario, type EnvioDaBarra } from "@/lib/conteudo/chave-envio";
 import { ETAPAS, ETAPAS_FINAIS, infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
@@ -489,14 +492,15 @@ export default function SocialPage() {
     // arquivado — e o código antigo, não achando na lista, não fazia NADA: nem abria, nem avisava,
     // nem limpava o ?card= da URL. Era o "clico na notificação e não abre a arte".
     const cardId = searchParams.get("card");
-    if (cardId && cardId !== cardBuscadoRef.current) {
+    if (!cardId) cardBuscadoRef.current = null; // o mesmo aviso, clicado de novo, reabre o card
+    else if (cardId !== cardBuscadoRef.current && contentCards.length) {
+      // Só marca quando o quadro já carregou: marcado no primeiro render, o link aberto do zero não abria nada.
       cardBuscadoRef.current = cardId;
       const card = contentCards.find((c) => c.id === cardId);
       if (card) {
         setSelectedCard(card);
         router.replace(pathname, { scroll: false });
-      } else if (contentCards.length) {
-        // Só busca no servidor depois que o board carregou — senão pergunta à toa no primeiro render.
+      } else {
         (async () => {
           try {
             const r = await authedFetch(`/api/data/content/card?id=${encodeURIComponent(cardId)}`);
@@ -987,6 +991,7 @@ export default function SocialPage() {
               contentApprovals={contentApprovals}
               approveContent={approveContent}
               rejectContent={rejectContent}
+              onAbrir={setSelectedCard}
             />
           )
         )}
@@ -1006,7 +1011,9 @@ function ApprovalQueueTab({
   contentApprovals,
   approveContent: doApprove,
   rejectContent: doReject,
+  onAbrir,
 }: {
+  onAbrir: (card: ContentCard) => void;
   contentCards: ContentCard[];
   currentUser: string;
   contentApprovals: import("@/lib/types").ContentApproval[];
@@ -1018,7 +1025,6 @@ function ApprovalQueueTab({
 
   // Approval queue
   const approvalCards = cards.filter((c) => statusNaEtapa(c.status, "com_cliente"));
-  const getApproval = (cardId: string) => contentApprovals.find((a) => a.cardId === cardId);
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -1033,13 +1039,19 @@ function ApprovalQueueTab({
           </div>
           <div className="space-y-2">
             {approvalCards.map((card) => {
-              const approval = getApproval(card.id);
+              const approval = avaliacaoDaRodada(card, contentApprovals);
+              const arte = artesParaAgendar(card.cardAttachments ?? [], card.imageUrl)[0]?.url ?? card.imageUrl ?? null;
               return (
-                <div key={card.id} className="flex items-center gap-3 bg-muted/50 border border-border rounded-lg px-4 py-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">{card.title}</p>
-                    <p className="text-xs text-muted-foreground">{card.clientName} · {card.format}</p>
-                  </div>
+                <div key={card.id} className="flex flex-wrap items-center gap-3 bg-muted/50 border border-border rounded-lg px-4 py-3">
+                  <button type="button" onClick={() => onAbrir(card)} aria-label={`Abrir ${card.title}`} className="flex flex-1 basis-48 min-w-0 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-muted-foreground">
+                      {arte ? <SignedImage src={arte} alt="" className="h-full w-full object-cover" /> : "Sem arte"}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-foreground">{card.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{card.clientName} · {card.format}</span>
+                    </span>
+                  </button>
                   {approval?.status === "approved" ? (
                     <span className="text-xs text-primary font-medium">Aprovado</span>
                   ) : approval?.status === "rejected" ? (

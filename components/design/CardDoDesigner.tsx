@@ -30,6 +30,7 @@ import ComentariosDoCard from "@/components/conteudo/ComentariosDoCard";
 import { ArquivosDoPedido, ComentarioDoDesigner, HistoricoDaArte, PropostaIa, dataHora, useHistoricoArte } from "@/components/conteudo/EtapaDesign";
 import { useProducao } from "@/components/conteudo/useProducao";
 import LogoDoCliente from "@/components/design/LogoDoCliente";
+import { logoDoCliente } from "@/lib/notificacoes/visual";
 import SeloPrazo from "@/components/design/SeloPrazo";
 import { useContentStore } from "@/stores/useContentStore";
 import { useClientsStore } from "@/stores/useClientsStore";
@@ -160,7 +161,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
       <DialogContent className="max-w-6xl h-[92vh] max-h-[92vh] p-0 gap-0 flex flex-col overflow-hidden">
         {/* ── Cabeçalho: de quem, o quê, até quando ── */}
         <header className="px-6 pt-5 pb-4 pr-14 border-b border-border flex items-start gap-4 shrink-0">
-          <LogoDoCliente nome={nomeCliente} logo={cliente?.logo} className="h-11 w-11 rounded-lg" texto="text-sm" />
+          <LogoDoCliente nome={nomeCliente} logo={logoDoCliente(cliente)} className="h-11 w-11 rounded-lg" texto="text-sm" />
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-1.5">
               <span className="text-primary font-medium">{nomeCliente}</span>

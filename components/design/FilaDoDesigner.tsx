@@ -18,6 +18,7 @@ import { markdownPlainText } from "@/components/Markdown";
 import EntregarArteModal from "@/components/conteudo/EntregarArteModal";
 import { useProducao } from "@/components/conteudo/useProducao";
 import LogoDoCliente from "@/components/design/LogoDoCliente";
+import { logoDoCliente } from "@/lib/notificacoes/visual";
 import SeloPrazo from "@/components/design/SeloPrazo";
 import { cn, getPriorityColor, getPriorityLabel } from "@/lib/utils";
 import { duracaoCurta } from "@/lib/conteudo/capacidade";
@@ -198,7 +199,7 @@ function CartaoFila({ item: it, coluna, hoje, eu, podeAgir, mostrarDesigner, cli
       )}
     >
       <div className="flex items-center gap-2">
-        <LogoDoCliente nome={nomeCliente} logo={cliente?.logo} />
+        <LogoDoCliente nome={nomeCliente} logo={logoDoCliente(cliente)} />
         <span className="text-[11px] text-muted-foreground truncate flex-1">{nomeCliente}</span>
         {aFazer && !devolvido && <SeloPrazo prazo={it.prazoArte} hora={card.dueDate ? card.dueTime : null} hoje={hoje} />}
       </div>

@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { ChevronRight, Focus, Palette, RotateCcw, Undo2 } from "lucide-react";
 import LogoDoCliente from "@/components/design/LogoDoCliente";
+import { logoDoCliente } from "@/lib/notificacoes/visual";
 import SeloPrazo from "@/components/design/SeloPrazo";
 import { cn } from "@/lib/utils";
 import { formatoDaPeca, type AgendaDoDesigner } from "@/lib/conteudo/fila-designer";
@@ -24,7 +25,7 @@ function Linha({ it, hoje, cliente, ajuste }: { it: ItemQuadro; hoje: string; cl
     <Link href={`/design?card=${card.id}`}
       className={cn("flex items-center gap-3 p-2.5 rounded-lg border transition-colors",
         ajuste ? "border-destructive/20 bg-destructive/5 hover:border-destructive/40" : "border-border bg-muted/30 hover:border-primary/30")}>
-      <LogoDoCliente nome={nome} logo={cliente?.logo} className="h-8 w-8 rounded-lg" texto="text-[11px]" />
+      <LogoDoCliente nome={nome} logo={logoDoCliente(cliente)} className="h-8 w-8 rounded-lg" texto="text-[11px]" />
       <div className="flex-1 min-w-0">
         <p className="text-xs font-medium text-foreground truncate">{card.title}</p>
         <p className="text-[11px] text-muted-foreground truncate">
@@ -61,7 +62,21 @@ function Grupo({ titulo, icone: Icone, tom, itens, hoje, clientes, ajuste }: {
   );
 }
 
-export default function HojeDoDesigner({ agenda, hoje, clientes }: { agenda: AgendaDoDesigner; hoje: string; clientes: Client[] }) {
+/** `estado`: sem cards ou sem carteira a fila não é "zerada" — é "não sei" (Onda 3, 3.5). */
+export default function HojeDoDesigner({ agenda, hoje, clientes, estado = "pronto" }: { agenda: AgendaDoDesigner; hoje: string; clientes: Client[]; estado?: "carregando" | "erro" | "pronto" }) {
+  if (estado !== "pronto") {
+    return (
+      <section aria-label="Sua fila de arte" className="card">
+        {estado === "erro"
+          ? <p role="alert" className="text-sm text-lone-danger">Não consegui carregar sua fila de arte. Tente de novo em instantes — não é que não tenha nada.</p>
+          : <p role="status" className="text-sm text-muted-foreground">Carregando sua fila de arte…</p>}
+      </section>
+    );
+  }
+  return <Fila agenda={agenda} hoje={hoje} clientes={clientes} />;
+}
+
+function Fila({ agenda, hoje, clientes }: { agenda: AgendaDoDesigner; hoje: string; clientes: Client[] }) {
   const porId = new Map(clientes.map((c) => [c.id, c]));
   const nada = agenda.total === 0;
   return (

@@ -24,6 +24,9 @@ import MonthObservancesAlert from "@/components/MonthObservancesAlert";
 import { quadrosDisponiveis, contagemPorQuadro, SEM_DONO } from "@/lib/design/dono";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
+import { useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import { chamar } from "@/lib/api/chamar";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { cn, spDateStr, todaySP } from "@/lib/utils";
@@ -69,6 +72,7 @@ export default function DesignPage() {
   const contentCards = useContentStore((s) => s.contentCards);
   const designRequests = useContentStore((s) => s.designRequests);
   const conteudoCarregado = useContentStore((s) => s.initialized);
+  const conteudoErro = useContentStore((s) => s.loadError);
   const addDesignRequest = useContentStore((s) => s.addDesignRequest);
   const initContent = useContentStore((s) => s.init);
   const subContent = useContentStore((s) => s.subscribeRealtime);
@@ -147,7 +151,9 @@ export default function DesignPage() {
 
   // ?card=<id> (Meu Trabalho, avisos) abre o card; ?vista= escolhe fila ou quadro; ?foco=1 abre o
   // modo foco (atalho do Meu Trabalho).
-  const cardDoLinkRef = useRef<string | null>(null);
+  // O ?card= vem do roteador: quem já está em /design e clica no aviso não remonta a página.
+  const cardDoLink = useSearchParams().get("card");
+  const cardBuscadoRef = useRef<string | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const bruto = q.get("vista");
@@ -156,17 +162,22 @@ export default function DesignPage() {
     else if (v === "designer" || v === "cliente") { setTab("producao"); setModoEscolhido("quadro"); setVista(v); }
     else if (v || bruto === "fila") { setTab("producao"); setModoEscolhido("fila"); }
     if (q.get("foco") === "1") setFocoAberto(true);
-    cardDoLinkRef.current = q.get("card");
-    if (!cardDoLinkRef.current && (bruto || q.get("foco"))) window.history.replaceState(null, "", window.location.pathname);
+    if (!q.get("card") && (bruto || q.get("foco"))) window.history.replaceState(null, "", window.location.pathname);
   }, []);
   useEffect(() => {
-    const id = cardDoLinkRef.current;
-    if (!id || !contentCards.length) return;
+    if (!cardDoLink) { cardBuscadoRef.current = null; return; }
+    if (!conteudoCarregado || cardBuscadoRef.current === cardDoLink) return;
+    const id = cardBuscadoRef.current = cardDoLink;
     const card = contentCards.find((c) => c.id === id);
-    cardDoLinkRef.current = null;
-    if (card) setDetailCard(card);
     window.history.replaceState(null, "", window.location.pathname);
-  }, [contentCards]);
+    if (card) { setDetailCard(card); return; }
+    // Fora do quadro (arquivado): busca o card e diz, como o /social. Antes o clique no aviso não fazia nada.
+    void chamar<{ card: ContentCard; archived: boolean }>(`/api/data/content/card?id=${encodeURIComponent(id)}`).then((r) => {
+      if (!r.ok || !r.data) { toast.error(r.status === 404 ? "Essa arte não existe mais — o card foi excluído." : `Não consegui abrir a arte: ${r.erro}`); return; }
+      setDetailCard(r.data.card);
+      if (r.data.archived) toast.info("Esse card está arquivado. Ele abre aqui, mas não aparece na fila.");
+    });
+  }, [cardDoLink, contentCards, conteudoCarregado]);
 
   // ── Filas que existem hoje, tiradas do dado (ver lib/design/dono.ts).
   const quadros = useMemo(() => quadrosDisponiveis(designRequests, clients), [designRequests, clients]);
@@ -256,6 +267,10 @@ export default function DesignPage() {
   const rotuloFila = (nome: string) => (mesmaPessoa(nome, currentUser) ? "Minha fila" : nome === SEM_DONO ? "Sem designer" : nome.split(" ")[0]);
   const opcoesPessoa = [...opcoesQuadro, "Todos"];
   const carregandoCarteira = !clientesCarregados && quadroAtivo !== "Todos";
+  // Número de fonte que não carregou é "—", nunca 0 (3.5).
+  const pronto = conteudoCarregado && !carregandoCarteira;
+  const num = (n: number) => (pronto ? n : null);
+  const naoCarregou = conteudoErro && !conteudoCarregado;
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
@@ -363,14 +378,14 @@ export default function DesignPage() {
         {/* Números — a mesma leitura da fila */}
         {tab === "producao" && (
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <Numero icone={<AlertTriangle size={18} />} valor={resumo.paraHoje} rotulo="Para hoje (prazo hoje ou vencido)" alerta={resumo.paraHoje > 0}
+            <Numero icone={<AlertTriangle size={18} />} valor={num(resumo.paraHoje)} rotulo="Para hoje (prazo hoje ou vencido)" alerta={resumo.paraHoje > 0}
               extra={resumo.vencidas > 0 ? `${resumo.vencidas} já venceu${resumo.vencidas > 1 ? "ram" : ""}` : undefined} />
-            <Numero icone={<RotateCcw size={18} />} valor={resumo.ajustes} rotulo="Ajustes pedidos" alerta={resumo.ajustes > 0} />
-            <Numero icone={<Inbox size={18} />} valor={resumo.naFila} rotulo="Na fila" destaque={resumo.naFila > 0}
+            <Numero icone={<RotateCcw size={18} />} valor={num(resumo.ajustes)} rotulo="Ajustes pedidos" alerta={resumo.ajustes > 0} />
+            <Numero icone={<Inbox size={18} />} valor={num(resumo.naFila)} rotulo="Na fila" destaque={resumo.naFila > 0}
               extra={resumo.devolvidos > 0 ? `+${resumo.devolvidos} devolvido${resumo.devolvidos > 1 ? "s" : ""} ao social` : undefined} />
-            <Numero icone={<Palette size={18} />} valor={resumo.fazendo} rotulo="Fazendo agora"
+            <Numero icone={<Palette size={18} />} valor={num(resumo.fazendo)} rotulo="Fazendo agora"
               extra={quadroAtivo !== "Todos" ? `limite de ${LIMITE_FAZENDO} por vez` : undefined} />
-            <Numero icone={<CheckCircle size={18} />} valor={totalDone} rotulo="Entregues (30 dias)" />
+            <Numero icone={<CheckCircle size={18} />} valor={num(totalDone)} rotulo="Entregues (30 dias)" />
           </div>
         )}
 
@@ -395,7 +410,7 @@ export default function DesignPage() {
             <CsAgentInbox cards={myContentCards} onOpen={setDetailCard} titulo="CS Agente — pra produzir" />
 
             {modo === "fila" && (
-              !conteudoCarregado ? (
+              naoCarregou ? <ErroCargaCards /> : !conteudoCarregado ? (
                 <div className="flex items-center gap-2 py-10 justify-center text-sm text-muted-foreground">
                   <Loader size={16} className="animate-spin" aria-hidden="true" /> Carregando a fila…
                 </div>
@@ -450,13 +465,28 @@ export default function DesignPage() {
               </>
             )}
 
-            <CargaDosDesigners cargas={cargas} hoje={hoje} destaque={ehDesigner ? currentUser : null} />
+            {pronto && <CargaDosDesigners cargas={cargas} hoje={hoje} destaque={ehDesigner ? currentUser : null} />}
           </div>
         )}
       </div>
 
+      {tab !== "producao" && !pronto && (
+        <div className="px-6 pb-6">
+          {naoCarregou ? <ErroCargaCards /> : !clientesCarregados && !clientesCarregando ? (
+            <div role="alert" className="card text-center py-14">
+              <p className="text-sm text-lone-danger">Não consegui carregar a lista de clientes — sem ela não dá pra saber quais artes são suas.</p>
+              <button onClick={() => useClientsStore.getState().init()} className="btn-ghost text-xs mt-3">Tentar de novo</button>
+            </div>
+          ) : (
+            <p role="status" className="flex items-center gap-2 py-10 justify-center text-sm text-muted-foreground">
+              <Loader size={16} className="animate-spin" aria-hidden="true" /> Carregando as artes…
+            </p>
+          )}
+        </div>
+      )}
+
       {/* ═══ PERFORMANCE TAB ═══ */}
-      {tab === "performance" && (
+      {tab === "performance" && pronto && (
         <div className="px-6 pb-6 space-y-6 animate-fade-in">
           {/* Summary cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -546,7 +576,7 @@ export default function DesignPage() {
       )}
 
       {/* ═══ HISTORY TAB ═══ */}
-      {tab === "history" && (
+      {tab === "history" && pronto && (
         <div className="px-6 pb-6 space-y-4 animate-fade-in">
           <p className="text-xs text-muted-foreground">Cards entregues e aprovados — histórico completo de produção.</p>
           <div className="space-y-2">
@@ -634,7 +664,7 @@ export default function DesignPage() {
 }
 
 function Numero({ icone, valor, rotulo, destaque, alerta, extra }: {
-  icone: React.ReactNode; valor: number; rotulo: string; destaque?: boolean; alerta?: boolean; extra?: string;
+  icone: React.ReactNode; valor: number | null; rotulo: string; destaque?: boolean; alerta?: boolean; extra?: string;
 }) {
   const cor = alerta ? "text-destructive" : destaque ? "text-primary" : "text-foreground";
   const fundo = alerta ? "bg-destructive/15 text-destructive" : destaque ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground";
@@ -642,7 +672,7 @@ function Numero({ icone, valor, rotulo, destaque, alerta, extra }: {
     <div className="card flex items-center gap-4">
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${fundo}`} aria-hidden="true">{icone}</div>
       <div className="min-w-0">
-        <p className={`text-2xl font-semibold tabular-nums ${cor}`}>{valor}</p>
+        <p className={`text-2xl font-semibold tabular-nums ${cor}`}>{valor ?? "—"}</p>
         <p className="text-xs text-muted-foreground">{rotulo}</p>
         {extra && <p className="text-[10px] text-muted-foreground mt-0.5">{extra}</p>}
       </div>

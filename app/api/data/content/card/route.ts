@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { snakeToContentCard } from "@/lib/supabase/queries";
+import { completarCards, snakeToContentCard } from "@/lib/supabase/queries";
 
 /**
  * UM card pelo id, inclusive arquivado.
@@ -26,6 +26,12 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Card não encontrado." }, { status: 404 });
 
-  const card = snakeToContentCard(data as Record<string, unknown>);
+  // Com comentários e artes: o card arquivado abria "sem comentários" (Onda 3, 3.8).
+  let card;
+  try {
+    [card] = await completarCards([snakeToContentCard(data as Record<string, unknown>)]);
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Não consegui ler o card." }, { status: 503 });
+  }
   return NextResponse.json({ card, archived: !!(data as Record<string, unknown>).archived_at });
 }

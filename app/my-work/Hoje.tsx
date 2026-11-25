@@ -2,6 +2,7 @@
 
 import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useMemo, useState, useEffect } from "react";
+import { linkDoCard } from "@/lib/notificacoes/destino";
 import {
   Inbox, Check, Clock, AlertTriangle, FileText, Palette,
   TrendingUp, Instagram, ChevronRight, CheckCircle, Filter,
@@ -40,10 +41,13 @@ export default function Hoje() {
   const tarefasErro = useOperationalStore((s) => s.tarefasErro);
   const cardsProntos = useContentStore((s) => s.initialized && !s.loadError);
   const cardsErro = useContentStore((s) => s.loadError);
+  const cardsCarregados = useContentStore((s) => s.initialized);
+  const atualizarCards = useContentStore((s) => s.refresh);
   const contentCards = useContentStore((s) => s.contentCards);
   const designRequests = useContentStore((s) => s.designRequests);
   const clients = useClientsStore((s) => s.clients);
   const clientesCarregados = useClientsStore((s) => s.initialized);
+  const clientesCarregando = useClientsStore((s) => s.loading);
   const notifications = useNotificationsStore((s) => s.notifications);
   const markNotificationRead = useNotificationsStore((s) => s.markRead);
   const { role, currentUser } = useRole();
@@ -61,6 +65,14 @@ export default function Hoje() {
   const [historico, setHistorico] = useState<Passada[]>([]);
   const [verHistorico, setVerHistorico] = useState(false);
   const [erroReunioes, setErroReunioes] = useState<string | null>(null);
+
+  // O Hoje também se atualiza (realtime desligado no servidor): pedido novo aparecia só com F5 (3.5).
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") void atualizarCards(); };
+    const t = setInterval(tick, 45_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+  }, [atualizarCards]);
 
   useEffect(() => {
     let vivo = true;
@@ -212,8 +224,9 @@ export default function Hoje() {
         {/* Main content */}
         <div className="space-y-4">
           {/* A FILA DE ARTE DO DESIGNER — primeiro: é o trabalho dele o dia todo. */}
-          {ehDesigner && agendaArte && (filter === "all" || filter === "design") && !designerSemCarteira && (
-            <HojeDoDesigner agenda={agendaArte} hoje={todaySP()} clientes={clients} />
+          {ehDesigner && agendaArte && (filter === "all" || filter === "design") && (
+            <HojeDoDesigner agenda={agendaArte} hoje={todaySP()} clientes={clients}
+              estado={(cardsErro && !cardsCarregados) || (designerSemCarteira && !clientesCarregando) ? "erro" : !cardsCarregados || designerSemCarteira ? "carregando" : "pronto"} />
           )}
 
           {/* REUNIÕES — primeiro, porque é o único item da lista com hora marcada e outra pessoa
@@ -342,7 +355,7 @@ export default function Hoje() {
               </h3>
               <div className="space-y-2">
                 {myDesignReqs.map((it) => (
-                  <Link key={it.card.id} href={`/social?card=${it.card.id}`}
+                  <Link key={it.card.id} href={linkDoCard(it.card.id, role)}
                     className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 border border-border/50 hover:border-primary/20 transition-all">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${it.estado === "alteracao" || it.estado === "bloqueado" ? "bg-destructive" : "bg-chart-4"}`} />
                     <div className="flex-1 min-w-0">
@@ -376,7 +389,7 @@ export default function Hoje() {
           )}
 
           {/* Empty state */}
-          {designerSemCarteira && (
+          {designerSemCarteira && clientesCarregando && filter !== "all" && filter !== "design" && (
             <p className="text-xs text-muted-foreground">Carregando sua carteira para listar suas demandas de design…</p>
           )}
           {totalItems === 0 && tudoPronto && !erroReunioes && (
