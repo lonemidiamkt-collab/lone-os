@@ -137,6 +137,32 @@ export async function POST(req: NextRequest) {
   return handleMiscUpload(cardId, files[0]);
 }
 
+/**
+ * A capa que virou anexo era a arte ENTREGUE (entrega por link). Sem o vínculo com a versão, o card ficava "entregue" e
+ * sem arte: sumia do zip, do portal e do envio ao cliente (revisão da Onda 4). Se não der para ligar, a capa volta como
+ * era. Devolve o erro (null = ok).
+ */
+async function ligarCapaAEntrega(cardId: string, imageUrl: string): Promise<string | null> {
+  const { data: entrega, error: eLer } = await supabaseAdmin.from("creative_deliveries").select("id")
+    .eq("card_id", cardId).eq("status", "entregue").order("version", { ascending: false }).limit(1).maybeSingle();
+  let erro = eLer?.message ?? null;
+  if (!erro && !entrega) return null; // card de antes do registro de versões
+  if (!erro) {
+    const { data, error } = await supabaseAdmin.from("card_attachments").update({ tipo: "entrega", delivery_id: entrega!.id as string })
+      .eq("card_id", cardId).eq("url", imageUrl).is("delivery_id", null).select("id");
+    erro = error?.message ?? (data?.length ? null : "a arte não estava mais no card");
+  }
+  if (!erro) return null;
+  console.error("[upload-art] capa não ligada à entrega:", erro, cardId);
+  // A capa volta ANTES de o anexo sair: no pior caso fica nos dois lugares, nunca em nenhum.
+  const { error: eCapa } = await supabaseAdmin.from("content_cards").update({ image_url: imageUrl }).eq("id", cardId);
+  if (!eCapa) {
+    const { error: eSai } = await supabaseAdmin.from("card_attachments").delete().eq("card_id", cardId).eq("url", imageUrl).is("delivery_id", null);
+    if (!eSai) return `Não consegui guardar a arte que já estava entregue (${erro}). Nada mudou — tente de novo.`;
+  }
+  return `Não consegui guardar a arte que já estava entregue (${erro}). Confira as artes do card antes de continuar.`;
+}
+
 // ── CARD MODE ─────────────────────────────────────────────────────────────────
 
 async function handleCardUpload(cardId: string, files: File[], tipo: "referencia" | "entrega" | null): Promise<NextResponse> {
@@ -173,10 +199,12 @@ async function handleCardUpload(cardId: string, files: File[], tipo: "referencia
   }
 
   // Estado atual do card: count de attachments existentes + image_url legado
-  const [{ data: cardData }, { count: existingCount }] = await Promise.all([
-    supabaseAdmin.from("content_cards").select("image_url").eq("id", cardId).maybeSingle(),
+  const [{ data: cardData, error: eCard }, { count: existingCount, error: eConta }] = await Promise.all([
+    supabaseAdmin.from("content_cards").select("image_url, designer_delivered_at").eq("id", cardId).maybeSingle(),
     supabaseAdmin.from("card_attachments").select("id", { count: "exact", head: true }).eq("card_id", cardId),
   ]);
+  // Não li ≠ "não tem anexo": a migração silenciosa duplicaria a capa.
+  if (eCard || eConta) return NextResponse.json({ error: `Não consegui ler o card (${(eCard ?? eConta)!.message}). Nada foi anexado.` }, { status: 500 });
 
   if (!cardData) {
     return NextResponse.json({ error: "Card não encontrado" }, { status: 404 });
@@ -208,18 +236,25 @@ async function handleCardUpload(cardId: string, files: File[], tipo: "referencia
       console.error("[upload-art] silent migration failed:", rpcErr);
       return NextResponse.json({ error: `Falha na migração silenciosa: ${rpcErr.message}` }, { status: 500 });
     }
+    const naoLigou = cardData.designer_delivered_at ? await ligarCapaAEntrega(cardId, imageUrl) : null;
+    if (naoLigou) return NextResponse.json({ error: naoLigou }, { status: 500 });
   }
 
-  // Posição de início = max(position) + 1 após possível migração
-  const { data: maxPos } = await supabaseAdmin
-    .from("card_attachments")
-    .select("position")
-    .eq("card_id", cardId)
-    .order("position", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const startPosition = maxPos ? (maxPos.position as number) + 1 : 0;
+  // Depois da última. O banco só aceita posição 0–19, e cada troca empurra: um carrossel de 10 trocado duas vezes passava
+  // do limite e o upload falhava. Sem espaço, as que estão no card são renumeradas na mesma ordem.
+  const { data: noCard, error: eNoCard } = await supabaseAdmin.from("card_attachments")
+    .select("id, position").eq("card_id", cardId).order("position", { ascending: true });
+  if (eNoCard) return NextResponse.json({ error: `Não consegui ler as artes do card (${eNoCard.message}). Nada foi anexado.` }, { status: 500 });
+  const existentes = noCard ?? [];
+  let startPosition = existentes.length ? (existentes[existentes.length - 1].position as number) + 1 : 0;
+  if (startPosition + files.length > MAX_CARD_ATTACHMENTS) {
+    for (const [i, a] of existentes.entries()) {
+      if (a.position === i) continue;
+      const { error } = await supabaseAdmin.from("card_attachments").update({ position: i }).eq("id", a.id as string);
+      if (error) return NextResponse.json({ error: `Não consegui reordenar as artes do card (${error.message}). Nada foi anexado.` }, { status: 500 });
+    }
+    startPosition = existentes.length;
+  }
   const ts = Date.now();
   const createdAttachments: unknown[] = [];
 

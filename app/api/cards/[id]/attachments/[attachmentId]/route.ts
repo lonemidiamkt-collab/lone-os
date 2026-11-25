@@ -3,9 +3,8 @@ export const dynamic = "force-dynamic";
 
 import * as Sentry from "@sentry/nextjs";
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/server";
 import { exigirPapelDoCard } from "@/lib/api/papel-do-card";
-import { excluirAnexo, restaurarAnexo } from "@/lib/conteudo/anexos-server";
+import { classificarAnexo, excluirAnexo, restaurarAnexo } from "@/lib/conteudo/anexos-server";
 
 /**
  * DELETE /api/cards/[id]/attachments/[attachmentId] — tira a arte do card (lixeira).
@@ -47,19 +46,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'tipo deve ser "referencia" ou "entrega"' }, { status: 400 });
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("card_attachments")
-    .update({ tipo })
-    .eq("id", attachmentId)
-    .eq("card_id", cardId)   // impede mexer em anexo de outro card por id solto
-    .select("id, tipo")
-    .maybeSingle();
-
-  if (error) {
-    Sentry.captureException(error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  const r = await classificarAnexo(cardId, attachmentId, tipo);
+  if (!r.ok) {
+    if (r.status >= 500) Sentry.captureMessage(`[classificar-anexo] ${r.erro}`, { level: "error", extra: { cardId, attachmentId } });
+    return NextResponse.json({ error: r.erro }, { status: r.status });
   }
-  if (!data) return NextResponse.json({ error: "anexo não encontrado neste card" }, { status: 404 });
-
-  return NextResponse.json({ ok: true, attachment: data });
+  return NextResponse.json({ ok: true, attachment: r.anexo });
 }

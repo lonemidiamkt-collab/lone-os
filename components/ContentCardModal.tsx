@@ -13,6 +13,7 @@ import { marcarMutacao } from "@/stores/useContentStore";
 import { trilha } from "@/lib/obs/trilha";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { useRole } from "@/lib/context/RoleContext";
+import { podeConferir } from "@/lib/conteudo/producao";
 import { getPriorityColor, getPriorityLabel } from "@/lib/utils";
 import type { ContentCard, CardAttachment } from "@/lib/types";
 import CardArtAttachments, { MAX_ARTES } from "@/components/kanban/CardArtAttachments";
@@ -836,7 +837,9 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
               )}
             </div>
 
-            {!showRejectInput ? (
+            {!podeConferir(role) ? (
+              <p className="text-xs text-muted-foreground">Quem aprova ou pede alteração é o social.</p>
+            ) : !showRejectInput ? (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -950,7 +953,7 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
               <CheckCircle size={14} aria-hidden="true" /> Cliente aprovou — pode agendar/postar!
             </span>
           )}
-          {card.designerDeliveredAt && !card.socialConfirmedAt && role !== "designer" && (
+          {card.designerDeliveredAt && !card.socialConfirmedAt && podeConferir(role) && (
             <Button
               variant="outline"
               className="mr-auto flex items-center gap-2 text-lone-success border-lone-success-border hover:bg-lone-success-bg"

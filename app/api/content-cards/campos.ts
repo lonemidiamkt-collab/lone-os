@@ -22,7 +22,7 @@ export const CAMPOS_EDITAVEIS: Record<string, string> = {
 
 const COLUNAS = new Set(Object.values(CAMPOS_EDITAVEIS));
 const SO_GESTAO = new Set(["social_media", "client_id", "client_name"]);
-/** Quem confere, aprova, agenda e publica é o social; o designer não grava isto nem mandando direto para a rota (4.12). */
+/** Quem confere, aprova, agenda e publica é o social; designer e tráfego não gravam isto nem mandando direto para a rota (4.12). */
 const DO_SOCIAL = new Set(["social_confirmed_at", "social_confirmed_by", "client_approved_at", "scheduled_at", "publish_verified_at", "publish_verified_by"]);
 /** A entrega e o vínculo com o pedido são gravados pelo "Entregar arte" e pela transição — nunca por este update. */
 const DA_ENTREGA = new Set(["designer_delivered_at", "designer_delivered_by", "design_request_id"]);
@@ -32,8 +32,8 @@ export interface Permissoes {
   gestao: boolean;
   /** quem pode arquivar/desarquivar (gestão + social — o mesmo portão do /delete) */
   podeArquivar: boolean;
-  /** O designer: escreve e move o trecho dele, não confere nem aprova. */
-  designer?: boolean;
+  /** Social e gestão: conferem, aprovam, agendam e publicam (podeConferir). */
+  confere: boolean;
 }
 
 export type ResultadoUpdate =
@@ -60,7 +60,7 @@ export function montarUpdate(updates: Record<string, unknown>, p: Permissoes): R
   if (!p.gestao && Object.keys(row).some((c) => DA_ENTREGA.has(c))) {
     return { ok: false, status: 403, erro: "A entrega da arte vai pelo \"Entregar arte\"." };
   }
-  if (p.designer && Object.keys(row).some((c) => DO_SOCIAL.has(c))) {
+  if (!p.confere && Object.keys(row).some((c) => DO_SOCIAL.has(c))) {
     return { ok: false, status: 403, erro: "Quem confere, aprova e agenda o card é o social." };
   }
   if ("archived_at" in row && !p.podeArquivar) {

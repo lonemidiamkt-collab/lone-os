@@ -54,6 +54,10 @@ describe("a rota", () => {
     expect((await ir()).http).toBe(200);
     expect(banco.t.notifications ?? []).toEqual([]);
   });
+  it("a anterior está incompleta: diz que não volta a valer", async () => {
+    banco.rpc = () => ({ data: { versao: 2, valia_anterior: false, versao_anterior: 1, entrega_atual: "d1", demanda: null, faltam: 1 }, error: null });
+    expect((await ir()).frase).toMatch(/A versão 1 não volta a valer: 1 arte dela/);
+  });
   it("outra pessoa, ou já conferida: 409 sem chamar o banco", async () => {
     s.email = "ana@exemplo.com";
     expect(await ir()).toMatchObject({ http: 409, error: expect.stringMatching(/Quem entregou foi Zoé/) });

@@ -22,7 +22,7 @@ import SignedImage from "@/components/shared/SignedImage";
 import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
 import { chaveDoEnvio, envioDaBarra, novoFormulario, type EnvioDaBarra } from "@/lib/conteudo/chave-envio";
 import { ETAPAS, ETAPAS_FINAIS, infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
-import { avisoDoPedidoDeArte } from "@/lib/conteudo/producao";
+import { avisoDoPedidoDeArte, podeConferir } from "@/lib/conteudo/producao";
 import { lerVista, type Vista } from "@/lib/conteudo/quadro";
 import type { ContentCard, Client, Priority } from "@/lib/types";
 import { todaySP } from "@/lib/utils";
@@ -1019,6 +1019,7 @@ function ApprovalQueueTab({
   approveContent: (cardId: string, reviewer: string, semArteMotivo?: string) => Promise<boolean | "sem_arte">;
   rejectContent: (cardId: string, reviewer: string, reason: string) => Promise<boolean>;
 }) {
+  const { role } = useRole();
   const [rejectCardId, setRejectCardId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   // Um clique por card: a tela espera o servidor (4.4) e diz o que está fazendo.
@@ -1095,7 +1096,7 @@ function ApprovalQueueTab({
                         <X size={14} />
                       </button>
                     </div>
-                  ) : (
+                  ) : podeConferir(role) && (
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => void aprovar(card)}

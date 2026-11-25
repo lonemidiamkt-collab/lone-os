@@ -9,7 +9,7 @@ import { PAPEIS_DO_CARD } from "@/lib/api/papel-do-card";
 import { montarUpdate } from "../campos";
 import { snakeToContentCard, snakeToDesignRequest } from "@/lib/supabase/queries";
 import { ehStatusDoCard, type StatusDoCard } from "@/lib/conteudo/etapas";
-import { papelPode } from "@/lib/conteudo/producao";
+import { papelPode, podeConferir } from "@/lib/conteudo/producao";
 import { aprovarArte, COLUNAS_DA_TROCA, conferirArte, contextoDoPedido, executarTransicao, lerCardEPedido, moverCard, nomeDoMembro } from "@/lib/conteudo/producao-server";
 import { podeAtualizarDemanda } from "@/app/api/design-requests/permissao";
 import { conferirBase, gravarEdicao, type ResultadoGravacao } from "@/lib/conteudo/edicao-card-server";
@@ -34,12 +34,12 @@ export async function POST(req: NextRequest) {
   const contentApproval = avaliacaoPedida as { status: string; reason?: string } | undefined;
   const visto = { ...(typeof statusVisto === "string" ? { status: statusVisto } : {}), ...(entregaVista !== undefined ? { entrega: entregaVista as string | null } : {}) };
 
-  if (contentApproval && papel === "designer") return negar(403, "Quem aprova ou recusa a arte é o social.");
+  if (contentApproval && !podeConferir(papel)) return negar(403, "Quem aprova ou recusa a arte é o social.");
   if (contentApproval && contentApproval.status !== "approved" && contentApproval.status !== "rejected") return negar(400, "Avaliação desconhecida.");
   if (contentApproval?.status === "rejected" && !contentApproval.reason?.trim()) return negar(400, "Diga o que precisa mudar na arte.");
 
   const gestao = GESTAO.includes(papel);
-  const montado = montarUpdate(updates, { gestao, podeArquivar: gestao || papel === "social", designer: papel === "designer" });
+  const montado = montarUpdate(updates, { gestao, podeArquivar: gestao || papel === "social", confere: podeConferir(papel) });
   if (!montado.ok) return negar(montado.status, montado.erro);
   const row = montado.row;
   if (!Object.keys(row).length && !contentApproval) return NextResponse.json({ success: true });
@@ -110,8 +110,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (!movido) return NextResponse.json({ success: true });
-    const { data: final } = await supabaseAdmin.from("content_cards").select("*").eq("id", id).maybeSingle();
-    const { data: dr } = pedido?.id ? await supabaseAdmin.from("design_requests").select("*").eq("id", pedido.id as string).maybeSingle() : { data: null };
+    // Já está gravado: releitura que falha não vira erro. Sem o card, a tela recarrega o quadro.
+    const { data: final, error: eFinal } = await supabaseAdmin.from("content_cards").select("*").eq("id", id).maybeSingle();
+    if (eFinal) console.error("[content-cards/update] releitura do card:", eFinal.message);
+    const { data: dr, error: eDr } = pedido?.id ? await supabaseAdmin.from("design_requests").select("*").eq("id", pedido.id as string).maybeSingle() : { data: null, error: null };
+    if (eDr) console.error("[content-cards/update] releitura do pedido:", eDr.message);
     return NextResponse.json({ success: true, card: final ? snakeToContentCard(final) : null, pedido: dr ? snakeToDesignRequest(dr) : null, pedidoRemovido });
   } catch (err) {
     return negar(500, err instanceof Error ? err.message : String(err));

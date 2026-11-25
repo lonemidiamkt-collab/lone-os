@@ -123,6 +123,8 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
         attachmentIds: plano.entregar, urlsExternas: usaLink ? [link] : [],
         operationId: operacao.current.id,
       });
+      // Esta operação já tinha sido feita e deixou de valer: o próximo clique é uma entrega nova.
+      if (r.recusa?.refazer) operacao.current = null;
       if (!r.ok || !r.data?.card) throw new Error(r.erro ?? r.data?.error ?? "não entregou");
       const estado = r.data;
       operacao.current = null;

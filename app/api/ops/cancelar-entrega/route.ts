@@ -44,8 +44,8 @@ export async function POST(req: NextRequest) {
       const status = /não encontrado/i.test(eRpc.message) ? 404 : /^P0/.test(eRpc.code ?? "") ? 409 : 500;
       return NextResponse.json({ error: status === 500 ? `Não consegui cancelar a entrega (${eRpc.message}).` : eRpc.message }, { status });
     }
-    const r = data as { repetida?: boolean; versao: number; valia_anterior: boolean; versao_anterior: number | null; entrega_atual: string | null; demanda: string | null };
-    const frase = r.valia_anterior ? `Entrega da versão ${r.versao} cancelada: volta a valer a versão ${r.versao_anterior}.` : `Entrega da versão ${r.versao} cancelada: o card voltou para o designer.`;
+    const r = data as { repetida?: boolean; versao: number; valia_anterior: boolean; versao_anterior: number | null; entrega_atual: string | null; demanda: string | null; faltam?: number };
+    const frase = r.valia_anterior ? `Entrega da versão ${r.versao} cancelada: volta a valer a versão ${r.versao_anterior}.` : `Entrega da versão ${r.versao} cancelada: o card voltou para o designer.${r.faltam ? ` A versão ${r.versao_anterior} não volta a valer: ${r.faltam === 1 ? "1 arte dela não está mais guardada" : `${r.faltam} artes dela não estão mais guardadas`}.` : ""}`;
     if (!r.repetida) {
       const { error: eAviso } = await supabaseAdmin.from("notifications").insert({
         type: "content", title: "Entrega de arte cancelada", body: `"${lido.title}" (${lido.client_name}) — ${frase}`,
@@ -55,11 +55,14 @@ export async function POST(req: NextRequest) {
       const { error: eComentario } = await supabaseAdmin.from("card_comments").insert({ card_id: b.cardId, author: quem, role: "system", text: `↩️ ${frase}` });
       if (eComentario) anotar(`cancelar_entrega: comentário não gravado (${eComentario.message})`);
     }
-    const [{ data: card }, { data: pedido }, { data: anexos }] = await Promise.all([
+    const [rCard, rPedido, rAnexos] = await Promise.all([
       supabaseAdmin.from("content_cards").select("*").eq("id", b.cardId!).maybeSingle(),
-      r.demanda ? supabaseAdmin.from("design_requests").select("*").eq("id", r.demanda).maybeSingle() : Promise.resolve({ data: null }),
+      r.demanda ? supabaseAdmin.from("design_requests").select("*").eq("id", r.demanda).maybeSingle() : Promise.resolve({ data: null, error: null }),
       supabaseAdmin.from("card_attachments").select("id, card_id, url, path, position, created_at, tipo, delivery_id").eq("card_id", b.cardId!).order("position", { ascending: true }),
     ]);
+    // Já está cancelada: o que não deu para reler a tela busca de novo (null), sem dizer que falhou.
+    for (const x of [rCard, rPedido, rAnexos]) if (x.error) anotar(`cancelar_entrega: releitura (${x.error.message})`);
+    const card = rCard.data, pedido = rPedido.data, anexos = rAnexos.data;
     anotar(`cancelar_entrega ${b.cardId} v${r.versao}${r.repetida ? " [repetida]" : ""}`);
     return NextResponse.json({
       frase, entregaAtualId: r.entrega_atual, anexos: anexos ?? null,

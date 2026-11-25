@@ -69,6 +69,37 @@ describe("lixeira do anexo", () => {
   });
 });
 
+describe("arte já conferida ou aprovada (revisão da Onda 4)", () => {
+  const classificar = () => anexo.PATCH(req({ tipo: "referencia" }, "PATCH"), p);
+  const versoes = (atual: string) => { banco.t.creative_deliveries = [{ id: atual, card_id: C, version: 2, status: "entregue" }]; };
+  it.each([[{ social_confirmed_at: "x" }, /conferida/], [{ client_approved_at: "x" }, /aprovada pelo cliente/], [{ status: "client_approval" }, /ao cliente/], [{ status: "published" }, /ao cliente/]] as const)("%o: não tira nem reclassifica", async (estado, frase) => {
+    versoes("d1"); Object.assign(banco.t.content_cards[0], estado);
+    for (const f of [excluir, classificar]) {
+      const r = await f();
+      expect(r.status).toBe(409);
+      expect(((await r.json()) as { error: string }).error).toMatch(frase);
+    }
+    expect(banco.t.card_attachments[0]).toMatchObject(linha);
+    expect(banco.t.ops_log).toEqual([]);
+  });
+  it("a versão ANTERIOR sai depois da troca, mesmo com a nova já conferida", async () => {
+    versoes("d2"); banco.t.content_cards[0].social_confirmed_at = "x";
+    expect((await excluir()).status).toBe(200);
+  });
+  it("arte sem versão (rascunho, card antigo) e arte ainda não conferida: livres", async () => {
+    versoes("d1"); banco.t.content_cards[0].status = "approval";
+    expect((await classificar()).status).toBe(200);
+    banco.t.content_cards[0].social_confirmed_at = "x"; banco.t.card_attachments[0].delivery_id = null;
+    expect((await excluir()).status).toBe(200);
+  });
+  it.each(["content_cards", "creative_deliveries"])("sem conseguir conferir (%s): 500 e nada muda", async (t) => {
+    versoes("d1"); banco.falha.add(t);
+    expect((await excluir()).status).toBe(500);
+    expect((await classificar()).status).toBe(500);
+    expect(banco.t.card_attachments[0]).toMatchObject(linha);
+  });
+});
+
 describe("Comercial não mexe em card nem em arte", () => {
   beforeEach(() => { s.papel = "comercial"; });
   it.each([

@@ -211,6 +211,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard, pedeSair = fals
       const operationId = anterior?.artes === artes ? anterior.id : novoOperationId();
       operacoes.current.set(card.id, { id: operationId, artes });
       const r = await entregarArte({ cardId: card.id, designRequestId: card.designRequestId ?? null, attachmentIds: novos.map((a) => a.id), operationId });
+      if (r.recusa?.refazer) operacoes.current.delete(card.id);
       if (!r.ok || !r.data?.card) { toast.error(r.erro ?? r.data?.error ?? "Não consegui entregar."); return; }
       operacoes.current.delete(card.id);
       subidas.current.delete(card.id);

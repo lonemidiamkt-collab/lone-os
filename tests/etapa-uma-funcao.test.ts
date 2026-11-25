@@ -226,6 +226,17 @@ describe("4.12: papel", () => {
     expect((await ir({ id: "c", status: "client_approval", statusVisto: "approval" })).http).toBe(409);
     expect(card()).toMatchObject({ status: "approval", social_confirmed_at: null, client_approved_at: null });
   });
+  it("tráfego escreve e arrasta até a Revisão, mas não confere, não aprova e não manda ao cliente", async () => {
+    s.papel = "traffic"; por(entregue);
+    expect((await ir({ id: "c", caption: "x" })).http).toBe(200);
+    for (const corpo of [{ contentApproval: { status: "approved" } }, { contentApproval: { status: "rejected", reason: "x" } }, { socialConfirmedAt: "x" }, { clientApprovedAt: "x" }, { scheduledAt: "x" }]) {
+      expect((await ir({ id: "c", ...corpo })).http, JSON.stringify(corpo)).toBe(403);
+    }
+    for (const status of ["client_approval", "scheduled", "published"]) expect(await ir({ id: "c", status, statusVisto: "approval" })).toMatchObject({ http: 409, error: expect.stringMatching(/é o social/) });
+    expect(card()).toMatchObject({ status: "approval", social_confirmed_at: null, client_approved_at: null });
+    por({ status: "ideas", designer_delivered_at: null, design_request_id: null }); banco.t.design_requests = [];
+    expect((await ir({ id: "c", status: "in_production", statusVisto: "ideas" })).http).toBe(200);
+  });
   it("devolver pela rota do card: só o designer da arte", async () => {
     s.papel = "designer"; s.email = "zoe@exemplo.com";
     por({ status: "in_production", design_request_id: "p" });

@@ -334,6 +334,9 @@ export function papelPode(papel: string | null | undefined, acao: TipoAcao): boo
 
 const ehGestao = (papel: string | null | undefined) => papel === "admin" || papel === "manager";
 
+/** Conferir, aprovar, recusar, agendar e publicar: social e gestão. Tráfego e designer não (4.12). */
+export const podeConferir = (papel: string | null | undefined) => ehGestao(papel) || papel === "social";
+
 /**
  * Quem cancela um pedido de arte, e quando.
  *
@@ -418,6 +421,11 @@ export function planejarMovimento(
     return { tipo: "recusar", motivo: origem === "com_designer" || origem === "pauta"
       ? "Do designer, o card sai pela entrega da arte — daí em diante quem move é o social."
       : "Daqui em diante quem move é o social. Para refazer a arte, use \"Trocar arte\" no card." };
+  }
+
+  // Sair da Revisão para a frente carimba a conferência; do cliente para Agendado, o aceite. É decisão do social.
+  if (papel === "traffic" && ordemDestino > infoEtapa("revisao").ordem) {
+    return { tipo: "recusar", motivo: "Quem confere a arte, manda ao cliente e agenda é o social." };
   }
 
   if (destino === "com_designer") {

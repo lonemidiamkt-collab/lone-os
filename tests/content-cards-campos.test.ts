@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { montarUpdate } from "@/app/api/content-cards/campos";
 
-const social = { gestao: false, podeArquivar: true };
-const designer = { gestao: false, podeArquivar: false };
-const gestao = { gestao: true, podeArquivar: true };
+const social = { gestao: false, podeArquivar: true, confere: true };
+const designer = { gestao: false, podeArquivar: false, confere: false };
+const gestao = { gestao: true, podeArquivar: true, confere: true };
 
 describe("montarUpdate — lista fechada de colunas do content_cards", () => {
   it("traduz camelCase (inclusive clientApprovedAt, title, briefing)", () => {
