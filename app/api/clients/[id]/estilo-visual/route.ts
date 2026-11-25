@@ -4,6 +4,7 @@ export const maxDuration = 120;
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
+import { ERRO_HEIC_CRU, ehHeic } from "@/lib/upload/imagem";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { comExecucao, anotar } from "@/lib/obs/correlacao";
 import { analisarEstiloVisual } from "@/lib/traffic/estilo-visual";
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const arquivos = (fd?.getAll("files") ?? []).filter((f): f is File => f instanceof File).slice(0, 4);
   if (!arquivos.length) return NextResponse.json({ error: "Manda de 1 a 4 prints (PNG, JPG ou WebP)." }, { status: 400 });
   for (const f of arquivos) {
+    if (await ehHeic(f)) return NextResponse.json({ error: `"${f.name}": ${ERRO_HEIC_CRU}` }, { status: 415 });
     if (!MIMES.has(f.type)) return NextResponse.json({ error: `"${f.name}" não é PNG/JPG/WebP.` }, { status: 400 });
     if (f.size > 12 * 1024 * 1024) return NextResponse.json({ error: `"${f.name}" passa de 12 MB.` }, { status: 400 });
   }

@@ -41,6 +41,7 @@
     "docxtemplater": "^3.68.5",
     "extenso": "^2.1.0",
     "framer-motion": "^11.0.0",
+    "heic-to": "1.6.7",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.1",

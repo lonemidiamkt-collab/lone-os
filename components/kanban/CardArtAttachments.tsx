@@ -6,6 +6,8 @@ import type { CardAttachment } from "@/lib/types";
 import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
 import { useImagePaste } from "@/lib/hooks/useImagePaste";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import { ACEITA_ARTE } from "@/lib/upload/imagem";
 import { MAX_ARTES_POR_CARD, frasesDeRecusa, resumoDoUploadParcial, separarArquivos } from "@/lib/upload/limites-arte";
 
 // Limites e mensagens num lugar só (lib/upload/limites-arte.ts) — os mesmos do /api/upload-art.
@@ -247,15 +249,19 @@ export default function CardArtAttachments({
   // envio (inclusive na falha) e o erro fica na tela até a pessoa fechar, dizendo o que subiu e o
   // que falta mandar.
 
+  const { preparar, convertendo } = usePrepararImagens();
   const handleUpload = useCallback(
     async (files: File[]) => {
       setGlobalError(null);
 
+      // HEIC do iPhone vira JPEG aqui, antes da regra de tamanho.
+      const { prontos, recusados: naoConvertidos } = await preparar(files);
+
       // Conta só attachments reais (ignora a capa legada)
       const realCount = attachments.filter((a) => a.id !== LEGACY_ID).length;
       // Teto menor que o do servidor (prop maxItems) conta como se o card já tivesse a diferença.
-      const { aceitos, recusados } = separarArquivos(files, realCount + Math.max(0, MAX_ARTES_POR_CARD - maxItems));
-      const recusa = frasesDeRecusa(recusados);
+      const { aceitos, recusados } = separarArquivos(prontos, realCount + Math.max(0, MAX_ARTES_POR_CARD - maxItems));
+      const recusa = frasesDeRecusa([...naoConvertidos, ...recusados]);
       if (!aceitos.length) {
         setGlobalError(recusa ?? "Nenhum arquivo para enviar.");
         return;
@@ -298,7 +304,7 @@ export default function CardArtAttachments({
         setPending((prev) => prev.filter((p) => !tempIds.includes(p.tempId)));
       }
     },
-    [cardId, attachments, maxItems, reloadAttachments, updateAttachments, tipo],
+    [cardId, attachments, maxItems, reloadAttachments, updateAttachments, tipo, preparar],
   );
 
   // ── paste ──────────────────────────────────────────────────────────────────
@@ -368,7 +374,7 @@ export default function CardArtAttachments({
   // ── render ─────────────────────────────────────────────────────────────────
 
   const slots = attachments.length + pending.length;
-  const showAddSlot = slots < maxItems && !readOnly;
+  const showAddSlot = slots < maxItems && !readOnly && !convertendo;
 
   return (
     <>
@@ -396,7 +402,7 @@ export default function CardArtAttachments({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept={ACEITA_ARTE}
           multiple
           className="hidden"
           onChange={handleFileChange}
@@ -519,6 +525,14 @@ export default function CardArtAttachments({
               )}
             </div>
           ))}
+
+          {/* Foto do iPhone virando JPEG */}
+          {convertendo && (
+            <div role="status" className="aspect-square rounded-lg bg-muted border border-border flex flex-col items-center justify-center gap-1">
+              <Loader2 size={14} className="text-primary animate-spin" aria-hidden="true" />
+              <span className="text-[10px] text-muted-foreground text-center px-1">{convertendo}</span>
+            </div>
+          )}
 
           {/* Add slot */}
           {showAddSlot && (

@@ -13,8 +13,10 @@
 // passa a dizer, no momento em que a pessoa anexa, o que aquele arquivo é.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, X } from "lucide-react";
-import { TEXTO_DO_LIMITE, TIPOS_DE_ARTE } from "@/lib/upload/limites-arte";
+import { ImagePlus, Loader2, X } from "lucide-react";
+import { ACEITA_ARTE } from "@/lib/upload/imagem";
+import { ehImagemOuHeic } from "@/lib/upload/imagens-coladas";
+import { TEXTO_DO_LIMITE } from "@/lib/upload/limites-arte";
 
 interface Props {
   arquivos: File[];
@@ -28,15 +30,17 @@ interface Props {
   erro?: string | null;
   /** Some com o campo enquanto o upload acontece — evita mexer no que já está subindo. */
   ocupado?: boolean;
+  /** "Convertendo 2 de 5…" — foto do iPhone virando JPEG antes de entrar na lista. */
+  convertendo?: string | null;
 }
 
-export default function CampoReferencias({ arquivos, onChange, onAdicionar, erro, ocupado }: Props) {
+export default function CampoReferencias({ arquivos, onChange, onAdicionar, erro, ocupado, convertendo }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [sobre, setSobre] = useState(false);
 
   const adicionar = (novos: File[]) => {
     if (onAdicionar) { if (novos.length) onAdicionar(novos); return; }
-    const imagens = novos.filter((f) => f.type.startsWith("image/"));
+    const imagens = novos.filter(ehImagemOuHeic);
     if (imagens.length) onChange([...arquivos, ...imagens]);
   };
 
@@ -105,11 +109,17 @@ export default function CampoReferencias({ arquivos, onChange, onAdicionar, erro
       <input
         ref={inputRef}
         type="file"
-        accept={TIPOS_DE_ARTE.join(",")}
+        accept={ACEITA_ARTE}
         multiple
         className="hidden"
         onChange={(e) => { adicionar(Array.from(e.target.files ?? [])); e.target.value = ""; }}
       />
+
+      {convertendo && (
+        <p role="status" className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <Loader2 size={12} className="animate-spin" aria-hidden="true" /> {convertendo}
+        </p>
+      )}
 
       {arquivos.length > 0 && (
         <ul className="grid grid-cols-4 gap-2">

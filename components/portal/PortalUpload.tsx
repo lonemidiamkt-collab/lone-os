@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { CheckCircle2, FileText, Loader2, Paperclip, RefreshCw, X } from "lucide-react";
 import { chamar } from "@/lib/api/chamar";
+import { prepararOuOriginal } from "@/lib/upload/preparar-imagens";
 
 // O cliente manda material pelo painel (Roberto, 31/08). Hoje foto de produto, logo e tabela de
 // preço chegam pelo WhatsApp e somem na rolagem do grupo — quem vai fazer a arte precisa caçar a
@@ -87,7 +88,7 @@ export default function PortalUpload({ token, clientName, onEnviado }: {
       for (const item of fila) {
         setEscolhidos((l) => l.map((x): Escolhido => (x.chave === item.chave ? { ...x, estado: "enviando", motivo: undefined } : x)));
         const fd = new FormData();
-        fd.append("arquivo", item.arquivo);
+        fd.append("arquivo", await prepararOuOriginal(item.arquivo)); // HEIC do iPhone vira JPEG; se não der, vai como veio
         if (observacao.trim()) fd.append("observacao", observacao.trim());
         if (enviadoPor.trim()) fd.append("enviado_por", enviadoPor.trim());
         fd.append("lote", lote);
@@ -151,7 +152,7 @@ export default function PortalUpload({ token, clientName, onEnviado }: {
         ref={inputRef}
         type="file"
         multiple
-        accept="image/*,video/mp4,video/quicktime,application/pdf,.csv,.xlsx,.xls"
+        accept="image/*,.heic,.heif,video/mp4,video/quicktime,application/pdf,.csv,.xlsx,.xls"
         onChange={(e) => escolher(e.target.files)}
         disabled={enviando}
         className="hidden"

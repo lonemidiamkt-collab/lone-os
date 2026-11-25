@@ -9,6 +9,8 @@
 // O limite é escrito na tela, o arquivo é conferido na hora em que é escolhido, e a falha parcial
 // diz o que subiu e o que falta.
 
+import { pareceHeic } from "./imagem";
+
 export const TIPOS_DE_ARTE = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 export const MAX_MB_ARTE = 10;
 export const MAX_BYTES_ARTE = MAX_MB_ARTE * 1024 * 1024;
@@ -16,7 +18,7 @@ export const MAX_BYTES_ARTE = MAX_MB_ARTE * 1024 * 1024;
 export const MAX_ARTES_POR_CARD = 20;
 
 /** A frase do limite, para ficar escrita perto do campo. */
-export const TEXTO_DO_LIMITE = `PNG, JPEG, WebP ou GIF · até ${MAX_MB_ARTE} MB cada · até ${MAX_ARTES_POR_CARD} por card`;
+export const TEXTO_DO_LIMITE = `PNG, JPEG, WebP, GIF ou HEIC (convertemos para JPEG) · até ${MAX_MB_ARTE} MB cada · até ${MAX_ARTES_POR_CARD} por card`;
 
 export interface ArquivoParaConferir {
   name: string;
@@ -29,6 +31,8 @@ const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1).replace(".", ",")
 /** Por que este arquivo não pode subir. null = pode. */
 export function problemaDoArquivo(f: ArquivoParaConferir): string | null {
   const nome = f.name || "arquivo sem nome";
+  // HEIC chega aqui já convertido (preparar-imagens.ts). Cru, é porque a conversão não rodou.
+  if (pareceHeic(f)) return `"${nome}" ainda está em HEIC — mande de novo ou exporte em JPEG.`;
   if (!(TIPOS_DE_ARTE as readonly string[]).includes(f.type)) {
     return `"${nome}" não é PNG, JPEG, WebP ou GIF — exporte a imagem num desses formatos.`;
   }

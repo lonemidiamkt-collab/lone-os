@@ -36,6 +36,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { imagensDoPaste, imagensDoDrop } from "@/lib/upload/imagens-coladas";
 import { frasesDeRecusa, resumoDasReferencias, separarArquivos } from "@/lib/upload/limites-arte";
 import { chamar } from "@/lib/api/chamar";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
 import CampoReferencias from "@/components/social/CampoReferencias";
 import { useRole } from "@/lib/context/RoleContext";
 // AppStateContext removed — all state from Zustand stores
@@ -198,10 +199,15 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
   const [cardCriado, setCardCriado] = useState<{ id: string; titulo: string } | null>(null);
 
   /** Confere cada arquivo na hora em que é escolhido/colado/arrastado: o que passa do limite fica de fora com o motivo. */
-  const adicionarRefs = (novos: File[]) => {
-    const { aceitos, recusados } = separarArquivos(novos, refs.length);
-    if (aceitos.length) setRefs((r) => [...r, ...aceitos]);
-    setErroRef(frasesDeRecusa(recusados));
+  const { preparar, convertendo } = usePrepararImagens();
+  const refsAtuais = useRef<File[]>([]);
+  useEffect(() => { refsAtuais.current = refs; }, [refs]); // a conversão é assíncrona: conta o que há AGORA
+  const adicionarRefs = async (novos: File[]) => {
+    setErroRef(null);
+    const { prontos, recusados: naoConvertidos } = await preparar(novos); // HEIC do iPhone vira JPEG aqui
+    const { aceitos, recusados } = separarArquivos(prontos, refsAtuais.current.length);
+    if (aceitos.length) { refsAtuais.current = [...refsAtuais.current, ...aceitos]; setRefs((r) => [...r, ...aceitos]); }
+    setErroRef(frasesDeRecusa([...naoConvertidos, ...recusados]));
   };
 
   // Ctrl+V em qualquer ponto do modal. Só age quando veio imagem — colar texto no briefing segue
@@ -210,7 +216,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
     const imgs = imagensDoPaste(e);
     if (!imgs.length) return;
     e.preventDefault();
-    adicionarRefs(imgs);
+    void adicionarRefs(imgs);
   };
 
   /** Sobe as referências, uma por vez. Devolve as que NÃO subiram (com o motivo). */
@@ -256,7 +262,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
   const [criando, setCriando] = useState(false);
   const handleSubmit = async () => {
     trilha("novo-conteudo:submit", { canSubmit: !!canSubmit, subindoRef, criando, clientId: clientId || null, faltando, jaCriado: !!cardCriado });
-    if (subindoRef || criando) return;
+    if (subindoRef || criando || convertendo) return;
     if (cardCriado) {
       // O card já existe: reenvia só as referências que faltaram (ou conclui sem elas).
       setCriando(true);
@@ -316,7 +322,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
         onPaste={aoColar}
         onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
         onDragLeave={() => setArrastando(false)}
-        onDrop={(e) => { e.preventDefault(); setArrastando(false); const i = imagensDoDrop(e); if (i.length) adicionarRefs(i); }}
+        onDrop={(e) => { e.preventDefault(); setArrastando(false); const i = imagensDoDrop(e); if (i.length) void adicionarRefs(i); }}
         className={`max-w-md max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden ${arrastando ? "ring-2 ring-primary" : ""}`}
       >
         <DialogHeader className="px-6 pt-6 pb-4 shrink-0">
@@ -454,9 +460,10 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
           <CampoReferencias
             arquivos={refs}
             onChange={(f) => { setRefs(f); setErroRef(null); }}
-            onAdicionar={adicionarRefs}
+            onAdicionar={(f) => void adicionarRefs(f)}
             erro={erroRef}
             ocupado={subindoRef}
+            convertendo={convertendo}
           />
 
           {/* Materiais do cliente (logo, versões, Drive/Figma) — no lugar do aviso "sem pasta Drive" que
@@ -481,7 +488,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
           <div className="flex gap-2">
             {/* Com o card já criado, fechar não desfaz nada: ele fica no quadro, sem as referências que faltaram. */}
             <Button variant="ghost" onClick={cardCriado ? fecharLimpo : onClose}>{cardCriado ? "Fechar sem elas" : "Cancelar"}</Button>
-            <Button onClick={handleSubmit} disabled={cardCriado ? subindoRef || criando : !canSubmit || subindoRef || criando}>
+            <Button onClick={handleSubmit} disabled={cardCriado ? subindoRef || criando || !!convertendo : !canSubmit || subindoRef || criando || !!convertendo}>
               {cardCriado
                 ? (subindoRef || criando ? "Enviando…" : refs.length ? `Reenviar ${refs.length === 1 ? "a referência" : `${refs.length} referências`}` : "Concluir")
                 : criando ? "Criando…" : "Criar Conteúdo"}

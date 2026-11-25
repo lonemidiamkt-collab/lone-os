@@ -29,14 +29,13 @@ import { trilha } from "@/lib/obs/trilha";
 import { cn, todaySP } from "@/lib/utils";
 import { imagensDoPaste, imagensDoDrop } from "@/lib/upload/imagens-coladas";
 import { entregarArte, novoOperationId } from "@/lib/ops/entregar-arte";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import { TEXTO_DO_LIMITE, frasesDeRecusa, separarArquivos } from "@/lib/upload/limites-arte";
 import { bloqueioDoFoco, versaoAnteriorParaTirar } from "@/lib/conteudo/entrega-anexos";
 import { designerDeve, ROTULO_ESTADO_DESIGN } from "@/lib/conteudo/producao";
 import { compararItens, montarItens, passaNoFiltro } from "@/lib/conteudo/quadro";
 import { cronometroDaEtapa } from "@/lib/conteudo/capacidade";
 import type { CardAttachment, ContentCard } from "@/lib/types";
-
-const ACEITO = /^image\/(png|jpe?g|webp|gif)$/;
-const MAX_MB = 10;
 
 function ddmmaaaa(ymd: string): string {
   return ymd.slice(0, 10).split("-").reverse().join("/");
@@ -108,11 +107,31 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
     return () => { urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [coladas]);
 
-  const receber = useCallback((arquivos: File[]) => {
-    const validos = arquivos.filter((f) => ACEITO.test(f.type) && f.size <= MAX_MB * 1024 * 1024);
-    if (validos.length < arquivos.length) toast.error(`Só PNG, JPG, WebP ou GIF até ${MAX_MB} MB.`);
-    if (validos.length) { subidasRef.current = null; setColadas((c) => [...c, ...validos].slice(0, 10)); }
-  }, []);
+  // Mesma regra das outras telas: HEIC vira JPEG, e o que fica de fora sai com o motivo (antes o 11º
+  // arquivo sumia calado). A conversão demora: se a pessoa trocou de card no meio, a arte NÃO entra no
+  // card seguinte.
+  const { preparar, convertendo } = usePrepararImagens();
+  const cardAtual = useRef<string | null>(null);
+  const coladasAtuais = useRef<File[]>([]);
+  useEffect(() => { cardAtual.current = cardId; }, [cardId]);
+  useEffect(() => { coladasAtuais.current = coladas; }, [coladas]);
+  const receber = useCallback(async (arquivos: File[]) => {
+    if (!arquivos.length) return;
+    const doCard = cardAtual.current;
+    const { prontos, recusados: naoConvertidos } = await preparar(arquivos);
+    if (cardAtual.current !== doCard) {
+      toast.warning("A foto terminou de converter depois que você trocou de card — ela não foi colada em lugar nenhum. Volte ao card e cole de novo.", { duration: 10_000 });
+      return;
+    }
+    const { aceitos, recusados } = separarArquivos(prontos, coladasAtuais.current.length);
+    const recusa = frasesDeRecusa([...naoConvertidos, ...recusados]);
+    if (recusa) toast.error(recusa, { duration: 12_000 });
+    if (aceitos.length) {
+      subidasRef.current = null;
+      coladasAtuais.current = [...coladasAtuais.current, ...aceitos];
+      setColadas((c) => [...c, ...aceitos]);
+    }
+  }, [preparar]);
 
   const ir = useCallback((passo: number) => {
     if (!fila.length) return;
@@ -122,7 +141,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
   const bloqueio = bloqueioDoFoco({ carregando: anexos === null && !erroAnexos, erro: erroAnexos });
 
   const entregar = useCallback(async () => {
-    if (!atual || !coladas.length || entregando) return;
+    if (!atual || !coladas.length || entregando || convertendo) return;
     // Sem a lista do card não dá pra saber o que substituir — entregar agora deixaria as duas versões.
     if (anexos === null) { toast.error(bloqueioDoFoco({ carregando: !erroAnexos, erro: erroAnexos }) ?? "Espere carregar as artes do card."); return; }
     const card = atual.card;
@@ -176,7 +195,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
     } finally {
       setEntregando(false);
     }
-  }, [atual, coladas, entregando, substituir, anexos, erroAnexos, pushNotification]);
+  }, [atual, coladas, entregando, convertendo, substituir, anexos, erroAnexos, pushNotification]);
 
   // Teclado e colar: → próximo, ← anterior, Esc sai, Enter entrega o que foi colado.
   useEffect(() => {
@@ -194,7 +213,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
       const imgs = imagensDoPaste(e);
       if (!imgs.length) return;
       e.preventDefault();
-      receber(imgs);
+      void receber(imgs);
     };
     window.addEventListener("keydown", tecla);
     window.addEventListener("paste", colar);
@@ -278,14 +297,15 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
             <div
               onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
               onDragLeave={() => setArrastando(false)}
-              onDrop={(e) => { e.preventDefault(); setArrastando(false); receber(imagensDoDrop(e)); }}
+              onDrop={(e) => { e.preventDefault(); setArrastando(false); void receber(imagensDoDrop(e)); }}
               className={cn("rounded-xl border-2 border-dashed p-5 transition-colors",
                 arrastando ? "border-primary bg-primary/5" : coladas.length ? "border-primary/40 bg-card" : "border-border bg-muted/30")}>
               {coladas.length === 0 ? (
                 <div className="flex flex-col items-center gap-1.5 text-center py-4">
                   <ClipboardPaste size={22} className="text-muted-foreground" aria-hidden="true" />
                   <p className="text-sm font-medium text-foreground">Cole a arte aqui (Ctrl+V) ou arraste o arquivo</p>
-                  <p className="text-xs text-muted-foreground">Carrossel: cole uma por uma, na ordem. PNG, JPG, WebP ou GIF até {MAX_MB} MB.</p>
+                  <p className="text-xs text-muted-foreground">Carrossel: cole uma por uma, na ordem. {TEXTO_DO_LIMITE}.</p>
+                  {convertendo && <p role="status" className="inline-flex items-center gap-1.5 text-xs text-foreground"><Loader size={12} className="animate-spin" aria-hidden="true" /> {convertendo}</p>}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -319,10 +339,10 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => void entregar()} disabled={entregando || !!bloqueio}
+                    <button type="button" onClick={() => void entregar()} disabled={entregando || !!bloqueio || !!convertendo}
                       className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5">
                       {entregando ? <Loader size={14} className="animate-spin" aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />}
-                      {entregando ? "Entregando…" : `Entregar ${coladas.length} arte${coladas.length > 1 ? "s" : ""}`}
+                      {entregando ? "Entregando…" : convertendo ?? `Entregar ${coladas.length} arte${coladas.length > 1 ? "s" : ""}`}
                     </button>
                     <button type="button" onClick={() => { subidasRef.current = null; setColadas([]); }} disabled={entregando} className="h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent">Limpar</button>
                     <span className="text-[11px] text-muted-foreground">Enter entrega · vai para a Revisão interna</span>

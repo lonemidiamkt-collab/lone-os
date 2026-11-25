@@ -33,6 +33,9 @@ import {
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { imagensDoPaste, imagensDoDrop } from "@/lib/upload/imagens-coladas";
+import { frasesDeRecusa, separarArquivos } from "@/lib/upload/limites-arte";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import CampoReferencias from "@/components/social/CampoReferencias";
 import { useRole } from "@/lib/context/RoleContext";
 import { useNav } from "@/lib/context/NavContext";
 import type { Client, ContentCard, DesignRequest } from "@/lib/types";
@@ -681,6 +684,19 @@ function NewTaskModal({
   const [erroRef, setErroRef] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState(false);
 
+  // Mesmo campo e mesma regra do "Novo conteúdo": HEIC vira JPEG, o limite é conferido ao escolher, e
+  // escolher de novo SOMA (antes apagava o que tinha sido colado).
+  const { preparar, convertendo } = usePrepararImagens();
+  const refsAtuais = useRef<File[]>([]);
+  useEffect(() => { refsAtuais.current = refs; }, [refs]);
+  const adicionarRefs = async (novos: File[]) => {
+    setErroRef(null);
+    const { prontos, recusados: naoConvertidos } = await preparar(novos);
+    const { aceitos, recusados } = separarArquivos(prontos, refsAtuais.current.length);
+    if (aceitos.length) { refsAtuais.current = [...refsAtuais.current, ...aceitos]; setRefs((r) => [...r, ...aceitos]); }
+    setErroRef(frasesDeRecusa([...naoConvertidos, ...recusados]));
+  };
+
   // COLAR VALE EM TODO O MODAL, não só no campo. A pessoa copia a arte e dá Ctrl+V sem pensar
   // onde o cursor está — exigir foco num input seria uma regra invisível.
   // Só intercepta quando o que veio É imagem: senão quebraria colar texto no briefing.
@@ -688,7 +704,7 @@ function NewTaskModal({
     const imgs = imagensDoPaste(e);
     if (!imgs.length) return;
     e.preventDefault();
-    setRefs((r) => [...r, ...imgs]); setErroRef(null);
+    void adicionarRefs(imgs);
   };
   // Ler `erroRef` logo após o await devolveria o valor ANTIGO — state não muda no meio da função.
   const erroRefRef = useRef<string | null>(null);
@@ -706,7 +722,7 @@ function NewTaskModal({
   const enviadasRef = useRef(new Map<File, string>());
 
   const handleSubmit = async () => {
-    if (!canSubmit || !client || saving) return;
+    if (!canSubmit || !client || saving || convertendo) return;
     setSaving(true); setErroRef(null); erroRefRef.current = null;
     trilha("nova-demanda:submit", { clientId: client.id, refs: refs.length, retomada: !!criadaRef.current });
     let criada = criadaRef.current;
@@ -783,7 +799,7 @@ function NewTaskModal({
         onPaste={aoColar}
         onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
         onDragLeave={() => setArrastando(false)}
-        onDrop={(e) => { e.preventDefault(); setArrastando(false); const i = imagensDoDrop(e); if (i.length) { setRefs((r) => [...r, ...i]); setErroRef(null); } }}
+        onDrop={(e) => { e.preventDefault(); setArrastando(false); const i = imagensDoDrop(e); if (i.length) void adicionarRefs(i); }}
         className="w-full max-w-lg bg-card border border-border rounded-2xl overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -901,32 +917,21 @@ function NewTaskModal({
           </div>
 
           {/* Referência JÁ aqui — antes só dava pra anexar reabrindo a demanda depois de criada. */}
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-              Artes de referência <span className="font-normal">(opcional)</span>
-            </label>
-            <input
-              type="file" accept="image/*" multiple
-              onChange={(e) => { setRefs(Array.from(e.target.files ?? [])); setErroRef(null); }}
-              className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/20"
-            />
-            {refs.length > 0 && (
-              <p className="text-[10px] text-primary mt-1">
-                {refs.length} {refs.length === 1 ? "imagem" : "imagens"} — sobem junto com a demanda.
-              </p>
-            )}
-            {erroRef && <p className="text-[10px] text-destructive mt-1">{erroRef}</p>}
-            <p className="text-[10px] text-muted-foreground mt-1">
-              Pode <strong>colar (Ctrl+V)</strong> ou arrastar a imagem aqui.
-            </p>
-          </div>
+          <CampoReferencias
+            arquivos={refs}
+            onChange={(f) => { setRefs(f); setErroRef(null); }}
+            onAdicionar={(f) => void adicionarRefs(f)}
+            erro={erroRef}
+            ocupado={saving}
+            convertendo={convertendo}
+          />
         </div>
 
         <div className="px-6 py-4 border-t border-border flex items-center justify-end gap-2">
           <button onClick={onClose} className="btn-ghost text-sm">Cancelar</button>
           <button
             onClick={handleSubmit}
-            disabled={!canSubmit || saving}
+            disabled={!canSubmit || saving || !!convertendo}
             className="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary hover:bg-primary text-primary-foreground text-sm font-medium transition-colors disabled:opacity-50"
           >
             {saving ? <Loader size={13} className="animate-spin" /> : <Plus size={13} />}

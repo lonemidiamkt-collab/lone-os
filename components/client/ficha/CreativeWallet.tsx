@@ -8,6 +8,9 @@ import { Image as ImageIcon, Mic, Palette, Star, Upload, type LucideIcon } from 
 import { toast } from "sonner";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { useOperationalStore } from "@/stores/useOperationalStore";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import { ACEITA_IMAGEM } from "@/lib/upload/imagem";
+import ImagemGuardada from "@/components/shared/ImagemGuardada";
 import { todaySP } from "@/lib/utils";
 import type { CreativeAsset } from "@/lib/types";
 import { Vazio } from "./Secao";
@@ -23,14 +26,17 @@ const ORDEM: CreativeAsset["type"][] = ["reference", "palette", "typography", "l
 export default function CreativeWallet({ clientId, currentUser }: { clientId: string; currentUser: string }) {
   const assets = useOperationalStore((s) => s.creativeAssets[clientId]) ?? [];
   const addCreativeAsset = useOperationalStore((s) => s.addCreativeAsset);
+  const { preparar, convertendo } = usePrepararImagens();
 
   const subir = async (e: React.ChangeEvent<HTMLInputElement>, type: CreativeAsset["type"]) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
+    const { prontos, recusados } = await preparar([file]); // HEIC do iPhone vira JPEG
+    if (!prontos.length) { toast.error(recusados[0]?.motivo ?? "Não foi possível ler o arquivo.", { duration: 12_000 }); return; }
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", prontos[0]);
       fd.append("clientId", clientId);
       fd.append("docType", "wallet");
       const res = await authedFetch("/api/onboarding/upload", { method: "POST", body: fd });
@@ -54,11 +60,13 @@ export default function CreativeWallet({ clientId, currentUser }: { clientId: st
           return (
             <label key={type} className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent">
               <Upload size={13} aria-hidden="true" /> {t.rotulo}
-              <input type="file" accept="image/*" className="hidden" onChange={(e) => subir(e, type)} />
+              <input type="file" accept={ACEITA_IMAGEM} className="hidden" disabled={!!convertendo} onChange={(e) => subir(e, type)} />
             </label>
           );
         })}
       </div>
+
+      {convertendo && <p role="status" className="text-lone-caption text-muted-foreground">{convertendo}</p>}
 
       {assets.length === 0 && <Vazio>Nenhuma referência visual ainda. Suba inspirações, paletas e tipografias pelos botões acima.</Vazio>}
 
@@ -78,8 +86,7 @@ export default function CreativeWallet({ clientId, currentUser }: { clientId: st
                 <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer"
                   className="group overflow-hidden rounded-xl border border-border bg-background transition-colors hover:border-primary/30">
                   <div className="aspect-video w-full overflow-hidden bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={a.url} alt={a.label ?? t.rotulo} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                    <ImagemGuardada src={a.url} alt={a.label ?? t.rotulo} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                   </div>
                   <div className="p-2.5">
                     <p className="truncate text-lone-caption font-medium text-foreground" title={a.label ?? t.rotulo}>{a.label ?? t.rotulo}</p>

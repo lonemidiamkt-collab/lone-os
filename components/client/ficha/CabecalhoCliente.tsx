@@ -4,6 +4,7 @@
 // a saúde e as ações principais. É o que se lê em 3 segundos; o resto mora nas abas.
 
 import type { ReactNode } from "react";
+import { urlEhHeic } from "@/lib/upload/imagem";
 import Link from "next/link";
 import { ArrowLeft, Check, ExternalLink, KanbanSquare, Loader2, Palette, Pause, Pencil } from "lucide-react";
 import { FotoPessoa } from "@/components/ui/FotoPessoa";
@@ -86,7 +87,7 @@ export default function CabecalhoCliente(p: {
 
       <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-          {c.docLogo ? (
+          {c.docLogo && !urlEhHeic(c.docLogo) ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={c.docLogo} alt={`Logo ${nome}`} className="h-12 w-12 shrink-0 rounded-xl border border-border bg-background object-contain p-1 sm:h-14 sm:w-14" />
           ) : (

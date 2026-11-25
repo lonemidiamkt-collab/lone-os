@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { chamar } from "@/lib/api/chamar";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import { ACEITA_HEIC } from "@/lib/upload/imagem";
+import { frasesDeRecusa } from "@/lib/upload/limites-arte";
 
 // ESTILO VISUAL por prints (item 12 do brief 14/09). A equipe sobe 1–4 prints do Instagram do
 // cliente; a visão descreve o que está lá (paleta, tipografia, composição, elementos recorrentes).
@@ -38,15 +41,21 @@ export default function EstiloVisual({ clientId, podeEditar = true }: { clientId
   }
   useEffect(() => { void carregar(); }, [carregar]);
 
+  const { preparar, convertendo } = usePrepararImagens();
   async function enviar(files: FileList | null) {
     if (!files?.length) return;
+    const escolhidos = Array.from(files).slice(0, 4); // copia já: o campo é limpo assim que isto espera
     setOcupado(true); setErro(null);
+    const { prontos, recusados } = await preparar(escolhidos); // HEIC do iPhone vira JPEG
+    const recusa = frasesDeRecusa(recusados);
+    if (!prontos.length) { setOcupado(false); setErro(recusa ?? "Não consegui ler as imagens."); return; }
     const fd = new FormData();
-    for (const f of Array.from(files).slice(0, 4)) fd.append("files", f);
+    for (const f of prontos) fd.append("files", f);
     const r = await chamar<{ ok?: boolean; error?: string }>(`/api/clients/${clientId}/estilo-visual`, fd);
     setOcupado(false);
-    if (!r.ok) { setErro(r.erro); return; }
+    if (!r.ok) { setErro([r.erro, recusa].filter(Boolean).join(" ")); return; }
     await carregar();
+    if (recusa) setErro(recusa);
   }
 
   async function relerDasArtes() {
@@ -79,9 +88,9 @@ export default function EstiloVisual({ clientId, podeEditar = true }: { clientId
                 {ocupado ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} {a ? "Reler das artes" : "Ler das artes entregues"}
               </button>
             )}
-            <input id={`prints-${clientId}`} ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { void enviar(e.target.files); e.target.value = ""; }} />
+            <input id={`prints-${clientId}`} ref={input} type="file" accept={`image/png,image/jpeg,image/webp,${ACEITA_HEIC}`} multiple hidden onChange={(e) => { void enviar(e.target.files); e.target.value = ""; }} />
             <button onClick={() => input.current?.click()} disabled={ocupado} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50">
-              {ocupado ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} {ocupado ? "Lendo…" : "Subir prints"}
+              {ocupado ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} {convertendo ?? (ocupado ? "Lendo…" : "Subir prints")}
             </button>
           </div>
         )}

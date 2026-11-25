@@ -8,6 +8,7 @@ import { randomBytes } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { csSendGroupText } from "@/lib/cs/notify";
 import { criarLimite } from "@/lib/portal/limite";
+import { formatoDoArquivo } from "@/lib/upload/imagem";
 import { loteValido, podeApagarMaterial } from "@/lib/portal/envio-material";
 import { registroDeLotes } from "@/lib/portal/envio-material-server";
 
@@ -58,7 +59,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (arquivo.size > MAX_BYTES) {
     return NextResponse.json({ error: "Arquivo maior que 25 MB. Se for vídeo, mande um trecho." }, { status: 413 });
   }
-  if (!TIPOS_OK.has(arquivo.type)) {
+  // Windows e alguns Androids mandam o HEIC com tipo vazio: vale o que os bytes dizem.
+  const tipoDoArquivo = arquivo.type || (await formatoDoArquivo(arquivo)) || "";
+  if (!TIPOS_OK.has(tipoDoArquivo)) {
     return NextResponse.json(
       { error: "Formato não aceito. Envie imagem, vídeo, PDF ou planilha." }, { status: 415 });
   }
@@ -75,12 +78,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const buf = Buffer.from(await arquivo.arrayBuffer());
   const { error: erroUp } = await supabaseAdmin.storage.from("client-uploads")
-    .upload(caminho, buf, { contentType: arquivo.type, upsert: false });
+    .upload(caminho, buf, { contentType: tipoDoArquivo, upsert: false });
   if (erroUp) return NextResponse.json({ error: `Falha ao guardar: ${erroUp.message}` }, { status: 500 });
 
   const { data: registro, error: erroIns } = await supabaseAdmin.from("client_uploads").insert({
     client_id: client.id, storage_path: caminho,
-    file_name: arquivo.name.slice(0, 200), mime_type: arquivo.type, size_bytes: arquivo.size,
+    file_name: arquivo.name.slice(0, 200), mime_type: tipoDoArquivo, size_bytes: arquivo.size,
     observacao: observacao || null, enviado_por: enviadoPor || null,
   }).select("id").single();
 

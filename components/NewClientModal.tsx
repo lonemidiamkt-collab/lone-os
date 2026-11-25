@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import { prepararOuOriginal } from "@/lib/upload/preparar-imagens";
 import { enviarComNovaTentativa, motivoDoArquivoQueNaoSubiu } from "@/lib/onboarding/upload";
 import {
   ACEITA_DOC, DOCS_NOVO_CLIENTE, dicaDoDoc, problemaDoArquivo, resumoDoEnvio, rotuloDoDoc, tamanhoLegivel,
@@ -258,9 +259,10 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
     let falhas = 0;
     for (const a of itens) {
       setEnvios((p) => p.map((e): EnvioDoc => (e.id === a.id ? { ...e, estado: "enviando", erro: null } : e)));
+      const file = await prepararOuOriginal(a.file); // HEIC do iPhone vira JPEG; se não der, sobe como veio
       const r = await enviarComNovaTentativa(() => {
         const fd = new FormData();
-        fd.append("file", a.file);
+        fd.append("file", file);
         fd.append("clientId", clientId);
         fd.append("docType", a.docType);
         return chamar<{ url?: string }>("/api/onboarding/upload", fd);

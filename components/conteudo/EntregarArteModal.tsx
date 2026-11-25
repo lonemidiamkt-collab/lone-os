@@ -26,6 +26,7 @@ import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
 import { entregarArte, novoOperationId } from "@/lib/ops/entregar-arte";
 import { faltaParaEntregar, planejarEntrega, resumoDaEntrega } from "@/lib/conteudo/entrega-anexos";
+import { TEXTO_DO_LIMITE } from "@/lib/upload/limites-arte";
 import { aplicarEntregaNoStore, depoisDaEntrega } from "@/components/conteudo/entrega";
 import { infoEtapa, statusNaEtapa } from "@/lib/conteudo/etapas";
 import type { CardAttachment, ContentCard } from "@/lib/types";
@@ -179,7 +180,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
           )}
 
           <div className="space-y-1.5">
-            <p className="text-lone-eyebrow uppercase text-muted-foreground">Artes (até 10 · PNG, JPG, WebP, GIF · 10 MB)</p>
+            <p className="text-lone-eyebrow uppercase text-muted-foreground">Artes ({TEXTO_DO_LIMITE})</p>
             {erroAnexos ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
                 <span>Não consegui carregar as artes do card: {erroAnexos}</span>

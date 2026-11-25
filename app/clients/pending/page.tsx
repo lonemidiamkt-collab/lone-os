@@ -8,6 +8,9 @@ import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { supabase } from "@/lib/supabase/client";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import ImagemGuardada from "@/components/shared/ImagemGuardada";
+import { urlEhHeic } from "@/lib/upload/imagem";
+import { prepararOuOriginal } from "@/lib/upload/preparar-imagens";
 import { textoRejeitarCadastro } from "@/lib/clients/rejeitar-cadastro";
 import { avisoDoEmail, type ResultadoBoasVindas } from "@/lib/email/boas-vindas-resultado";
 import { toast } from "sonner";
@@ -275,7 +278,7 @@ export default function PendingClientsPage() {
     setUploadingDoc(docType);
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", await prepararOuOriginal(file)); // HEIC do iPhone vira JPEG; se não der, sobe como veio
       fd.append("clientId", selected.id);
       fd.append("docType", docType);
       const res = await authedFetch("/api/onboarding/upload", { method: "POST", body: fd });
@@ -597,9 +600,9 @@ export default function PendingClientsPage() {
                           e as outras páginas do CNPJ ficavam invisíveis pra quem revisa. */}
                       {resolved.map((url, idx) => (
                         <div key={idx} className="space-y-1.5">
-                          {url.match(/\.(jpg|jpeg|png|webp|heic)$/i) && (
+                          {(url.match(/\.(jpg|jpeg|png|webp)(\?|$)/i) || urlEhHeic(url)) && (
                             <div className="relative w-full h-24 rounded-lg overflow-hidden bg-card border border-border">
-                              <img src={url} alt={`${label} ${idx + 1}`} className="w-full h-full object-cover" />
+                              <ImagemGuardada src={url} alt={`${label} ${idx + 1}`} className="w-full h-full object-cover" />
                             </div>
                           )}
                           <div className="flex gap-1.5 items-center">
@@ -812,10 +815,10 @@ export default function PendingClientsPage() {
                 </button>
               </div>
             </div>
-            {lightbox.match(/\.pdf$/i) ? (
+            {lightbox.match(/\.pdf(\?|$)/i) ? (
               <iframe src={lightbox} className="w-full h-[80vh] rounded-lg border border-border" />
             ) : (
-              <img src={lightbox} alt="Documento" className="max-w-full max-h-[80vh] rounded-lg mx-auto" />
+              <ImagemGuardada src={lightbox} alt="Documento" className="max-w-full max-h-[80vh] rounded-lg mx-auto" abrirSozinha />
             )}
           </div>
         </div>

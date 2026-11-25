@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, ExternalLink, Image as ImageIcon, Link2, Loader2, Plus, Star, Trash2 } from "lucide-react";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import { ACEITA_HEIC } from "@/lib/upload/imagem";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 
 // MATERIAIS DA MARCA — usado na ficha (aba Dados) e no drawer do designer. Uma fonte só:
@@ -20,6 +22,7 @@ export default function MarcaDoCliente({ clientId, compacto = false, podeEditar 
   const [novoLink, setNovoLink] = useState<{ tipo: "link_figma" | "link_drive"; url: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const capaRef = useRef(false);
+  const { preparar, convertendo } = usePrepararImagens();
 
   const carregar = useCallback(async () => {
     try {
@@ -34,7 +37,9 @@ export default function MarcaDoCliente({ clientId, compacto = false, podeEditar 
   const subir = async (file: File, capa: boolean) => {
     setOcupado(true); setErro(null);
     try {
-      const fd = new FormData(); fd.append("file", file); if (capa) fd.append("capa", "1");
+      const { prontos, recusados } = await preparar([file]); // HEIC do iPhone vira JPEG
+      if (!prontos.length) { setErro(recusados[0]?.motivo ?? "Não consegui ler o arquivo."); return; }
+      const fd = new FormData(); fd.append("file", prontos[0]); if (capa) fd.append("capa", "1");
       const r = await authedFetch(`/api/clients/${clientId}/marca`, { method: "POST", body: fd });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d?.error ?? `HTTP ${r.status}`); return; }
@@ -71,7 +76,7 @@ export default function MarcaDoCliente({ clientId, compacto = false, podeEditar 
         <p className="text-xs font-medium text-foreground flex items-center gap-1.5"><ImageIcon size={12} className="text-primary" /> Materiais da marca {arquivos.length ? <span className="text-muted-foreground">({arquivos.length})</span> : null}</p>
         {podeEditar && (
           <div className="flex items-center gap-1.5">
-            <input ref={inputRef} id={`marca-upload-${clientId}`} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" className="hidden"
+            <input ref={inputRef} id={`marca-upload-${clientId}`} type="file" accept={`image/png,image/jpeg,image/webp,image/svg+xml,application/pdf,${ACEITA_HEIC}`} className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f, capaRef.current); e.target.value = ""; }} />
             <button disabled={ocupado} onClick={() => { capaRef.current = false; inputRef.current?.click(); }} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50">
               {ocupado ? <Loader2 size={11} className="animate-spin" /> : <Plus size={11} />} Subir versão
@@ -85,6 +90,7 @@ export default function MarcaDoCliente({ clientId, compacto = false, podeEditar 
           </div>
         )}
       </div>
+      {convertendo && <p role="status" className="text-[11px] text-muted-foreground">{convertendo}</p>}
       {erro && <p className="text-[11px] text-destructive">{erro}</p>}
 
       {novoLink && (

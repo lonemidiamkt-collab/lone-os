@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
+import { ERRO_HEIC_CRU, formatoPelosBytes } from "@/lib/upload/imagem";
 
 const BUCKET = "arts";
 const MAX_CARD_SIZE = 10 * 1024 * 1024; // 10MB para card attachments
@@ -25,28 +26,6 @@ const EXT_MAP: Record<string, string> = {
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Detecta MIME real pelos primeiros bytes do arquivo.
- * Rejeita arquivos com content-type adulterado (ex: PDF renomeado para .png).
- */
-function detectMime(buf: Buffer): string | null {
-  if (buf.length < 12) return null;
-  // PNG
-  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
-  // JPEG
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
-  // WebP: RIFF....WEBP
-  if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
-      buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return "image/webp";
-  // GIF87a ou GIF89a
-  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return "image/gif";
-  // PDF
-  if (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46) return "application/pdf";
-  // MP4: ftyp box em offset 4
-  if (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) return "video/mp4";
-  return null;
-}
 
 /** Converte URL interna do Docker (supabase-kong-1) para URL pública acessível pelo browser. */
 function resolvePublicUrl(path: string): string {
@@ -78,9 +57,9 @@ function extractStoragePath(imageUrl: string): string {
  * Dois modos de operação:
  *
  * CARD MODE (cardId é UUID válido):
- *   - Aceita 1–5 arquivos via FormData (campo "file", repetível)
- *   - Tipos aceitos: PNG, JPEG, WebP, GIF — validação real por magic number
- *   - Limite: 10MB por arquivo, 5 attachments por card no total
+ *   - Aceita 1–20 arquivos via FormData (campo "file", repetível)
+ *   - Tipos aceitos: PNG, JPEG, WebP, GIF — pelos bytes. HEIC é convertido na tela; cru leva 415
+ *   - Limite: 10MB por arquivo, 20 attachments por card no total
  *   - Migração silenciosa: se o card tem image_url e 0 card_attachments,
  *     chama RPC migrate_image_url_to_attachment antes de inserir os novos arquivos
  *   - Retorna: { attachments: CardAttachment[] }
@@ -165,6 +144,7 @@ async function handleCardUpload(cardId: string, files: File[], tipo: "referencia
 
   // Valida todos os arquivos antes de qualquer I/O
   const buffers: Buffer[] = [];
+  const tipos: string[] = [];
   for (const file of files) {
     if (file.size === 0) {
       return NextResponse.json({ error: "Arquivo vazio" }, { status: 400 });
@@ -174,21 +154,18 @@ async function handleCardUpload(cardId: string, files: File[], tipo: "referencia
         error: `Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo: 10MB`,
       }, { status: 413 });
     }
-    if (!CARD_MIMES.has(file.type)) {
-      return NextResponse.json({
-        error: `Tipo não suportado (${file.type}). Aceitos: PNG, JPEG, WebP, GIF`,
-      }, { status: 415 });
-    }
 
+    // Quem manda são os BYTES: o Windows às vezes manda o tipo vazio, e a extensão pode mentir.
     const buf = Buffer.from(await file.arrayBuffer());
-    const detected = detectMime(buf);
-    // Rejeita se magic number não confirmar um tipo de imagem aceito
+    const detected = formatoPelosBytes(buf);
+    if (detected === "image/heic") return NextResponse.json({ error: `"${file.name}": ${ERRO_HEIC_CRU}` }, { status: 415 });
     if (!detected || !CARD_MIMES.has(detected)) {
       return NextResponse.json({
-        error: `Conteúdo do arquivo não corresponde ao tipo declarado (${file.type})`,
+        error: `"${file.name}" não é PNG, JPEG, WebP, GIF ou HEIC. Exporte num desses formatos.`,
       }, { status: 415 });
     }
     buffers.push(buf);
+    tipos.push(detected);
   }
 
   // Estado atual do card: count de attachments existentes + image_url legado
@@ -243,15 +220,15 @@ async function handleCardUpload(cardId: string, files: File[], tipo: "referencia
   const createdAttachments: unknown[] = [];
 
   for (let i = 0; i < files.length; i++) {
-    const file = files[i];
     const buf  = buffers[i];
-    const ext  = EXT_MAP[file.type] ?? "bin";
+    const mime = tipos[i];
+    const ext  = EXT_MAP[mime] ?? "bin";
     const path = `${cardId}/${ts}_${i}.${ext}`;
     const position = startPosition + i;
 
     const { error: uploadErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(path, buf, { contentType: file.type, upsert: true });
+      .upload(path, buf, { contentType: mime, upsert: true });
 
     if (uploadErr) {
       console.error("[upload-art] storage error:", uploadErr);
@@ -290,20 +267,23 @@ async function handleMiscUpload(cardId: string, file: File): Promise<NextRespons
       error: `Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Máximo: 25MB`,
     }, { status: 413 });
   }
-  if (!MISC_MIMES.has(file.type)) {
-    return NextResponse.json({
-      error: `Tipo não suportado (${file.type}). Aceitos: PNG, JPEG, WebP, GIF, PDF, MP4, WebM`,
-    }, { status: 415 });
-  }
-
-  const ext  = EXT_MAP[file.type] ?? "bin";
-  const path = `${cardId}/${Date.now()}.${ext}`;
-
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
+    const detectado = formatoPelosBytes(buffer);
+    if (detectado === "image/heic") return NextResponse.json({ error: `"${file.name}": ${ERRO_HEIC_CRU}` }, { status: 415 });
+    // Tipo vazio (Windows): vale o que os bytes dizem.
+    const mime = file.type || detectado || "";
+    if (!MISC_MIMES.has(mime)) {
+      return NextResponse.json({
+        error: `"${file.name}" não é um formato aceito. Aceitos: PNG, JPEG, WebP, GIF, HEIC, PDF, MP4, WebM`,
+      }, { status: 415 });
+    }
+
+    const ext  = EXT_MAP[mime] ?? "bin";
+    const path = `${cardId}/${Date.now()}.${ext}`;
     const { error: uploadErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(path, buffer, { contentType: file.type, upsert: true });
+      .upload(path, buffer, { contentType: mime, upsert: true });
 
     if (uploadErr) {
       console.error("[upload-art] storage error:", uploadErr);
@@ -311,7 +291,7 @@ async function handleMiscUpload(cardId: string, file: File): Promise<NextRespons
     }
 
     const url = resolvePublicUrl(path);
-    return NextResponse.json({ url, path, size: file.size, type: file.type });
+    return NextResponse.json({ url, path, size: file.size, type: mime });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Erro desconhecido";
     console.error("[upload-art] unhandled:", err);

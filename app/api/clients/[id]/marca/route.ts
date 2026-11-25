@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
+import { ERRO_HEIC_CRU, ehHeic } from "@/lib/upload/imagem";
 
 // MATERIAIS DA MARCA do cliente (Roberto, 14/09: "para eles poderem ver, baixar, ter no cadastro").
 //   GET  → logo de capa + todas as versões + links (Figma/Drive) + materiais da agência.
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const fd = await req.formData().catch(() => null);
   const file = fd?.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "arquivo obrigatório" }, { status: 400 });
+  if (await ehHeic(file)) return NextResponse.json({ error: ERRO_HEIC_CRU }, { status: 415 });
   if (!MIMES.has(file.type)) return NextResponse.json({ error: "Formato não aceito — use PNG, JPG, WebP, SVG ou PDF." }, { status: 400 });
   if (file.size > 15 * 1024 * 1024) return NextResponse.json({ error: "Arquivo acima de 15 MB." }, { status: 400 });
   const capa = fd?.get("capa") === "1";

@@ -18,6 +18,9 @@ import { listaDocs, adicionarDoc, removerDocDaLista } from "@/lib/onboarding/doc
 import { limiteDoDocumento, MB } from "@/lib/onboarding/etapas";
 import { trocarDocNaLista, cabeMaisUmDoc, descreverDoc, rotuloDoc } from "@/lib/clients/documentos-legais";
 import { rotuloDoCampo } from "@/lib/cofre/versoes";
+import { pareceHeic } from "@/lib/upload/imagem";
+import { prepararImagens, prepararOuOriginal } from "@/lib/upload/preparar-imagens";
+import ImagemGuardada from "@/components/shared/ImagemGuardada";
 import { ACEITA_LOGO, DICA_LOGO, validarLogo } from "@/lib/clients/logo-upload";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import MarcaDoCliente from "@/components/clients/MarcaDoCliente";
@@ -320,7 +323,8 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
   };
 
   /** Envia um arquivo. `substituir` = url do arquivo que este troca (mesma posição na lista). */
-  const handleDocUpload = async (file: File, docType: string, substituir?: string) => {
+  const handleDocUpload = async (escolhido: File, docType: string, substituir?: string) => {
+    let file = escolhido;
     const field = CAMPO_DOC[docType];
     if (!field) return;
     const rotulo = docType === "contrato_social" ? "Contrato Social" : docType === "identidade" ? "Documento c/ Foto" : "Logo";
@@ -330,13 +334,21 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       return;
     }
     // Logo: formato e tamanho conferidos antes de enviar, com o motivo junto do botão (auditoria 3.12).
-    if (docType === "logo") {
+    // HEIC passa: o limite vale para o JPEG que sai da conversão, logo abaixo.
+    if (docType === "logo" && !pareceHeic(file)) {
       const problema = validarLogo(file);
       if (problema) { setErroLogo(problema); return; }
     }
     setUploading(substituir ? `troca:${substituir}` : docType);
     avisarDoc(field, null);
     try {
+      // Logo em HEIC apareceria quebrado em toda tela: sem conversão, não sobe. Documento sobe como veio.
+      if (docType === "logo") {
+        const { prontos, recusados } = await prepararImagens([file]);
+        const problema = prontos[0] ? validarLogo(prontos[0]) : recusados[0]?.motivo ?? "Não consegui ler o arquivo.";
+        if (problema) { setErroLogo(problema); return; }
+        file = prontos[0];
+      } else file = await prepararOuOriginal(file);
       const fd = new FormData();
       fd.append("file", file); fd.append("clientId", client.id); fd.append("docType", docType);
       const r = await chamar<{ url?: string }>("/api/onboarding/upload", fd);
@@ -525,7 +537,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           <div className="shrink-0">
             {client.docLogo ? (
               <div className="w-28 h-28 rounded-2xl border border-border bg-card flex items-center justify-center overflow-hidden p-2">
-                <img src={client.docLogo} alt={`Logo ${companyName}`} className="max-w-full max-h-full object-contain" />
+                <ImagemGuardada src={client.docLogo} alt={`Logo ${companyName}`} className="max-w-full max-h-full object-contain" />
               </div>
             ) : (
               <div className="w-28 h-28 rounded-2xl border-2 border-dashed border-lone-warning-border bg-lone-warning-bg flex flex-col items-center justify-center gap-1.5">
@@ -855,7 +867,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                               </button>
                               <label className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors ${ocupado ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                                 {trocando ? <Loader2 size={10} className="animate-spin" /> : <RefreshCw size={10} />} {trocando ? "Trocando..." : "Trocar"}
-                                <input type="file" accept="image/*,.pdf" className="hidden" disabled={ocupado} onChange={(e) => {
+                                <input type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" disabled={ocupado} onChange={(e) => {
                                   const f = e.target.files?.[0]; if (f) handleDocUpload(f, docType, url); e.target.value = "";
                                 }} />
                               </label>
@@ -872,7 +884,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     <label className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors ${ocupado ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                       {uploading === docType ? <Loader2 size={10} className="animate-spin" /> : <Plus size={10} />}
                       {uploading === docType ? "Enviando..." : "Adicionar outro arquivo"}
-                      <input type="file" accept="image/*,.pdf" className="hidden" disabled={ocupado} onChange={(e) => {
+                      <input type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" disabled={ocupado} onChange={(e) => {
                         const f = e.target.files?.[0]; if (f) handleDocUpload(f, docType); e.target.value = "";
                       }} />
                     </label>
@@ -885,7 +897,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     <label className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors ${ocupado ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                       {uploading === docType ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
                       {uploading === docType ? "Enviando..." : "Enviar arquivo do WhatsApp"}
-                      <input type="file" accept="image/*,.pdf" className="hidden" disabled={ocupado} onChange={(e) => {
+                      <input type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" disabled={ocupado} onChange={(e) => {
                         const f = e.target.files?.[0]; if (f) handleDocUpload(f, docType); e.target.value = "";
                       }} />
                     </label>
