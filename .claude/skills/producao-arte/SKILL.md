@@ -34,6 +34,8 @@ description: Mapa e regras da produção de arte no Lone OS (fila do designer, p
 6. **Prazo da arte ≠ data do post.** Atraso se mede pelo prazo da arte contra a primeira entrega.
 7. **Cliente só de tráfego** pede criativo e pode ter designer escolhido à mão; não entra na redistribuição automática.
 8. **Não carregou ≠ não tem.** "Não usar", logo e versões que falharam aparecem como falha: o designer decide com isso.
+9. **Dois pedidos de alteração somam** (`lib/conteudo/motivo-alteracao.ts`): no card, os dois inteiros; em lista, `resumoDoMotivo`.
+10. **Arte colada no modo foco é do card** em que foi colada; sair ou trocar pergunta (`lib/conteudo/fila-do-foco.ts`).
 
 ## Arquivos e HEIC
 

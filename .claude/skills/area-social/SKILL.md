@@ -24,6 +24,9 @@ Leia antes: `docs/PLAYBOOK_SOCIAL.md` (regra do negócio), `docs/PROCESSO_SOCIAL
 | Aprovação no portal | `app/api/portal/[token]/content`, `.../approve`, `components/portal/PortalContent.tsx` |
 | Post no ar | `lib/conteudo/no-ar.ts`, `lib/conteudo/dados.ts` |
 | Calendário estratégico | `components/client-tabs/CalendarioEstrategico.tsx`, `/api/cs/calendario` |
+| Salvar o card aberto | `lib/conteudo/edicao-card.ts` (+ `-server`) e `useEdicaoDoCard` — só o que mudou, com a base |
+| Plano vira card (uma vez por data) | `lib/cs/plano-abrir-server.ts` — painel e WhatsApp usam o mesmo `criarCardDaDecisao` |
+| Acessos do cliente | `components/social/AcessosTab.tsx`, `lib/clients/mudancas-acesso.ts` (`null` apaga) |
 | Quem contratou social | `lib/clients/servico.ts` (o banco repete: `limpar_social_sem_servico`) |
 
 ## Regras que já custaram caro
@@ -37,6 +40,11 @@ Leia antes: `docs/PLAYBOOK_SOCIAL.md` (regra do negócio), `docs/PROCESSO_SOCIAL
 6. **Data é SP.** Usar `todaySP`, `spDateStr`; `due_date` é data seca.
 7. **Aviso é para alguém:** `target_user` sempre que houver dono. Sem dono vira ruído.
 8. **Nada sai para o cliente sem prévia, destinatário e proteção contra clique duplo.**
+
+9. **O que foi digitado não se perde.** Fechar usa `podeDescartar` + `useFecharComEsc`; falha mantém o texto no campo; sucesso e notificação
+   só depois do servidor. Texto com base não é otimista.
+10. **Repetir o envio não repete o efeito:** `chaveDoEnvio` ao criar card; alteração pendente soma (`lib/conteudo/motivo-alteracao.ts`).
+11. **Não carregou ≠ vazio:** leitura que pode falhar lança (`ler…`), a rota manda `null` + motivo em `erros`, a tela usa `ErroDaCarga`.
 
 ## Ao mexer
 

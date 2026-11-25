@@ -154,6 +154,19 @@ select quote_literal(assigned_designer) grafia, count(*) from design_requests wh
 | 2.10 Relatado | `lib/conteudo/producao.ts:190` | Novo motivo de alteração apaga o anterior | Com alteração pendente, soma com autor e hora | Dois pedidos seguidos: os dois no destaque |
 | 2.11 Relatado | `app/social/page.tsx:1306-1339` | Onboarding comemora antes de gravar | Comemora após o sim; erro ≠ 0 etapas | Falha não abre o modal |
 
+**Feito (25/11/2026, branch `feature/onda2-ninguem-perde-trabalho`, sobre a da Onda 1).** 2.1 `419e5664` · 2.2 `c2d4aa0b` ·
+2.3 e 2.8 `96509281` · 2.5, 2.6 e 2.11 `e3d3f400` · 2.7, 2.9 e 2.10 `246de70c` · 2.4 `68d9e4b6`. Sem migração nova.
+Regras novas: `lib/conteudo/edicao-card.ts`, `fila-do-foco.ts`, `chave-envio.ts`, `motivo-alteracao.ts`, `lib/ui/descarte.ts`,
+`lib/clients/mudancas-acesso.ts`, `lib/cs/plano-abrir.ts` (e `-server`).
+- 2.4: a chave é cliente + data (e o próprio plano), sem o período: semana dentro do mês não repete o dia. Card arquivado libera a data.
+  A tela também deixava o plano de um cliente aberto ao trocar de cliente; corrigido.
+- 2.3 e 2.4 seguram a repetição na memória do processo (1 container). Reinício no meio: a conferência no banco cobre.
+- 2.6: grava nos dois tipos de `uploaded_by`; onde a coluna é UUID, o autor fica vazio.
+- 2.7: o rascunho do comentário fica por card até recarregar a página.
+
+**Achado fora da onda.** `POST /api/data/operational/mutations` grava acessos sem conferir papel e usa o `actor` do corpo (vai com 4.12);
+conferir em produção as políticas RLS antigas de `client_access`.
+
 ## Onda 3 — O card aparece para quem tem que fazer
 
 | # | Onde | Hoje | Fica | Teste |
@@ -235,4 +248,13 @@ insert into platform_updates (title, description, category, icon, published, cre
   'Foto de iPhone (HEIC) aceita e designer no cliente',
   'Social e Designer: foto HEIC vira JPEG sozinha ao anexar, colar ou arrastar. Se uma não der certo, as outras sobem e a tela diz qual falhou. Cliente: Designer aparece em todo tipo de serviço, com sugestão de quem tem menos clientes; quem já estava gravado não some mais do campo. Equipe: renomear alguém leva clientes, cards, pedidos e tarefas abertos para o nome novo.',
   'fix', 'image', true, 'sistema');
+```
+
+Depois do deploy da Onda 2:
+
+```sql
+insert into platform_updates (title, description, category, icon, published, created_by) values (
+  'Social e Designer: o que você escreve não se perde mais',
+  'Card: salvar leva só o que você mudou; se outra pessoa mexeu no mesmo campo, a tela mostra as duas versões e você escolhe. Modo foco: o card não troca sozinho e a arte colada fica. Fechar com algo digitado pergunta antes. Comentário e legenda ficam no campo se a gravação falhar. Dois pedidos de alteração aparecem os dois. Calendário: criar de novo não duplica e mostra qual dia faltou. Acessos e onboarding só dizem salvo depois de gravar; para apagar um acesso, limpe o campo e salve.',
+  'fix', 'shield', true, 'sistema');
 ```

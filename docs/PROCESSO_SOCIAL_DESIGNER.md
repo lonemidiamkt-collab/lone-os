@@ -17,6 +17,9 @@
 | No ar | Sistema + Social | post encontrado no perfil | — | Vale hoje |
 
 Ajuste do cliente ou do social volta para "Com o designer", com o motivo. A versão anterior fica no histórico.
+Segundo pedido de alteração antes da entrega soma ao primeiro, com autor e hora: o designer atende os dois na mesma versão.
+
+Duas pessoas no mesmo card: cada uma salva só o que mudou. Se mexeram no mesmo campo, quem salvou depois vê as duas versões e escolhe.
 
 ## Papéis
 
