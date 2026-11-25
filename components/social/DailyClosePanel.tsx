@@ -1,13 +1,13 @@
 "use client";
 
-import { ETAPAS_FINAIS, statusNaEtapa } from "@/lib/conteudo/etapas";
+import { artePronta } from "@/lib/conteudo/arte-pronta";
 import { useMemo, useState } from "react";
 import { CheckCircle2, Clock, ChevronDown, ChevronRight, CalendarCheck } from "lucide-react";
 import type { ContentCard } from "@/lib/types";
 
 // 📅 Fechamento do dia — pro social ver, num relance, se JÁ tem arte de TODOS os clientes que têm
-// post programado pra HOJE. Base: os cards com dueDate = hoje. Arte "pronta" = designer entregou,
-// ou já tem imagem/capa, ou o card já está agendado/publicado. Puramente client-side (usa os cards
+// post programado pra HOJE. Base: os cards com dueDate = hoje. Arte "pronta" = designer entregou ou o
+// card já está agendado/publicado (imagem no card pode ser referência — Onda 4, 4.9). Puramente client-side (usa os cards
 // que a página já carregou); não bate no banco.
 
 /** Postagem é seg/qua/sex (playbook §4). Terça e quinta ninguém deve ter card — e sem isso o
@@ -27,9 +27,6 @@ const hojeLocal = (): string => {
   return `${y}-${m}-${dd}`;
 };
 
-const artePronta = (c: ContentCard): boolean =>
-  Boolean(c.designerDeliveredAt) || Boolean(c.imageUrl) || statusNaEtapa(c.status, ...ETAPAS_FINAIS);
-
 interface ClienteDia {
   clientId: string;
   clientName: string;
@@ -40,7 +37,11 @@ interface ClienteDia {
   proxima?: string;
 }
 
-export default function DailyClosePanel({ cards, clientes }: { cards: ContentCard[]; clientes: { id: string; name: string }[] }) {
+export default function DailyClosePanel({ cards, clientes, carregado }: {
+  cards: ContentCard[]; clientes: { id: string; name: string }[];
+  /** Cards e clientes já chegaram. Antes disso o painel dizia "sem card nenhum" para a carteira inteira. */
+  carregado: boolean;
+}) {
   const [aberto, setAberto] = useState(false);
 
   const diaSemana = new Date().getDay();
@@ -100,7 +101,7 @@ export default function DailyClosePanel({ cards, clientes }: { cards: ContentCar
   }, [cards, clientes, cobraTodos]);
 
   // Terça e quinta não são dia de postagem: o painel some em vez de acusar o dia inteiro.
-  if (!ehDiaDePostagem || comPost === 0) return null;
+  if (!carregado || !ehDiaDePostagem || comPost === 0) return null;
 
   const pct = Math.round((prontosCount / comPost) * 100);
   // Quem não tem card NENHUM também é pendência — e a mais grave: as outras esperam arte, essa

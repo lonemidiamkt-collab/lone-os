@@ -20,6 +20,8 @@
  *   passaram contexto de auth pro Supabase. Sistema antigo com
  *   LocalSession mascarava esse problema.
  */
+import { artesDaEntrega, entregaAtualPorCard } from "@/lib/conteudo/artes-da-entrega";
+import { primeiraEntregaPorCard } from "@/lib/conteudo/arte-pronta";
 import { supabase } from "./client";
 import { supabaseAdmin } from "./server";
 import { normalizarEtapa } from "@/lib/crm/etapas";
@@ -498,10 +500,13 @@ export async function completarCards(cards: ContentCard[]): Promise<ContentCard[
   const ids = cards.map((c) => c.id);
   const porId = new Map(cards.map((c) => [c.id, c]));
   // Comentários e artes ao mesmo tempo: o quadro busca isto a cada 20 s.
-  const [comentarios, artes] = await Promise.all([dosCards(ids, (lote) => db.from("card_comments").select("*").in("card_id", lote).order("created_at").order("id") as unknown as Consulta, "os comentários dos cards"),
+  const [comentarios, artes, entregas] = await Promise.all([dosCards(ids, (lote) => db.from("card_comments").select("*").in("card_id", lote).order("created_at").order("id") as unknown as Consulta, "os comentários dos cards"),
     // Falha na leitura das artes também lança: card sem as artes parecia "sem entrega" na fila do designer.
     dosCards(ids, (lote) => db.from("card_attachments").select("id, card_id, url, path, position, created_at, tipo, delivery_id").in("card_id", lote)
-      .order("position", { ascending: true }).order("id") as unknown as Consulta, "as artes dos cards")]);
+      .order("position", { ascending: true }).order("id") as unknown as Consulta, "as artes dos cards"),
+    // Qual versão vale (Onda 4, 4.2): pelos anexos não dá para saber (reentrega e entrega por link não mudam a data deles).
+    dosCards(ids, (lote) => db.from("creative_deliveries").select("id, card_id, version, status, delivered_at").in("card_id", lote)
+      .order("id") as unknown as Consulta, "as entregas dos cards")]);
   for (const c of comentarios) {
     const card = porId.get(c.card_id as string);
     if (card) (card.comments ??= []).push({ id: c.id as string, author: c.author as string, role: (c.role as Role) ?? "social", text: c.text as string, createdAt: c.created_at as string });
@@ -510,10 +515,17 @@ export async function completarCards(cards: ContentCard[]): Promise<ContentCard[
     const card = porId.get(a.card_id as string);
     if (card) (card.cardAttachments ??= []).push(a as unknown as CardAttachment);
   }
-  // Capa = 1ª arte; a ENTREGUE vence a referência do social quando as duas existem.
+  const versoes = entregas as unknown as { id: string; card_id: string; version: number; status: string; delivered_at: string }[];
+  const atual = entregaAtualPorCard(versoes.filter((e) => e.status === "entregue"));
+  const primeira = primeiraEntregaPorCard(versoes);
+  // Capa = 1ª arte da entrega atual; sem nenhuma, o 1º anexo (pode ser referência: não prova arte pronta).
   for (const card of cards) {
     const lista = card.cardAttachments;
-    if (lista?.length && !card.imageUrl) card.imageUrl = (lista.find((a) => a.tipo === "entrega") ?? lista[0]).url;
+    card.entregaAtualId = atual.get(card.id) ?? null;
+    card.primeiraEntregaEm = primeira.get(card.id) ?? null;
+    if (!lista?.length) continue;
+    const artes = artesDaEntrega(lista, card.entregaAtualId, card.imageUrl).artes;
+    card.imageUrl = artes[0]?.url ?? (card.imageUrl || lista[0].url);
   }
   return cards;
 }

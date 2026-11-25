@@ -310,6 +310,10 @@ export interface ContentCard {
   igPermalink?: string;
   // Etapa de design (Leva 5b): alteração pedida e ainda não reentregue. Grava "pedir alteração"
   // (social, cliente no portal ou no WhatsApp); a entrega zera.
+  /** A versão entregue que vale (creative_deliveries). null = sem versão registrada; undefined = não veio do servidor. */
+  entregaAtualId?: string | null;
+  /** A 1ª entrega (creative_deliveries): é com ela que o prazo se compara. */
+  primeiraEntregaEm?: string | null;
   alteracaoPendenteEm?: string;
   alteracaoMotivo?: string;
   // Timesheet Invisível

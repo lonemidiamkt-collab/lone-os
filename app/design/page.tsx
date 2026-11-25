@@ -37,6 +37,8 @@ import { useRole } from "@/lib/context/RoleContext";
 import { useNav } from "@/lib/context/NavContext";
 import type { ContentCard } from "@/lib/types";
 import { infoDoStatus, statusNaEtapa } from "@/lib/conteudo/etapas";
+import { arteEmAvaliacao } from "@/lib/conteudo/avaliacao";
+import { primeiraEntrega, situacaoDoPrazo, type SituacaoDoPrazo } from "@/lib/conteudo/arte-pronta";
 import { designerDeve } from "@/lib/conteudo/producao";
 import { lerVista, montarItens, passaNoFiltro, compararItens, type Vista } from "@/lib/conteudo/quadro";
 import { LIMITE_FAZENDO, resumirFila } from "@/lib/conteudo/fila-designer";
@@ -53,13 +55,12 @@ function ddmm(ymd: string): string {
   return ymd.slice(0, 10).split("-").reverse().slice(0, 2).join("/");
 }
 
-// A arte ENTREGUE pelo designer. `imageUrl` sozinho não serve: é também onde cai a imagem de
-// referência que o social anexa.
-function arteEntregue(c: ContentCard): string | null {
-  const entrega = c.cardAttachments?.find((a) => a.tipo === "entrega");
-  if (entrega) return entrega.url;
-  return c.designerDeliveredAt && c.imageUrl ? c.imageUrl : null;
-}
+/** Selo do prazo: sem prazo é neutro (Onda 4, 4.10). */
+const SELO_PRAZO: Record<SituacaoDoPrazo, { rotulo: string; ponto: string; selo: string }> = {
+  no_prazo: { rotulo: "No prazo", ponto: "bg-lone-success", selo: "bg-lone-success-bg text-lone-success border-lone-success-border" },
+  atrasada: { rotulo: "Atrasado", ponto: "bg-destructive", selo: "bg-destructive/10 text-destructive border-destructive/20" },
+  sem_prazo: { rotulo: "Sem prazo", ponto: "bg-muted-foreground", selo: "bg-muted text-muted-foreground border-border" },
+};
 
 export default function DesignPage() {
   const clients = useClientsStore((s) => s.clients);
@@ -232,6 +233,9 @@ export default function DesignPage() {
     [itens, clienteFiltro, busca],
   );
   const myContentCards = useMemo(() => itens.map((it) => it.card), [itens]);
+  // 1ª entrega × prazo da ARTE: ajuste pedido depois não vira atraso do designer.
+  const prazoDe = useMemo(() => new Map(itens.map((it) => [it.card.id, situacaoDoPrazo(it.prazoArte, primeiraEntrega(it.card))])), [itens]);
+  const comPrazo = (s: SituacaoDoPrazo) => [...prazoDe.values()].filter((v) => v === s).length;
   const socialPeople = useMemo(() => [...new Map(myContentCards.filter((c) => c.socialMedia?.trim()).map((c) => [chaveDaPessoa(c.socialMedia), c.socialMedia.trim()])).values()].sort(), [myContentCards]);
   const cardsBySocial = useMemo(() => {
     const map: Record<string, ContentCard[]> = {};
@@ -499,16 +503,16 @@ export default function DesignPage() {
             <div className="card">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">No Prazo</p>
               <p className="text-2xl font-semibold text-primary">
-                {myContentCards.filter((c) => c.designerDeliveredAt && c.dueDate && spDateStr(c.designerDeliveredAt) <= c.dueDate).length}
+                {comPrazo("no_prazo")}
               </p>
-              <p className="text-xs text-muted-foreground">entregas antes do deadline</p>
+              <p className="text-xs text-muted-foreground">1ª entrega até o prazo da arte</p>
             </div>
             <div className="card">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Atrasadas</p>
               <p className="text-2xl font-semibold text-destructive">
-                {myContentCards.filter((c) => c.designerDeliveredAt && c.dueDate && spDateStr(c.designerDeliveredAt) > c.dueDate).length}
+                {comPrazo("atrasada")}
               </p>
-              <p className="text-xs text-muted-foreground">entregas após deadline</p>
+              <p className="text-xs text-muted-foreground">1ª entrega depois do prazo{comPrazo("sem_prazo") > 0 ? ` · ${comPrazo("sem_prazo")} sem prazo` : ""}</p>
             </div>
             <div className="card">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Pendentes</p>
@@ -556,16 +560,16 @@ export default function DesignPage() {
                   .sort((a, b) => (b.designerDeliveredAt ?? "").localeCompare(a.designerDeliveredAt ?? ""))
                   .slice(0, 10)
                   .map((c) => {
-                    const onTime = c.dueDate && c.designerDeliveredAt && spDateStr(c.designerDeliveredAt) <= c.dueDate;
+                    const prazo = SELO_PRAZO[prazoDe.get(c.id) ?? "sem_prazo"];
                     return (
                       <div key={c.id} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${onTime ? "bg-primary" : "bg-destructive"}`} />
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${prazo.ponto}`} />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs text-foreground truncate">{c.title}</p>
                           <p className="text-[10px] text-muted-foreground">{c.clientName} · {c.socialMedia}</p>
                         </div>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${onTime ? "bg-primary/10 text-primary border border-primary/20" : "bg-destructive/10 text-destructive border border-destructive/20"}`}>
-                          {onTime ? "No prazo" : "Atrasado"}
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium border ${prazo.selo}`}>
+                          {prazo.rotulo}
                         </span>
                       </div>
                     );
@@ -586,13 +590,14 @@ export default function DesignPage() {
               .sort((a, b) => (b.designerDeliveredAt ?? b.statusChangedAt ?? "").localeCompare(a.designerDeliveredAt ?? a.statusChangedAt ?? ""))
               .map((card) => {
                 const client = clients.find((cl) => cl.id === card.clientId);
-                const onTime = card.dueDate && card.designerDeliveredAt && spDateStr(card.designerDeliveredAt) <= card.dueDate;
+                const prazo = SELO_PRAZO[prazoDe.get(card.id) ?? "sem_prazo"];
+                const arte = arteEmAvaliacao(card);
                 return (
                   <div key={card.id} onClick={() => setDetailCard(card)}
                     className="card card-interactive p-4 flex items-center gap-4 cursor-pointer hover:border-primary/20">
-                    {arteEntregue(card) ? (
+                    {arte ? (
                       <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted shrink-0">
-                        <SignedImage src={arteEntregue(card)!} alt="" className="w-full h-full object-cover" />
+                        <SignedImage src={arte} alt="" className="w-full h-full object-cover" />
                       </div>
                     ) : (
                       <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center shrink-0">
@@ -620,10 +625,8 @@ export default function DesignPage() {
                         {statusNaEtapa(card.status, "agendado", "no_ar") ? infoDoStatus(card.status).rotulo : "Entregue"}
                       </span>
                       {card.designerDeliveredAt && (
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${
-                          onTime ? "text-lone-success bg-lone-success-bg" : "text-destructive bg-destructive/10"
-                        }`}>
-                          {onTime ? "No prazo" : "Atrasado"}
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${prazo.selo}`}>
+                          {prazo.rotulo}
                         </span>
                       )}
                     </div>
