@@ -170,7 +170,7 @@ Regras novas: `lib/conteudo/edicao-card.ts`, `fila-do-foco.ts`, `chave-envio.ts`
 **Achado fora da onda.** `POST /api/data/operational/mutations` grava acessos sem conferir papel e usa o `actor` do corpo (vai com 4.12);
 conferir em produção as políticas RLS antigas de `client_access`.
 O plano confirmado pelo WhatsApp (`criarCardsDoPlano`) ainda não usa a conferência por data. A trava por `updated_at` foi testada com banco
-simulado, não com Postgres. A grade do lote não cabe em 375 px, e modais antigos não têm `role="dialog"` nem X com nome (Onda 7).
+simulado, não com Postgres. A grade do lote não cabe em 375 px, e modais antigos não têm `role="dialog"` nem X com nome (Onda 6).
 
 ## Onda 3 — O card aparece para quem tem que fazer
 
