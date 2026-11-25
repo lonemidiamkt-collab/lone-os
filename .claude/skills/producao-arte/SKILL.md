@@ -26,14 +26,14 @@ description: Mapa e regras da produção de arte no Lone OS (fila do designer, p
 
 ## Regras que já custaram caro
 
-1. **Demanda sem dono some.** Nasce com dono; se não houver, aparece em "Sem designer" e qualquer designer pode pegar.
+1. **Demanda sem dono some.** Nasce com dono; se não houver, aparece em "Sem designer" e qualquer designer pode pegar: pegar = assumir + iniciar (`deveAssumir`). Dois juntos: um leva, o outro recebe 409 com o nome. Sem nome na equipe não assume.
 2. **Cada designer na própria fila**, com a do colega a um clique (para ajudar). Assumir uma peça não muda a carteira.
 3. **Entrega só pelo botão Entregar.** Subir arquivo não é entregar. Versão nova derruba conferência e aprovação da anterior.
 4. **Versão atual = última linha de `creative_deliveries`.** Toda tela que mostra ou baixa arte usa essa regra, não "todo anexo entrega".
 5. **Card na tela é identificado pelo id**, nunca pela posição na lista: a fila recarrega sozinha.
 6. **Prazo da arte ≠ data do post.** Atraso se mede pelo prazo da arte contra a primeira entrega.
 7. **Cliente só de tráfego** pede criativo e pode ter designer escolhido à mão; não entra na redistribuição automática.
-8. **Não carregou ≠ não tem.** "Não usar", logo e versões que falharam aparecem como falha: o designer decide com isso.
+8. **Não carregou ≠ não tem.** "Não usar", logo e versões que falharam aparecem como falha: o designer decide com isso. Fila só diz "zerada" com cards e carteira carregados; número sem carga é "—".
 9. **Dois pedidos de alteração somam** (`lib/conteudo/motivo-alteracao.ts`): no card, os dois inteiros; em lista, `resumoDoMotivo`.
 10. **Arte colada no modo foco é do card** em que foi colada; sair ou trocar pergunta (`lib/conteudo/fila-do-foco.ts`).
 

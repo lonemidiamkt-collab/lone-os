@@ -190,6 +190,21 @@ de arte se perde, a nova tentativa sobe de novo e a primeira fica no card como "
 | 3.9 Conferido | `FilaDoDesigner.tsx:199`, `CardDoDesigner.tsx:162`, `HojeDoDesigner.tsx:26` | Usa só `logo`; o upload grava `doc_logo` | `logoDoCliente` | Só `docLogo`: aparece |
 | 3.10 Plausível | `queries.ts:467` | Comentários e cards sem paginação; com teto de 1000 somem os mais novos | Paginar; conferir `PGRST_DB_MAX_ROWS` | 1.200 linhas: a última aparece |
 
+**Feito (25/11/2026, branch `feature/onda3-card-aparece`, sobre a da Onda 2).** 3.3 e 3.4 `64cc9554` · 3.1 e 3.2 `1fd3ecc5` ·
+3.5 a 3.10 `2379695b` · correções da revisão `fab94549`. Sem migração nova.
+Regras novas: `lib/conteudo/dono-social.ts`, `lib/conteudo/avaliacao.ts`, `lib/notificacoes/destino.ts`, `deveAssumir` em `permissao.ts`,
+rota `content-cards/mover-responsavel` (só gestão).
+- 3.2: "Mover" é oferecido num aviso depois da troca, nunca automático; no ar e arquivado ficam com quem fez. Não há desfazer em lote.
+- 3.3: pegar e devolver seguem o dono; **entregar** continua permitido na arte do colega (é o "um ajuda o outro"), e a arte sem dono fica
+  com quem entregou. Quem não está na equipe não vira responsável: antes o e-mail era gravado.
+- 3.4: vale também para "Assumir". O desfazer compara o `updated_at` que o banco devolveu (o gatilho troca o que mandamos).
+- 3.6: a miniatura usa a regra do envio ao cliente; a entrega feita só por link aparece como "Ver no card".
+- 3.7: aviso, toast, busca, agenda e Hoje. Com o modo foco aberto, o aviso pergunta antes de sair.
+- 3.10: a leitura segue mesmo que o teto do servidor seja menor que 1000. `PGRST_DB_MAX_ROWS` de produção não foi conferido (só o dono).
+
+**Achado fora da onda.** `content-cards/update` com `status: "blocked"` devolve a arte sem conferir o dono (vai com 4.12). Corrida e gatilho
+foram testados com banco simulado, não com Postgres. Claro/escuro e 375 px: conferidos no código, não no navegador.
+
 ## Onda 4 — A arte certa vai ao ar
 
 | # | Onde | Hoje | Fica | Teste |
@@ -265,4 +280,13 @@ insert into platform_updates (title, description, category, icon, published, cre
   'Social e Designer: o que você escreve não se perde mais',
   'Card: salvar leva só o que você mudou; se outra pessoa mexeu no mesmo campo, a tela mostra as duas versões e você escolhe. Modo foco: o card não troca sozinho e a arte colada fica. Fechar com algo digitado pergunta antes. Comentário e legenda ficam no campo se a gravação falhar. Dois pedidos de alteração aparecem os dois. Calendário: criar de novo não duplica e mostra qual dia faltou. Acessos e onboarding só dizem salvo depois de gravar; para apagar um acesso, limpe o campo e salve.',
   'fix', 'shield', true, 'sistema');
+```
+
+Depois do deploy da Onda 3:
+
+```sql
+insert into platform_updates (title, description, category, icon, published, created_by) values (
+  'Social e Designer: o card aparece para quem tem que fazer',
+  'Social: card criado cobrindo um colega fica com o social do cliente; ao trocar o social, a gestão pode mover os cards abertos. Na Inbox, arte nova volta a ter Aprovar e Recusar, com miniatura. Designer: arte sem dono se pega direto, e só uma pessoa pega; o aviso abre a arte no Designer. Se a fila não carregar, a tela diz e oferece tentar de novo, em vez de mostrar zerada. Card arquivado abre com comentários e artes.',
+  'fix', 'users', true, 'sistema');
 ```

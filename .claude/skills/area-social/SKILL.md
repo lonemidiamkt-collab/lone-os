@@ -33,18 +33,20 @@ Leia antes: `docs/PLAYBOOK_SOCIAL.md` (regra do negócio), `docs/PROCESSO_SOCIAL
 
 1. **Referência não é arte.** `card_attachments.tipo`: `referencia`, `entrega` ou nulo (legado). Só a entrega atual vai a cliente,
    zip, prévia e portal. Regra certa: `lib/cs/envio-aprovacao.ts`.
-2. **Dono do card = social do cliente**, não quem clicou.
+2. **Dono do card = social do cliente**, não quem clicou (`socialDoCard`, `lib/conteudo/dono-social.ts`). Trocar o social não move os abertos sozinho: `oferecerMoverCards` pergunta à gestão.
 3. **Social só em quem contratou.** `temSocial`, nunca "tem nome gravado".
 4. **Nome de pessoa é texto** em cliente, card e tarefa. Comparar com `mesmaPessoa` (`lib/equipe/pessoa.ts`), nunca `===`; quem renomeia propaga.
 5. **O ajuste do cliente entra no briefing** (`lib/cs/card.ts`). Salvar campo não tocado apaga o recado dele.
 6. **Data é SP.** Usar `todaySP`, `spDateStr`; `due_date` é data seca.
-7. **Aviso é para alguém:** `target_user` sempre que houver dono. Sem dono vira ruído.
+7. **Aviso é para alguém:** `target_user` sempre que houver dono. Sem dono vira ruído. Link de card sai de `lib/notificacoes/destino.ts` (designer → `/design`).
 8. **Nada sai para o cliente sem prévia, destinatário e proteção contra clique duplo.**
 
 9. **O que foi digitado não se perde.** Fechar usa `podeDescartar` + `useFecharComEsc`; falha mantém o texto no campo; sucesso e notificação
    só depois do servidor. Texto com base não é otimista.
 10. **Repetir o envio não repete o efeito:** `chaveDoEnvio` (por formulário, sem o conteúdo: repetir igual devolve o card, corrigido atualiza só o que mudou) ao criar card; alteração pendente soma (`lib/conteudo/motivo-alteracao.ts`).
 11. **Não carregou ≠ vazio:** leitura que pode falhar lança (`ler…`), a rota manda `null` + motivo em `erros`, a tela usa `ErroDaCarga`.
+12. **Avaliação vale para a rodada** (`avaliacaoDaRodada`): recusa anterior à entrega não esconde os botões. Miniatura = `arteEmAvaliacao`.
+13. **Trava de concorrência usa o valor lido do banco**, nunca o `updated_at` que mandamos: o gatilho troca. Mock de teste precisa imitar isso.
 
 ## Ao mexer
 

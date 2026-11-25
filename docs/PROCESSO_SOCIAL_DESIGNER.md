@@ -39,7 +39,7 @@ Duas pessoas no mesmo card: cada uma salva só o que mudou. Se mexeram no mesmo 
 | Limite por designer | 3 fazendo ao mesmo tempo, 5 artes por dia | Vale hoje (aviso) |
 | Rodadas | 2 é normal; na 3ª, social e designer conversam antes de refazer | Proposta |
 | Cliente sem resposta | cobrança em 1 dia útil; gestão em 3 | Proposta |
-| Cobrir férias | o card continua do dono do cliente; quem cobre assume só a peça | Proposta |
+| Cobrir férias | o card continua do social do cliente; quem cobre assume só a peça | Vale hoje (Onda 3) |
 
 ## Pedido de arte completo (Playbook 7.2)
 
