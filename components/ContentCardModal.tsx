@@ -3,7 +3,7 @@
 import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
 import { useState, useEffect } from "react";
 import {
-  Upload, Calendar, FileText, User, Tag,
+  Upload, Calendar, FileText, Tag,
   Save, ImageIcon, Hash, AlignLeft,
   Send, MessageSquare, CheckCircle, XCircle, ExternalLink, Archive, Palette,
 } from "lucide-react";
@@ -26,6 +26,7 @@ import PreviaInstagram from "@/components/conteudo/PreviaInstagram";
 import ParaAgendar from "@/components/conteudo/ParaAgendar";
 import KitDaMarca from "@/components/conteudo/KitDaMarca";
 import CobrarCliente from "@/components/conteudo/CobrarCliente";
+import ResponsavelDoCard from "@/components/conteudo/ResponsavelDoCard";
 import ComentariosDoCard from "@/components/conteudo/ComentariosDoCard";
 import CardDoDesigner from "@/components/design/CardDoDesigner";
 import { artesParaAgendar, legendaCompleta } from "@/lib/conteudo/previa";
@@ -469,10 +470,7 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
           <div className="flex-1 overflow-auto p-6 space-y-5">
             {/* Meta info */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <User size={12} />
-                <span>{card.socialMedia}</span>
-              </div>
+              <ResponsavelDoCard card={card} />
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Tag size={12} />
                 <span>{card.format}</span>

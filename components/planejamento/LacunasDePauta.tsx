@@ -12,6 +12,7 @@ import { useContentStore } from "@/stores/useContentStore";
 import { useRole } from "@/lib/context/RoleContext";
 import { chaveDoEnvio, novoFormulario } from "@/lib/conteudo/chave-envio";
 import { cn, todaySP } from "@/lib/utils";
+import { socialDoCard } from "@/lib/conteudo/dono-social";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
 import {
   chaveDaLacuna, ddmm, lacunasDePauta, tituloDaLacuna, SEMANAS_DE_LACUNA, type Lacuna, type LacunasDoCliente,
@@ -52,7 +53,7 @@ export default function LacunasDePauta({ clientes, cards }: { clientes: Client[]
         title: tituloDaLacuna(lacuna),
         clientId: l.clientId,
         clientName: cliente?.name ?? l.nome,
-        socialMedia: l.social ?? (role === "social" ? currentUser : ""),
+        socialMedia: socialDoCard({ assignedSocial: l.social }, role === "social" ? currentUser : ""),
         status: statusDaEtapa("pauta"),
         priority: "medium",
         format: lacuna.formatoSugerido,

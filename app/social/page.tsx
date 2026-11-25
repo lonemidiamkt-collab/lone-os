@@ -15,6 +15,7 @@ import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
+import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
 import { chaveDoEnvio, envioDaBarra, novoFormulario, type EnvioDaBarra } from "@/lib/conteudo/chave-envio";
 import { ETAPAS, ETAPAS_FINAIS, infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import { avisoDoPedidoDeArte } from "@/lib/conteudo/producao";
@@ -32,7 +33,6 @@ import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { useClientsStore } from "@/stores/useClientsStore";
-import { temSocial } from "@/lib/clients/servico";
 import { useContentStore } from "@/stores/useContentStore";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import NovoConteudoModal from "@/components/social/NovoConteudoModal";
@@ -158,7 +158,7 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
         title: title.trim(),
         clientId,
         clientName: client?.name ?? "",
-        socialMedia: role === "social" ? currentUser : (client?.assignedSocial ?? currentUser),
+        socialMedia: socialDoCard(client, currentUser),
         status: pedeArte ? statusDaEtapa("pauta") : statusDaEtapa(column),
         priority,
         format,
@@ -547,8 +547,7 @@ export default function SocialPage() {
   const activeWorkspace = canSelectWorkspace ? adminWorkspace : currentUser;
 
   // O quadro do social é de quem CONTRATOU social — em "Todos" também (só-tráfego não tem pauta aqui).
-  const filteredClients = clients.filter((c) =>
-    temSocial({ service_type: c.serviceType }) && (activeWorkspace === "Todos" || mesmaPessoa(c.assignedSocial, activeWorkspace)));
+  const filteredClients = clientesDoQuadro(clients, activeWorkspace);
 
   const filteredCards = contentCards.filter((c) => {
     if (c.archivedAt) return false;
@@ -721,6 +720,7 @@ export default function SocialPage() {
         <NovoConteudoModal
           defaultDate={newCardDate}
           defaultClient={newCardClient ?? undefined}
+          quadro={activeWorkspace}
           onClose={() => { setNewCardDate(null); setNewCardClient(null); }}
         />
       )}
@@ -766,7 +766,7 @@ export default function SocialPage() {
                 <span className="text-[11px] text-lone-warning bg-lone-warning-bg border border-lone-warning-border px-2.5 py-1 rounded">
                   {activeWorkspace === "Todos"
                     ? "Visão geral — cards de todo mundo"
-                    : `Quadro de ${activeWorkspace} — o que mexer aqui é dele`}
+                    : `Quadro de ${activeWorkspace} — o que você criar ou mexer aqui fica nesse quadro`}
                 </span>
               )}
             </div>

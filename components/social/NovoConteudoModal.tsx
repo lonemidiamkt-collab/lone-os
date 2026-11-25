@@ -4,7 +4,6 @@
 // Saiu de app/social/page.tsx (Onda 2) para poder ser testado.
 
 import { useAvisarAoSair } from "@/lib/hooks/useAvisarAoSair";
-import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { toast } from "sonner";
 import { trilha } from "@/lib/obs/trilha";
 import MateriaisResumo from "@/components/clients/MateriaisResumo";
@@ -26,16 +25,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useClientsStore } from "@/stores/useClientsStore";
-import { temSocial } from "@/lib/clients/servico";
+import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
 import { useContentStore } from "@/stores/useContentStore";
 
 interface NewContentCardModalProps {
   defaultDate?: string;
   defaultClient?: Client;
+  /** O quadro aberto em /social (de quem, ou "Todos"). Sem ele, o próprio. */
+  quadro?: string;
   onClose: () => void;
 }
 
-export default function NovoConteudoModal({ defaultDate, defaultClient, onClose }: NewContentCardModalProps) {
+export default function NovoConteudoModal({ defaultDate, defaultClient, quadro, onClose }: NewContentCardModalProps) {
   const clients = useClientsStore((s) => s.clients);
   const addContentCard = useContentStore((s) => s.addContentCard);
   const { currentUser, role } = useRole();
@@ -46,10 +47,11 @@ export default function NovoConteudoModal({ defaultDate, defaultClient, onClose 
     if (role === "social") {
       // Social no contrato E na carteira. Só o nome gravado não basta: cliente que virou só-tráfego
       // continuava no quadro do social antigo (30/09).
-      return clients.filter((c) => mesmaPessoa(c.assignedSocial, currentUser) && temSocial({ service_type: c.serviceType }));
+      // Cobrindo o colega (quadro dele aberto): os clientes dele (3.1).
+      return clientesDoQuadro(clients, quadro ?? currentUser);
     }
     return clients;
-  }, [clients, role, currentUser]);
+  }, [clients, role, currentUser, quadro]);
 
   const [title, setTitle] = useState("");
   const [clientId, setClientId] = useState(defaultClient?.id ?? "");
@@ -187,7 +189,7 @@ export default function NovoConteudoModal({ defaultDate, defaultClient, onClose 
       title: titulo,
       clientId,
       clientName: selectedClient?.name ?? "",
-      socialMedia: role === "social" ? currentUser : (selectedClient?.assignedSocial ?? currentUser),
+      socialMedia: socialDoCard(selectedClient, currentUser),
       status: statusDaEtapa("pauta"),
       priority,
       format,

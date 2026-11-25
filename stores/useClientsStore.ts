@@ -159,6 +159,11 @@ export const useClientsStore = create<ClientsState>()(
           const r = await chamar<{ client?: Record<string, unknown> }>("/api/clients/update", { id, ...updates });
           if (!r.ok) throw new Error(r.erro ?? "Não consegui salvar o cliente.");
           naoFicou = equipeQueNaoFicou(updates, r.data?.client);
+          // Social trocado: oferece levar os cards abertos (o que o banco GUARDOU, não o que foi pedido).
+          if (updates.assignedSocial !== undefined && prev) {
+            const ficou = r.data?.client ? (r.data.client.assigned_social as string | null) : updates.assignedSocial;
+            void import("@/lib/conteudo/oferecer-mover").then((m) => m.oferecerMoverCards(id, prev.assignedSocial, ficou)).catch(() => {});
+          }
         } catch (err) {
           if (prev) {
             set((s) => ({

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import MateriaisResumo from "@/components/clients/MateriaisResumo";
 import { useFecharComEsc } from "@/lib/hooks/useFecharComEsc";
 import { podeDescartar } from "@/lib/ui/descarte";
+import { socialDoCard } from "@/lib/conteudo/dono-social";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
 import { slotsSegQuaSex, proximoSlot, chaveDaLinha } from "@/components/kanban/lote";
 import type { ContentCard, Client, Priority } from "@/lib/types";
@@ -26,7 +27,7 @@ interface BatchRow {
 
 export default function LoteDeCardsModal({ clients, onClose }: { clients: Client[]; onClose: () => void }) {
   const addContentCard = useContentStore((s) => s.addContentCard);
-  const { currentUser, role } = useRole();
+  const { currentUser } = useRole();
 
   // Cliente em branco: pré-escolher o primeiro da lista criava o lote no cliente errado.
   const [clientId, setClientId] = useState("");
@@ -71,7 +72,7 @@ export default function LoteDeCardsModal({ clients, onClose }: { clients: Client
         title: row.title.trim(),
         clientId,
         clientName: selectedClient.name,
-        socialMedia: role === "social" ? currentUser : (selectedClient.assignedSocial ?? currentUser),
+        socialMedia: socialDoCard(selectedClient, currentUser),
         status: statusDaEtapa("pauta"),
         priority,
         format: row.format,
