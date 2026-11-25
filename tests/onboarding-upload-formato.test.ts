@@ -1,10 +1,12 @@
+// @vitest-environment node
 // Documento do cadastro: o formato vem dos bytes; o content-type nunca vem do navegador.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const subidos = vi.hoisted(() => [] as { path: string; tipo: string }[]);
 vi.mock("@/lib/supabase/auth-server", () => ({ getServerUser: async () => ({ id: `u${Math.random()}`, email: "g@x.co", isAdmin: true, papel: "admin" }) }));
-vi.mock("@/lib/supabase/server", () => {
+// A rota cria o próprio cliente (@supabase/supabase-js).
+const falso = vi.hoisted(() => {
   const c: Record<string, unknown> = {};
   for (const k of ["select", "eq", "update", "order", "limit", "insert", "is", "in"]) c[k] = () => c;
   c.maybeSingle = async () => ({ data: null, error: null }); c.single = c.maybeSingle;
@@ -13,8 +15,10 @@ vi.mock("@/lib/supabase/server", () => {
     upload: async (path: string, _b: unknown, o: { contentType: string }) => { subidos.push({ path, tipo: o.contentType }); return { error: null }; },
     getPublicUrl: (p: string) => ({ data: { publicUrl: `https://x/${p}` } }),
   }) } };
-  return { supabaseAdmin };
+  return supabaseAdmin;
 });
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => falso }));
+vi.mock("@/lib/supabase/server", () => ({ supabaseAdmin: falso }));
 const { POST } = await import("@/app/api/onboarding/upload/route");
 const HEIC = [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0];
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -24,7 +28,7 @@ const enviar = async (nome: string, tipo: string, bytes: number[]) => {
   fd.append("file", new File([new Uint8Array(bytes)], nome, { type: tipo }));
   fd.append("clientId", "11111111-1111-4111-8111-111111111111");
   fd.append("docType", "identidade");
-  return (await POST(new NextRequest("http://x", { method: "POST", body: fd }))).status;
+  const r = await POST(new NextRequest("http://x", { method: "POST", body: fd })); return r.status;
 };
 beforeEach(() => { subidos.length = 0; });
 
