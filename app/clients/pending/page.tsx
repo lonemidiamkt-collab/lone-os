@@ -535,13 +535,17 @@ export default function PendingClientsPage() {
                   <button onClick={handleReject} className="btn-ghost text-xs text-muted-foreground hover:text-destructive flex items-center gap-1 border border-border hover:border-destructive/30">
                     <X size={12} /> Rejeitar
                   </button>
-                  <button onClick={handleApprove} disabled={approving}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-lone-success-bg text-lone-success text-sm font-medium hover:bg-lone-success-bg transition-colors border border-lone-success-border">
+                  <button onClick={handleApprove} disabled={approving || !!faltaNaEquipe} title={faltaNaEquipe ?? undefined}
+                    className="disabled:opacity-50 flex items-center gap-1.5 px-4 py-2 rounded-lg bg-lone-success-bg text-lone-success text-sm font-medium hover:bg-lone-success-bg transition-colors border border-lone-success-border">
                     {approving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                     Confirmar e Ativar Cliente
                   </button>
                 </div>
               </div>
+              {/* Junto do botão de cima também: no rodapé, quem aprovava por aqui não via o motivo. */}
+              {(erroAprovar || faltaNaEquipe) && (
+                <p role="alert" className="text-xs text-destructive">{erroAprovar ?? faltaNaEquipe}</p>
+              )}
 
               {/* ═══ PROGRESSO DO PREENCHIMENTO ═══ */}
               {(() => {
@@ -769,7 +773,7 @@ export default function PendingClientsPage() {
 
               {/* Bottom action bar */}
               {(erroAprovar || faltaNaEquipe) && (
-                <p role="alert" className="text-xs text-destructive">{erroAprovar ?? faltaNaEquipe}</p>
+                <p className="text-xs text-destructive">{erroAprovar ?? faltaNaEquipe}</p>
               )}
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                 <button onClick={handleReject} className="text-xs text-muted-foreground hover:text-destructive transition-colors px-3 py-2">
