@@ -35,7 +35,10 @@ import { bloqueioDoFoco, versaoAnteriorParaTirar } from "@/lib/conteudo/entrega-
 import { designerDeve, ROTULO_ESTADO_DESIGN } from "@/lib/conteudo/producao";
 import { compararItens, montarItens, passaNoFiltro } from "@/lib/conteudo/quadro";
 import { cronometroDaEtapa } from "@/lib/conteudo/capacidade";
+import { depoisDeEntregar, destinoNaFila, oQueMudouNaFila, posicaoNaFila } from "@/lib/conteudo/fila-do-foco";
 import type { CardAttachment, ContentCard } from "@/lib/types";
+
+const SEM_ARTES: File[] = [];
 
 function ddmmaaaa(ymd: string): string {
   return ymd.slice(0, 10).split("-").reverse().join("/");
@@ -53,21 +56,47 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
   const pushNotification = useNotificationsStore((s) => s.push);
   const { acao } = useProducao();
 
-  const fila = useMemo(() => {
-    const dono = clientes.map((c) => ({ id: c.id, assignedDesigner: c.assignedDesigner }));
-    return montarItens(cards, pedidos, dono)
-      .filter((it) => it.etapa === "com_designer" && designerDeve(it.estado))
-      .filter((it) => passaNoFiltro(it, { pessoa, modo: "designer" }))
-      .sort(compararItens);
-  }, [cards, pedidos, clientes, pessoa]);
-
-  const [indice, setIndice] = useState(0);
-  const atual = fila.length ? fila[Math.min(indice, fila.length - 1)] : null;
-  const posicao = atual ? fila.indexOf(atual) : -1;
-
-  const [coladas, setColadas] = useState<File[]>([]);
-  const [previas, setPrevias] = useState<string[]>([]);
   const [entregando, setEntregando] = useState(false);
+  // Todos os cards, e a fila (o que esta pessoa ainda deve). O card atual sai da fila quando alguém mexe
+  // nele — continua na tela até a pessoa sair dele.
+  const itens = useMemo(
+    () => montarItens(cards, pedidos, clientes.map((c) => ({ id: c.id, assignedDesigner: c.assignedDesigner }))),
+    [cards, pedidos, clientes],
+  );
+  const fila = useMemo(() => itens
+    .filter((it) => it.etapa === "com_designer" && designerDeve(it.estado))
+    .filter((it) => passaNoFiltro(it, { pessoa, modo: "designer" }))
+    .sort(compararItens), [itens, pessoa]);
+  const ids = useMemo(() => fila.map((it) => it.card.id), [fila]);
+
+  // O CARD, NÃO A POSIÇÃO (Onda 2, 2.2): a fila recarrega sozinha e a posição passava a ser outro card.
+  const [cardId, setCardId] = useState<string | null>(() => ids[0] ?? null);
+  const ultimaPosicao = useRef(0);
+  const ultimoItem = useRef<(typeof itens)[number] | null>(null);
+  const posicao = posicaoNaFila(ids, cardId);
+  const vivo = posicao >= 0 ? fila[posicao] : (itens.find((it) => it.card.id === cardId) ?? null);
+  const atual = vivo ?? (cardId && ultimoItem.current?.card.id === cardId ? ultimoItem.current : null);
+  const foraDaFila = !!atual && posicao < 0 && !entregando; // durante a própria entrega ele sai mesmo
+  const [idsVistos, setIdsVistos] = useState<string[]>(ids);
+  const avisoDaFila = oQueMudouNaFila(idsVistos, ids);
+  useEffect(() => { if (posicao >= 0) ultimaPosicao.current = posicao; if (vivo) ultimoItem.current = vivo; }, [posicao, vivo]);
+  // Fila que chega depois de abrir (carga inicial) ou depois de esvaziar: começa pelo primeiro.
+  useEffect(() => { if (!cardId && ids.length) { setCardId(ids[0]); setIdsVistos(ids); } }, [cardId, ids]);
+  const filaAtual = useRef(ids);
+  useEffect(() => { filaAtual.current = ids; }, [ids]);
+
+  // O que foi colado é DO CARD em que foi colado: trocar de card e voltar encontra tudo lá.
+  const [coladasPor, setColadasPor] = useState<Record<string, File[]>>({});
+  const coladas = (cardId && coladasPor[cardId]) || SEM_ARTES;
+  const coladasAtuais = useRef<Record<string, File[]>>({});
+  const mudarColadas = useCallback((id: string, f: (atuais: File[]) => File[]) => {
+    const { [id]: antes = SEM_ARTES, ...outros } = coladasAtuais.current;
+    const depois = f(antes);
+    coladasAtuais.current = depois.length ? { ...outros, [id]: depois } : outros;
+    setColadasPor(coladasAtuais.current);
+  }, []);
+  const pendentes = Object.keys(coladasPor);
+  const [previas, setPrevias] = useState<string[]>([]);
   const [substituir, setSubstituir] = useState(true);
   const [anexos, setAnexos] = useState<CardAttachment[] | null>(null);
   // A lista que não carrega NÃO vira lista vazia (24/10/2026, 2.13): com ela vazia o foco entregava
@@ -75,17 +104,10 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
   const [erroAnexos, setErroAnexos] = useState<string | null>(null);
   const [tentativaAnexos, setTentativaAnexos] = useState(0);
   const [arrastando, setArrastando] = useState(false);
-  const operationRef = useRef<string | null>(null);
-  // Artes que já subiram mas cuja entrega falhou: a nova tentativa reaproveita (não sobe de novo).
-  const subidasRef = useRef<{ cardId: string; anexos: CardAttachment[] } | null>(null);
+  const operacoes = useRef(new Map<string, string>());
+  // Artes que já subiram mas cuja entrega falhou: a nova tentativa reaproveita (não sobe de novo). Por card.
+  const subidas = useRef(new Map<string, CardAttachment[]>());
 
-  // Troca de card: limpa o que foi colado e carrega os anexos (referências do social, entrega anterior).
-  const cardId = atual?.card.id ?? null;
-  useEffect(() => {
-    setColadas([]);
-    operationRef.current = null;
-    subidasRef.current = null;
-  }, [cardId]);
   // A lista do card: carrega na troca de card e no "Tentar de novo" (sem apagar o que foi colado).
   useEffect(() => {
     setAnexos(null);
@@ -108,47 +130,54 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
   }, [coladas]);
 
   // Mesma regra das outras telas: HEIC vira JPEG, e o que fica de fora sai com o motivo (antes o 11º
-  // arquivo sumia calado). A conversão demora: se a pessoa trocou de card no meio, a arte NÃO entra no
-  // card seguinte.
+  // arquivo sumia calado). A conversão demora: a arte entra no card em que foi COLADA, mesmo que a
+  // pessoa já esteja em outro — nunca no seguinte, e nunca se perde.
   const { preparar, convertendo } = usePrepararImagens();
-  const cardAtual = useRef<string | null>(null);
-  const coladasAtuais = useRef<File[]>([]);
+  const cardAtual = useRef<string | null>(cardId);
   useEffect(() => { cardAtual.current = cardId; }, [cardId]);
-  useEffect(() => { coladasAtuais.current = coladas; }, [coladas]);
   const receber = useCallback(async (arquivos: File[]) => {
-    if (!arquivos.length) return;
     const doCard = cardAtual.current;
+    if (!arquivos.length || !doCard) return;
+    const titulo = ultimoItem.current?.card.id === doCard ? ultimoItem.current.card.title : "outro card";
     const { prontos, recusados: naoConvertidos } = await preparar(arquivos);
-    if (cardAtual.current !== doCard) {
-      toast.warning("A foto terminou de converter depois que você trocou de card — ela não foi colada em lugar nenhum. Volte ao card e cole de novo.", { duration: 10_000 });
-      return;
-    }
-    const { aceitos, recusados } = separarArquivos(prontos, coladasAtuais.current.length);
+    const { aceitos, recusados } = separarArquivos(prontos, (coladasAtuais.current[doCard] ?? SEM_ARTES).length);
     const recusa = frasesDeRecusa([...naoConvertidos, ...recusados]);
     if (recusa) toast.error(recusa, { duration: 12_000 });
-    if (aceitos.length) {
-      subidasRef.current = null;
-      coladasAtuais.current = [...coladasAtuais.current, ...aceitos];
-      setColadas((c) => [...c, ...aceitos]);
-    }
-  }, [preparar]);
+    if (!aceitos.length) return;
+    subidas.current.delete(doCard);
+    mudarColadas(doCard, (c) => [...c, ...aceitos]);
+    if (cardAtual.current !== doCard) toast.info(`A foto terminou de converter e ficou em "${titulo}", onde você colou.`, { duration: 10_000 });
+  }, [preparar, mudarColadas]);
 
-  const ir = useCallback((passo: number) => {
-    if (!fila.length) return;
-    setIndice((i) => Math.max(0, Math.min(fila.length - 1, Math.min(i, fila.length - 1) + passo)));
-  }, [fila.length]);
+  const irPara = useCallback((id: string | null) => { setCardId(id); setIdsVistos(filaAtual.current); }, []);
+  const ir = useCallback((passo: 1 | -1) => {
+    irPara(destinoNaFila(filaAtual.current, cardAtual.current, passo, ultimaPosicao.current));
+  }, [irPara]);
+
+  // Sair com arte colada e não entregue pergunta (vale para o navegador também).
+  const podeSair = useCallback(() => !pendentes.length || window.confirm(
+    `Você colou arte em ${pendentes.length === 1 ? "1 card e ainda não entregou" : `${pendentes.length} cards e ainda não entregou`}. Sair descarta o que foi colado.\n\nSair mesmo assim?`), [pendentes.length]);
+  const sair = useCallback(() => { if (podeSair()) onClose(); }, [podeSair, onClose]);
+  const temPendente = pendentes.length > 0;
+  useEffect(() => {
+    if (!temPendente) return;
+    const perguntar = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", perguntar);
+    return () => window.removeEventListener("beforeunload", perguntar);
+  }, [temPendente]);
 
   const bloqueio = bloqueioDoFoco({ carregando: anexos === null && !erroAnexos, erro: erroAnexos });
 
   const entregar = useCallback(async () => {
     if (!atual || !coladas.length || entregando || convertendo) return;
+    if (foraDaFila) { toast.error("Este card saiu da sua fila — confira o que mudou antes de entregar. A arte colada continua aqui."); return; }
     // Sem a lista do card não dá pra saber o que substituir — entregar agora deixaria as duas versões.
     if (anexos === null) { toast.error(bloqueioDoFoco({ carregando: !erroAnexos, erro: erroAnexos }) ?? "Espere carregar as artes do card."); return; }
     const card = atual.card;
     setEntregando(true);
     try {
       // 1) Sobe as artes como ENTREGA do card (ou reaproveita as que subiram numa tentativa que falhou).
-      let novos = subidasRef.current?.cardId === card.id ? subidasRef.current.anexos : [];
+      let novos = subidas.current.get(card.id) ?? [];
       if (!novos.length) {
         const fd = new FormData();
         fd.append("cardId", card.id);
@@ -157,15 +186,17 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
         const up = await chamar<{ attachments?: CardAttachment[] }>("/api/upload-art", fd);
         novos = up.data?.attachments ?? [];
         if (!up.ok || !novos.length) { toast.error(up.erro ?? "Não consegui subir a arte."); return; }
-        subidasRef.current = { cardId: card.id, anexos: novos };
+        subidas.current.set(card.id, novos);
       }
 
       // 2) A operação única de entrega (versão, pedido fechado, card na Revisão interna).
-      if (!operationRef.current) operationRef.current = novoOperationId();
-      const r = await entregarArte({ cardId: card.id, designRequestId: card.designRequestId ?? null, attachmentIds: novos.map((a) => a.id), operationId: operationRef.current });
+      const operationId = operacoes.current.get(card.id) ?? novoOperationId();
+      operacoes.current.set(card.id, operationId);
+      const r = await entregarArte({ cardId: card.id, designRequestId: card.designRequestId ?? null, attachmentIds: novos.map((a) => a.id), operationId });
       if (!r.ok || !r.data?.card) { toast.error(r.erro ?? r.data?.error ?? "Não consegui entregar."); return; }
-      operationRef.current = null;
-      subidasRef.current = null;
+      operacoes.current.delete(card.id);
+      subidas.current.delete(card.id);
+      const proximo = depoisDeEntregar(filaAtual.current, card.id, ultimaPosicao.current);
       aplicarEntregaNoStore(card, r.data);
       trilha("foco:entregue", { card: card.id, artes: novos.length });
 
@@ -190,12 +221,14 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
 
       pushNotification("content", "Arte entregue pelo Designer", `"${card.title}" (${card.clientName}) — arte pronta para conferir.`, card.clientId, card.id);
       depoisDaEntrega(card);
-      toast.success(`Entregue: "${card.title}". Próximo da fila.`);
-      setColadas([]);
+      toast.success(`Entregue: "${card.title}".${proximo ? " Próximo da fila." : " Fila terminada."}`);
+      mudarColadas(card.id, () => []);
+      // Só anda se a pessoa continua no card que entregou (ela pode ter ido para outro durante o envio).
+      if (cardAtual.current === card.id) { setCardId(proximo); setIdsVistos(filaAtual.current.filter((x) => x !== card.id)); }
     } finally {
       setEntregando(false);
     }
-  }, [atual, coladas, entregando, convertendo, substituir, anexos, erroAnexos, pushNotification]);
+  }, [atual, coladas, entregando, convertendo, foraDaFila, substituir, anexos, erroAnexos, pushNotification, mudarColadas]);
 
   // Teclado e colar: → próximo, ← anterior, Esc sai, Enter entrega o que foi colado.
   useEffect(() => {
@@ -205,7 +238,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
       if (e.defaultPrevented || outraJanela() || emCampo(e.target)) return;
       if (e.key === "ArrowRight") { e.preventDefault(); ir(1); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); ir(-1); }
-      else if (e.key === "Escape") { e.preventDefault(); if (!entregando) onClose(); }
+      else if (e.key === "Escape") { e.preventDefault(); if (!entregando) sair(); }
       else if (e.key === "Enter" && coladas.length) { e.preventDefault(); void entregar(); } // entregar() recusa sem a lista do card
     };
     const colar = (e: ClipboardEvent) => {
@@ -218,7 +251,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
     window.addEventListener("keydown", tecla);
     window.addEventListener("paste", colar);
     return () => { window.removeEventListener("keydown", tecla); window.removeEventListener("paste", colar); };
-  }, [ir, onClose, entregar, receber, coladas.length, entregando]);
+  }, [ir, sair, entregar, receber, coladas.length, entregando]);
 
   // Sem rolagem da página por trás.
   useEffect(() => {
@@ -239,25 +272,36 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
       {/* Barra do topo */}
       <header className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-border">
         <span className="text-sm font-medium text-foreground">Modo foco</span>
-        <span className="text-xs text-muted-foreground tabular-nums">{fila.length ? `${posicao + 1} de ${fila.length}` : "fila vazia"}{pessoa !== "Todos" ? ` · fila de ${pessoa}` : ""}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{posicao >= 0 ? `${posicao + 1} de ${fila.length}` : fila.length ? `fora da fila · ${fila.length} na fila` : "fila vazia"}{pessoa !== "Todos" ? ` · fila de ${pessoa}` : ""}</span>
         <span className="hidden md:inline text-[11px] text-muted-foreground ml-2">
           <kbd className="px-1 rounded border border-border">Ctrl</kbd>+<kbd className="px-1 rounded border border-border">V</kbd> cola a arte · <kbd className="px-1 rounded border border-border">Enter</kbd> entrega · <kbd className="px-1 rounded border border-border">←</kbd><kbd className="px-1 rounded border border-border">→</kbd> navega · <kbd className="px-1 rounded border border-border">Esc</kbd> sai
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <button type="button" onClick={() => ir(-1)} disabled={posicao <= 0} aria-label="Card anterior"
+          <button type="button" onClick={() => ir(-1)} disabled={posicao === 0 || !fila.length} aria-label="Card anterior"
             className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-30"><ArrowLeft size={16} /></button>
-          <button type="button" onClick={() => ir(1)} disabled={posicao < 0 || posicao >= fila.length - 1} aria-label="Próximo card"
+          <button type="button" onClick={() => ir(1)} disabled={!fila.length || posicao === fila.length - 1} aria-label="Próximo card"
             className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-30"><ArrowRight size={16} /></button>
-          <button type="button" onClick={onClose} disabled={entregando} aria-label="Sair do modo foco"
+          <button type="button" onClick={sair} disabled={entregando} aria-label="Sair do modo foco"
             className="ml-2 h-8 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent"><X size={14} /> Sair</button>
         </div>
       </header>
+
+      {(avisoDaFila || pendentes.some((id) => id !== cardId)) && (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2 border-b border-border bg-muted/40 text-xs text-muted-foreground">
+          {avisoDaFila && <span>{avisoDaFila}</span>}
+          {pendentes.filter((id) => id !== cardId).map((id) => (
+            <button key={id} type="button" onClick={() => irPara(id)} className="text-primary hover:underline">
+              Arte colada e não entregue em “{itens.find((it) => it.card.id === id)?.card.title ?? "outro card"}” — abrir
+            </button>
+          ))}
+        </div>
+      )}
 
       {!atual || !card ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center px-6">
           <p className="text-lone-h1 text-foreground tracking-tight">Nada na fila</p>
           <p className="text-sm text-muted-foreground">Nenhuma arte a fazer{pessoa !== "Todos" ? ` para ${pessoa}` : ""} agora.</p>
-          <button type="button" onClick={onClose} className="mt-3 h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90">Voltar ao quadro</button>
+          <button type="button" onClick={sair} className="mt-3 h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90">Voltar ao quadro</button>
         </div>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
@@ -280,7 +324,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
                   className="h-8 px-3 rounded-lg text-xs font-medium bg-muted text-foreground hover:bg-accent inline-flex items-center gap-1.5"><Play size={13} aria-hidden="true" /> Pegar esta arte</button>
               )}
               {onAbrirCard && (
-                <button type="button" onClick={() => { onClose(); onAbrirCard(card); }} title="Sai do modo foco e abre o card completo"
+                <button type="button" onClick={() => { if (!podeSair()) return; onClose(); onAbrirCard(card); }} title="Sai do modo foco e abre o card completo"
                   className="h-8 px-3 rounded-lg text-xs font-medium border border-border bg-card text-foreground hover:border-primary/40 inline-flex items-center gap-1.5"><ExternalLink size={13} aria-hidden="true" /> Abrir o card</button>
               )}
               <CompararVersoes cardId={card.id} alteracaoPendente={atual.estado === "alteracao" ? card.alteracaoMotivo : null} gatilho={card.designerDeliveredAt ?? card.alteracaoPendenteEm} camada="z-[110]" />
@@ -290,6 +334,19 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
               <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4">
                 <p className="text-xs font-medium text-destructive flex items-center gap-1.5"><RotateCcw size={12} aria-hidden="true" /> O que mudar</p>
                 <p className="mt-1 text-sm text-foreground leading-relaxed whitespace-pre-wrap">{card.alteracaoMotivo}</p>
+              </div>
+            )}
+
+            {foraDaFila && (
+              <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-lone-warning-border bg-lone-warning-bg p-4 text-xs text-lone-warning">
+                <span className="flex-1 min-w-[220px]">
+                  Este card saiu da sua fila enquanto você estava nele ({vivo ? ROTULO_ESTADO_DESIGN[vivo.estado] : "arquivado ou removido"}).
+                  {coladas.length > 0 ? " A arte colada continua aqui: baixe antes de sair, se precisar dela." : ""}
+                </span>
+                {coladas.map((f, i) => previas[i] && (
+                  <a key={previas[i]} href={previas[i]} download={f.name || `arte-${i + 1}.png`} className="h-7 px-2.5 rounded-md border border-border bg-card text-foreground inline-flex items-center">Baixar arte {i + 1}</a>
+                ))}
+                <button type="button" onClick={() => (fila.length ? ir(1) : sair())} className="h-7 px-2.5 rounded-md border border-border bg-card text-foreground">{fila.length ? "Ir para a fila" : "Voltar ao quadro"}</button>
               </div>
             )}
 
@@ -315,7 +372,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
                         {/* eslint-disable-next-line @next/next/no-img-element -- blob local da arte colada */}
                         <img src={u} alt={`Arte ${i + 1}`} className="w-full h-full object-cover" />
                         <span className="absolute top-1 left-1 text-[10px] px-1.5 rounded bg-overlay text-overlay-foreground tabular-nums">{i + 1}</span>
-                        <button type="button" onClick={() => { subidasRef.current = null; setColadas((c) => c.filter((_, j) => j !== i)); }} aria-label={`Tirar a arte ${i + 1}`}
+                        <button type="button" onClick={() => { subidas.current.delete(card.id); mudarColadas(card.id, (c) => c.filter((_, j) => j !== i)); }} aria-label={`Tirar a arte ${i + 1}`}
                           className="absolute top-1 right-1 w-5 h-5 rounded-full bg-overlay text-overlay-foreground flex items-center justify-center"><X size={11} /></button>
                       </div>
                     ))}
@@ -339,12 +396,12 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => void entregar()} disabled={entregando || !!bloqueio || !!convertendo}
+                    <button type="button" onClick={() => void entregar()} disabled={entregando || foraDaFila || !!bloqueio || !!convertendo}
                       className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5">
                       {entregando ? <Loader size={14} className="animate-spin" aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />}
                       {entregando ? "Entregando…" : convertendo ?? `Entregar ${coladas.length} arte${coladas.length > 1 ? "s" : ""}`}
                     </button>
-                    <button type="button" onClick={() => { subidasRef.current = null; setColadas([]); }} disabled={entregando} className="h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent">Limpar</button>
+                    <button type="button" onClick={() => { subidas.current.delete(card.id); mudarColadas(card.id, () => []); }} disabled={entregando} className="h-9 px-3 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent">Limpar</button>
                     <span className="text-[11px] text-muted-foreground">Enter entrega · vai para a Revisão interna</span>
                   </div>
                 </div>
