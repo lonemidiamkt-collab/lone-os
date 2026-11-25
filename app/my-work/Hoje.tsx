@@ -47,7 +47,7 @@ export default function Hoje() {
   const designRequests = useContentStore((s) => s.designRequests);
   const clients = useClientsStore((s) => s.clients);
   const clientesCarregados = useClientsStore((s) => s.initialized);
-  const clientesCarregando = useClientsStore((s) => s.loading);
+  const clientesErro = useClientsStore((s) => s.erro);
   const notifications = useNotificationsStore((s) => s.notifications);
   const markNotificationRead = useNotificationsStore((s) => s.markRead);
   const { role, currentUser } = useRole();
@@ -226,7 +226,8 @@ export default function Hoje() {
           {/* A FILA DE ARTE DO DESIGNER — primeiro: é o trabalho dele o dia todo. */}
           {ehDesigner && agendaArte && (filter === "all" || filter === "design") && (
             <HojeDoDesigner agenda={agendaArte} hoje={todaySP()} clientes={clients}
-              estado={(cardsErro && !cardsCarregados) || (designerSemCarteira && !clientesCarregando) ? "erro" : !cardsCarregados || designerSemCarteira ? "carregando" : "pronto"} />
+              onTentar={() => { if (designerSemCarteira) void useClientsStore.getState().init(); if (!cardsCarregados) void useContentStore.getState().init(); }}
+              estado={(cardsErro && !cardsCarregados) || (designerSemCarteira && clientesErro) ? "erro" : !cardsCarregados || designerSemCarteira ? "carregando" : "pronto"} />
           )}
 
           {/* REUNIÕES — primeiro, porque é o único item da lista com hora marcada e outra pessoa
@@ -389,7 +390,7 @@ export default function Hoje() {
           )}
 
           {/* Empty state */}
-          {designerSemCarteira && clientesCarregando && filter !== "all" && filter !== "design" && (
+          {designerSemCarteira && !clientesErro && filter !== "all" && filter !== "design" && (
             <p className="text-xs text-muted-foreground">Carregando sua carteira para listar suas demandas de design…</p>
           )}
           {totalItems === 0 && tudoPronto && !erroReunioes && (

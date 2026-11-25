@@ -51,7 +51,12 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabaseAdmin.from("content_cards").select(COLUNAS).eq("id", b!.cardId).maybeSingle();
       if (error) throw new Error(error.message);
       if (!data) return NextResponse.json({ error: "Card não encontrado." }, { status: 404 });
-      lista = [data as Linha];
+      const c = data as Linha;
+      // Trocou no meio: a gestão decide de novo, vendo com quem está.
+      if (b!.de !== undefined && !mesmaPessoa(c.social_media, b!.de) && !mesmaPessoa(c.social_media, pessoa.name)) {
+        return NextResponse.json({ error: `Este card está com ${c.social_media || "ninguém"} agora — outra pessoa trocou no meio. Atualize e confira.` }, { status: 409 });
+      }
+      lista = [c];
     } else lista = await abertos(b!.clientId!, b!.de!);
     lista = lista.filter((c) => !mesmaPessoa(c.social_media, pessoa.name));
 

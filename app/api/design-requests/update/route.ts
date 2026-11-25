@@ -7,6 +7,7 @@ import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { snakeToContentCard, snakeToDesignRequest } from "@/lib/supabase/queries";
 import { executarTransicao } from "@/lib/conteudo/producao-server";
 import type { AcaoDesign } from "@/lib/conteudo/producao";
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { deveAssumir, podeAtualizarDemanda } from "../permissao";
 
 /**
@@ -65,8 +66,22 @@ export async function POST(req: NextRequest) {
     if (!decisao.ok) return NextResponse.json({ error: decisao.erro }, { status: decisao.status });
 
     if (Object.keys(row).length > 0) {
-      const { error } = await supabaseAdmin.from("design_requests").update(row).eq("id", id as string);
+      let q = supabaseAdmin.from("design_requests").update(row).eq("id", id as string);
+      // Assumir/trocar o responsável só vale em cima do que foi lido: dois "Assumir" juntos davam sucesso aos dois.
+      if ("assigned_designer" in row) q = dr.assigned_designer == null ? q.is("assigned_designer", null) : q.eq("assigned_designer", dr.assigned_designer as string);
+      const { data: gravado, error } = await q.select("id");
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (!gravado?.length) {
+        const { data: agora, error: erroAgora } = await supabaseAdmin.from("design_requests").select("assigned_designer").eq("id", id as string).maybeSingle();
+        const dono = String(agora?.assigned_designer ?? "").trim();
+        // Clique duplo de "Assumir": já está feito. Com outros campos no corpo, não dá para dizer que gravou.
+        const soResponsavel = Object.keys(row).length === 1 && "assigned_designer" in row;
+        if (!(agora && soResponsavel && mesmaPessoa(dono, String(row.assigned_designer ?? "")))) {
+          return NextResponse.json({ error: erroAgora ? "Alguém mexeu nesta demanda agora há pouco. Atualize e confira."
+            : !agora ? "Esta demanda foi cancelada agora há pouco."
+            : dono ? `Esta arte passou para ${dono} agora há pouco.` : "Esta arte voltou para a carteira agora há pouco. Atualize e confira." }, { status: 409 });
+        }
+      }
     }
 
     // Status: vira transição do card. Sem mudança real, nada a fazer.

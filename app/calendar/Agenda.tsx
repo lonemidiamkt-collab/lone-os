@@ -11,6 +11,7 @@ import { useContentStore } from "@/stores/useContentStore";
 import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import { useTrafficStore } from "@/stores/useTrafficStore";
+import { linkDoCard } from "@/lib/notificacoes/destino";
 import { useRole } from "@/lib/context/RoleContext";
 import DriveButton from "@/components/DriveButton";
 import type { ContentCard, Task, TrafficRoutineCheck, TaskStatus, Priority, Reminder } from "@/lib/types";
@@ -621,8 +622,8 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
 
   const handleEventClick = (event: CalendarEvent) => {
     if (event.type === "content") {
-      // O card abre no board, onde se edita (o Social entende ?card=).
-      window.location.assign(`/social?card=${(event.raw as ContentCard).id}`);
+      // O card abre no board, onde se edita (o do papel da pessoa).
+      window.location.assign(linkDoCard((event.raw as ContentCard).id, role));
     } else if (event.type === "task") {
       setSelectedTask(event.raw as Task);
     } else if (event.type === "reminder") {

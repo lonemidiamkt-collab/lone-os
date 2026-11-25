@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { comExecucao, anotar, idCorrelacao } from "@/lib/obs/correlacao";
-import { contextoDoPedido, executarTransicao } from "@/lib/conteudo/producao-server";
+import { contextoDoPedido, executarTransicao, nomeDoMembro } from "@/lib/conteudo/producao-server";
 
 // POST /api/ops/entregar-arte — a OPERAÇÃO de entregar arte (Fase 1 do domínio criativo).
 // { cardId, designRequestId?, attachmentIds[], urlsExternas?[], operationId }
@@ -23,8 +23,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "cardId, operationId e pelo menos uma arte (anexo ou link) são obrigatórios" }, { status: 400 });
   }
   return comExecucao({ origem: "ops:entregar-arte", ator: gate.user.email, papel: gate.papel }, async () => {
-    const { data: tm } = await supabaseAdmin.from("team_members").select("name").eq("email", gate.user.email).maybeSingle();
-    const quem = (tm?.name as string) || gate.user.email || "designer";
+    let nome: string;
+    try { nome = (await nomeDoMembro(gate.user.email)) ?? ""; }
+    catch (e) { return NextResponse.json({ error: `${e instanceof Error ? e.message : "Não consegui conferir quem é você."} Nada foi entregue — tente de novo.` }, { status: 500 }); }
+    const quem = nome || gate.user.email || "designer";
     const { data, error } = await supabaseAdmin.rpc("entregar_arte", {
       p_card_id: b.cardId, p_design_request_id: b.designRequestId ?? null,
       p_attachment_ids: b.attachmentIds ?? [], p_urls_externas: b.urlsExternas ?? [],
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
     if (gate.papel === "designer" && etapa.ok && etapa.pedido?.id && !String(etapa.pedido.assigned_designer ?? "").trim()) {
       try {
         const ctx = await contextoDoPedido(etapa.pedido.id as string);
-        if (ctx && deveAssumir(gate.papel, quem, ctx)) {
+        if (ctx && deveAssumir(gate.papel, nome, ctx)) {
           const { error: e } = await supabaseAdmin.from("design_requests").update({ assigned_designer: quem })
             .eq("id", etapa.pedido.id as string).is("assigned_designer", null);
           if (e) throw new Error(e.message);

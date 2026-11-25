@@ -15,8 +15,7 @@ import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
-import { avaliacaoDaRodada } from "@/lib/conteudo/avaliacao";
-import { artesParaAgendar } from "@/lib/conteudo/previa";
+import { arteEmAvaliacao, avaliacaoDaRodada } from "@/lib/conteudo/avaliacao";
 import SignedImage from "@/components/shared/SignedImage";
 import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
 import { chaveDoEnvio, envioDaBarra, novoFormulario, type EnvioDaBarra } from "@/lib/conteudo/chave-envio";
@@ -1040,12 +1039,12 @@ function ApprovalQueueTab({
           <div className="space-y-2">
             {approvalCards.map((card) => {
               const approval = avaliacaoDaRodada(card, contentApprovals);
-              const arte = artesParaAgendar(card.cardAttachments ?? [], card.imageUrl)[0]?.url ?? card.imageUrl ?? null;
+              const arte = arteEmAvaliacao(card);
               return (
                 <div key={card.id} className="flex flex-wrap items-center gap-3 bg-muted/50 border border-border rounded-lg px-4 py-3">
                   <button type="button" onClick={() => onAbrir(card)} aria-label={`Abrir ${card.title}`} className="flex flex-1 basis-48 min-w-0 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-muted-foreground">
-                      {arte ? <SignedImage src={arte} alt="" className="h-full w-full object-cover" /> : "Sem arte"}
+                      {arte ? <SignedImage src={arte} alt="" className="h-full w-full object-cover" /> : card.designerDeliveredAt ? "Ver no card" : "Sem arte"}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-foreground">{card.title}</span>
@@ -1057,12 +1056,13 @@ function ApprovalQueueTab({
                   ) : approval?.status === "rejected" ? (
                     <span className="text-xs text-destructive font-medium">Recusado: {approval.reason}</span>
                   ) : rejectCardId === card.id ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                       <input
+                        aria-label={`Motivo da recusa de ${card.title}`}
                         value={rejectReason}
                         onChange={(e) => setRejectReason(e.target.value)}
                         placeholder="Motivo da recusa..."
-                        className="bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none w-48"
+                        className="bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none min-w-0 flex-1 basis-40"
                         autoFocus
                       />
                       <button
@@ -1072,7 +1072,7 @@ function ApprovalQueueTab({
                       >
                         Confirmar
                       </button>
-                      <button onClick={() => { setRejectCardId(null); setRejectReason(""); }} className="text-xs text-muted-foreground hover:text-foreground">
+                      <button aria-label="Cancelar a recusa" onClick={() => { setRejectCardId(null); setRejectReason(""); }} className="text-xs text-muted-foreground hover:text-foreground">
                         <X size={14} />
                       </button>
                     </div>

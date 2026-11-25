@@ -12,6 +12,7 @@ import { NextRequest } from "next/server";
 type Linha = Record<string, unknown>;
 const falhas = new Set<string>();
 const dados: Record<string, Linha[]> = {};
+const teto = { linhas: 1000 };
 vi.mock("@/lib/supabase/server", () => ({
   supabaseAdmin: {
     from: (tabela: string) => {
@@ -20,7 +21,7 @@ vi.mock("@/lib/supabase/server", () => ({
       const filtros: ((l: Linha) => boolean)[] = [];
       for (const m of ["select", "order", "eq", "is", "not", "or", "gte", "limit"]) q[m] = () => q;
       q.in = (c: string, vs: unknown[]) => { filtros.push((l) => vs.includes(l[c])); return q; };
-      q.range = (a: number, b: number) => { faixa = [a, b]; return q; };
+      q.range = (a: number, b: number) => { faixa = [a, Math.min(b, a + teto.linhas - 1)]; return q; };
       q.maybeSingle = async () => ({ data: dados[tabela]?.[0] ?? null, error: null });
       q.then = (ok: (v: unknown) => unknown) => Promise.resolve(falhas.has(tabela)
         ? { data: null, error: { message: `${tabela} fora do ar` }, count: null }
@@ -41,6 +42,7 @@ const raioX = await import("@/app/api/system/cs-raio-x/route");
 const { formatRaioXSemCards, formatRaioXGestor } = await import("@/lib/cs/gestor");
 
 beforeEach(() => {
+  teto.linhas = 1000;
   falhas.clear();
   enviadas.length = 0;
   dados.content_cards = [{ id: "c1", client_id: "k1", title: "Post de Exemplo", status: "com_designer", social_media: "Ana Exemplo", archived_at: null }];
@@ -69,6 +71,9 @@ describe("fetchContentCards: falha lança, não devolve lista vazia", () => {
     expect(await db.fetchContentApprovals()).toHaveLength(1200);
     dados.content_cards = Array.from({ length: 1200 }, (_, i) => ({ ...dados.content_cards[0], id: `c${i}` }));
     expect((await db.fetchContentCards()).at(-1)?.id).toBe("c1199");
+    teto.linhas = 500; // servidor com teto menor que a página
+    expect((await db.fetchContentCards()).at(-1)?.id).toBe("c1199");
+    expect(await db.fetchDesignRequests()).toHaveLength(1200);
   });
   it("card arquivado aberto por link vem com comentários e artes; falha não vira 'sem comentários' (3.8)", async () => {
     const rota = await import("@/app/api/data/content/card/route");

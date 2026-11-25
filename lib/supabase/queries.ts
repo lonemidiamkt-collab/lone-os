@@ -464,17 +464,22 @@ export async function fetchContentCards(filter?: { socialMedia?: string; archive
   return completarCards(linhas.map(snakeToContentCard));
 }
 
-const PAGINA = 1000; // teto do PostgREST: sem página, a linha 1001 some calada (25/11/2026, Onda 3, 3.10)
+const PAGINA = 1000; // teto padrão do PostgREST: sem página, a linha 1001 some calada (25/11/2026, Onda 3, 3.10)
 type Consulta = { range: (de: number, ate: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> };
 
 /** Todas as páginas de uma consulta ordenada por algo único. Falha LANÇA: meia lista não é a lista. */
 async function paginas(consulta: Consulta, oQue: string, max = 50): Promise<Record<string, unknown>[]> {
   const linhas = new Map<unknown, Record<string, unknown>>(); // por id: linha nova no meio da leitura empurra a página e repetiria
+  let de = 0;
   for (let n = 0; n < max; n++) {
-    const { data, error } = await consulta.range(n * PAGINA, (n + 1) * PAGINA - 1);
+    const { data, error } = await consulta.range(de, de + PAGINA - 1);
     if (error) { console.error(`[DB] ler ${oQue}:`, error.message); throw new Error(`Não consegui ler ${oQue} (${error.message}).`); }
     for (const l of (data ?? []) as Record<string, unknown>[]) linhas.set(l.id, l);
-    if ((data?.length ?? 0) < PAGINA) break;
+    const vieram = data?.length ?? 0;
+    de += vieram;
+    // Fim = página que não encheu. Se o teto do servidor for menor que 1000 (500, 200…), a página "cheia" vem com ele:
+    // número redondo pede mais uma, para não parar no meio.
+    if (!vieram || vieram % 100) break;
   }
   return [...linhas.values()];
 }
@@ -494,7 +499,7 @@ export async function completarCards(cards: ContentCard[]): Promise<ContentCard[
   // Comentários e artes ao mesmo tempo: o quadro busca isto a cada 20 s.
   const [comentarios, artes] = await Promise.all([dosCards(ids, (lote) => db.from("card_comments").select("*").in("card_id", lote).order("created_at").order("id") as unknown as Consulta, "os comentários dos cards"),
     // Falha na leitura das artes também lança: card sem as artes parecia "sem entrega" na fila do designer.
-    dosCards(ids, (lote) => db.from("card_attachments").select("id, card_id, url, path, position, created_at, tipo").in("card_id", lote)
+    dosCards(ids, (lote) => db.from("card_attachments").select("id, card_id, url, path, position, created_at, tipo, delivery_id").in("card_id", lote)
       .order("position", { ascending: true }).order("id") as unknown as Consulta, "as artes dos cards")]);
   for (const c of comentarios) {
     const card = porId.get(c.card_id as string);

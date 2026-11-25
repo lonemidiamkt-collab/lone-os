@@ -33,12 +33,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Seu perfil não faz esta ação na arte." }, { status: 403 });
   }
 
-  const quem = (await nomeDoMembro(gate.user.email)) || gate.user.email || "equipe";
+  let nome: string;
+  try { nome = (await nomeDoMembro(gate.user.email)) ?? ""; }
+  catch (e) { return NextResponse.json({ error: `${e instanceof Error ? e.message : "Não consegui conferir quem é você."} Nada mudou.` }, { status: 500 }); }
+  const quem = nome || gate.user.email || "equipe";
 
   // Cancelar (24/10/2026, 2.6): quem pediu desfaz o pedido enquanto ele está NA FILA; depois que o
   // designer começou, só a gestão. A regra é podeCancelarPedido (lib/conteudo/producao.ts).
   if (acao.tipo === "cancelar_pedido" && !(gate.papel && GESTAO.includes(gate.papel))) {
-    const { pedido } = await lerCardEPedido(cardId);
+    const { pedido, erro } = await lerCardEPedido(cardId);
+    if (erro) return NextResponse.json({ error: `Não consegui ler o pedido de arte (${erro}). Nada mudou.` }, { status: 500 });
     const pode = podeCancelarPedido(gate.papel, pedido ? { id: pedido.id as string, status: pedido.status as StatusDoPedido } : null);
     if (!pode.ok) return NextResponse.json({ error: pode.motivo }, { status: 409 });
   }
@@ -52,9 +56,9 @@ export async function POST(req: NextRequest) {
       if (erro) throw new Error(erro);
       const ctx = pedido ? await contextoDoPedido(pedido.id as string) : null;
       if (ctx) {
-        const d = podeAtualizarDemanda(gate.papel, quem, ctx, {});
+        const d = podeAtualizarDemanda(gate.papel, nome, ctx, {});
         if (!d.ok) return NextResponse.json({ error: d.erro }, { status: d.status });
-        assumir = deveAssumir(gate.papel, quem, ctx);
+        assumir = deveAssumir(gate.papel, nome, ctx);
       }
     } catch (e) {
       return NextResponse.json({ error: `${e instanceof Error ? e.message : "Não consegui conferir de quem é a arte."} Nada mudou.` }, { status: 500 });

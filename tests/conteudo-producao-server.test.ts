@@ -42,7 +42,8 @@ class Consulta {
     if (this.op === "update" && this.tabela === "content_cards" && antesDoUpdateDoCard) { antesDoUpdateDoCard(); antesDoUpdateDoCard = null; }
     if ((this.op === "update" || this.op === "delete") && this.tabela === "design_requests" && antesDoPedido) { const f = antesDoPedido; antesDoPedido = null; f(); }
     let alvo = t.filter((r) => this.filtros.every((f) => f(r)));
-    if (this.op === "update") { alvo.forEach((r) => Object.assign(r, this.dados)); return { data: alvo, error: null }; }
+    // O gatilho do banco troca o updated_at que mandamos (trg_content_cards_updated_at).
+    if (this.op === "update") { alvo.forEach((r) => Object.assign(r, this.dados, this.tabela === "content_cards" ? { updated_at: `banco-${++seq}` } : {})); return { data: alvo, error: null }; }
     if (this.op === "delete") { db[this.tabela] = t.filter((r) => !alvo.includes(r)); return { data: alvo, error: null }; }
     if (this.ordem) {
       const { col, asc } = this.ordem;

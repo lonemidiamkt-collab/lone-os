@@ -45,11 +45,14 @@ function ddmmaaaa(ymd: string): string {
   return ymd.slice(0, 10).split("-").reverse().join("/");
 }
 
-export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
+export default function ModoFoco({ pessoa, onClose, onAbrirCard, pedeSair = false, onFicar }: {
   /** De quem é a fila ("Todos" = o time). */
   pessoa: string;
   onClose: () => void;
   onAbrirCard?: (card: ContentCard) => void;
+  /** A pessoa clicou num aviso que abre um card (Onda 3, 3.7): o card abriria POR TRÁS do foco. Sai (perguntando) ou fica. */
+  pedeSair?: boolean;
+  onFicar?: () => void;
 }) {
   const cards = useContentStore((s) => s.contentCards);
   const pedidos = useContentStore((s) => s.designRequests);
@@ -166,6 +169,11 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard }: {
   const podeSair = useCallback(() => !pendentes.length || window.confirm(
     `Você colou arte em ${pendentes.length === 1 ? "1 card e ainda não entregou" : `${pendentes.length} cards e ainda não entregou`}. Sair descarta o que foi colado.\n\nSair mesmo assim?`), [pendentes.length]);
   const sair = useCallback(() => { if (podeSair()) onClose(); }, [podeSair, onClose]);
+  useEffect(() => {
+    if (!pedeSair) return;
+    if (podeSair()) onClose(); else onFicar?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- pergunta uma vez por clique no aviso
+  }, [pedeSair]);
   const temPendente = pendentes.length > 0;
   useAvisarAoSair(temPendente);
 

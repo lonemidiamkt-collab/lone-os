@@ -60,8 +60,11 @@ export async function POST(req: NextRequest) {
     // (lib/conteudo/producao-server.ts), que abre/reabre o pedido junto. Passar da etapa de design
     // sem a arte entregue é recusado aqui também — não só na tela.
     if (typeof row.status === "string") {
-      const { card, pedido } = await lerCardEPedido(id as string);
-      if (card && row.status !== card.status) {
+      const { card, pedido, erro } = await lerCardEPedido(id as string);
+      // Sem ler, a etapa seria gravada crua: sem pedido para o designer e sem a regra por papel.
+      if (erro) return NextResponse.json({ error: `Não consegui ler o card e o pedido de arte (${erro}). Nada mudou.` }, { status: 500 });
+      if (!card) return NextResponse.json({ error: "Card não encontrado — ele pode ter sido apagado." }, { status: 404 });
+      if (row.status !== card.status) {
         const quem = (await nomeDoMembro(user.email)) || user.email || "equipe";
         let acao: AcaoDesign | null = null;
         let origemSocial = false;

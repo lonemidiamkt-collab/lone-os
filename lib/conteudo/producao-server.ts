@@ -143,13 +143,15 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
   }
 
   // 2) Card — com a trava de concorrência quando a etapa muda.
+  let gravadoEm: string | null = null;
   if (Object.keys(patchCard).length > 0) {
     let q = supabaseAdmin.from("content_cards").update({ ...patchCard, updated_at: agora }).eq("id", cardId);
     if ("status" in patchCard) q = q.eq("status", card.status as string);
     // O motivo é SOMADO ao que foi lido: só grava se ninguém pediu outra alteração no meio (2.10).
     const soma = acao.tipo === "pedir_alteracao";
     if (soma) q = card.alteracao_pendente_em ? q.eq("alteracao_pendente_em", card.alteracao_pendente_em as string) : q.is("alteracao_pendente_em", null);
-    const { data: gravado, error } = await q.select("id");
+    const { data: gravado, error } = await q.select("id, updated_at");
+    gravadoEm = (gravado?.[0]?.updated_at as string) ?? null; // o do BANCO: o gatilho troca o updated_at que mandamos
     if (error || !gravado?.length) {
       if (criado && pedidoId) await supabaseAdmin.from("design_requests").delete().eq("id", pedidoId);
       // Dois pedidos de alteração ao mesmo tempo: relê e soma em cima do que entrou.
@@ -174,8 +176,8 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
     if (assumir) q = pedido.assigned_designer == null ? q.is("assigned_designer", null) : q.eq("assigned_designer", pedido.assigned_designer as string);
     const { data: gravado, error } = await q.select("id");
     if (error || !gravado?.length) {
-      await desfazerCard(cardId, card, patchCard, agora);
-      if (error) return { ok: false, status: 500, erro: `Não consegui gravar o pedido de arte (${error.message}). Nada mudou.` };
+      const voltou = await desfazerCard(cardId, card, patchCard, gravadoEm);
+      if (error) return { ok: false, status: 500, erro: `Não consegui gravar o pedido de arte (${error.message}). ${voltou ? "Nada mudou." : "O card mudou de etapa sem o pedido — confira os dois."}` };
       if (acao.tipo === "iniciar" || acao.tipo === "cancelar_pedido") return await quemChegouAntes(cardId, acao.tipo, op.quem);
       // As outras ações valem em cima do que entrou no meio: relê e refaz.
       if (tentativa < 3) return executarTransicao(cardId, pedida, op, tentativa + 1);
@@ -203,17 +205,21 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
 }
 
 /** O pedido não gravou: o card volta ao que era (só se ninguém mexeu nele depois desta gravação). */
-async function desfazerCard(cardId: string, antes: Linha, patch: Linha, gravadoEm: string) {
-  if (!Object.keys(patch).length) return;
+async function desfazerCard(cardId: string, antes: Linha, patch: Linha, gravadoEm: string | null): Promise<boolean> {
+  if (!Object.keys(patch).length) return true;
   const voltar = Object.fromEntries(Object.keys(patch).map((k) => [k, antes[k] ?? null]));
   const { data, error } = await supabaseAdmin.from("content_cards").update({ ...voltar, updated_at: new Date().toISOString() })
-    .eq("id", cardId).eq("updated_at", gravadoEm).select("id");
-  if (error || !data?.length) console.error("[producao] o pedido não gravou e o card não voltou:", error?.message ?? "outra pessoa mexeu", cardId);
+    .eq("id", cardId).eq("updated_at", gravadoEm as string).select("id");
+  if (!error && data?.length) return true;
+  console.error("[producao] o pedido não gravou e o card não voltou:", error?.message ?? "outra pessoa mexeu", cardId);
+  return false;
 }
 
 /** Perdeu a corrida: diz quem pegou. Se quem pegou foi a própria pessoa (clique duplo), está feito. */
 async function quemChegouAntes(cardId: string, tipo: "iniciar" | "cancelar_pedido", eu: string): Promise<ResultadoTransicao> {
-  const { card, pedido } = await lerCardEPedido(cardId);
+  const { card, pedido, erro: naoLi } = await lerCardEPedido(cardId);
+  // Não li ≠ "foi cancelado".
+  if (naoLi) return { ok: false, status: 409, erro: "Alguém mexeu neste pedido agora há pouco, e não consegui ver quem. Atualize e confira." };
   const dono = String(pedido?.assigned_designer ?? "").trim();
   if (tipo === "iniciar" && card && pedido && pedido.status === "in_progress" && mesmaPessoa(dono, eu)) return { ok: true, card, pedido, semEfeito: true };
   const erro = !pedido ? "Este pedido foi cancelado agora há pouco."
@@ -379,6 +385,8 @@ export async function contextoDoPedido(pedidoId: string): Promise<{ clientId: st
 export async function nomeDoMembro(email: string | null | undefined): Promise<string | null> {
   const e = (email ?? "").toLowerCase();
   if (!e) return null;
-  const { data } = await supabaseAdmin.from("team_members").select("name").eq("email", e).maybeSingle();
+  // Falha LANÇA: sem nome, o e-mail virava o responsável da arte (25/11/2026, Onda 3).
+  const { data, error } = await supabaseAdmin.from("team_members").select("name").eq("email", e).maybeSingle();
+  if (error) throw new Error(`Não consegui conferir quem é você na equipe (${error.message}).`);
   return (data?.name as string) ?? null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avaliacaoDaRodada } from "@/lib/conteudo/avaliacao";
+import { arteEmAvaliacao, avaliacaoDaRodada } from "@/lib/conteudo/avaliacao";
 import type { ContentApproval } from "@/lib/types";
 
 const av = (p: Partial<ContentApproval> = {}): ContentApproval[] => [{ id: "1", cardId: "c", status: "rejected", reviewedAt: "2026-11-25T10:00:00Z", reason: "x", ...p }];
@@ -21,4 +21,16 @@ describe("avaliação da rodada (Onda 3, 3.6)", () => {
     expect(avaliacaoDaRodada(card(), av({ status: "pending" }))).toBeNull();
     expect(avaliacaoDaRodada(card(), av({ cardId: "z" }))).toBeNull();
   });
+});
+
+describe("a miniatura da Inbox é a arte que será aprovada", () => {
+  const an = (id: string, p = {}) => ({ id, card_id: "c", path: id, url: `https://exemplo.com/${id}.png`, position: 0, created_at: "2026-11-25T09:00:00Z", tipo: "entrega" as const, delivery_id: null, ...p });
+  it("só referência: sem arte, mesmo com a capa calculada dela", () => {
+    const ref = an("ref", { tipo: "referencia" as const });
+    expect(arteEmAvaliacao({ cardAttachments: [ref], imageUrl: ref.url })).toBeNull();
+  });
+  it("duas versões no card: mostra a nova", () => {
+    expect(arteEmAvaliacao({ cardAttachments: [an("v1", { delivery_id: "d1" }), an("v2", { delivery_id: "d2", position: 1, created_at: "2026-11-25T11:00:00Z" })] })).toContain("v2");
+  });
+  it("card antigo, só com a capa: a capa", () => { expect(arteEmAvaliacao({ imageUrl: "https://exemplo.com/x.png" })).toContain("x.png"); });
 });

@@ -66,6 +66,7 @@ export default function DesignPage() {
   // clientes; enquanto ela não chega, a fila não pode afirmar que está vazia.
   const clientesCarregados = useClientsStore((s) => s.initialized);
   const clientesCarregando = useClientsStore((s) => s.loading);
+  const clientesErro = useClientsStore((s) => s.erro);
   const initClients = useClientsStore((s) => s.init);
   const subClients = useClientsStore((s) => s.subscribeRealtime);
 
@@ -166,7 +167,7 @@ export default function DesignPage() {
   }, []);
   useEffect(() => {
     if (!cardDoLink) { cardBuscadoRef.current = null; return; }
-    if (!conteudoCarregado || cardBuscadoRef.current === cardDoLink) return;
+    if (!conteudoCarregado || focoAberto || cardBuscadoRef.current === cardDoLink) return;
     const id = cardBuscadoRef.current = cardDoLink;
     const card = contentCards.find((c) => c.id === id);
     window.history.replaceState(null, "", window.location.pathname);
@@ -177,7 +178,7 @@ export default function DesignPage() {
       setDetailCard(r.data.card);
       if (r.data.archived) toast.info("Esse card está arquivado. Ele abre aqui, mas não aparece na fila.");
     });
-  }, [cardDoLink, contentCards, conteudoCarregado]);
+  }, [cardDoLink, contentCards, conteudoCarregado, focoAberto]);
 
   // ── Filas que existem hoje, tiradas do dado (ver lib/design/dono.ts).
   const quadros = useMemo(() => quadrosDisponiveis(designRequests, clients), [designRequests, clients]);
@@ -472,7 +473,7 @@ export default function DesignPage() {
 
       {tab !== "producao" && !pronto && (
         <div className="px-6 pb-6">
-          {naoCarregou ? <ErroCargaCards /> : !clientesCarregados && !clientesCarregando ? (
+          {naoCarregou ? <ErroCargaCards /> : clientesErro && !clientesCarregados ? (
             <div role="alert" className="card text-center py-14">
               <p className="text-sm text-lone-danger">Não consegui carregar a lista de clientes — sem ela não dá pra saber quais artes são suas.</p>
               <button onClick={() => useClientsStore.getState().init()} className="btn-ghost text-xs mt-3">Tentar de novo</button>
@@ -646,7 +647,8 @@ export default function DesignPage() {
         <ContentCardModal card={detailCard} onClose={() => setDetailCard(null)}
           modo={modo === "fila" && (role === "admin" || role === "manager") ? "arte" : undefined} />
       )}
-      {focoAberto && <ModoFoco pessoa={quadroAtivo} onClose={() => setFocoAberto(false)} onAbrirCard={setDetailCard} />}
+      {focoAberto && <ModoFoco pessoa={quadroAtivo} onClose={() => setFocoAberto(false)} onAbrirCard={setDetailCard}
+        pedeSair={!!cardDoLink} onFicar={() => window.history.replaceState(null, "", window.location.pathname)} />}
 
       {/* ═══ NOVA TAREFA ═══ */}
       {newTaskOpen && (

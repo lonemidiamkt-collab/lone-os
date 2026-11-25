@@ -193,3 +193,23 @@ describe("regras puras", () => {
     expect(oQueMudouNaFila(["a"], ["b", "c"])).toMatch(/entraram 2 artes e saiu 1 arte/);
   });
 });
+
+describe("clicar num aviso com o foco aberto (Onda 3, 3.7)", () => {
+  const abrirPedindo = async () => {
+    const fechar = vi.fn(), ficar = vi.fn();
+    const tela = (p: boolean) => <ModoFoco pessoa="Zoé" onClose={fechar} pedeSair={p} onFicar={ficar} />;
+    const { rerender } = render(tela(false));
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    return { fechar, ficar, pedir: () => act(() => rerender(tela(true))) };
+  };
+  it("sem nada colado: sai e deixa o card abrir", async () => {
+    const t = await abrirPedindo(); t.pedir();
+    expect([t.fechar.mock.calls.length, t.ficar.mock.calls.length]).toEqual([1, 0]);
+  });
+  it("com arte colada: pergunta; 'não' fica com a arte", async () => {
+    const pergunta = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const t = await abrirPedindo(); await colar(png("a.png")); t.pedir();
+    expect([pergunta.mock.calls.length, t.fechar.mock.calls.length, t.ficar.mock.calls.length, artes()]).toEqual([1, 0, 1, 1]);
+    pergunta.mockRestore();
+  });
+});

@@ -65,6 +65,7 @@ describe("mover os cards abertos", () => {
   });
   it("um card só; pessoa fora da equipe ou desativada é recusada; banco fora não vira zero", async () => {
     expect(await mover({ cardId: "6", para: "Ana Souza" })).toMatchObject({ movidos: 1, ids: ["6"] });
+    expect(await mover({ cardId: "2", de: "Caio", para: "Ana Souza" })).toMatchObject({ status: 409, error: expect.stringMatching(/está com Jose/) });
     expect(await mover({ cardId: "1", para: "Bia" })).toMatchObject({ status: 409 });
     b.erro = "timeout";
     expect((await contar("José")).status).toBe(500);

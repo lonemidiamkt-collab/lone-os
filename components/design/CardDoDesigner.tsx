@@ -148,8 +148,9 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
     try {
       await updateDesignRequest(pedido.id, { assignedDesigner: novo });
       toast.success(novo ? `Arte assumida por ${eu}.` : "Arte devolvida à carteira do cliente.");
-    } catch {
-      toast.error("Não consegui salvar. Tenta de novo?");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não consegui salvar. Tenta de novo?");
+      void useContentStore.getState().refresh(); // outra pessoa pode ter assumido: mostra quem
     }
   };
 
