@@ -418,6 +418,7 @@ export function snakeToContentCard(row: Record<string, unknown>): ContentCard {
     caption: (row.caption as string) ?? undefined,
     hashtags: (row.hashtags as string) ?? undefined,
     imageUrl: (row.image_url as string) ?? undefined,
+    createdAt: (row.created_at as string) ?? undefined,
     archivedAt: (row.archived_at as string) ?? undefined,
     observations: (row.observations as string) ?? undefined,
     statusChangedAt: (row.status_changed_at as string) ?? undefined,

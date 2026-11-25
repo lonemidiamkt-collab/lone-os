@@ -76,6 +76,13 @@ describe("qual arte o cliente aprovou", () => {
     });
   });
 
+  // Revisão da Onda 4: a arte que o cliente viu foi trocada (D6) e o "aprovado" aprovava outro card.
+  it("arte que o cliente viu voltou à Revisão: pergunta, não infere em outro card", () => {
+    const r = escolherCardAprovado([card({ id: "volta", status: "approval", voltouDoCliente: true }), card({ id: "d", status: "in_production", designerDeliveredAt: null })], AGORA);
+    expect(r.tipo === "perguntar" && r.cards.map((c) => c.id)).toEqual(["volta"]);
+    if (r.tipo === "perguntar") expect(textoAprovacaoAmbigua("Padaria", r.cards)).toMatch(/foi trocada depois[\s\S]*manda pro cliente de novo/);
+  });
+
   it("a pergunta ao time lista as artes e diz o que fazer", () => {
     const t = textoAprovacaoAmbigua("Padaria", [{ title: "Promo pão" }, { title: "Story café" }]);
     expect(t).toContain("*Padaria*");

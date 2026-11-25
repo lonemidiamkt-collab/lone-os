@@ -105,6 +105,7 @@ import { ehComandoAusencia, parseAusencia, escolherMembroAusente, type MembroEqu
 import { fetchClientCsRules } from "@/lib/supabase/queries";
 import { confirmarDemanda } from "@/lib/cs/confirmar-demanda-server";
 import { textoFalhaConfirmacao, textoPautaParcial } from "@/lib/cs/confirmar-demanda";
+import { marcarAprovacaoDoCliente, voltouDoCliente } from "@/lib/cs/marcar-aprovacao";
 import { escolherCardAprovado, textoAprovacaoAmbigua } from "@/lib/cs/aprovacao-cliente";
 import { chaveCobrancaPendencias } from "@/lib/cs/envio-cliente";
 import { notaLeituraAtrasada } from "@/lib/cs/nao-lidas";
@@ -3259,20 +3260,28 @@ async function processarInbound(req: NextRequest) {
       // 206 dos 208 cards de agosto ficaram presos — o cliente aprova e nada fecha. Se não há nada
       // "Com o cliente" e existe UM único card recente com o designer, a aprovação vale como prova de
       // entrega. Com dois, não mexe (a regra da casa: pergunta > roteamento errado).
-      const { data: candAprov } = await supabaseAdmin
+      const { data: candAprov, error: eCand } = await supabaseAdmin
         .from("content_cards")
-        .select("id, title, status, designer_delivered_at, client_approved_at, archived_at, created_at")
+        .select("id, title, status, designer_delivered_at, client_approved_at, archived_at, created_at, column_entered_at")
         .eq("client_id", c.id as string)
         .is("client_approved_at", null)
         .is("archived_at", null)
-        .in("status", statusDasEtapas("com_designer", "com_cliente"))
+        .in("status", statusDasEtapas("com_designer", "revisao", "com_cliente"))
         .order("created_at", { ascending: false })
-        .limit(30);
+        .limit(200);
+      // Não li ≠ não há arte com o cliente: o "aprovado" sumiria sem ninguém saber.
+      if (eCand) {
+        console.error(`[CS/inbound] cards para a aprovação de ${clienteNome}: ${eCand.message}`);
+        const ap = await detectarAprovacao(msg.text, clienteNome);
+        const jid = internalGroupJid();
+        if (jid && ap.ok && ap.data?.aprovou) await csSendGroupText(jid, `⚠️ O cliente *${clienteNome}* aprovou no grupo, mas não consegui ler os cards — não marquei nenhum. Abra o card e marque à mão.`);
+      }
       const escolha = escolherCardAprovado((candAprov ?? []).map((k) => ({
         id: k.id as string, title: (k.title as string) || "", status: k.status as string,
         designerDeliveredAt: (k.designer_delivered_at as string) ?? null,
         clientApprovedAt: (k.client_approved_at as string) ?? null,
         archivedAt: (k.archived_at as string) ?? null, createdAt: (k.created_at as string) ?? null,
+        voltouDoCliente: voltouDoCliente(k.status as string, k.column_entered_at as Record<string, string> | null, new Date()),
       })), new Date());
 
       if (escolha.tipo === "marcar") {
@@ -3282,25 +3291,13 @@ async function processarInbound(req: NextRequest) {
           // Aprovou → marca client_approved_at E AVANÇA pra Agendado (pedido do Roberto). Atômico:
           // ainda sem aprovação, não arquivado e na MESMA etapa em que foi escolhido (corrida/retry).
           const designer = (c.assigned_designer as string) || null;
-          // A entrega inferida passa pela transição de design: grava a entrega E fecha o pedido de arte. Antes da
-          // aprovação: assim o aceite fica depois da entrega e não cai com ela.
-          if (escolha.inferirEntrega) {
-            const ent = await executarTransicao(card.id, { tipo: "entregue", quem: designer }, { quem: "CS (aprovação no grupo)" });
-            if (!ent.ok) console.error(`[CS/inbound] entrega inferida do card ${card.id}: ${ent.erro}`);
-          }
-          const marcado = await trocarEtapa(card.id, statusDaEtapa("agendado"), {
-            quem: "Cliente (grupo)",
-            // Com a entrega inferida o card acabou de ir para a Revisão; sem ela, tem que estar onde foi escolhido, com a mesma arte.
-            visto: escolha.inferirEntrega ? undefined : { status: card.status, entrega: card.designerDeliveredAt },
-            soDe: escolha.inferirEntrega ? ["com_designer", "revisao"] : ["com_cliente"],
-            extras: (_c, agora) => ({ client_approved_at: agora }),
-          });
+          const marcado = await marcarAprovacaoDoCliente(card, { inferirEntrega: escolha.inferirEntrega, designer });
           if (!marcado.ok) {
             console.error(`[CS/inbound] aprovação do card ${card.id} não gravou: ${marcado.erro}`);
             const jid = internalGroupJid();
             if (jid) await csSendGroupText(jid, `⚠️ O cliente *${clienteNome}* aprovou no grupo, mas não marquei *${card.title}*: ${marcado.erro}`);
           }
-          if (marcado.ok && !marcado.semEfeito) {
+          if (marcado.ok) {
             aprovacaoDetectada = card.id;
             // O comentário deixa a INFERÊNCIA explícita. Um registro que parece medido mas foi
             // deduzido precisa dizer isso, senão vira dado falso com cara de dado bom. Voltar o status

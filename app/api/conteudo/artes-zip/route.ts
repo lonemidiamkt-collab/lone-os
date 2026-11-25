@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     const artesDoCard = escolha?.artes ?? [];
     // Alteração pedida: esta arte foi recusada, e o pacote é o que vai ao ar.
     if (c.alteracao_pendente_em) { avisos.push(`${pasta}: há alteração pedida — a arte entra no pacote depois da nova entrega.`); continue; }
-    if (!artesDoCard.length) { avisos.push(`${pasta}: nenhuma arte entregue.`); continue; }
+    if (!artesDoCard.length) { avisos.push(`${pasta}: nenhuma arte entregue${escolha?.fora.naoEntregues ? ` — ${escolha.fora.naoEntregues === 1 ? "há 1 arte no card" : `há ${escolha.fora.naoEntregues} artes no card`} sem entrega que valha (rascunho, recusada ou cancelada)` : ""}.`); continue; }
     for (const f of frasesDoQueFicaDeFora({ ...escolha!.fora, semImagem: 0, acimaDoLimite: 0 }, escolha!.legado)) avisos.push(`${pasta}: ${f}`);
     for (const [i, a] of artesDoCard.entries()) {
       if (ehLinkDoDrive(a.url)) { avisos.push(`${pasta}: a arte ${i + 1} é um link do Drive (${a.url}) — baixe por lá.`); continue; }

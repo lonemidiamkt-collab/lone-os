@@ -114,7 +114,7 @@ export function frasesDoQueFicaDeFora(f: ForaDoEnvio, legado = false): string[] 
   const l: string[] = [];
   if (f.referencias) l.push(`${f.referencias} ${plural(f.referencias, "referência do social fica", "referências do social ficam")} de fora.`);
   if (f.versaoAnterior) l.push(`${f.versaoAnterior} ${plural(f.versaoAnterior, "arte da versão anterior fica", "artes da versão anterior ficam")} de fora.`);
-  if (f.naoEntregues) l.push(`${f.naoEntregues} ${plural(f.naoEntregues, "arte anexada depois da entrega fica", "artes anexadas depois da entrega ficam")} de fora — o designer precisa entregar.`);
+  if (f.naoEntregues) l.push(`${f.naoEntregues} ${plural(f.naoEntregues, "arte sem entrega que valha fica", "artes sem entrega que valha ficam")} de fora (rascunho, recusada ou cancelada) — o designer precisa entregar.`);
   if (f.semClassificacao) l.push(`${f.semClassificacao} ${plural(f.semClassificacao, "anexo sem classificação fica", "anexos sem classificação ficam")} de fora.`);
   if (f.semImagem) l.push(`${f.semImagem} ${plural(f.semImagem, "arte é link e não vai", "artes são link e não vão")} (o envio só manda imagem).`);
   if (f.acimaDoLimite) l.push(`${f.acimaDoLimite} ${plural(f.acimaDoLimite, "arte passa", "artes passam")} do limite de ${MAX_ARTES_ENVIO} e não ${plural(f.acimaDoLimite, "vai", "vão")}.`);

@@ -42,9 +42,10 @@ async function preparar(cardId: string): Promise<Preparo> {
   if (eCard) return { ok: false, erro: `não consegui ler o card (${eCard.message})` };
   if (!card) return { ok: false, erro: "card não encontrado" };
 
-  const { data: cli } = await supabaseAdmin
+  const { data: cli, error: eCli } = await supabaseAdmin
     .from("clients").select("name, nome_fantasia, ig_business_account_id, active")
     .eq("id", card.client_id).maybeSingle();
+  if (eCli) return { ok: false, erro: `não consegui ler o cliente (${eCli.message})` };
   if (!cli) return { ok: false, erro: "cliente não encontrado" };
   const cliente = (cli.nome_fantasia as string) || (cli.name as string);
   if (cli.active === false) return { ok: false, cliente, erro: "cliente inativo" };

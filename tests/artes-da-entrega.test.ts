@@ -49,6 +49,31 @@ describe("artesDaEntrega (pura)", () => {
   });
 });
 
+describe("só sai arte ENTREGUE (revisão da Onda 4)", () => {
+  const rascunho = { entregueEm: null, status: "in_production", criadoEm: "2026-11-20T10:00:00Z" };
+  const novo = { created_at: "2026-11-24T10:00:00Z" }, velho = { created_at: "2026-09-01T10:00:00Z" };
+  it("rascunho sem Entregar arte: nada sai, e é contado", () => {
+    const r = artesDaEntrega([an("a", novo), an("b", { tipo: null, ...novo })], null, "https://cdn/a.png", rascunho);
+    expect(r).toMatchObject({ artes: [], legado: false, fora: { naoEntregues: 1, semClassificacao: 1 } });
+  });
+  it("a capa que é o próprio rascunho não vale, nem em card antigo", () => {
+    expect(artesDaEntrega([an("a", novo)], null, "https://cdn/a.png", { ...rascunho, criadoEm: "2026-08-01T10:00:00Z" }).artes).toEqual([]);
+  });
+  it.each(["in_production", "approval", "published"])("versão recusada ou cancelada (%s): nada sai", (status) => {
+    expect(artesDaEntrega([an("v1", { delivery_id: "d1", ...velho })], "d1", "https://cdn/link.png", { ...rascunho, status }).artes).toEqual([]);
+  });
+  it("card de antes do registro de versões: o que está nele vale", () => {
+    expect(urls(artesDaEntrega([an("e", velho), an("novo", novo)], null, null, rascunho))).toEqual(["https://cdn/e.png"]);
+    expect(artesDaEntrega([an("x", { tipo: null, ...velho })], null, null, rascunho)).toMatchObject({ legado: true, artes: [{ id: "x" }] });
+    expect(urls(artesDaEntrega([], null, "https://cdn/capa.png", { ...rascunho, criadoEm: "2026-08-01T10:00:00Z" }))).toEqual(["https://cdn/capa.png"]);
+    expect(artesDaEntrega([], null, "https://cdn/capa.png", rascunho).artes).toEqual([]);
+  });
+  it("entregue, ou no ar sem versão registrada: como antes", () => {
+    expect(urls(artesDaEntrega([an("a", novo)], null, null, { ...rascunho, entregueEm: "2026-11-24T12:00:00Z" }))).toEqual(["https://cdn/a.png"]);
+    expect(urls(artesDaEntrega([an("a", novo)], null, null, { ...rascunho, status: "published" }))).toEqual(["https://cdn/a.png"]);
+  });
+});
+
 beforeEach(() => zerar(banco, {
   content_cards: [{ id: ID, title: "Post", client_id: "k", client_name: "Padaria", status: "client_approval", due_date: "2026-12-01", caption: "Oi", hashtags: null, image_url: "data:image/png;base64,AA==", designer_delivered_at: "2026-11-24T10:00:00Z", client_approved_at: null, alteracao_pendente_em: null, archived_at: null }],
   card_attachments: [an("ref", { tipo: "referencia" }), an("v1", { delivery_id: "d1" }), an("v2", { delivery_id: "d2" }), an("solta")],
@@ -61,7 +86,12 @@ describe("lerArtesDaEntrega", () => {
     const r = await lerArtesDaEntrega([{ id: ID, image_url: null }]);
     expect(r.ok && urls(r.porCard.get(ID)!)).toEqual(["https://cdn/v2.png"]);
   });
-  it.each(["card_attachments", "creative_deliveries"])("%s fora do ar: erro, não 'nenhuma arte'", async (t) => {
+  it("sem a data da entrega no card: nenhuma arte, mesmo que quem chama não diga", async () => {
+    banco.t.content_cards[0].designer_delivered_at = null;
+    const r = await lerArtesDaEntrega([{ id: ID, image_url: "https://cdn/v2.png" }]);
+    expect(r.ok && r.porCard.get(ID)!.artes).toEqual([]);
+  });
+  it.each(["card_attachments", "creative_deliveries", "content_cards"])("%s fora do ar: erro, não 'nenhuma arte'", async (t) => {
     banco.falha.add(t);
     expect(await lerArtesDaEntrega([{ id: ID }])).toMatchObject({ ok: false, erro: expect.stringMatching(/não consegui ler as artes/) });
   });
@@ -88,6 +118,12 @@ describe("quem usa", () => {
   it("zip com alteração pedida: a arte recusada não entra", async () => {
     banco.t.content_cards[0].alteracao_pendente_em = "2026-11-25T10:00:00Z";
     expect((await zip(req({ cardIds: [ID] }))).status).toBe(404);
+  });
+  it("zip com arte sem entrega que valha: diz por quê", async () => {
+    Object.assign(banco.t.content_cards[0], { designer_delivered_at: null, status: "in_production" });
+    const r = await zip(req({ cardIds: [ID] }));
+    expect(r.status).toBe(404);
+    expect(((await r.json()) as { error: string }).error).toMatch(/há 3 artes no card sem entrega que valha/);
   });
   it.each(["card_attachments", "creative_deliveries"])("zip com %s fora do ar: 500, não 'nenhuma arte entregue'", async (t) => {
     banco.falha.add(t);

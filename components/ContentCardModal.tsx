@@ -683,7 +683,7 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
             {/* Prévia no Instagram (N13) e o que o mLabs pede (N14): legenda completa e as artes em .zip. */}
             {(() => {
               const cl = clients.find((c) => c.id === card.clientId);
-              const imagens = artesDaPrevia(artesPrevia ?? attachments ?? [], entregaAtualDoCard({ ...card, cardAttachments: artesPrevia ?? attachments ?? card.cardAttachments }), card.imageUrl);
+              const imagens = artesDaPrevia(artesPrevia ?? attachments ?? [], entregaAtualDoCard({ ...card, cardAttachments: artesPrevia ?? attachments ?? card.cardAttachments }), card.imageUrl, { entregueEm: card.designerDeliveredAt, status: card.status, criadoEm: card.createdAt });
               const legendaAoVivo = legendaCompleta(caption, hashtags);
               const salva = legendaCompleta(card.caption, card.hashtags);
               return (

@@ -277,6 +277,7 @@ export interface ContentCard {
   cardAttachments?: CardAttachment[]; // multi-arte — carregado em lote por fetchContentCards
   observations?: string;
   trafficSuggestion?: string;
+  createdAt?: string;       // ISO — card de antes do registro de versões segue a regra antiga das artes
   archivedAt?: string;      // ISO — soft-delete ("arquivar"); some das visões ativas mas fica no banco
   statusChangedAt?: string; // ISO datetime — tracks SLA per column
   columnEnteredAt?: Record<string, string>; // maps status → ISO timestamp of when card entered that column

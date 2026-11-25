@@ -7,7 +7,7 @@
 //
 // Módulo puro (testado em tests/conteudo-previa.test.ts).
 
-import { artesDaEntrega, urlMostravel, type AnexoDoCard } from "@/lib/conteudo/artes-da-entrega";
+import { artesDaEntrega, urlMostravel, type AnexoDoCard, type SituacaoDaArte } from "@/lib/conteudo/artes-da-entrega";
 
 /** Quantos caracteres da legenda o feed do Instagram mostra antes do "mais". */
 export const LIMITE_LEGENDA_INSTAGRAM = 125;
@@ -82,6 +82,6 @@ export function ehLinkDoDrive(url: string): boolean {
 }
 
 /** As artes que a prévia desenha: as da ENTREGA ATUAL (lib/conteudo/artes-da-entrega.ts), na ordem do carrossel. */
-export function artesDaPrevia(anexos: readonly AnexoDoCard[], entregaAtualId: string | null, capa?: string | null): string[] {
-  return artesDaEntrega(anexos, entregaAtualId, capa).artes.map((a) => a.url).filter((u) => !!urlMostravel(u) && !ehLinkDoDrive(u));
+export function artesDaPrevia(anexos: readonly AnexoDoCard[], entregaAtualId: string | null, capa?: string | null, situacao?: SituacaoDaArte): string[] {
+  return artesDaEntrega(anexos, entregaAtualId, capa, situacao).artes.map((a) => a.url).filter((u) => !!urlMostravel(u) && !ehLinkDoDrive(u));
 }
