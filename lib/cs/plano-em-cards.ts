@@ -17,8 +17,8 @@
 // não abrem os cards duas vezes.
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { criarCardDemanda } from "@/lib/cs/card";
-import { pecaParaTexto, type PecaFinal } from "@/lib/cs/motor";
+import { criarCardDaDecisao } from "@/lib/cs/plano-abrir-server";
+import type { PecaFinal } from "@/lib/cs/motor";
 import type { DecisaoDeConteudo } from "@/lib/cs/pipeline";
 import { ehConfirmacaoSolta } from "@/lib/cs/plano-confirmacao";
 
@@ -133,24 +133,11 @@ export interface ResultadoCriacao {
 
 /** Cria um card por peça planejada. Cada card já nasce com o briefing da peça e a data. */
 export async function criarCardsDoPlano(p: PlanoPendente): Promise<ResultadoCriacao> {
-  const pecaDe = (data: string) => p.pecas.find((x) => x.data === data);
   const cardIds: string[] = [];
   const falharam: string[] = [];
 
   for (const d of p.decisoes) {
-    const peca = pecaDe(d.data);
-    const briefing = peca
-      ? `${pecaParaTexto(peca)}\n\n_${d.formato} · pilar: ${d.pilar} · objetivo: ${d.objetivo} · por que agora: ${d.porQueAgora}_`
-      : `${d.tema}\n\nÂngulo: ${d.angulo}\n\n_${d.formato} · pilar: ${d.pilar} · objetivo: ${d.objetivo}_`;
-    const id = await criarCardDemanda({
-      clientId: p.clientId, clienteNome: p.clienteNome,
-      titulo: peca?.titulo || d.tema, urgencia: "media",
-      briefing, tipo: "arte_nova", dueDate: d.data,
-      decisao: {
-        pilar: d.pilar, objetivo: d.objetivo, posicao_funil: d.posicaoFunil,
-        angulo: d.angulo, dor_alvo: d.dorAlvo, por_que_agora: d.porQueAgora,
-      },
-    });
+    const { id } = await criarCardDaDecisao(p, d);
     if (id) cardIds.push(id); else falharam.push(d.data);
   }
   return { criados: cardIds.length, total: p.decisoes.length, falharam, cardIds };

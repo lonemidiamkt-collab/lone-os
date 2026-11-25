@@ -4,7 +4,10 @@
 // mostra a semana pronta: cada peça com gancho/apoio/CTA/legenda/design + POR QUE AGORA. O time
 // revisa e cria no board (cada card já com a decisão gravada). Human-gated.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { chamar } from "@/lib/api/chamar";
+import { fraseDoResultado, type ResultadoDoPlano } from "@/lib/cs/plano-abrir";
+import { ddmm } from "@/lib/conteudo/lacunas";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,87 +25,156 @@ const PILAR_COR: Record<string, string> = {
   comercial: "bg-lone-success-bg text-lone-success",
 };
 
+interface Resultado { cliente?: string; periodo?: string; modo?: Modo; plano: Plano; pecas?: Peca[]; cardsPorData?: Record<string, string> }
+interface Job { status: string; clientId?: string; result?: Resultado | null; error?: string | null }
+type Modo = "semana" | "quinzena" | "mes";
+type Resposta = ResultadoDoPlano & { aviso?: string | null };
+
+const ESPERA_MS = 3000;
+const TENTATIVAS = 60; // ~3 min
+const PLANEJANDO: Record<Modo, string> = { mes: "Planejando o mês… (pode levar 1-2 min)", quinzena: "Planejando a quinzena… (~1 min)", semana: "Planejando a semana…" };
+
+// O que está em andamento por cliente: sair da tela no meio não perde a geração (nem o contexto digitado).
+interface Guardado { jobId?: string; contexto?: string; modo?: Modo }
+const chaveDe = (clientId: string) => `lone:calendario:${clientId}`;
+function lerGuardado(clientId: string): Guardado {
+  try { return JSON.parse(sessionStorage.getItem(chaveDe(clientId)) ?? "{}") as Guardado; } catch { return {}; }
+}
+function guardar(clientId: string, g: Guardado) {
+  try { sessionStorage.setItem(chaveDe(clientId), JSON.stringify({ ...lerGuardado(clientId), ...g })); } catch { /* sem armazenamento: só não retoma */ }
+}
+
 export default function CalendarioEstrategico({ clientId }: { clientId: string }) {
+  // Um componente por cliente: o plano de um não pode ser criado no outro ao trocar a seleção.
+  return <Calendario key={clientId} clientId={clientId} />;
+}
+
+function Calendario({ clientId }: { clientId: string }) {
   const [plano, setPlano] = useState<Plano | null>(null);
   const [pecas, setPecas] = useState<Peca[]>([]);
   const [periodo, setPeriodo] = useState("");
   const [cliente, setCliente] = useState("");
   // Vinha travado em "Semana": no dia 20 o time pediu MENSAL quatro vezes e gerou SETE
   // calendários semanais sem perceber o seletor. Agora tem quinzena e o rótulo é explícito.
-  const [modo, setModo] = useState<"semana" | "quinzena" | "mes">("semana");
+  const [modo, setModo] = useState<Modo>("semana");
+  const [modoDoPlano, setModoDoPlano] = useState<Modo>("semana");
   const [contexto, setContexto] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  /** A geração continua no servidor, mas a tela parou de esperar. */
+  const [podeContinuar, setPodeContinuar] = useState(false);
+  const [resposta, setResposta] = useState<Resposta | null>(null);
   const [feedback, setFeedback] = useState("");
   const [fbMsg, setFbMsg] = useState("");
+  const vivo = useRef(true);
+
+  const faltaram = resposta?.falharam ?? [];
+  const criado = !!resposta && !faltaram.length;
 
   // Feedback vira REGRA do cliente (cs_client_rules escopo social) — o motor obedece na próxima geração.
   const salvarFeedback = async () => {
     const t = feedback.trim();
     if (!t) return;
     setFbMsg("");
-    try {
-      const res = await authedFetch(`/api/cs/client-rules`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId, texto: t, escopo: "social" }),
-      });
-      setFbMsg(res.ok ? "Regra salva — o motor vai obedecer na próxima geração ✓" : "Falhou ao salvar");
-      if (res.ok) setFeedback("");
-    } catch { setFbMsg("Erro de conexão"); }
+    const r = await chamar(`/api/cs/client-rules`, { clientId, texto: t, escopo: "social" });
+    setFbMsg(r.ok ? "Regra salva — o motor vai obedecer na próxima geração ✓" : `Não salvei a regra: ${r.erro} O texto continua aqui.`);
+    if (r.ok) setFeedback("");
   };
 
-  const gerar = async () => {
-    setLoading(true); setMsg(modo === "mes" ? "Planejando o mês… (pode levar 1-2 min)" : modo === "quinzena" ? "Planejando a quinzena… (~1 min)" : "Planejando a semana…"); setPlano(null); setPecas([]);
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const mostrar = (r: Resultado) => {
+    setPlano(r.plano); setPecas(r.pecas ?? []); setPeriodo(r.periodo ?? ""); setCliente(r.cliente ?? "");
+    setModoDoPlano(r.modo ?? "semana"); setMsg(""); setErro(null);
+    // Plano retomado que já tinha ido para o board: o botão não oferece criar de novo.
+    const abertos = r.cardsPorData ?? {};
+    const datas = r.plano.decisoes.map((d) => d.data);
+    const ja = r.plano.decisoes.filter((d) => abertos[d.data]).map((d) => ({ data: d.data, titulo: d.tema, cardId: abertos[d.data] }));
+    const tudo = datas.length > 0 && ja.length === datas.length;
+    setResposta(tudo ? { criados: [], jaExistiam: ja, falharam: [] } : null);
+  };
+
+  /** Espera a geração. Queda de rede no meio não desiste; o tempo esgotado oferece continuar. */
+  const esperar = async (id: string) => {
+    setLoading(true); setPodeContinuar(false); setErro(null); setJobId(id);
+    let falhas = 0;
     try {
-      const res = await authedFetch(`/api/cs/calendario`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId, modo, contexto }),
-      });
-      const j = await res.json();
-      if (!res.ok || !j.jobId) { setMsg(j.error || "Falhou ao iniciar"); setLoading(false); return; }
-      // polling do job (até ~3 min)
-      for (let i = 0; i < 60; i++) {
-        await wait(3000);
-        const r = await authedFetch(`/api/cs/calendario?jobId=${j.jobId}`);
-        const s = await r.json();
-        if (s.status === "done" && s.result) {
-          setPlano(s.result.plano); setPecas(s.result.pecas || []); setPeriodo(s.result.periodo); setCliente(s.result.cliente || ""); setMsg(""); break;
+      for (let i = 0; i < TENTATIVAS; i++) {
+        const r = await chamar<Job>(`/api/cs/calendario?jobId=${id}`);
+        if (!vivo.current) return;
+        if (r.ok && r.data) {
+          falhas = 0;
+          if (r.data.clientId && r.data.clientId !== clientId) { setMsg(""); setErro("Esta geração é de outro cliente."); return; }
+          if (r.data.status === "done" && r.data.result?.plano) { mostrar(r.data.result); return; }
+          if (r.data.status === "error") { setMsg(""); setErro(r.data.error || "A geração falhou. Gere de novo."); guardar(clientId, { jobId: undefined }); return; }
+        } else if (r.status === 404) {
+          setMsg(""); setErro("Não encontrei esta geração. Gere de novo."); guardar(clientId, { jobId: undefined }); return;
+        } else if (++falhas >= 5) {
+          setMsg(""); setErro(`Não consigo acompanhar a geração: ${r.erro} Ela continua no servidor.`); setPodeContinuar(true); return;
         }
-        if (s.status === "error") { setMsg(s.error || "Falhou ao gerar"); break; }
+        await new Promise((f) => setTimeout(f, ESPERA_MS));
+        if (!vivo.current) return;
       }
-    } catch { setMsg("Erro de conexão"); } finally { setLoading(false); }
+      setMsg(""); setErro("Passou de 3 minutos e ainda está gerando. O que já foi pedido não se perde."); setPodeContinuar(true);
+    } finally { if (vivo.current) setLoading(false); }
+  };
+
+  useEffect(() => {
+    vivo.current = true;
+    const g = lerGuardado(clientId);
+    if (g.contexto) setContexto(g.contexto);
+    if (g.modo) setModo(g.modo);
+    if (g.jobId) { setMsg("Retomando o calendário que estava em andamento…"); void esperar(g.jobId); }
+    return () => { vivo.current = false; };
+    // Só na montagem: a chave do componente já é o cliente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const gerar = async () => {
+    if (loading || saving) return;
+    if (plano && !criado && !window.confirm("O calendário desta tela ainda não foi todo criado no board. Gerar de novo troca por outro.\n\nGerar mesmo assim?")) return;
+    setLoading(true); setErro(null); setPodeContinuar(false); setMsg(PLANEJANDO[modo]);
+    const r = await chamar<{ jobId?: string }>(`/api/cs/calendario`, { clientId, modo, contexto });
+    if (!vivo.current) return;
+    // Não começou: o plano que estava na tela continua.
+    if (!r.ok || !r.data?.jobId) { setLoading(false); setMsg(""); setErro(`Não comecei a gerar: ${r.erro ?? "o servidor não respondeu."}`); return; }
+    setPlano(null); setPecas([]); setResposta(null);
+    guardar(clientId, { jobId: r.data.jobId, modo });
+    await esperar(r.data.jobId);
   };
 
   const baixarPdf = async () => {
     if (!plano) return;
-    setMsg("");
+    setMsg(""); setErro(null);
     try {
       const res = await authedFetch(`/api/cs/calendario/pdf`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cliente, periodo, modo, pecas }),
+        body: JSON.stringify({ cliente, periodo, modo: modoDoPlano, pecas }),
       });
-      if (!res.ok) { setMsg("Falhou ao gerar o PDF"); return; }
+      if (!res.ok) { setErro(`Não gerei o PDF (erro ${res.status}).`); return; }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = `calendario-${cliente || "cliente"}.pdf`; a.click();
       URL.revokeObjectURL(url);
-    } catch { setMsg("Erro ao baixar"); }
+    } catch { setErro("Sem conexão para baixar o PDF. Tente de novo."); }
   };
 
   const criar = async () => {
-    if (!plano) return;
-    setSaving(true); setMsg("");
-    try {
-      const res = await authedFetch(`/api/cs/calendario`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId, criar: true, periodo, objetivo: plano.objetivo, decisoes: plano.decisoes, pecas, diagnostico: plano.diagnostico }),
-      });
-      const j = await res.json();
-      setMsg(res.ok ? `${j.total} card(s) criados no board ✓` : (j.error || "Falhou ao criar"));
-    } catch { setMsg("Erro de conexão"); } finally { setSaving(false); }
+    if (!plano || saving || criado) return;
+    setSaving(true); setMsg(""); setErro(null);
+    // Na segunda vez vão só os que faltaram. Os que já estão no board o servidor reconhece e não repete.
+    const datas = new Set(faltaram.map((f) => f.data));
+    const decisoes = faltaram.length ? plano.decisoes.filter((d) => datas.has(d.data)) : plano.decisoes;
+    const r = await chamar<Resposta>(`/api/cs/calendario`, { clientId, criar: true, jobId, periodo, objetivo: plano.objetivo, decisoes, pecas, diagnostico: plano.diagnostico });
+    if (!vivo.current) return;
+    setSaving(false);
+    if (!r.ok || !r.data) { setErro(`${r.erro ?? "O servidor não respondeu."} O plano continua aqui — pode tentar de novo, sem duplicar.`); return; }
+    const novo = r.data;
+    setResposta((a) => ({ ...novo, criados: [...(a?.criados ?? []), ...novo.criados], jaExistiam: [...(a?.jaExistiam ?? []), ...novo.jaExistiam] }));
+    setMsg(fraseDoResultado(novo));
+    if (novo.aviso) setErro(novo.aviso);
   };
 
   const decDe = (data: string) => plano?.decisoes.find((d) => d.data === data);
@@ -116,21 +188,32 @@ export default function CalendarioEstrategico({ clientId }: { clientId: string }
         </div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-md border border-border overflow-hidden text-sm">
-            <button onClick={() => setModo("semana")} className={`px-3 py-1.5 ${modo === "semana" ? "bg-primary text-primary-foreground" : "bg-transparent"}`}>Semana</button>
-            <button onClick={() => setModo("quinzena")} className={`px-3 py-1.5 ${modo === "quinzena" ? "bg-primary text-primary-foreground" : "bg-transparent"}`}>Quinzena</button>
-            <button onClick={() => setModo("mes")} className={`px-3 py-1.5 ${modo === "mes" ? "bg-primary text-primary-foreground" : "bg-transparent"}`}>Mês</button>
+            <button type="button" aria-pressed={modo === "semana"} disabled={loading} onClick={() => setModo("semana")} className={`px-3 py-1.5 ${modo === "semana" ? "bg-primary text-primary-foreground" : "bg-transparent"}`}>Semana</button>
+            <button type="button" aria-pressed={modo === "quinzena"} disabled={loading} onClick={() => setModo("quinzena")} className={`px-3 py-1.5 ${modo === "quinzena" ? "bg-primary text-primary-foreground" : "bg-transparent"}`}>Quinzena</button>
+            <button type="button" aria-pressed={modo === "mes"} disabled={loading} onClick={() => setModo("mes")} className={`px-3 py-1.5 ${modo === "mes" ? "bg-primary text-primary-foreground" : "bg-transparent"}`}>Mês</button>
           </div>
-          <Button onClick={gerar} disabled={loading}>{loading ? "Pensando…" : plano ? "Gerar de novo" : "Gerar calendário"}</Button>
+          <Button onClick={() => void gerar()} disabled={loading || saving}>{loading ? "Pensando…" : plano ? "Gerar de novo" : "Gerar calendário"}</Button>
         </div>
       </div>
 
       <div className="space-y-1">
         <Label>Contexto do período <span className="text-muted-foreground">(opcional — campanhas, promoções, datas do próximo mês)</span></Label>
-        <Textarea value={contexto} onChange={(e) => setContexto(e.target.value)} rows={2}
+        <Textarea value={contexto} onChange={(e) => { setContexto(e.target.value); guardar(clientId, { contexto: e.target.value }); }} rows={2}
           placeholder="Ex.: Em agosto a loja toda entra em promoção de aniversário; foco em porcelanato e tintas; frete grátis acima de X." />
       </div>
 
-      {msg && <p className="text-sm font-medium">{msg}</p>}
+      {msg && <p role="status" className="text-sm font-medium">{msg}</p>}
+      {erro && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <span>{erro}</span>
+          {podeContinuar && jobId && <Button size="sm" variant="outline" onClick={() => { setMsg("Esperando a geração terminar…"); void esperar(jobId); }}>Continuar esperando</Button>}
+        </div>
+      )}
+      {plano && pecas.length < plano.decisoes.length && (
+        <p className="text-sm text-lone-warning">
+          {plano.decisoes.length - pecas.length} de {plano.decisoes.length} peças não foram escritas pela IA ({plano.decisoes.filter((d) => !pecas.some((p) => p.data === d.data)).map((d) => ddmm(d.data)).join(", ")}). O card delas nasce só com o tema e o ângulo.
+        </p>
+      )}
 
       {plano && (
         <div className="space-y-4">
@@ -177,9 +260,18 @@ export default function CalendarioEstrategico({ clientId }: { clientId: string }
             );
           })}
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-            <Button variant="outline" onClick={baixarPdf}>Baixar PDF</Button>
-            <Button onClick={criar} disabled={saving}>{saving ? "Criando…" : "Criar no board"}</Button>
+          {faltaram.length > 0 && (
+            <ul role="alert" className="rounded-lg border border-lone-danger-border bg-lone-danger-bg p-3 text-sm text-lone-danger space-y-1">
+              {faltaram.map((f, i) => <li key={`${f.data}-${i}`}>{ddmm(f.data)} · {f.titulo}: {f.motivo}</li>)}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-border">
+            {/* O resultado também aqui embaixo: o aviso de cima fica fora da tela num mês inteiro. */}
+            {resposta && <span className="text-sm text-muted-foreground mr-auto">{fraseDoResultado(resposta)}</span>}
+            <Button variant="outline" onClick={() => void baixarPdf()}>Baixar PDF</Button>
+            <Button onClick={() => void criar()} disabled={saving || loading || criado}>
+              {saving ? "Criando…" : criado ? "No board ✓" : faltaram.length ? `Tentar ${faltaram.length === 1 ? "o que faltou" : `os ${faltaram.length} que faltaram`}` : "Criar no board"}
+            </Button>
           </div>
         </div>
       )}

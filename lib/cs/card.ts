@@ -51,12 +51,8 @@ export interface OpcoesCardDemanda {
   decisao?: { pilar?: string; objetivo?: string; posicao_funil?: string; angulo?: string; dor_alvo?: string; por_que_agora?: string } | null;
 }
 
-export async function criarCardDemanda(opts: OpcoesCardDemanda): Promise<string | null> {
-  return (await criarCardDemandaDetalhado(opts)).id;
-}
-
 /**
- * Igual a `criarCardDemanda`, mas diz POR QUE não criou. 21/10/2026 (auditoria 5.9): o null sem
+ * Cria o card e diz POR QUE não criou. 21/10/2026 (auditoria 5.9): o null sem
  * motivo fazia a demanda virar "confirmada" sem card, e ninguém sabia o que tinha dado errado.
  */
 export async function criarCardDemandaDetalhado(opts: OpcoesCardDemanda): Promise<{ id: string | null; erro: string | null }> {
