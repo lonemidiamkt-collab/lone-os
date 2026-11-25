@@ -7,14 +7,41 @@ import { getServerUser } from "@/lib/supabase/auth-server";
 import { statusDaEtapa, statusNaEtapa } from "@/lib/conteudo/etapas";
 import { executarTransicao } from "@/lib/conteudo/producao-server";
 
-// Idempotência por chave do cliente (criação em lote): cada linha manda a sua. Por título não dá —
-// três "Dica da semana" no mesmo lote viravam um card só. Memória do processo basta (1 container).
-const JANELA_MS = 2 * 60_000;
-const porChave = new Map<string, { id: string; em: number }>();
-function lembrar(chave: string, id: string) {
+// IDEMPOTÊNCIA (25/11/2026, Onda 2, 2.3). Cada formulário manda a própria chave: repetir o MESMO envio
+// (duplo clique, resposta que se perdeu no caminho) devolve o card que nasceu. A chave é reservada ANTES
+// de gravar — dois pedidos juntos viram um card. Memória do processo basta (1 container).
+const JANELA_DA_CHAVE_MS = 30 * 60_000;
+const JANELA_SEM_CHAVE_MS = 2 * 60_000;
+type Criado = { id: string } | { erro: string };
+const porChave = new Map<string, { em: number; criado: Promise<Criado> }>();
+function limparChaves() {
   const agora = Date.now();
-  for (const [k, v] of porChave) if (agora - v.em > JANELA_MS) porChave.delete(k);
-  porChave.set(chave, { id, em: agora });
+  for (const [k, v] of porChave) if (agora - v.em > JANELA_DA_CHAVE_MS) porChave.delete(k);
+}
+
+/** O card ainda está no quadro? (Arquivado ou apagado: a chave antiga não vale, cria outro.) */
+async function noQuadro(id: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("content_cards").select("id, archived_at").eq("id", id).maybeSingle();
+  if (error) throw new Error(`não consegui conferir se o card já existia (${error.message})`);
+  return !!data && !data.archived_at;
+}
+
+const texto = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/**
+ * Sem chave (tela antiga, outra integração): só é o MESMO card se data, hora e formato também batem.
+ * Antes bastavam cliente + título em 2 min: "Promoção" de segunda e "Promoção" de quarta viravam um
+ * card só, com a tela dizendo "Criado!" nos dois.
+ */
+async function igualRecente(body: Record<string, unknown>, titulo: string): Promise<string | null> {
+  const desde = new Date(Date.now() - JANELA_SEM_CHAVE_MS).toISOString();
+  const { data, error } = await supabaseAdmin.from("content_cards").select("id, due_date, due_time, format")
+    .eq("client_id", body.clientId as string).eq("title", titulo).is("archived_at", null).gte("created_at", desde)
+    .order("created_at", { ascending: false }).limit(20);
+  if (error) throw new Error(`não consegui conferir se o card já existia (${error.message})`);
+  const igual = (data ?? []).find((c) => texto(c.due_date)?.slice(0, 10) === texto(body.dueDate)?.slice(0, 10)
+    && texto(c.due_time)?.slice(0, 5) === texto(body.dueTime)?.slice(0, 5) && texto(c.format) === texto(body.format));
+  return (igual?.id as string) ?? null;
 }
 
 /**
@@ -32,22 +59,34 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "clientId e title são obrigatórios" }, { status: 400 });
   }
 
+  let soltarChave: (c: Criado) => void = () => {};
   try {
     const titulo = String(body.title).trim();
     const pedeArte = typeof body.status === "string" && statusNaEtapa(body.status, "com_designer");
     const statusInicial = pedeArte || typeof body.status !== "string" ? statusDaEtapa("pauta") : body.status;
     const chave = typeof body.idempotencyKey === "string" && body.idempotencyKey ? `${user.id}|${body.idempotencyKey}` : null;
     if (chave) {
+      limparChaves();
       const visto = porChave.get(chave);
-      if (visto && Date.now() - visto.em <= JANELA_MS) return NextResponse.json({ id: visto.id, dedupe: true });
+      if (visto) {
+        const antes = await visto.criado;
+        if ("id" in antes && await noQuadro(antes.id)) return NextResponse.json({ id: antes.id, dedupe: true, motivo: "mesmo_envio" });
+        if (porChave.get(chave) === visto) porChave.delete(chave); // falhou ou foi arquivado: cria de novo
+      }
+      // Outro pedido pode ter reservado enquanto este esperava.
+      const outro = porChave.get(chave);
+      if (outro) {
+        const c = await outro.criado;
+        if ("id" in c) return NextResponse.json({ id: c.id, dedupe: true, motivo: "mesmo_envio" });
+      }
+      porChave.set(chave, {
+        em: Date.now(),
+        criado: new Promise<Criado>((ok) => { soltarChave = (c) => { if ("erro" in c) porChave.delete(chave); ok(c); }; }),
+      });
     } else {
-      // IDEMPOTÊNCIA (16/09): 28 cards duplicados em 30 dias — mesmo cliente+título pela mesma pessoa
-      // em segundos. Dentro de 2 min, devolve o existente em vez de criar outro.
-      const desde = new Date(Date.now() - JANELA_MS).toISOString();
-      const { data: existente } = await supabaseAdmin.from("content_cards").select("id").eq("client_id", body.clientId).eq("title", titulo).is("archived_at", null).gte("created_at", desde).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (existente?.id) return NextResponse.json({ id: existente.id, dedupe: true });
+      const existente = await igualRecente(body, titulo);
+      if (existente) return NextResponse.json({ id: existente, dedupe: true, motivo: "igual" });
     }
-
     const { data, error } = await supabaseAdmin.from("content_cards").insert({
       title: titulo,
       client_id: body.clientId,
@@ -67,12 +106,12 @@ export async function POST(req: NextRequest) {
       column_entered_at: { [statusInicial]: new Date().toISOString() },
     }).select("id").single();
 
-    if (error) {
+    if (error || !data) {
       console.error("[content-cards/create]", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      soltarChave({ erro: error?.message ?? "sem id" });
+      return NextResponse.json({ error: error?.message ?? "o banco não devolveu o card criado" }, { status: 500 });
     }
-
-    if (chave) lembrar(chave, data.id as string);
+    soltarChave({ id: data.id as string });
 
     // Pediu o card já "Com o designer": a transição de design abre o pedido (lib/conteudo/producao-server.ts).
     if (pedeArte) {
@@ -107,6 +146,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Erro desconhecido";
     console.error("[content-cards/create] unhandled:", err);
+    soltarChave({ erro: msg }); // sem isto a nova tentativa esperaria para sempre (depois do sim, não faz nada)
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

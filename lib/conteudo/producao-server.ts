@@ -11,6 +11,7 @@
 //   · /api/cs/inbound .................. "Lone, marca a arte como pronta" e a aprovação que prova a entrega
 //   · lib/traffic/replicar-executar.ts . variação de criativo vencedor (pedido sem card → nasce o card)
 
+import { mesmoTexto } from "@/lib/conteudo/edicao-card";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { designerDaDemanda } from "@/lib/design/atribuir-server";
@@ -252,11 +253,14 @@ export async function pedirArteSemCard(p: PedidoSemCard): Promise<ResultadoPedid
   const titulo = p.titulo.trim();
   if (!titulo || !p.clientId) return { ok: false, status: 400, erro: "Cliente e título são obrigatórios." };
 
-  // Duplo clique: mesmo cliente + título + pessoa nos últimos 2 min devolve o que já nasceu.
+  // Duplo clique: o MESMO pedido (cliente, título, pessoa, formato e briefing) nos últimos 2 min devolve o
+  // que já nasceu. Só o título engolia o segundo pedido de verdade (Onda 2, 2.3).
   const desde = new Date(Date.now() - 2 * 60_000).toISOString();
-  const { data: repetido } = await supabaseAdmin.from("design_requests").select("id, content_card_id")
+  const { data: recentes, error: erroRecentes } = await supabaseAdmin.from("design_requests").select("id, content_card_id, format, briefing")
     .eq("client_id", p.clientId).eq("title", titulo).eq("requested_by", p.quem).gte("created_at", desde)
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    .order("created_at", { ascending: false }).limit(20);
+  if (erroRecentes) return { ok: false, status: 500, erro: `Não consegui conferir se o pedido já existia: ${erroRecentes.message}` };
+  const repetido = (recentes ?? []).find((r) => mesmoTexto(r.format, p.formato) && mesmoTexto(r.briefing, p.briefing));
   if (repetido?.id && repetido.content_card_id) {
     return { ok: true, pedidoId: repetido.id as string, cardId: repetido.content_card_id as string, card: null, designer: null, dedupe: true };
   }

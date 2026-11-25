@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
+import { podeDescartar } from "@/lib/ui/descarte";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 /** Motivos prontos de devolução — os mesmos que o designer usava no quadro antigo. */
@@ -57,9 +58,15 @@ export default function MotivoModal({ tipo, tituloCard, onConfirmar, onClose, in
     if (ok) onClose();
   };
 
+  const fechar = () => {
+    if (enviando) return;
+    const escreveu = motivo.trim() !== (inicial ?? "").trim() && !MOTIVOS_DEVOLUCAO.includes(motivo);
+    if (podeDescartar(escreveu, "O motivo que você escreveu")) onClose();
+  };
+
   // Dialog do Radix (não um div fixo): abre por cima do card aberto sem perder o foco nem o clique.
   return (
-    <Dialog open onOpenChange={(aberto) => { if (!aberto) onClose(); }}>
+    <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
       <DialogContent className="max-w-md p-0 gap-0 overflow-hidden">
         <div className="p-5 pr-12 border-b border-border">
           <DialogTitle className="text-lone-h2 text-foreground flex items-center gap-2"><Icone size={15} className="text-destructive" aria-hidden="true" /> {t.titulo}</DialogTitle>
@@ -91,7 +98,7 @@ export default function MotivoModal({ tipo, tituloCard, onConfirmar, onClose, in
           />
         </div>
         <div className="p-5 border-t border-border flex gap-2">
-          <button onClick={onClose} className="flex-1 h-9 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">Cancelar</button>
+          <button onClick={fechar} disabled={enviando} className="flex-1 h-9 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">Cancelar</button>
           <button onClick={() => void confirmar()} disabled={!motivo.trim() || enviando}
             className="flex-1 h-9 rounded-lg bg-destructive/10 text-destructive border border-destructive/30 text-sm font-medium hover:bg-destructive/20 transition-colors disabled:opacity-40">
             {enviando ? "Enviando…" : t.botao}

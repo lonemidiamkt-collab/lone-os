@@ -41,7 +41,7 @@ interface ContentState {
   refresh: (filter?: { socialMedia?: string }) => Promise<void>;
   subscribeRealtime: (socialMediaFilter?: string) => () => void;
 
-  addContentCard: (card: Omit<ContentCard, "id">, opcoes?: { chave?: string; criadoPor?: string }) => Promise<ContentCard>;
+  addContentCard: (card: Omit<ContentCard, "id">, opcoes?: { chave?: string; criadoPor?: string }) => Promise<ContentCard & { jaExistia?: true }>;
   /**
    * Com `base` (o valor que a pessoa viu em cada campo que mudou): só aparece na tela depois do sim do
    * servidor, e se outra pessoa mexeu no mesmo campo lança ConflitoDeEdicao com as duas versões.
@@ -220,9 +220,9 @@ export const useContentStore = create<ContentState>()(
       },
 
       addContentCard: async (card, opcoes) => {
-        // Em voo: segundo clique no mesmo cliente+título devolve a criação que já está rodando.
+        // Em voo: segundo clique no mesmo card (cliente, título, data, hora e formato) devolve a criação que já está rodando.
         // No lote cada linha traz a própria chave — títulos iguais são cards diferentes.
-        const chave = opcoes?.chave ?? `card|${card.clientId}|${card.title.trim().toLowerCase()}`;
+        const chave = opcoes?.chave ?? ["card", card.clientId, card.title.trim().toLowerCase(), card.dueDate ?? "", card.dueTime ?? "", card.format ?? ""].join("|");
         const emVoo = criacoesEmVoo.get(chave) as Promise<ContentCard> | undefined;
         if (emVoo) return emVoo;
         const p = (async () => {
@@ -232,20 +232,28 @@ export const useContentStore = create<ContentState>()(
         marcarMutacao();
         set((s) => ({ contentCards: [...s.contentCards, optimistic] }), false, "content/card/add/optimistic");
         try {
-          const r = await chamar<{ id: string; dedupe?: boolean }>("/api/content-cards/create", {
+          const r = await chamar<{ id: string; dedupe?: boolean; motivo?: "mesmo_envio" | "igual" }>("/api/content-cards/create", {
             ...card,
             ...(opcoes?.chave ? { idempotencyKey: opcoes.chave } : {}),
             ...(opcoes?.criadoPor ? { createdBy: opcoes.criadoPor } : {}),
           });
           if (!r.ok || !r.data?.id) { trilha("card:criar:erro", { titulo: card.title, status: r.status }); throw new Error(r.erro ?? "Resposta sem id"); }
-          const { id, dedupe } = r.data;
+          const { id, dedupe, motivo } = r.data;
           trilha("card:criar:ok", { titulo: card.title, id, dedupe: !!dedupe });
-          const confirmed = { ...optimistic, id };
           marcarMutacao();
+          const jaNaTela = get().contentCards.find((c) => c.id === id);
+          const confirmed = jaNaTela ?? { ...optimistic, id };
           set((s) => ({
-            contentCards: s.contentCards.map((c) => c.id === tempId ? confirmed : c),
+            // O card que já existia pode estar na lista: não aparece duas vezes.
+            contentCards: jaNaTela ? s.contentCards.filter((c) => c.id !== tempId) : s.contentCards.map((c) => c.id === tempId ? confirmed : c),
           }), false, "content/card/add/confirmed");
-          return confirmed;
+          // Igual a um card que outra pessoa (ou outra tela) acabou de criar: diz — antes era "Criado!".
+          if (dedupe && motivo === "igual") {
+            toast.warning(`"${confirmed.title}" já existia com a mesma data, hora e formato. Não criei outro.`, {
+              duration: 10_000, action: { label: "Abrir", onClick: () => { window.location.href = `/social?card=${id}`; } },
+            });
+          }
+          return dedupe && motivo === "igual" ? { ...confirmed, jaExistia: true } : confirmed;
         } catch (err) {
           set((s) => ({ contentCards: s.contentCards.filter((c) => c.id !== tempId) }), false, "content/card/add/rollback");
           throw err;

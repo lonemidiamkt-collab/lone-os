@@ -54,8 +54,9 @@ export default function LacunasDePauta({ clientes, cards }: { clientes: Client[]
         dueDate: lacuna.data,
       }, { chave, criadoPor: currentUser });
       toast.success(`Card criado na Pauta: ${l.nome}, ${lacuna.rotuloDia} ${ddmm(lacuna.data)}. Defina o tema no card.`);
-    } catch {
-      // o store já avisou
+    } catch (err) {
+      // O store desfaz na tela, mas não avisa: sem isto o clique falhava calado.
+      toast.error(`Não criei o card de ${l.nome}, ${lacuna.rotuloDia} ${ddmm(lacuna.data)}${err instanceof Error && err.message ? `: ${err.message}` : "."}`);
     } finally {
       setCriando((s) => { const n = new Set(s); n.delete(chave); return n; });
     }

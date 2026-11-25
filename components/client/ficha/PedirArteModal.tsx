@@ -8,6 +8,8 @@ import { useState } from "react";
 import { Palette } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownEditor } from "@/components/Markdown";
+import { useFecharComEsc } from "@/lib/hooks/useFecharComEsc";
+import { podeDescartar } from "@/lib/ui/descarte";
 import { useContentStore } from "@/stores/useContentStore";
 import type { Client } from "@/lib/types";
 
@@ -38,9 +40,14 @@ export default function PedirArteModal({ client, currentUser, aoFechar }: { clie
     }
   };
 
+  const fechar = () => {
+    if (!enviando && podeDescartar(!!(f.title.trim() || f.briefing.trim()), "Este pedido de arte")) aoFechar();
+  };
+  useFecharComEsc(fechar);
+
   const campo = "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm" onClick={aoFechar}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm" onClick={fechar}>
       <div role="dialog" aria-modal="true" aria-labelledby="pedir-arte-titulo"
         className="w-full max-w-md rounded-xl border border-border bg-card shadow-sm animate-fade-in" onClick={(e) => e.stopPropagation()}>
         <div className="border-b border-border p-5">
@@ -69,7 +76,7 @@ export default function PedirArteModal({ client, currentUser, aoFechar }: { clie
             placeholder="Briefing para o designer (markdown — **negrito**, listas, links)..." minHeight={120} className="bg-background" />
         </div>
         <div className="flex gap-2 border-t border-border p-5">
-          <button onClick={aoFechar} className="h-9 flex-1 rounded-lg border border-border text-sm text-foreground transition-colors hover:bg-accent">Cancelar</button>
+          <button onClick={fechar} className="h-9 flex-1 rounded-lg border border-border text-sm text-foreground transition-colors hover:bg-accent">Cancelar</button>
           <button onClick={enviar} disabled={!pronto || enviando}
             className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50">
             <Palette size={14} aria-hidden="true" /> {enviando ? "Enviando..." : "Enviar pedido"}
