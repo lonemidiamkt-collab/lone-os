@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 
 const m = vi.hoisted(() => ({ uploads: [] as { path: string; contentType: string }[], linhas: [] as Record<string, unknown>[] }));
-vi.mock("@/lib/supabase/auth-server", () => ({ getServerUser: async () => ({ id: "u", email: "a@b.co", isAdmin: false }) }));
+vi.mock("@/lib/supabase/auth-server", () => ({ getServerUser: async () => ({ id: "u", email: "a@b.co", isAdmin: false, papel: "designer" }) }));
 vi.mock("@/lib/supabase/server", () => {
   const tabela = (nome: string) => {
     const q: Record<string, unknown> = {};

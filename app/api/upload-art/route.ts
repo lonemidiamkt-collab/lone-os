@@ -4,6 +4,8 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
+import { papelDoUsuario } from "@/lib/api/require-role";
+import { PAPEIS_DO_CARD } from "@/lib/api/papel-do-card";
 import { ERRO_HEIC_CRU, formatoPelosBytes } from "@/lib/upload/imagem";
 
 const BUCKET = "arts";
@@ -122,6 +124,8 @@ export async function POST(req: NextRequest) {
     // Um UUID pode ser um content_card OU uma demanda (design_request). Demandas sobem
     // como upload avulso (o modal de briefing faz o vínculo e usa a URL retornada);
     // content_cards seguem o fluxo de anexos. Evita o falso "Card não encontrado".
+    const papel = await papelDoUsuario(user);
+    if (!papel || !PAPEIS_DO_CARD.includes(papel)) return NextResponse.json({ error: "Seu perfil não anexa arte em card." }, { status: 403 });
     const { data: contentCard } = await supabaseAdmin
       .from("content_cards").select("id").eq("id", cardId).maybeSingle();
     if (contentCard) return handleCardUpload(cardId, files, tipo);

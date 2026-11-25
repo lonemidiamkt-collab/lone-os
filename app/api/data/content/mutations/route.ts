@@ -2,22 +2,31 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerUser } from "@/lib/supabase/auth-server";
+import { exigirPapelDoCard } from "@/lib/api/papel-do-card";
+import { nomeDoMembro } from "@/lib/conteudo/producao-server";
 import * as db from "@/lib/supabase/queries";
 
 const jaGravados = new Map<string, Promise<void>>();
 
 export async function POST(req: NextRequest) {
-  const user = await getServerUser(req);
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await exigirPapelDoCard(req);
+  if (gate instanceof NextResponse) return gate;
+  const { user, papel } = gate;
 
   const body = await req.json();
   const { action } = body;
 
   switch (action) {
     case "upsertContentApproval": {
-      await db.upsertContentApproval(body.approval);
-      return NextResponse.json({ ok: true });
+      // Quem aprova ou recusa é o social (4.12).
+      if (papel === "designer" || papel === "traffic") return NextResponse.json({ error: "Quem aprova ou recusa a arte é o social." }, { status: 403 });
+      try {
+        const quem = (await nomeDoMembro(user.email)) || user.email || "equipe"; // a sessão, nunca o corpo
+        await db.upsertContentApproval({ ...body.approval, reviewedBy: quem });
+        return NextResponse.json({ ok: true });
+      } catch (e) {
+        return NextResponse.json({ error: e instanceof Error ? e.message : "Não consegui gravar a avaliação." }, { status: 500 });
+      }
     }
     case "addCardComment": {
       // Resposta que se perdeu e a pessoa enviou de novo: o mesmo envio não vira dois comentários.

@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { getServerUser } from "@/lib/supabase/auth-server";
+import { exigirPapelDoCard } from "@/lib/api/papel-do-card";
 import { statusDaEtapa, statusNaEtapa } from "@/lib/conteudo/etapas";
 import { igualarTexto } from "@/lib/conteudo/edicao-card";
 import { prefixoDoLote } from "@/lib/conteudo/chave-envio";
@@ -156,8 +156,9 @@ async function avisarSocial(body: Record<string, unknown>, cardId: string, titul
  * Aceita LocalSession — não exige Supabase auth real.
  */
 export async function POST(req: NextRequest) {
-  const user = await getServerUser(req);
-  if (!user) return NextResponse.json({ error: "Sessão inválida" }, { status: 401 });
+  const gate = await exigirPapelDoCard(req);
+  if (gate instanceof NextResponse) return gate;
+  const { user } = gate;
 
   const body = await req.json().catch(() => null);
   if (!body || !body.clientId || !body.title) {
@@ -168,6 +169,10 @@ export async function POST(req: NextRequest) {
   try {
     const titulo = String(body.title).trim();
     const pedeArte = typeof body.status === "string" && statusNaEtapa(body.status, "com_designer");
+    // Card nasce na Pauta ou já pedindo arte. Nascer Agendado pulava a arte, a conferência e o cliente (Onda 4, 4.7).
+    if (typeof body.status === "string" && !pedeArte && !statusNaEtapa(body.status, "pauta")) {
+      return NextResponse.json({ error: "O card nasce na Pauta ou com o designer. Crie na Pauta e mova no quadro." }, { status: 400 });
+    }
     const statusInicial = pedeArte || typeof body.status !== "string" ? statusDaEtapa("pauta") : body.status;
     const chave = typeof body.idempotencyKey === "string" && body.idempotencyKey ? `${user.id}|${body.idempotencyKey}` : null;
     const campos = camposDoCorpo(body, titulo);

@@ -12,7 +12,7 @@ const banco = vi.hoisted(() => ({ from: (t: string) => {
   let op = "ler";
   const c: Record<string, unknown> = {};
   const gravar = (nome: string) => (linha: Record<string, unknown>) => { op = nome; b.gravou.push({ t, op, linha }); return c; };
-  Object.assign(c, { select: () => c, order: () => c, eq: () => c, insert: gravar("insert"), upsert: gravar("upsert"), update: gravar("update"),
+  Object.assign(c, { select: () => c, order: () => c, eq: () => c, maybeSingle: async () => ({ data: t === "team_members" ? { name: "Sol" } : null, error: null }), insert: gravar("insert"), upsert: gravar("upsert"), update: gravar("update"),
     then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: b.linhas[t] ?? [], error: b.erros[`${t}:${op}`]?.shift() ?? null }).then(ok) });
   return c;
 } }));

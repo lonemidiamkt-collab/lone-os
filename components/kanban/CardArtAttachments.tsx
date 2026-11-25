@@ -165,7 +165,7 @@ function ConfirmRemoveDialog({
       >
         <p className="text-sm text-foreground font-medium">Remover esta arte?</p>
         <p className="text-xs text-muted-foreground">
-          O arquivo será deletado do Storage e não poderá ser recuperado.
+          Ela sai do card. Dá para desfazer logo em seguida, no aviso que aparece.
         </p>
         <div className="flex items-center gap-2 justify-end">
           <button
@@ -367,10 +367,17 @@ export default function CardArtAttachments({
         return;
       }
 
-      const next = attachments.filter((a) => a.id !== attachmentId);
-      updateAttachments(next);
+      updateAttachments(atuaisRef.current.filter((a) => a.id !== attachmentId));
+      // Lixeira (4.12): o arquivo fica guardado. O card pode já estar fechado quando a pessoa clica em Desfazer.
+      toast.success("Arte removida do card.", { duration: 10_000, action: { label: "Desfazer", onClick: () => { void (async () => {
+        const d = await chamar(`/api/cards/${cardId}/attachments/${attachmentId}`, { restaurar: true }, { method: "PATCH" });
+        if (!d.ok) { toast.error(`Não devolvi a arte: ${d.erro}`); return; }
+        const fresh = await reloadAttachments();
+        if (fresh) updateAttachments(fresh);
+        toast.success(fresh ? "A arte voltou ao card." : "A arte voltou ao card. Feche e abra o card para ver.");
+      })(); } } });
     },
-    [cardId, attachments, updateAttachments],
+    [cardId, updateAttachments, reloadAttachments],
   );
 
   // ── drag-and-drop ──────────────────────────────────────────────────────────

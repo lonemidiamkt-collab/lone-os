@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const b = vi.hoisted(() => ({ cards: [] as Record<string, unknown>[], erroInsert: [] as string[], lento: 0, erroLer: null as null | string, n: 0 }));
-vi.mock("@/lib/supabase/auth-server", () => ({ getServerUser: async () => ({ id: "u", email: "s@x.co" }) }));
+vi.mock("@/lib/supabase/auth-server", () => ({ getServerUser: async () => ({ id: "u", email: "s@x.co", papel: "social" }) }));
 vi.mock("@/lib/conteudo/producao-server", () => ({ executarTransicao: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/supabase/server", () => ({
   supabaseAdmin: { from: (t: string) => {
