@@ -25,6 +25,9 @@ import { MarkdownView } from "@/components/Markdown";
 import KitDaMarca from "@/components/conteudo/KitDaMarca";
 import CompararVersoes from "@/components/conteudo/CompararVersoes";
 import EntregarArteModal from "@/components/conteudo/EntregarArteModal";
+import { entregaAtualDoCard } from "@/lib/conteudo/avaliacao";
+import { artesDaEntrega } from "@/lib/conteudo/artes-da-entrega";
+import CancelarEntrega from "@/components/conteudo/CancelarEntrega";
 import MotivoModal from "@/components/conteudo/MotivoModal";
 import ComentariosDoCard from "@/components/conteudo/ComentariosDoCard";
 import { ArquivosDoPedido, ComentarioDoDesigner, HistoricoDaArte, PropostaIa, dataHora, useHistoricoArte } from "@/components/conteudo/EtapaDesign";
@@ -98,7 +101,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
   const cliente = clientes.find((c) => c.id === card.clientId);
   const nomeCliente = cliente?.nomeFantasia || cliente?.name || card.clientName;
   const formato = formatoDaPeca(card.format || pedido?.format);
-  const historico = useHistoricoArte(card);
+  const { historico, erro: erroHistorico, tentarDeNovo: recarregarHistorico } = useHistoricoArte(card);
   const rodada = rotuloRodada(historico?.alteracoes.length ?? 0);
   const deve = designerDeve(estado);
   const podeAgir = papel === "designer" || papel === "admin" || papel === "manager";
@@ -126,8 +129,11 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
   }, [card.id, card.designerDeliveredAt, card.imageUrl, tentativa]);
 
   const lista = anexos ?? [];
-  const entregas = lista.filter((a) => a.tipo === "entrega").map((a) => a.url);
-  const refsDoCard = lista.filter((a) => a.tipo !== "entrega" && a.id !== "legacy").map((a) => a.url);
+  // A versão que vale (regra única); antes da 1ª entrega, o que já foi anexado como entrega.
+  const entregas = card.designerDeliveredAt || card.alteracaoPendenteEm
+    ? artesDaEntrega(lista, entregaAtualDoCard(card), null).artes.map((a) => a.url)
+    : lista.filter((a) => a.tipo === "entrega").map((a) => a.url);
+  const refsDoCard = lista.filter((a) => a.tipo !== "entrega" && a.id !== "legacy" && !entregas.includes(a.url)).map((a) => a.url);
   // Card antigo, de antes da multi-arte: a imagem única é a arte (se entregue) ou a referência.
   const legado = anexos && lista.length === 0 && card.imageUrl ? card.imageUrl : null;
   const versaoAtual = entregas.length ? entregas : legado && card.designerDeliveredAt ? [legado] : [];
@@ -229,6 +235,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
                 <Upload size={14} aria-hidden="true" /> Trocar arte
               </button>
             )}
+            <CancelarEntrega card={card} className={cn(botao, "text-muted-foreground hover:text-foreground hover:bg-accent")} />
             <CompararVersoes cardId={card.id} alteracaoPendente={estado === "alteracao" ? card.alteracaoMotivo : null}
               gatilho={`${card.designerDeliveredAt ?? ""}|${card.alteracaoPendenteEm ?? ""}`} className="h-9" />
             {(estado === "na_fila" || estado === "em_andamento") && (
@@ -342,7 +349,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
 
             {pedido && <ComentarioDoDesigner pedido={pedido} editavel={podeAgir} />}
 
-            <HistoricoDaArte historico={historico} aberto={estado === "alteracao"} />
+            <HistoricoDaArte historico={historico} erro={erroHistorico} onTentar={recarregarHistorico} aberto={estado === "alteracao"} />
 
             {/* ── O que é do social: à mão, mas recolhido ── */}
             <details className="rounded-xl border border-border bg-card">

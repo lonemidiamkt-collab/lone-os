@@ -14,7 +14,7 @@ vi.mock("@/lib/ops/entregar-arte", () => ({ entregarArte: m.entregar, novoOperat
 vi.mock("@/components/shared/SignedImage", () => ({ default: () => null }));
 vi.mock("@/components/conteudo/KitDaMarca", () => ({ default: () => null }));
 vi.mock("@/components/conteudo/CompararVersoes", () => ({ default: () => null }));
-vi.mock("@/components/conteudo/entrega", () => ({ aplicarEntregaNoStore: (c: ContentCard) => tirar(c.id), depoisDaEntrega: () => {} }));
+vi.mock("@/components/conteudo/entrega", () => ({ aplicarEntregaNoStore: (c: ContentCard) => tirar(c.id), depoisDaEntrega: () => {}, dizerQueda: () => {} }));
 vi.mock("@/components/conteudo/useProducao", () => ({ useProducao: () => ({ acao: vi.fn() }) }));
 vi.mock("@/stores/useNotificationsStore", () => ({ useNotificationsStore: (s: (x: unknown) => unknown) => s({ push: vi.fn() }) }));
 vi.mock("@/stores/useClientsStore", () => ({ useClientsStore: (s: (x: unknown) => unknown) => s({ clients: CLIENTES }) }));

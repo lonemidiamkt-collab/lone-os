@@ -74,7 +74,7 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
   const erroDeCarga = useContentStore((s) => s.loadError);
   const updateContentCard = useContentStore((s) => s.updateContentCard);
   const todosClientes = useClientsStore((s) => s.clients);
-  const { mover, acao, papel, eu } = useProducao();
+  const { mover, moverSemArte, acao, papel, eu } = useProducao();
 
   const [busca, setBusca] = useState("");
   const [clienteId, setClienteId] = useState<string>(clienteInicial ?? "");
@@ -322,6 +322,10 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
       {pendencia?.tipo === "alteracao" && (
         <MotivoModal tipo="alteracao" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}
           onConfirmar={(motivo) => acao(pendencia.card, { tipo: "pedir_alteracao", motivo })} />
+      )}
+      {pendencia?.tipo === "sem_arte" && (
+        <MotivoModal tipo="sem_arte" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}
+          onConfirmar={(motivo) => moverSemArte(pendencia.card, pendencia.destino, motivo)} />
       )}
       {reportando && (
         <ReportarNaoEntrega card={reportando} onClose={() => setReportando(null)}

@@ -4,12 +4,11 @@ import { devtools, subscribeWithSelector } from "zustand/middleware";
 import type { ContentCard, DesignRequest, ContentApproval, CardComment, Role } from "@/lib/types";
 import { supabase, REALTIME_ENABLED } from "@/lib/supabase/client";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
-import { somarMotivo } from "@/lib/conteudo/motivo-alteracao";
 import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
 import { avisoDeAtribuicao, type MotivoEscolha } from "@/lib/design/atribuicao";
 import type { AcaoDesign } from "@/lib/conteudo/producao";
-import { statusDaEtapa } from "@/lib/conteudo/etapas";
+import { statusNaEtapa } from "@/lib/conteudo/etapas";
 import { ConflitoDeEdicao, type CampoEmConflito } from "@/lib/conteudo/edicao-card";
 
 /** O que as rotas da etapa de design devolvem: o card e o pedido como ficaram no banco. */
@@ -26,6 +25,9 @@ export interface EstadoDoServidor {
   semDesigner?: boolean;
   /** O pedido de arte nasceu nesta transição (só ele pode ser desfeito — 2.6). */
   pedidoCriado?: boolean;
+  /** Pegar: este clique tirou da fila / gravou a pessoa como dona (é o que o "Desfazer" devolve — 4.11). */
+  comecou?: boolean;
+  assumiu?: boolean;
 }
 
 interface ContentState {
@@ -47,12 +49,12 @@ interface ContentState {
    * Com `base` (o valor que a pessoa viu em cada campo que mudou): só aparece na tela depois do sim do
    * servidor, e se outra pessoa mexeu no mesmo campo lança ConflitoDeEdicao com as duas versões.
    */
-  updateContentCard: (id: string, updates: Partial<ContentCard>, options?: { bypassWorkflow?: boolean; base?: Record<string, unknown> }) => Promise<void>;
+  updateContentCard: (id: string, updates: Partial<ContentCard>, options?: { bypassWorkflow?: boolean; base?: Record<string, unknown>; semArteMotivo?: string }) => Promise<void>;
   deleteContentCard: (id: string) => Promise<void>;
 
-  /** true = gravou. Em falha, desfaz na tela e avisa no sino (nunca lança). */
-  approveContent: (cardId: string, reviewer: string) => Promise<boolean>;
-  /** true = gravou. Em falha, desfaz na tela e avisa no sino (nunca lança). */
+  /** true = gravou; "sem_arte" = falta dizer por que segue sem arte (4.7). A falha vira toast (nunca lança). */
+  approveContent: (cardId: string, reviewer: string, semArteMotivo?: string) => Promise<boolean | "sem_arte">;
+  /** true = gravou. A falha vira toast e desfaz só o que este clique mudou (nunca lança). */
   rejectContent: (cardId: string, reviewer: string, reason: string) => Promise<boolean>;
 
   addDesignRequest: (req: Omit<DesignRequest, "id"> & { contentCardId?: string }, opcoes?: { chave?: string }) => Promise<DesignRequest & { jaExistia?: true }>;
@@ -64,7 +66,7 @@ interface ContentState {
    * Uma rota só (/api/conteudo/design); o store aplica o card e o pedido que o servidor devolveu.
    * Lança com a frase do servidor quando recusa.
    */
-  transicaoDesign: (cardId: string, acao: AcaoDesign, extras?: { briefing?: string | null }) => Promise<EstadoDoServidor>;
+  transicaoDesign: (cardId: string, acao: AcaoDesign, extras?: { briefing?: string | null; desassumir?: boolean }) => Promise<EstadoDoServidor>;
   /** Aplica no store o estado que uma rota devolveu (card e pedido já gravados). */
   aplicarDoServidor: (estado: EstadoDoServidor) => void;
 
@@ -97,6 +99,8 @@ let mutadoEm = 0;
 export function marcarMutacao(): void { mutadoEm = Date.now(); }
 let refreshEmVoo = false;
 let ultimoRefresh = 0;
+/** Recusa por concorrência: busca já (sem o intervalo mínimo), para a pessoa ver o estado de verdade. */
+function recarregarJa(get: () => { refresh: () => Promise<void> }): void { ultimoRefresh = 0; void get().refresh(); }
 
 export const useContentStore = create<ContentState>()(
   devtools(
@@ -281,7 +285,13 @@ export const useContentStore = create<ContentState>()(
         // Texto de quem está com o card aberto NÃO é otimista: se a gravação falhasse, o desfazer
         // devolveria o texto antigo por baixo do que a pessoa está escrevendo.
         if (!base) aplicar("content/card/update/optimistic");
-        const r = await chamar("/api/content-cards/update", { id, ...updates, ...(base ? { base } : {}) });
+        // O que a pessoa via: etapa ou arte diferentes na hora de gravar é 409, não sobrescrita (4.6).
+        const visto = {
+          ...(updates.status && prev ? { statusVisto: prev.status } : {}),
+          ...((updates.status || updates.socialConfirmedAt) && prev ? { entregaVista: prev.designerDeliveredAt ?? null } : {}),
+          ...(options?.semArteMotivo ? { semArteMotivo: options.semArteMotivo } : {}),
+        };
+        const r = await chamar<EstadoDoServidor>("/api/content-cards/update", { id, ...updates, ...visto, ...(base ? { base } : {}) });
         if (!r.ok) {
           trilha("card:update:erro", { id, campos: Object.keys(updates), status: r.status });
           const conflitos = r.recusa?.conflitos as CampoEmConflito[] | undefined;
@@ -296,11 +306,13 @@ export const useContentStore = create<ContentState>()(
             const antes = Object.fromEntries(Object.keys(updates).map((k) => [k, (prev as unknown as Record<string, unknown>)[k]]));
             set((s) => ({ contentCards: s.contentCards.map((c) => c.id === id ? { ...c, ...antes } : c) }), false, "content/card/update/rollback");
           }
+          if (r.status === 409 && "statusVisto" in visto) recarregarJa(get);
           // O aviso mora AQUI: metade dos chamadores não tinha catch e a falha passava calada.
           toast.error(`Não salvei${prev ? ` "${prev.title}"` : " o card"}: ${r.erro} ${base ? "O que você escreveu continua na tela." : "A tela voltou ao que estava."}`);
           throw new Error(r.erro ?? `HTTP ${r.status}`);
         }
         if (base) { marcarMutacao(); aplicar("content/card/update/confirmed"); } // marca de novo: busca que saiu antes do sim é velha
+        if (r.data?.card || r.data?.pedido || r.data?.pedidoRemovido) get().aplicarDoServidor(r.data); // etapa e carimbos como ficaram no banco
       },
 
       deleteContentCard: async (id) => {
@@ -315,102 +327,67 @@ export const useContentStore = create<ContentState>()(
         }
       },
 
-      approveContent: (cardId, reviewer) => {
+      // Não é otimista (Onda 4, 4.4): para onde o card vai quem decide é o servidor. A tela mostra "Aprovando…".
+      approveContent: async (cardId, reviewer, semArteMotivo) => {
         const card = get().contentCards.find((c) => c.id === cardId);
-        const prevCard = card;                            // snapshot p/ rollback se o save falhar
-        const prevApprovals = get().contentApprovals;
-        const approval: ContentApproval = {
-          id: `ca-${Date.now()}`,
-          cardId,
-          status: "approved",
-          reviewedBy: reviewer,
-          reviewedAt: new Date().toISOString(),
-        };
-        set((s) => ({
-          contentApprovals: [...s.contentApprovals.filter((a) => a.cardId !== cardId), approval],
-          contentCards: s.contentCards.map((c) =>
-            c.id === cardId ? { ...c, status: statusDaEtapa("agendado"), statusChangedAt: new Date().toISOString() } : c
-          ),
-        }), false, "content/approve");
-        // O save NÃO pode falhar em silêncio: antes era .catch(() => {}), então uma falha no
-        // servidor deixava a UI mostrando "aprovado" sem ter gravado nada. Agora desfaz o
-        // update otimista e avisa o social via notificação.
-        // 24/10/2026 (2.5): devolve se gravou — o card aberto só fecha depois do sim do servidor
-        // (antes fechava no clique e a legenda digitada sumia junto com a falha).
-        return chamar("/api/content-cards/update", { id: cardId, status: statusDaEtapa("agendado"), contentApproval: { status: "approved", reviewedBy: reviewer, reviewedAt: new Date().toISOString() } })
-          .then((res) => {
-            if (!res.ok) throw new Error(res.erro ?? `HTTP ${res.status}`);
-            if (card) {
-              import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
-                useNotificationsStore.getState().push("content", "Conteúdo aprovado", `"${card.title}" de ${card.clientName} foi aprovado por ${reviewer}. Pronto para agendamento.`, card.clientId, card.id);
-              });
-            }
-            return true;
-          })
-          .catch(() => {
-            set((s) => ({
-              contentApprovals: prevApprovals,
-              contentCards: prevCard ? s.contentCards.map((c) => c.id === cardId ? prevCard : c) : s.contentCards,
-            }), false, "content/approve/rollback");
-            import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
-              useNotificationsStore.getState().push("system", "Falha ao confirmar a arte", `Não deu pra salvar a aprovação${card ? ` de "${card.title}"` : ""}. Verifique a conexão e tente de novo.`, card?.clientId);
-            });
-            return false;
+        marcarMutacao();
+        const r = await chamar<EstadoDoServidor>("/api/content-cards/update", {
+          id: cardId, contentApproval: { status: "approved" },
+          ...(card ? { statusVisto: card.status, entregaVista: card.designerDeliveredAt ?? null } : {}),
+          ...(semArteMotivo ? { semArteMotivo } : {}),
+        });
+        if (!r.ok) {
+          trilha("card:aprovar:erro", { id: cardId, status: r.status });
+          if (r.recusa?.precisa === "sem_arte") return "sem_arte";
+          if (r.status === 409) recarregarJa(get);
+          toast.error(`Não aprovei${card ? ` "${card.title}"` : ""}: ${r.erro}`, { duration: 9000 });
+          return false;
+        }
+        if (r.data) get().aplicarDoServidor(r.data);
+        const depois = r.data?.card ?? get().contentCards.find((c) => c.id === cardId);
+        if (depois) {
+          const foiAoCliente = statusNaEtapa(depois.status, "com_cliente");
+          const approval: ContentApproval = { id: `ca-${Date.now()}`, cardId, status: "approved", reviewedBy: reviewer, reviewedAt: depois.columnEnteredAt?.[depois.status] ?? new Date().toISOString() };
+          set((s) => ({ contentApprovals: [...s.contentApprovals.filter((a) => a.cardId !== cardId), approval] }), false, "content/approve");
+          toast.success(foiAoCliente ? `"${depois.title}" aprovado na revisão — agora está com o cliente.` : `"${depois.title}" aprovado — pronto para agendar.`);
+          import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
+            useNotificationsStore.getState().push("content", "Conteúdo aprovado", `"${depois.title}" de ${depois.clientName} foi aprovado por ${reviewer}. ${foiAoCliente ? "Está com o cliente." : "Pronto para agendamento."}`, depois.clientId, depois.id);
           });
+        }
+        return true;
       },
 
-      rejectContent: (cardId, reviewer, reason) => {
+      rejectContent: async (cardId, reviewer, reason) => {
         const card = get().contentCards.find((c) => c.id === cardId);
-        const prevCard = card;
-        const prevApprovals = get().contentApprovals;
         const agora = new Date().toISOString();
-        const approval: ContentApproval = {
-          id: `ca-${Date.now()}`,
-          cardId,
-          status: "rejected",
-          reviewedBy: reviewer,
-          reviewedAt: agora,
-          reason,
-        };
-        set((s) => ({
-          contentApprovals: [...s.contentApprovals.filter((a) => a.cardId !== cardId), approval],
-          contentCards: s.contentCards.map((c) =>
-            c.id === cardId ? { ...c, status: statusDaEtapa("com_designer"), statusChangedAt: agora, alteracaoPendenteEm: agora, alteracaoMotivo: somarMotivo({ motivo: c.alteracaoMotivo, em: c.alteracaoPendenteEm }, { motivo: reason, quem: reviewer, em: agora }), designerDeliveredAt: undefined, socialConfirmedAt: undefined } : c
-          ),
-        }), false, "content/reject");
-        // Leva 5b: reprovar = PEDIR ALTERAÇÃO — uma transição só no servidor (card volta pro designer,
-        // entrega anterior deixa de valer, pedido reaberto, reprovação e retrabalho gravados). Antes
-        // eram dois fetches daqui: o card e, se desse certo, a demanda — e o segundo falhava calado.
-        // 24/10/2026 (2.5): devolve se gravou — quem chamou mantém o motivo digitado quando falha.
-        return get().transicaoDesign(cardId, { tipo: "pedir_alteracao", motivo: reason })
-          .then(() => {
-            if (card) {
-              import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
-                // COM O CARD: o designer clica na reprova e cai NA ARTE que precisa refazer.
-                useNotificationsStore.getState().push("content", "Conteúdo reprovado", `"${card.title}" de ${card.clientName} foi reprovado: ${reason}`, card.clientId, card.id);
-              });
-            }
-            return true;
-          })
-          .catch((err: unknown) => {
-            set((s) => ({
-              contentApprovals: prevApprovals,
-              contentCards: prevCard ? s.contentCards.map((c) => c.id === cardId ? prevCard : c) : s.contentCards,
-            }), false, "content/reject/rollback");
-            import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
-              useNotificationsStore.getState().push("system", "Falha ao reprovar a arte", `Não deu pra salvar a reprovação${card ? ` de "${card.title}"` : ""}: ${err instanceof Error ? err.message : "erro"}. Tente de novo.`, card?.clientId);
-            });
-            return false;
+        // Leva 5b: reprovar = PEDIR ALTERAÇÃO — uma transição só no servidor (card volta pro designer, entrega anterior
+        // deixa de valer, pedido reaberto, reprovação e retrabalho gravados).
+        // Onda 4 (4.6): deixou de ser otimista. O desfazer devolvia o card INTEIRO de antes do clique e apagava da tela
+        // o comentário, a legenda e a arte que tinham chegado no meio.
+        try {
+          await get().transicaoDesign(cardId, { tipo: "pedir_alteracao", motivo: reason });
+        } catch (err) {
+          toast.error(`Não recusei${card ? ` "${card.title}"` : ""}: ${err instanceof Error ? err.message : "erro"} O motivo continua na tela.`, { duration: 9000 });
+          return false;
+        }
+        const approval: ContentApproval = { id: `ca-${Date.now()}`, cardId, status: "rejected", reviewedBy: reviewer, reviewedAt: agora, reason };
+        set((s) => ({ contentApprovals: [...s.contentApprovals.filter((a) => a.cardId !== cardId), approval] }), false, "content/reject");
+        if (card) {
+          import("@/stores/useNotificationsStore").then(({ useNotificationsStore }) => {
+            // COM O CARD: o designer clica na reprova e cai NA ARTE que precisa refazer.
+            useNotificationsStore.getState().push("content", "Conteúdo reprovado", `"${card.title}" de ${card.clientName} foi reprovado: ${reason}`, card.clientId, card.id);
           });
+        }
+        return true;
       },
 
       transicaoDesign: async (cardId, acao, extras) => {
         marcarMutacao();
-        const r = await chamar<EstadoDoServidor>("/api/conteudo/design", { cardId, acao, ...(extras?.briefing ? { briefing: extras.briefing } : {}) });
+        const r = await chamar<EstadoDoServidor>("/api/conteudo/design", { cardId, acao, ...(extras?.briefing ? { briefing: extras.briefing } : {}), ...(extras?.desassumir ? { desassumir: true } : {}) });
         if (!r.ok || !r.data) {
           trilha("design:transicao:erro", { cardId, acao: acao.tipo, status: r.status });
           // Recusa por concorrência: recarrega pra pessoa ver o estado de verdade.
-          if (r.status === 409) void get().refresh();
+          if (r.status === 409) recarregarJa(get);
           throw new Error(r.erro ?? "Não consegui mexer na arte.");
         }
         trilha("design:transicao:ok", { cardId, acao: acao.tipo });

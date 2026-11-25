@@ -2,7 +2,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // POST /api/conteudo/design — a etapa de design do card (Leva 5b).
-// { cardId, acao: { tipo: "pedir_arte" | "iniciar" | "pedir_alteracao" | "bloquear" | "desbloquear" | "cancelar_pedido", motivo? }, briefing?, operationId? }
+// { cardId, acao: { tipo: "pedir_arte" | "iniciar" | "pedir_alteracao" | "bloquear" | "desbloquear" | "soltar" | "cancelar_pedido", motivo? }, briefing?, operationId?, desassumir? }
 //
 // Um caminho só para o que antes eram vários: o quadro de produção (Social e Designer) e o card
 // chamam isto. A regra está em lib/conteudo/producao.ts; quem grava, em lib/conteudo/producao-server.ts.
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const gate = await requireRole(req, [...GESTAO, "social", "designer", "traffic"]);
   if (gate instanceof NextResponse) return gate;
 
-  const body = await req.json().catch(() => null) as { cardId?: string; acao?: unknown; briefing?: string; operationId?: string } | null;
+  const body = await req.json().catch(() => null) as { cardId?: string; acao?: unknown; briefing?: string; operationId?: string; desassumir?: boolean } | null;
   const cardId = (body?.cardId ?? "").trim();
   const acao = lerAcao(body?.acao);
   if (!cardId || !acao) return NextResponse.json({ error: "cardId e acao são obrigatórios." }, { status: 400 });
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   // Designer pega, devolve e responde só o que é dele, o que assumiu ou o que não tem dono (3.3) — a mesma regra do
   // /design-requests/update. Pegar sem dono = assumir.
   let assumir = false;
-  if (gate.papel === "designer" && ["iniciar", "bloquear", "desbloquear"].includes(acao.tipo)) {
+  if (gate.papel === "designer" && ["iniciar", "bloquear", "desbloquear", "soltar"].includes(acao.tipo)) {
     try {
       const { pedido, erro } = await lerCardEPedido(cardId);
       if (erro) throw new Error(erro);
@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
     origem: acao.tipo === "pedir_alteracao" ? "social" : undefined,
     operationId: body?.operationId ?? null,
     assumir,
+    desassumir: acao.tipo === "soltar" && body?.desassumir === true,
   });
   if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status });
 
@@ -96,5 +97,7 @@ export async function POST(req: NextRequest) {
     atribuicao: r.designer?.motivo ?? null,
     semDesigner,
     pedidoCriado: r.pedidoCriado ?? false,
+    comecou: r.comecou ?? false,
+    assumiu: r.assumiu ?? false,
   });
 }

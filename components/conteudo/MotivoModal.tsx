@@ -1,10 +1,10 @@
 "use client";
 
 // components/conteudo/MotivoModal.tsx — a pergunta "por quê?" antes de uma transição que precisa de
-// motivo: pedir alteração da arte (social) e devolver o card ao social (designer).
+// motivo: pedir alteração da arte (social), devolver o card ao social (designer) e levar para Agendado/No ar sem arte.
 
 import { useState } from "react";
-import { RotateCcw, Undo2 } from "lucide-react";
+import { ImageOff, RotateCcw, Undo2 } from "lucide-react";
 import { podeDescartar } from "@/lib/ui/descarte";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -18,7 +18,10 @@ export const MOTIVOS_DEVOLUCAO = [
   "Formato/dimensão indefinido",
 ];
 
-export type TipoMotivo = "alteracao" | "devolver";
+/** Motivos prontos de post sem arte. */
+export const MOTIVOS_SEM_ARTE = ["Post só de texto", "Repost ou compartilhamento", "O cliente mandou a arte pronta por fora"];
+
+export type TipoMotivo = "alteracao" | "devolver" | "sem_arte";
 
 const TEXTOS: Record<TipoMotivo, { titulo: string; ajuda: string; placeholder: string; botao: string }> = {
   alteracao: {
@@ -32,6 +35,12 @@ const TEXTOS: Record<TipoMotivo, { titulo: string; ajuda: string; placeholder: s
     ajuda: "O card fica marcado como bloqueado até o social resolver. Ele é avisado.",
     placeholder: "Ou descreva o que está faltando…",
     botao: "Devolver card",
+  },
+  sem_arte: {
+    titulo: "Este card não tem arte entregue",
+    ajuda: "Dá para seguir sem arte. Diga por quê — fica no card, com o seu nome.",
+    placeholder: "Ou escreva o motivo…",
+    botao: "Seguir sem arte",
   },
 };
 
@@ -47,11 +56,13 @@ export default function MotivoModal({ tipo, tituloCard, onConfirmar, onClose, in
   const t = TEXTOS[tipo];
   const [motivo, setMotivo] = useState(inicial ?? "");
   const [enviando, setEnviando] = useState(false);
-  const Icone = tipo === "alteracao" ? RotateCcw : Undo2;
+  const Icone = tipo === "alteracao" ? RotateCcw : tipo === "devolver" ? Undo2 : ImageOff;
+  const prontos = tipo === "devolver" ? MOTIVOS_DEVOLUCAO : tipo === "sem_arte" ? MOTIVOS_SEM_ARTE : [];
+  const curto = motivo.trim().length < (tipo === "sem_arte" ? 3 : 1);
 
   const confirmar = async () => {
     const m = motivo.trim();
-    if (!m || enviando) return;
+    if (curto || enviando) return;
     setEnviando(true);
     const ok = await onConfirmar(m);
     setEnviando(false);
@@ -60,7 +71,7 @@ export default function MotivoModal({ tipo, tituloCard, onConfirmar, onClose, in
 
   const fechar = () => {
     if (enviando) return;
-    const escreveu = motivo.trim() !== (inicial ?? "").trim() && !MOTIVOS_DEVOLUCAO.includes(motivo);
+    const escreveu = motivo.trim() !== (inicial ?? "").trim() && !prontos.includes(motivo);
     if (podeDescartar(escreveu, "O motivo que você escreveu")) onClose();
   };
 
@@ -74,10 +85,10 @@ export default function MotivoModal({ tipo, tituloCard, onConfirmar, onClose, in
         </div>
         <div className="p-5 space-y-3">
           <p className="text-xs text-muted-foreground">{t.ajuda}</p>
-          {tipo === "devolver" && (
+          {prontos.length > 0 && (
             <div className="space-y-1.5">
-              {MOTIVOS_DEVOLUCAO.map((m) => (
-                <button key={m} type="button" onClick={() => setMotivo(m)}
+              {prontos.map((m) => (
+                <button key={m} type="button" aria-pressed={motivo === m} onClick={() => setMotivo(m)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs border transition-colors ${
                     motivo === m ? "bg-destructive/10 text-destructive border-destructive/30" : "bg-muted/40 text-muted-foreground border-transparent hover:bg-muted"
                   }`}>
@@ -99,7 +110,7 @@ export default function MotivoModal({ tipo, tituloCard, onConfirmar, onClose, in
         </div>
         <div className="p-5 border-t border-border flex gap-2">
           <button onClick={fechar} disabled={enviando} className="flex-1 h-9 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">Cancelar</button>
-          <button onClick={() => void confirmar()} disabled={!motivo.trim() || enviando}
+          <button onClick={() => void confirmar()} disabled={curto || enviando}
             className="flex-1 h-9 rounded-lg bg-destructive/10 text-destructive border border-destructive/30 text-sm font-medium hover:bg-destructive/20 transition-colors disabled:opacity-40">
             {enviando ? "Enviando…" : t.botao}
           </button>

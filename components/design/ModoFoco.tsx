@@ -20,7 +20,7 @@ import { MarkdownView } from "@/components/Markdown";
 import KitDaMarca from "@/components/conteudo/KitDaMarca";
 import CompararVersoes from "@/components/conteudo/CompararVersoes";
 import { CronometroDaEtapa } from "@/components/conteudo/Cronometro";
-import { aplicarEntregaNoStore, depoisDaEntrega } from "@/components/conteudo/entrega";
+import { aplicarEntregaNoStore, depoisDaEntrega, dizerQueda } from "@/components/conteudo/entrega";
 import { useProducao } from "@/components/conteudo/useProducao";
 import { useContentStore } from "@/stores/useContentStore";
 import { useClientsStore } from "@/stores/useClientsStore";
@@ -239,6 +239,7 @@ export default function ModoFoco({ pessoa, onClose, onAbrirCard, pedeSair = fals
 
       pushNotification("content", "Arte entregue pelo Designer", `"${card.title}" (${card.clientName}) — arte pronta para conferir.`, card.clientId, card.id);
       depoisDaEntrega(card);
+      dizerQueda(r.data);
       // Sai só o que foi entregue. Se sobrou arte (entrou no último instante), ela fica à vista e a tela não anda.
       mudarColadas(card.id, (c) => c.filter((f) => !enviadas.includes(f)));
       if (coladasAtuais.current[card.id]?.length) {

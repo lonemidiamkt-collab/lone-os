@@ -133,6 +133,11 @@ export const ROTULO_DO_STATUS: Record<StatusDoCard, string> = {
   published: rotuloDoStatus("published"),
 };
 
+/** Valor vindo de fora (corpo de requisição) é um status que existe? */
+export function ehStatusDoCard(v: unknown): v is StatusDoCard {
+  return typeof v === "string" && Object.hasOwn(ROTULO_DO_STATUS, v);
+}
+
 // ─── Grupos que as regras usam ───────────────────────────────────────────────
 
 /**

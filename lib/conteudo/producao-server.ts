@@ -17,9 +17,10 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { designerDaDemanda } from "@/lib/design/atribuir-server";
 import { registrarAvaliacao } from "@/lib/conteudo/avaliacao-server";
-import { statusDaEtapa } from "@/lib/conteudo/etapas";
+import { etapaDoStatus, infoEtapa, rotuloCompleto, statusDaEtapa, statusNaEtapa, type Etapa, type StatusDoCard } from "@/lib/conteudo/etapas";
+import { ACAO_POST_RECUSADO, VERIFICADO_PELO_INSTAGRAM } from "@/lib/conteudo/no-ar";
 import {
-  planejarTransicao, type AcaoDesign, type CardDesign, type PedidoDesign, type StatusDoPedido,
+  colunasDaTroca, destinoDaAprovacao, estadoDoDesign, mesmaEntrega, papelPode, planejarMovimento, planejarTransicao, type AcaoDesign, type CardDesign, type PedidoDesign, type StatusDoPedido,
 } from "@/lib/conteudo/producao";
 import type { EscolhaDesigner } from "@/lib/design/atribuicao";
 
@@ -29,7 +30,7 @@ const COLS_PEDIDO = "id, status, content_card_id, assigned_designer, client_id, 
 type Linha = Record<string, unknown>;
 
 export type ResultadoTransicao =
-  | { ok: true; card: Linha; pedido: Linha | null; semEfeito: boolean; designer?: EscolhaDesigner | null; pedidoRemovido?: string | null; pedidoCriado?: boolean }
+  | { ok: true; card: Linha; pedido: Linha | null; semEfeito: boolean; designer?: EscolhaDesigner | null; pedidoRemovido?: string | null; pedidoCriado?: boolean; comecou?: boolean; assumiu?: boolean; antes?: Linha }
   | { ok: false; status: number; erro: string };
 
 /** De onde veio o pedido de alteração — decide se vira avaliação do social. */
@@ -44,6 +45,8 @@ export interface OpcoesTransicao {
   origem?: OrigemAlteracao;
   /** Pegar, por um designer: grava-o como responsável se ninguém estiver gravado (deveAssumir). */
   assumir?: boolean;
+  /** Soltar: tira também o dono — o "pegar" que está sendo desfeito é que o gravou. */
+  desassumir?: boolean;
   /** Id da operação (idempotência de quem chama e trilha no ops_log). */
   operationId?: string | null;
 }
@@ -80,6 +83,10 @@ function paraCardDesign(c: Linha): CardDesign {
     alteracaoPendenteEm: (c.alteracao_pendente_em as string) ?? null,
     alteracaoMotivo: (c.alteracao_motivo as string) ?? null,
     columnEnteredAt: (c.column_entered_at as Record<string, string>) ?? null,
+    statusChangedAt: (c.status_changed_at as string) ?? null,
+    socialConfirmedAt: (c.social_confirmed_at as string) ?? null,
+    clientApprovedAt: (c.client_approved_at as string) ?? null,
+    scheduledAt: (c.scheduled_at as string) ?? null,
   };
 }
 
@@ -107,9 +114,16 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
   if (!r.ok) return { ok: false, status: r.status, erro: r.erro };
   const { plano } = r;
   const assumir = !!op.assumir && acao.tipo === "iniciar" && !!pedido && !String(pedido.assigned_designer ?? "").trim();
-  if (plano.semEfeito && !assumir) return { ok: true, card, pedido, semEfeito: true };
+  // Desfazer o próprio "pegar": só tira o dono se ele ainda é quem está desfazendo.
+  const desassumir = !!op.desassumir && acao.tipo === "soltar" && !!pedido && mesmaPessoa(pedido.assigned_designer as string, op.quem);
+  if (plano.semEfeito && !assumir && !desassumir) return { ok: true, card, pedido, semEfeito: true };
 
   const patchCard: Linha = { ...plano.card };
+  // Saiu de "No ar" (4.8): o robô não pode fechar de novo com o mesmo post.
+  if ("status" in patchCard) {
+    const recusado = await lembrarPostRecusado(card, patchCard.status as string, op.quem);
+    if (recusado) return { ok: false, status: 500, erro: recusado };
+  }
   let pedidoId = (pedido?.id as string) ?? null;
   let criado = false;
   let designer: EscolhaDesigner | null | undefined;
@@ -147,6 +161,10 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
   if (Object.keys(patchCard).length > 0) {
     let q = supabaseAdmin.from("content_cards").update({ ...patchCard, updated_at: agora }).eq("id", cardId);
     if ("status" in patchCard) q = q.eq("status", card.status as string);
+    // A arte nova derruba a conferência e a aprovação QUE FORAM LIDAS — não a que alguém fez no meio, vendo a nova.
+    for (const c of ["social_confirmed_at", "client_approved_at"] as const) {
+      if (acao.tipo === "entregue" && c in patchCard) q = q.eq(c, card[c] as string);
+    }
     // O motivo é SOMADO ao que foi lido: só grava se ninguém pediu outra alteração no meio (2.10).
     const soma = acao.tipo === "pedir_alteracao";
     if (soma) q = card.alteracao_pendente_em ? q.eq("alteracao_pendente_em", card.alteracao_pendente_em as string) : q.is("alteracao_pendente_em", null);
@@ -155,7 +173,7 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
     if (error || !gravado?.length) {
       if (criado && pedidoId) await supabaseAdmin.from("design_requests").delete().eq("id", pedidoId);
       // Dois pedidos de alteração ao mesmo tempo: relê e soma em cima do que entrou.
-      if (!error && soma && tentativa < 3) return executarTransicao(cardId, pedida, op, tentativa + 1);
+      if (!error && (soma || acao.tipo === "entregue") && tentativa < 3) return executarTransicao(cardId, pedida, op, tentativa + 1);
       return error
         ? { ok: false, status: 500, erro: error.message }
         : { ok: false, status: 409, erro: "Alguém mexeu neste card agora há pouco. Recarreguei — confira e tente de novo." };
@@ -165,19 +183,21 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
   // 3) Pedido existente: muda o status (e o responsável) ou apaga — só se ainda está como foi lido. Antes o erro e o
   //    "0 linhas" iam para o log e a tela dizia "Você pegou" para os dois designers (25/11/2026, 3.4).
   const mudaPedido = plano.pedido && pedido && !("criar" in plano.pedido) ? plano.pedido : null;
-  if (pedido && (mudaPedido || assumir)) {
+  if (pedido && (mudaPedido || assumir || desassumir)) {
     const statusNovo = mudaPedido && "status" in mudaPedido ? mudaPedido.status : null;
     let q = mudaPedido && "apagar" in mudaPedido
       ? supabaseAdmin.from("design_requests").delete()
       : supabaseAdmin.from("design_requests").update({
-        ...(statusNovo ? { status: statusNovo } : {}), ...(assumir ? { assigned_designer: op.quem } : {}), updated_at: agora,
+        ...(statusNovo ? { status: statusNovo } : {}), ...(assumir ? { assigned_designer: op.quem } : {}), ...(desassumir ? { assigned_designer: null } : {}), updated_at: agora,
       });
     q = q.eq("id", pedido.id as string).eq("status", pedido.status as string);
+    if (desassumir) q = q.eq("assigned_designer", pedido.assigned_designer as string);
     if (assumir) q = pedido.assigned_designer == null ? q.is("assigned_designer", null) : q.eq("assigned_designer", pedido.assigned_designer as string);
     const { data: gravado, error } = await q.select("id");
     if (error || !gravado?.length) {
       const voltou = await desfazerCard(cardId, card, patchCard, gravadoEm);
       if (error) return { ok: false, status: 500, erro: `Não consegui gravar o pedido de arte (${error.message}). ${voltou ? "Nada mudou." : O_CARD_NAO_VOLTOU}` };
+      if (acao.tipo === "soltar") return { ok: false, status: 409, erro: "Alguém mexeu neste pedido agora há pouco. Recarreguei — confira." };
       if (acao.tipo === "iniciar" || acao.tipo === "cancelar_pedido") return await quemChegouAntes(cardId, acao.tipo, op.quem, voltou);
       // As outras ações valem em cima do que entrou no meio: relê e refaz.
       if (tentativa < 3) return executarTransicao(cardId, pedida, op, tentativa + 1);
@@ -203,6 +223,10 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
     pedidoRemovido: cancelou ? ((pedido?.id as string) ?? null) : null,
     // Só o pedido que nasceu NESTA transição pode ser desfeito pelo "Desfazer" (24/10/2026, 2.6).
     pedidoCriado: criado,
+    // O que ESTE clique fez no "pegar" — é só isso que o "Desfazer" devolve (4.11).
+    comecou: acao.tipo === "iniciar" && pedido?.status === "queued",
+    assumiu: assumir,
+    antes: card,
   };
 }
 
@@ -250,6 +274,179 @@ async function registrarOperacao(acao: AcaoDesign, op: OpcoesTransicao, cardId: 
     after: depois,
   });
   if (error && !/duplicate key/i.test(error.message)) console.error("[producao] ops_log:", error.message);
+}
+
+// ─── Troca simples de etapa ──────────────────────────────────────────────────
+
+/** Estas colunas quem carimba é o servidor, junto com a etapa: valor que a tela mandar nelas é ignorado na troca. */
+export const COLUNAS_DA_TROCA = ["status", "status_changed_at", "column_entered_at", "social_confirmed_at", "social_confirmed_by", "client_approved_at",
+  "scheduled_at", "publish_verified_at", "publish_verified_by", "blocked_reason", "blocked_by", "blocked_at"] as const;
+
+export type ResultadoTroca = { ok: true; card: Linha; semEfeito: boolean } | { ok: false; status: number; erro: string };
+
+/**
+ * Leva o card a uma etapa sem mexer no pedido de arte. O ÚNICO lugar que grava essa troca (Onda 4, 4.4/4.6): quadro,
+ * "Aprovar", envio ao cliente, WhatsApp e publicação usavam cada um o seu update, uns sem carimbo, todos sem trava.
+ *
+ * `visto` = o que a pessoa via: outro status ou outra entrega na hora de gravar é 409. `extras` = colunas a mais.
+ */
+export async function trocarEtapa(cardId: string, para: StatusDoCard, op: {
+  quem: string; visto?: { status?: string | null; entrega?: string | null }; extras?: (card: Linha, agora: string) => Linha; soDe?: Etapa[];
+}): Promise<ResultadoTroca> {
+  const { data: card, error } = await supabaseAdmin.from("content_cards").select(COLS_CARD).eq("id", cardId).maybeSingle() as { data: Linha | null; error: { message: string } | null };
+  if (error) return { ok: false, status: 500, erro: `Não consegui ler o card (${error.message}). Nada mudou.` };
+  if (!card) return { ok: false, status: 404, erro: "Card não encontrado — ele pode ter sido apagado." };
+  if (card.archived_at) return { ok: false, status: 409, erro: "Card arquivado — desarquive antes de mover." };
+  if (card.status === para) return { ok: true, card, semEfeito: true };
+  if (op.soDe && !statusNaEtapa(card.status as string, ...op.soDe)) return { ok: true, card, semEfeito: true };
+  if (op.visto?.status != null && op.visto.status !== card.status) return { ok: false, status: 409, erro: jaMoveram(card.status as string) };
+  if (op.visto?.entrega !== undefined && !mesmaEntrega(op.visto.entrega, card.designer_delivered_at as string | null)) return { ok: false, status: 409, erro: ARTE_MUDOU };
+  const agora = new Date().toISOString();
+  const recusado = await lembrarPostRecusado(card, para, op.quem);
+  if (recusado) return { ok: false, status: 500, erro: recusado };
+  const patch = { ...colunasDaTroca(card, para, op.quem, agora), ...(op.extras?.(card, agora) ?? {}) };
+  let q = supabaseAdmin.from("content_cards").update({ ...patch, updated_at: agora }).eq("id", cardId).eq("status", card.status as string).is("archived_at", null);
+  // Andar para a frente é dizer "esta arte serve": se entrou outra no meio, não vale.
+  q = card.designer_delivered_at ? q.eq("designer_delivered_at", card.designer_delivered_at as string) : q.is("designer_delivered_at", null);
+  const { data: gravado, error: eGravar } = await q.select("*");
+  if (eGravar) return { ok: false, status: 500, erro: `Não consegui mover o card (${eGravar.message}). Nada mudou.` };
+  if (!gravado?.length) return { ok: false, status: 409, erro: "Alguém mexeu neste card agora há pouco. Recarreguei — confira e tente de novo." };
+  return { ok: true, card: gravado[0] as Linha, semEfeito: false };
+}
+
+export type ResultadoMover =
+  | { ok: true; card: Linha; pedido: Linha | null; pedidoRemovido: string | null; semEfeito: boolean }
+  | { ok: false; status: number; erro: string; precisa?: "sem_arte" };
+
+/** Post sem arte é legítimo (texto, repost), mas alguém diz por quê — fica no card (4.7). */
+export const MOTIVO_SEM_ARTE_MIN = 3;
+
+/**
+ * Alguém quer levar o card para `para`: aplica a regra do quadro (planejarMovimento) e grava. Um caminho para a rota do
+ * card e para o "Lone, agenda o card X" do WhatsApp, que pulava a regra.
+ */
+export async function moverCard(cardId: string, para: StatusDoCard, op: {
+  quem: string; papel: string | null; visto?: { status?: string | null; entrega?: string | null };
+  /** Data que está sendo salva junto (pedir arte exige data). */
+  dueDate?: string | null;
+  semArteMotivo?: string | null; motivoBloqueio?: string | null;
+}): Promise<ResultadoMover> {
+  const { card, pedido, erro } = await lerCardEPedido(cardId);
+  // Sem ler, a etapa seria gravada crua: sem pedido para o designer e sem a regra por papel.
+  if (erro) return { ok: false, status: 500, erro: `Não consegui ler o card e o pedido de arte (${erro}). Nada mudou.` };
+  if (!card) return { ok: false, status: 404, erro: "Card não encontrado — ele pode ter sido apagado." };
+  if (card.status === para) return { ok: true, card, pedido, pedidoRemovido: null, semEfeito: true };
+
+  const doCard = { ...paraCardDesign(card), dueDate: op.dueDate || ((card.due_date as string) ?? null) };
+  let acao: AcaoDesign | null = null;
+  let semArte: string | null = null;
+  if (para === "blocked") {
+    if (!papelPode(op.papel, "bloquear")) return { ok: false, status: 403, erro: "Quem devolve o card é o designer." };
+    acao = { tipo: "bloquear", motivo: op.motivoBloqueio || "Devolvido pelo designer", quem: op.quem };
+  } else {
+    const mov = planejarMovimento(doCard, paraPedidoDesign(pedido), etapaDoStatus(para), op.papel);
+    if (mov.tipo === "recusar") return { ok: false, status: 409, erro: mov.motivo };
+    if (mov.tipo === "entregar") return { ok: false, status: 409, erro: "A arte ainda não foi entregue — a entrega vai pelo \"Entregar arte\"." };
+    if (mov.tipo === "design") acao = mov.acao;
+    if (mov.tipo === "alteracao") return { ok: false, status: 409, erro: "Para mandar de volta ao designer, use \"Pedir alteração\" e diga o que mudar." };
+    if (mov.tipo === "confirmar_sem_arte") {
+      semArte = (op.semArteMotivo ?? "").trim();
+      if (semArte.length < MOTIVO_SEM_ARTE_MIN) return faltaMotivo(para);
+    }
+  }
+  if (acao) {
+    if (op.visto?.status != null && op.visto.status !== card.status) return { ok: false, status: 409, erro: jaMoveram(card.status as string) };
+    const r = await executarTransicao(cardId, acao, { quem: op.quem });
+    return r.ok ? { ok: true, card: r.card, pedido: r.pedido, pedidoRemovido: r.pedidoRemovido ?? null, semEfeito: r.semEfeito } : r;
+  }
+  const r = await trocarEtapa(cardId, para, { quem: op.quem, visto: { ...op.visto, status: op.visto?.status ?? (card.status as string) } });
+  if (!r.ok) return r;
+  if (semArte && !r.semEfeito) await guardarSemArte(cardId, card.status as string, para, semArte, op.quem);
+  return { ok: true, card: r.card, pedido, pedidoRemovido: null, semEfeito: r.semEfeito };
+}
+
+function faltaMotivo(para: StatusDoCard) {
+  return { ok: false as const, status: 409, precisa: "sem_arte" as const, erro: `Este card não tem arte entregue. Para ir a ${infoEtapa(etapaDoStatus(para)).rotulo} assim, diga por quê.` };
+}
+
+async function guardarSemArte(cardId: string, de: string, para: StatusDoCard, motivo: string, quem: string) {
+  const { error } = await supabaseAdmin.from("card_comments").insert({ card_id: cardId, author: quem, role: "system", text: `📄 Foi para *${infoEtapa(etapaDoStatus(para)).rotulo}* sem arte: ${motivo.slice(0, 300)}` });
+  if (error) console.error("[producao] motivo sem arte (comentário):", error.message);
+  const { error: eLog } = await supabaseAdmin.from("ops_log").insert({ operation_id: `sem-arte-${randomUUID()}`, action: "etapa:sem_arte", actor: quem, card_id: cardId, before: { status: de }, after: { status: para, motivo } });
+  if (eLog) console.error("[producao] motivo sem arte (ops_log):", eLog.message);
+}
+
+/**
+ * "Aprovar" (4.4): da Revisão interna vai para o cliente; com o cliente, é o aceite dele e vai para Agendado. Antes a
+ * tela mandava "Agendado" nos dois casos, e a arte ia ao ar sem o cliente ver.
+ */
+export async function aprovarArte(cardId: string, op: {
+  quem: string; visto?: { status?: string | null; entrega?: string | null }; semArteMotivo?: string | null;
+}): Promise<ResultadoMover> {
+  const { card, pedido, erro } = await lerCardEPedido(cardId);
+  if (erro) return { ok: false, status: 500, erro: `Não consegui ler o card (${erro}). Nada mudou.` };
+  if (!card) return { ok: false, status: 404, erro: "Card não encontrado — ele pode ter sido apagado." };
+  const destino = destinoDaAprovacao(op.visto?.status ?? (card.status as string));
+  if (!destino) return { ok: false, status: 409, erro: `Este card está em ${rotuloCompleto(card.status as string)} — não há arte para aprovar aqui.` };
+  const para = statusDaEtapa(destino);
+  // Clique repetido: já está onde a aprovação leva.
+  if (card.status === para) return { ok: true, card, pedido, pedidoRemovido: null, semEfeito: true };
+  const estado = estadoDoDesign(paraCardDesign(card), paraPedidoDesign(pedido));
+  if (estado === "alteracao") return { ok: false, status: 409, erro: "Há alteração pedida nesta arte — espere a nova entrega para aprovar." };
+  const semArte = estado !== "entregue" ? (op.semArteMotivo ?? "").trim() : null;
+  if (destino === "agendado" && semArte !== null && semArte.length < MOTIVO_SEM_ARTE_MIN) return faltaMotivo(para);
+  let em = "";
+  const r = await trocarEtapa(cardId, para, {
+    quem: op.quem, visto: { ...op.visto, status: op.visto?.status ?? (card.status as string) },
+    extras: (c, agora) => { em = agora; return destino === "agendado" && !c.client_approved_at ? { client_approved_at: agora } : {}; },
+  });
+  if (!r.ok) return r;
+  if (!r.semEfeito) {
+    // O card já andou: o registro que falha não desfaz a aprovação (o carimbo com nome e hora está no card).
+    const av = await registrarAvaliacao(cardId, { status: "approved", reviewedBy: op.quem, reviewedAt: em });
+    if (!av.ok) console.error("[producao] aprovação sem registro:", av.erro);
+    if (destino === "agendado" && semArte) await guardarSemArte(cardId, card.status as string, para, semArte, op.quem);
+  }
+  return { ok: true, card: r.card, pedido, pedidoRemovido: null, semEfeito: r.semEfeito };
+}
+
+/**
+ * "Confirmar arte": o social conferiu ESTA entrega. Hora e nome são do servidor; arte trocada depois que a pessoa abriu
+ * o card é 409 — antes o carimbo valia para uma arte que ninguém viu.
+ */
+export async function conferirArte(cardId: string, quem: string, entregaVista?: string | null): Promise<ResultadoTroca> {
+  const { card, pedido, erro } = await lerCardEPedido(cardId);
+  if (erro) return { ok: false, status: 500, erro: `Não consegui ler o card (${erro}). Nada mudou.` };
+  if (!card) return { ok: false, status: 404, erro: "Card não encontrado — ele pode ter sido apagado." };
+  if (!card.designer_delivered_at || estadoDoDesign(paraCardDesign(card), paraPedidoDesign(pedido)) === "alteracao") {
+    return { ok: false, status: 409, erro: "Este card não tem arte entregue para conferir agora. Recarreguei — veja como ficou." };
+  }
+  if (entregaVista !== undefined && !mesmaEntrega(entregaVista, card.designer_delivered_at as string)) return { ok: false, status: 409, erro: ARTE_MUDOU };
+  if (card.social_confirmed_at) return { ok: true, card, semEfeito: true };
+  const agora = new Date().toISOString();
+  const { data, error } = await supabaseAdmin.from("content_cards").update({ social_confirmed_at: agora, social_confirmed_by: quem, updated_at: agora })
+    .eq("id", cardId).eq("designer_delivered_at", card.designer_delivered_at as string).is("social_confirmed_at", null).is("archived_at", null).select("*");
+  if (error) return { ok: false, status: 500, erro: `Não consegui gravar a conferência (${error.message}). Nada mudou.` };
+  if (!data?.length) return { ok: false, status: 409, erro: "Alguém mexeu neste card agora há pouco. Recarreguei — confira e tente de novo." };
+  return { ok: true, card: data[0] as Linha, semEfeito: false };
+}
+
+const jaMoveram = (status: string) => `Este card já está em ${rotuloCompleto(status)} — alguém moveu agora há pouco. Recarreguei: confira e tente de novo.`;
+
+export const ARTE_MUDOU = "Chegou uma arte nova neste card depois que você abriu. Confira a arte e tente de novo.";
+
+/**
+ * O card está saindo de "No ar" por decisão de alguém: guarda o par card × post que o robô tinha casado, para ele não
+ * fechar de novo na madrugada (4.8). Antes de mover: se não deu para guardar, o card não sai. Devolve o erro (null = ok).
+ */
+async function lembrarPostRecusado(card: Linha, para: string, quem: string): Promise<string | null> {
+  if (!statusNaEtapa(card.status as string, "no_ar") || statusNaEtapa(para, "no_ar")) return null;
+  if (card.publish_verified_by !== VERIFICADO_PELO_INSTAGRAM || !card.publish_verified_at) return null;
+  const { error } = await supabaseAdmin.from("ops_log").insert({
+    operation_id: `${card.id as string}:${card.publish_verified_at as string}`, action: ACAO_POST_RECUSADO, actor: quem, card_id: card.id,
+    before: { posted_at: card.publish_verified_at }, after: { status: para },
+  });
+  return error && !/duplicate key/i.test(error.message) ? `Não consegui registrar que este post não é deste card (${error.message}). Nada mudou.` : null;
 }
 
 /**

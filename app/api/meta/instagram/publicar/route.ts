@@ -13,7 +13,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
+import { lerArtesDaEntrega } from "@/lib/conteudo/artes-da-entrega-server";
+import { frasesDoQueFicaDeFora } from "@/lib/cs/envio-aprovacao";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
+import { nomeDoMembro, trocarEtapa } from "@/lib/conteudo/producao-server";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -33,9 +36,10 @@ interface Preparo {
 }
 
 async function preparar(cardId: string): Promise<Preparo> {
-  const { data: card } = await supabaseAdmin
-    .from("content_cards").select("id, title, caption, image_url, client_id, status")
+  const { data: card, error: eCard } = await supabaseAdmin
+    .from("content_cards").select("id, title, caption, image_url, client_id, status, alteracao_pendente_em")
     .eq("id", cardId).maybeSingle();
+  if (eCard) return { ok: false, erro: `não consegui ler o card (${eCard.message})` };
   if (!card) return { ok: false, erro: "card não encontrado" };
 
   const { data: cli } = await supabaseAdmin
@@ -48,42 +52,33 @@ async function preparar(cardId: string): Promise<Preparo> {
     return { ok: false, cliente, erro: "cliente sem Instagram vinculado no cadastro" };
   }
 
-  const { data: anexos } = await supabaseAdmin
-    .from("card_attachments").select("url, tipo, position, created_at").eq("card_id", cardId)
-    .order("position", { ascending: true });
+  // Alteração pedida = esta arte foi recusada. Não vai ao ar.
+  if (card.alteracao_pendente_em) return { ok: false, cliente, erro: "há alteração pedida nesta arte — publique depois da nova entrega" };
 
-  // SÓ ENTREGA VAI PRO AR. Referência e entrega moravam no mesmo lugar, e como a referência é a
-  // mais antiga, ela seria a capa do post — o Instagram do cliente receberia o print que o social
-  // anexou pro designer se inspirar. É o erro mais caro que esta rota pode cometer, porque parece
-  // ter funcionado.
-  const entregas = (anexos ?? []).filter((a) => a.tipo === "entrega");
-  const referencias = (anexos ?? []).filter((a) => a.tipo === "referencia");
-  const semTipo = (anexos ?? []).filter((a) => !a.tipo);
-
-  if (!entregas.length) {
-    // NULL é legado: pode ser referência, pode ser entrega, e não dá pra saber. Adivinhar aqui
-    // publica a coisa errada no perfil do cliente — recusar custa um clique.
-    if (semTipo.length) {
-      return {
-        ok: false, cliente,
-        erro: `card tem ${semTipo.length} anexo(s) sem classificação (referência ou entrega). `
-            + `Abra o card e marque qual é a arte final — não vou adivinhar e publicar a referência.`,
-      };
-    }
+  // SÓ A ENTREGA ATUAL VAI PRO AR (lib/conteudo/artes-da-entrega.ts): nem referência, nem a versão anterior que ficou no
+  // card, nem arte sem "Entregar arte" — é o erro mais caro que esta rota pode cometer, porque parece ter funcionado.
+  const lidas = await lerArtesDaEntrega([{ id: cardId, image_url: card.image_url as string | null }]);
+  if (!lidas.ok) return { ok: false, cliente, erro: lidas.erro };
+  const escolha = lidas.porCard.get(cardId)!;
+  const { referencias } = escolha.fora;
+  // Sem classificação é legado: pode ser referência, pode ser entrega. Adivinhar publica a coisa errada.
+  if (escolha.legado) {
     return {
       ok: false, cliente,
-      erro: referencias.length
-        ? `card só tem referência (${referencias.length}), o designer ainda não entregou a arte`
-        : "card sem nenhuma arte",
+      erro: `card tem ${escolha.artes.length} anexo(s) sem classificação (referência ou entrega). `
+          + `Abra o card e marque qual é a arte final — não vou adivinhar e publicar a referência.`,
     };
   }
-
-  const artes = entregas.map((a) => a.url as string)
-    .filter((u, i, arr) => u && arr.indexOf(u) === i);
+  // Capa legada (link) não é anexo entregue: continua fora da publicação.
+  const daEntrega = escolha.artes.filter((a) => a.id);
+  if (!daEntrega.length) {
+    return { ok: false, cliente, erro: referencias ? `card só tem referência (${referencias}), o designer ainda não entregou a arte` : "card sem nenhuma arte entregue como arquivo" };
+  }
+  const artes = daEntrega.map((a) => a.url).filter((u, i, arr) => u && arr.indexOf(u) === i);
 
   const legenda = ((card.caption as string) || "").trim();
   const avisos: string[] = [];
-  if (referencias.length) avisos.push(`${referencias.length} referência(s) do social ficam de fora — só a entrega vai ao ar`);
+  for (const f of frasesDoQueFicaDeFora({ ...escolha.fora, semImagem: 0, acimaDoLimite: 0 })) avisos.push(f);
   // Legenda vazia não impede o post, mas quem confirma precisa saber que vai sair sem texto.
   if (!legenda) avisos.push("card SEM legenda — o post sairia sem texto");
   if (artes.length > 10) avisos.push(`card tem ${artes.length} artes; o carrossel só aceita 10 — as demais ficariam de fora`);
@@ -132,12 +127,16 @@ export async function POST(req: NextRequest) {
   if (!r.ok) return NextResponse.json({ ok: false, cliente: p.cliente, publicado: false, erro: r.erro }, { status: 502 });
 
   // Registra o que foi ao ar. Post publicado que o sistema não sabe que existe vira relatório errado.
-  await supabaseAdmin.from("content_cards")
-    .update({ status: statusDaEtapa("no_ar"), status_changed_at: new Date().toISOString() })
-    .eq("id", cardId);
+  let aviso: string | null = null;
+  try {
+    const quem = (await nomeDoMembro(gate.user.email)) || gate.user.email || "equipe";
+    const t = await trocarEtapa(cardId, statusDaEtapa("no_ar"), { quem });
+    if (!t.ok) aviso = `O post foi publicado, mas o card não foi para "No ar": ${t.erro} Mova à mão.`;
+  } catch (e) { aviso = `O post foi publicado, mas o card não foi para "No ar" (${e instanceof Error ? e.message : "erro"}). Mova à mão.`; }
+  if (aviso) console.error("[instagram/publicar]", aviso);
 
   return NextResponse.json({
-    ok: true, publicado: true, cliente: p.cliente,
+    ok: true, publicado: true, cliente: p.cliente, aviso,
     postId: r.postId, permalink: r.permalink, artes: p.jpegs!.length,
   });
 }

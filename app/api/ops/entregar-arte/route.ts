@@ -6,7 +6,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { comExecucao, anotar, idCorrelacao } from "@/lib/obs/correlacao";
+import { fraseDaQueda } from "@/lib/conteudo/producao";
 import { contextoDoPedido, executarTransicao, nomeDoMembro } from "@/lib/conteudo/producao-server";
+import { snakeToContentCard } from "@/lib/supabase/queries";
+import type { ContentCard } from "@/lib/types";
 
 // POST /api/ops/entregar-arte — a OPERAÇÃO de entregar arte (Fase 1 do domínio criativo).
 // { cardId, designRequestId?, attachmentIds[], urlsExternas?[], operationId }
@@ -38,12 +41,17 @@ export async function POST(req: NextRequest) {
       anotar(`entregar_arte recusada: ${error.message}`);
       return NextResponse.json({ error: error.message }, { status });
     }
-    const estado = data as { repetida?: boolean; delivery: { version: number; urls: string[] }; card: { id: string; status?: string }; demanda: { id: string } | null };
-    // A entrega já está gravada (arte, versão, pedido concluído). Falta a ETAPA: o card sai de "Com o
-    // designer" pra "Revisão interna". Idempotente — na repetição não muda nada.
-    const etapa = await executarTransicao(b.cardId!, { tipo: "entregue", quem }, { quem, operationId: `${b.operationId}:etapa` });
+    const estado = data as { repetida?: boolean; delivery: { version: number; urls: string[] }; card: { id: string; status?: string }; demanda: { id: string } | null; cardCompleto?: ContentCard; aviso?: string };
+    // A entrega já está gravada (arte, versão, pedido concluído). Falta a ETAPA: o card sai de "Com o designer" pra
+    // "Revisão interna", e o que valia para a arte anterior cai (D6). Idempotente — repetir não derruba nada a mais.
+    const etapa = await executarTransicao(b.cardId!, { tipo: "entregue", quem, arteNova: true }, { quem, operationId: `${b.operationId}:etapa` });
+    if (!etapa.ok) {
+      // Responder "entregue" deixaria a arte nova com a aprovação da antiga. O mesmo clique refaz só o que faltou.
+      anotar(`entregue: a arte foi gravada mas a etapa não andou (${etapa.erro})`);
+      return NextResponse.json({ error: `A arte foi gravada, mas o card não andou (${etapa.erro}). Clique em Entregar de novo: não cria outra versão.` }, { status: etapa.status >= 500 ? 500 : 409 });
+    }
     // Entregou arte sem dono: fica gravado quem fez (3.3). O pedido já está concluído; só preenche o vazio.
-    if (gate.papel === "designer" && etapa.ok && etapa.pedido?.id && !String(etapa.pedido.assigned_designer ?? "").trim()) {
+    if (gate.papel === "designer" && etapa.pedido?.id && !String(etapa.pedido.assigned_designer ?? "").trim()) {
       try {
         const ctx = await contextoDoPedido(etapa.pedido.id as string);
         if (ctx && deveAssumir(gate.papel, nome, ctx)) {
@@ -53,17 +61,22 @@ export async function POST(req: NextRequest) {
         }
       } catch (e) { anotar(`entregue: não gravei o responsável (${e instanceof Error ? e.message : "erro"})`); }
     }
-    if (etapa.ok) estado.card.status = etapa.card.status as string;
-    else anotar(`entregue: a arte foi gravada mas a etapa não andou (${etapa.erro})`);
-    if (!estado.repetida) {
-      const { data: card } = await supabaseAdmin.from("content_cards").select("title, client_id, client_name, social_media").eq("id", b.cardId).maybeSingle();
+    estado.card.status = etapa.card.status as string;
+    const queda = etapa.antes ? fraseDaQueda(etapa.antes, etapa.card) : null;
+    if (queda) estado.aviso = queda;
+    const { data: card } = await supabaseAdmin.from("content_cards").select("*").eq("id", b.cardId).maybeSingle();
+    if (card) estado.cardCompleto = snakeToContentCard(card);
+    // Repetida sem nada a fazer: o aviso já saiu na primeira vez.
+    if (card && (!estado.repetida || !etapa.semEfeito)) {
       // Aviso ao social (sino) + revisão por IA — fora da transação, nunca bloqueiam a entrega.
-      if (card) {
-        await supabaseAdmin.from("notifications").insert({
-          type: "content", title: "Arte entregue pelo Designer",
-          body: `"${card.title}" (${card.client_name}) — v${estado.delivery.version}, ${estado.delivery.urls.length} arte(s). Pronta para conferir.`,
-          client_id: card.client_id, target_user: card.social_media ?? null, card_id: b.cardId,
-        }).then(({ error: e }) => { if (e) console.error("[entregar-arte] notificação:", e.message); });
+      await supabaseAdmin.from("notifications").insert({
+        type: "content", title: queda ? "Arte trocada: confira de novo" : "Arte entregue pelo Designer",
+        body: `"${card.title}" (${card.client_name}) — v${estado.delivery.version}, ${estado.delivery.urls.length} arte(s). ${queda ?? "Pronta para conferir."}`,
+        client_id: card.client_id, target_user: card.social_media ?? null, card_id: b.cardId,
+      }).then(({ error: e }) => { if (e) console.error("[entregar-arte] notificação:", e.message); });
+      if (queda) {
+        await supabaseAdmin.from("card_comments").insert({ card_id: b.cardId, author: quem, role: "system", text: `🔁 ${queda}` })
+          .then(({ error: e }) => { if (e) console.error("[entregar-arte] comentário:", e.message); });
       }
     }
     anotar(`entregar_arte ${b.cardId} v${estado.delivery.version} (${estado.delivery.urls.length} artes)${estado.repetida ? " [repetida]" : ""}`);

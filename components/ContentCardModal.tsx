@@ -29,7 +29,9 @@ import CobrarCliente from "@/components/conteudo/CobrarCliente";
 import ResponsavelDoCard from "@/components/conteudo/ResponsavelDoCard";
 import ComentariosDoCard from "@/components/conteudo/ComentariosDoCard";
 import CardDoDesigner from "@/components/design/CardDoDesigner";
-import { artesParaAgendar, legendaCompleta } from "@/lib/conteudo/previa";
+import { entregaAtualDoCard } from "@/lib/conteudo/avaliacao";
+import { artesDaEntrega } from "@/lib/conteudo/artes-da-entrega";
+import { artesDaPrevia, legendaCompleta } from "@/lib/conteudo/previa";
 import { ETAPAS, ROTULO_BLOQUEADO, corDoStatus, estaBloqueado, etapaDoStatus, infoDoStatus, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import { chamar } from "@/lib/api/chamar";
 import { toast } from "sonner";
@@ -111,7 +113,7 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
   const updateContentCard = useContentStore((s) => s.updateContentCard);
   const approveContent = useContentStore((s) => s.approveContent);
   const rejectContent = useContentStore((s) => s.rejectContent);
-  const { mover } = useProducao();
+  const { mover, moverSemArte } = useProducao();
   const [pendencia, setPendencia] = useState<Pendencia>(null);
   const pushNotification = useNotificationsStore((s) => s.push);
   const { role, currentUser } = useRole();
@@ -250,7 +252,8 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
   const handleAttachmentsChange = (next: CardAttachment[]) => {
     const real = next.filter((a) => a.id !== "legacy");
     setArtesPrevia(real);
-    const cover = next[0]?.url; // 1ª arte visível (real ou capa legada)
+    // Capa pela regra única; sem arte entregue, a 1ª visível (real ou capa legada).
+    const cover = artesDaEntrega(real, entregaAtualDoCard(card), null).artes[0]?.url ?? next[0]?.url;
     marcarMutacao();
     useContentStore.setState((s) => ({
       contentCards: s.contentCards.map((c) =>
@@ -313,7 +316,8 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
     setAprovando(true); setErroAprovacao(null);
     const ok = await approveContent(card.id, currentUser);
     setAprovando(false);
-    if (!ok) { setErroAprovacao("Não consegui aprovar a arte — nada mudou. Confira a conexão e tente de novo."); return; }
+    if (ok === "sem_arte") { setPendencia({ tipo: "sem_arte", card, destino: "agendado", aprovar: true }); return; }
+    if (!ok) { setErroAprovacao("A aprovação não foi gravada — nada mudou. Veja o aviso e confira o card antes de tentar de novo."); return; }
     requestClose("A arte foi aprovada.");
   };
   const enviarAlteracao = async () => {
@@ -679,7 +683,7 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
             {/* Prévia no Instagram (N13) e o que o mLabs pede (N14): legenda completa e as artes em .zip. */}
             {(() => {
               const cl = clients.find((c) => c.id === card.clientId);
-              const imagens = artesParaAgendar(artesPrevia ?? attachments ?? [], card.imageUrl).map((a) => a.url);
+              const imagens = artesDaPrevia(artesPrevia ?? attachments ?? [], entregaAtualDoCard({ ...card, cardAttachments: artesPrevia ?? attachments ?? card.cardAttachments }), card.imageUrl);
               const legendaAoVivo = legendaCompleta(caption, hashtags);
               const salva = legendaCompleta(card.caption, card.hashtags);
               return (
@@ -953,9 +957,9 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
               onClick={async () => {
                 // Confirmar = "conferi a arte". A entrega já leva o card pra Revisão interna; card
                 // antigo, entregue e ainda antes dela, é levado junto.
-                const now = new Date().toISOString();
+                // Hora, nome e "é esta arte mesmo?" são do servidor (4.6): arte trocada no meio não leva o carimbo.
                 try {
-                  await updateContentCard(card.id, { socialConfirmedAt: now, socialConfirmedBy: currentUser });
+                  await updateContentCard(card.id, { socialConfirmedAt: new Date().toISOString(), socialConfirmedBy: currentUser });
                 } catch {
                   return;
                 }
@@ -1005,6 +1009,13 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
             }} />
         )}
         {enviarAberto && <EnviarProClienteModal card={card} onClose={() => setEnviarAberto(false)} />}
+        {pendencia?.tipo === "sem_arte" && (
+          <MotivoModal tipo="sem_arte" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}
+            onConfirmar={async (motivo) => {
+              if (!pendencia.aprovar) return moverSemArte(pendencia.card, pendencia.destino, motivo);
+              return (await approveContent(pendencia.card.id, currentUser, motivo)) === true;
+            }} />
+        )}
         {pendencia?.tipo === "alteracao" && (
           <MotivoModal tipo="alteracao" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}
             onConfirmar={async (motivo) => {

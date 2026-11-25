@@ -27,8 +27,9 @@ import { trilha } from "@/lib/obs/trilha";
 import { entregarArte, novoOperationId } from "@/lib/ops/entregar-arte";
 import { faltaParaEntregar, planejarEntrega, resumoDaEntrega } from "@/lib/conteudo/entrega-anexos";
 import { TEXTO_DO_LIMITE } from "@/lib/upload/limites-arte";
-import { aplicarEntregaNoStore, depoisDaEntrega } from "@/components/conteudo/entrega";
+import { aplicarEntregaNoStore, depoisDaEntrega, dizerQueda } from "@/components/conteudo/entrega";
 import { infoEtapa, statusNaEtapa } from "@/lib/conteudo/etapas";
+import { avisoAntesDeTrocar } from "@/lib/conteudo/producao";
 import type { CardAttachment, ContentCard } from "@/lib/types";
 
 export default function EntregarArteModal({ card, onClose }: { card: ContentCard; onClose: () => void }) {
@@ -155,6 +156,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
       toast.success(statusNaEtapa(estado.card.status, "revisao") && !statusNaEtapa(card.status, "revisao")
         ? `Arte entregue — "${card.title}" foi pra ${infoEtapa("revisao").rotulo}.`
         : `Arte entregue em "${card.title}".`);
+      dizerQueda(estado);
       setSaved(true);
       setTimeout(() => { setSaved(false); onClose(); }, 700);
     } catch (err) {
@@ -166,6 +168,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
   };
 
   const falta = faltaParaEntregar(plano, artLink);
+  const vaiCair = avisoAntesDeTrocar(card);
   const podeEntregar = !falta;
   const resumo = attachments ? resumoDaEntrega(plano, artLink) : [];
 
@@ -283,6 +286,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
             </ul>
           )}
           {/* Botão desabilitado diz o que falta (só depois de carregar as artes, para não assustar à toa). */}
+          {vaiCair && <p className="rounded-md border border-lone-warning-border bg-lone-warning-bg px-2 py-1.5 text-[11px] leading-snug text-lone-warning">{vaiCair}</p>}
           {ocupado && <p role="status" className="text-[11px] text-muted-foreground">{ocupado} O botão libera quando terminar.</p>}
           {attachments && falta && !ocupado && <p className="text-[11px] text-lone-warning">{falta}</p>}
           <div className="flex gap-2">

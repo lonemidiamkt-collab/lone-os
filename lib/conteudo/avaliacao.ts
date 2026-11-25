@@ -3,6 +3,7 @@
 // Cada card guarda só a última avaliação. Recusado às 10h, arte nova entregue às 11h: a Inbox mostrava "Recusado" e
 // escondia os botões, e a segunda rodada não podia ser aprovada.
 
+import { entregaPeloAnexoMaisNovo } from "@/lib/conteudo/artes-da-entrega";
 import { escolherArtesParaCliente } from "@/lib/cs/envio-aprovacao";
 import type { ContentApproval, ContentCard } from "@/lib/types";
 
@@ -13,13 +14,17 @@ export function avaliacaoDaRodada(card: Pick<ContentCard, "id" | "status" | "des
   const quando = (s?: string | null) => (s ? new Date(s).getTime() : NaN);
   const em = quando(a.reviewedAt);
   if (Number.isNaN(em)) return null; // sem data não dá para dizer que é desta rodada
-  const desde = [quando(card.designerDeliveredAt), quando(card.columnEnteredAt?.[card.status])].filter((n) => !Number.isNaN(n));
-  return desde.some((d) => em < d) ? null : a;
+  const entrega = quando(card.designerDeliveredAt), entrou = quando(card.columnEnteredAt?.[card.status]);
+  // Na entrada, o "igual" é da etapa anterior: aprovar na Revisão é o que TROUXE o card para cá.
+  return em < entrega || em <= entrou ? null : a;
 }
 
-/** A arte que está em avaliação: a da entrega mais nova, pela mesma regra do envio ao cliente. Referência nunca. */
-export function arteEmAvaliacao(card: Pick<ContentCard, "cardAttachments" | "imageUrl">): string | null {
-  const anexos = card.cardAttachments ?? [];
-  const entregues = anexos.filter((a) => a.delivery_id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-  return escolherArtesParaCliente(anexos, entregues[0]?.delivery_id ?? null, card.imageUrl).artes[0]?.url ?? null;
+/** A arte que está em avaliação: a da entrega atual, pela mesma regra do envio ao cliente. Referência nunca. */
+export function arteEmAvaliacao(card: Pick<ContentCard, "cardAttachments" | "imageUrl" | "entregaAtualId">): string | null {
+  return escolherArtesParaCliente(card.cardAttachments ?? [], entregaAtualDoCard(card), card.imageUrl).artes[0]?.url ?? null;
+}
+
+/** A versão que vale neste card: a que o servidor disse; sem ela (card de antes desta carga), a do anexo mais novo. */
+export function entregaAtualDoCard(card: Pick<ContentCard, "cardAttachments" | "entregaAtualId">): string | null {
+  return card.entregaAtualId !== undefined ? card.entregaAtualId : entregaPeloAnexoMaisNovo(card.cardAttachments ?? []);
 }

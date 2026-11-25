@@ -4,6 +4,7 @@ import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import EmptyState from "@/components/ui/EmptyState";
+import MotivoModal from "@/components/conteudo/MotivoModal";
 import QuadroProducao from "@/components/conteudo/QuadroProducao";
 import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import ContentCardModal from "@/components/ContentCardModal";
@@ -258,7 +259,8 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
         aria-label="Etapa em que o card nasce"
         className="bg-muted border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none cursor-pointer"
       >
-        {ETAPAS.map((col) => (
+        {/* Só onde um card pode nascer: daí em diante é arrastar (4.7). */}
+        {ETAPAS.filter((col) => col.id === "pauta" || col.id === "com_designer").map((col) => (
           <option key={col.id} value={col.id}>{col.rotulo}</option>
         ))}
       </select>
@@ -375,6 +377,8 @@ export default function SocialPage() {
   const contentCards = useContentStore((s) => s.contentCards);
   const contentApprovals = useContentStore((s) => s.contentApprovals);
   const contentLoadError = useContentStore((s) => s.loadError);
+  const contentCarregado = useContentStore((s) => s.initialized);
+  const clientesCarregados = useClientsStore((s) => s.initialized);
   const updateContentCard = useContentStore((s) => s.updateContentCard);
   const deleteContentCard = useContentStore((s) => s.deleteContentCard);
   const approveContent = useContentStore((s) => s.approveContent);
@@ -695,14 +699,8 @@ export default function SocialPage() {
                   await updateContentCard(verifyingCard.id, {
                     // publishVerifyChecks NÃO é coluna do banco — mandá-lo quebrava o update inteiro
                     // (coluna inexistente) → o card não saía da "Verificação de Publicação". Removido.
-                    publishVerifiedAt: now,
-                    publishVerifiedBy: currentUser,
+                    // Hora e nome são do servidor (4.4).
                     status: statusDaEtapa("no_ar"),
-                    statusChangedAt: now,
-                    columnEnteredAt: {
-                      ...(verifyingCard.columnEnteredAt ?? {}),
-                      published: now,
-                    },
                   });
                   } catch {
                     return;
@@ -926,7 +924,8 @@ export default function SocialPage() {
               </Link>
             </div>
 
-            <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))} />
+            <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))}
+              carregado={contentCarregado && clientesCarregados && !contentLoadError} />
 
             {/* Dias de post vazios das próximas 2 semanas, na cadência de cada cliente (N10). Olha os
                 cards de TODO o time: card do cliente criado por outra pessoa também cobre a lacuna. */}
@@ -1017,11 +1016,30 @@ function ApprovalQueueTab({
   contentCards: ContentCard[];
   currentUser: string;
   contentApprovals: import("@/lib/types").ContentApproval[];
-  approveContent: (cardId: string, reviewer: string) => Promise<boolean>;
+  approveContent: (cardId: string, reviewer: string, semArteMotivo?: string) => Promise<boolean | "sem_arte">;
   rejectContent: (cardId: string, reviewer: string, reason: string) => Promise<boolean>;
 }) {
   const [rejectCardId, setRejectCardId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  // Um clique por card: a tela espera o servidor (4.4) e diz o que está fazendo.
+  const [fazendo, setFazendo] = useState<{ id: string; oque: "aprovar" | "recusar" } | null>(null);
+  const [semArte, setSemArte] = useState<ContentCard | null>(null);
+  const aprovar = async (card: ContentCard) => {
+    if (fazendo) return;
+    setFazendo({ id: card.id, oque: "aprovar" });
+    const r = await doApprove(card.id, currentUser);
+    setFazendo(null);
+    if (r === "sem_arte") setSemArte(card);
+  };
+  const recusar = async (card: ContentCard) => {
+    const m = rejectReason.trim();
+    if (!m || fazendo) return;
+    setFazendo({ id: card.id, oque: "recusar" });
+    const ok = await doReject(card.id, currentUser, m);
+    setFazendo(null);
+    // Só limpa o motivo depois do sim do servidor (24/10/2026, 2.5) — na falha ele continua aqui.
+    if (ok) { setRejectCardId(null); setRejectReason(""); }
+  };
 
   // Approval queue
   const approvalCards = cards.filter((c) => statusNaEtapa(c.status, "com_cliente"));
@@ -1067,11 +1085,11 @@ function ApprovalQueueTab({
                         autoFocus
                       />
                       <button
-                        // Só limpa o motivo depois do sim do servidor (24/10/2026, 2.5) — na falha ele continua aqui.
-                        onClick={async () => { const m = rejectReason.trim(); if (!m) return; if (await doReject(card.id, currentUser, m)) { setRejectCardId(null); setRejectReason(""); } }}
-                        className="text-xs bg-destructive/20 text-destructive px-3 py-1.5 rounded-lg hover:bg-destructive/30 transition-colors"
+                        onClick={() => void recusar(card)}
+                        disabled={!rejectReason.trim() || fazendo?.id === card.id}
+                        className="text-xs bg-destructive/20 text-destructive px-3 py-1.5 rounded-lg hover:bg-destructive/30 transition-colors disabled:opacity-50"
                       >
-                        Confirmar
+                        {fazendo?.id === card.id ? "Enviando…" : "Confirmar"}
                       </button>
                       <button aria-label="Cancelar a recusa" onClick={() => { setRejectCardId(null); setRejectReason(""); }} className="text-xs text-muted-foreground hover:text-foreground">
                         <X size={14} />
@@ -1080,10 +1098,11 @@ function ApprovalQueueTab({
                   ) : (
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => doApprove(card.id, currentUser)}
-                        className="text-xs bg-primary/15 text-primary px-3 py-1.5 rounded-lg hover:bg-primary/30 transition-colors font-medium"
+                        onClick={() => void aprovar(card)}
+                        disabled={fazendo?.id === card.id}
+                        className="text-xs bg-primary/15 text-primary px-3 py-1.5 rounded-lg hover:bg-primary/30 transition-colors font-medium disabled:opacity-50"
                       >
-                        Aprovar
+                        {fazendo?.id === card.id ? "Aprovando…" : "Aprovar"}
                       </button>
                       <button
                         onClick={() => setRejectCardId(card.id)}
@@ -1098,6 +1117,11 @@ function ApprovalQueueTab({
             })}
           </div>
         </div>
+      )}
+
+      {semArte && (
+        <MotivoModal tipo="sem_arte" tituloCard={semArte.title} onClose={() => setSemArte(null)}
+          onConfirmar={async (motivo) => (await doApprove(semArte.id, currentUser, motivo)) === true} />
       )}
 
       {approvalCards.length === 0 && (

@@ -106,11 +106,10 @@ import { fetchClientCsRules } from "@/lib/supabase/queries";
 import { confirmarDemanda } from "@/lib/cs/confirmar-demanda-server";
 import { textoFalhaConfirmacao, textoPautaParcial } from "@/lib/cs/confirmar-demanda";
 import { escolherCardAprovado, textoAprovacaoAmbigua } from "@/lib/cs/aprovacao-cliente";
-import { trocaDesfazAprovacao } from "@/lib/conteudo/producao";
 import { chaveCobrancaPendencias } from "@/lib/cs/envio-cliente";
 import { notaLeituraAtrasada } from "@/lib/cs/nao-lidas";
-import { ETAPAS_DE_APROVACAO, infoEtapa, rotuloCompleto, statusDaEtapa, statusDasEtapas, statusNaEtapa } from "@/lib/conteudo/etapas";
-import { executarTransicao } from "@/lib/conteudo/producao-server";
+import { ETAPAS_DE_APROVACAO, infoEtapa, rotuloCompleto, statusDaEtapa, statusDasEtapas, statusNaEtapa, type StatusDoCard } from "@/lib/conteudo/etapas";
+import { executarTransicao, moverCard, trocarEtapa } from "@/lib/conteudo/producao-server";
 import { gerarPautaSemanal, datasProximaSemana, formatPauta } from "@/lib/cs/pauta";
 import { proximasDatas, formatDataCurta, tagsDoNicho, dataEncaixa } from "@/lib/cs/datas";
 import type { CsDemandType } from "@/lib/cs/taxonomy";
@@ -537,13 +536,13 @@ async function autoAvancarPorArteNoGrupo(groupJid: string, autorNome?: string | 
       .is("archived_at", null);
     if (!cards || cards.length !== 1) return; // 0 ou vários → não arrisca marcar o errado
     const card = cards[0];
-    const nowIso = new Date().toISOString();
-    await supabaseAdmin.from("content_cards").update({
-      status: statusDaEtapa("com_cliente"),
-      social_confirmed_at: nowIso,
-      social_confirmed_by: autorNome || "CS",
-      status_changed_at: nowIso,
-    }).eq("id", card.id as string);
+    const quem = autorNome || "CS";
+    const r = await trocarEtapa(card.id as string, statusDaEtapa("com_cliente"), {
+      quem, soDe: ["com_designer", "revisao"], visto: { status: card.status as string },
+      extras: (c, agora) => (c.social_confirmed_at ? {} : { social_confirmed_at: agora, social_confirmed_by: quem }),
+    });
+    if (!r.ok) { console.error(`[CS/inbound] auto-avançar card ${card.id}: ${r.erro}`); return; }
+    if (r.semEfeito) return;
     await supabaseAdmin.from("card_comments").insert({
       card_id: card.id as string, author: "🤖 CS", role: "system",
       text: `➡️ Vi a arte no grupo do cliente → movi *${card.title as string}* pra *${infoEtapa("com_cliente").rotulo}* automaticamente. Se não era essa, é só voltar o status.`,
@@ -2584,13 +2583,12 @@ async function processarInbound(req: NextRequest) {
       const r = await executarTransicao(cardM.id as string, { tipo: "pedir_arte" }, { quem: quemM });
       if (!r.ok) erroM = r.erro;
     } else {
-      const agoraM = new Date().toISOString();
-      // Voltar o card desfaz a aprovação do cliente (21/10/2026, auditoria 2.4) — a mesma regra da tela.
-      const desfaz = trocaDesfazAprovacao(cardM.status as string, cmdMover.status);
-      const { error: errM } = await supabaseAdmin.from("content_cards")
-        .update({ status: cmdMover.status, status_changed_at: agoraM, ...(desfaz ? { client_approved_at: null } : {}) })
-        .eq("id", cardM.id as string);
-      if (errM) erroM = errM.message;
+      // A mesma regra, carimbos e trava da tela. Sem arte, só com "sem arte" dito na frase (4.7).
+      const r = await moverCard(cardM.id as string, cmdMover.status as StatusDoCard, {
+        quem: quemM, papel: "manager", visto: { status: cardM.status as string },
+        semArteMotivo: /\bsem arte\b/i.test(msg.text) ? `pedido no WhatsApp por ${quemM}` : null,
+      });
+      if (!r.ok) erroM = r.precisa === "sem_arte" ? `${r.erro} Se é isso mesmo, repita dizendo "sem arte".` : r.erro;
     }
     if (erroM) {
       await csSendGroupText(msg.groupJid, `Não consegui mover *${cardM.title}*: ${erroM}`);
@@ -3281,22 +3279,29 @@ async function processarInbound(req: NextRequest) {
         const card = escolha.card;
         const ap = await detectarAprovacao(msg.text, card.title || clienteNome);
         if (ap.ok && ap.data?.aprovou) {
-          const nowIso = new Date().toISOString();
           // Aprovou → marca client_approved_at E AVANÇA pra Agendado (pedido do Roberto). Atômico:
           // ainda sem aprovação, não arquivado e na MESMA etapa em que foi escolhido (corrida/retry).
-          const { data: marcado } = await supabaseAdmin.from("content_cards")
-            .update({ client_approved_at: nowIso, status: statusDaEtapa("agendado"), status_changed_at: nowIso })
-            .eq("id", card.id).is("client_approved_at", null).is("archived_at", null).eq("status", card.status)
-            .select("id");
-          if (marcado && marcado.length > 0) {
+          const designer = (c.assigned_designer as string) || null;
+          // A entrega inferida passa pela transição de design: grava a entrega E fecha o pedido de arte. Antes da
+          // aprovação: assim o aceite fica depois da entrega e não cai com ela.
+          if (escolha.inferirEntrega) {
+            const ent = await executarTransicao(card.id, { tipo: "entregue", quem: designer }, { quem: "CS (aprovação no grupo)" });
+            if (!ent.ok) console.error(`[CS/inbound] entrega inferida do card ${card.id}: ${ent.erro}`);
+          }
+          const marcado = await trocarEtapa(card.id, statusDaEtapa("agendado"), {
+            quem: "Cliente (grupo)",
+            // Com a entrega inferida o card acabou de ir para a Revisão; sem ela, tem que estar onde foi escolhido, com a mesma arte.
+            visto: escolha.inferirEntrega ? undefined : { status: card.status, entrega: card.designerDeliveredAt },
+            soDe: escolha.inferirEntrega ? ["com_designer", "revisao"] : ["com_cliente"],
+            extras: (_c, agora) => ({ client_approved_at: agora }),
+          });
+          if (!marcado.ok) {
+            console.error(`[CS/inbound] aprovação do card ${card.id} não gravou: ${marcado.erro}`);
+            const jid = internalGroupJid();
+            if (jid) await csSendGroupText(jid, `⚠️ O cliente *${clienteNome}* aprovou no grupo, mas não marquei *${card.title}*: ${marcado.erro}`);
+          }
+          if (marcado.ok && !marcado.semEfeito) {
             aprovacaoDetectada = card.id;
-            const designer = (c.assigned_designer as string) || null;
-            if (escolha.inferirEntrega) {
-              // A entrega inferida passa pela transição de design: grava a entrega E fecha o pedido
-              // de arte (antes só o card mudava e o pedido ficava aberto na fila do designer).
-              const ent = await executarTransicao(card.id, { tipo: "entregue", quem: designer }, { quem: "CS (aprovação no grupo)" });
-              if (!ent.ok) console.error(`[CS/inbound] entrega inferida do card ${card.id}: ${ent.erro}`);
-            }
             // O comentário deixa a INFERÊNCIA explícita. Um registro que parece medido mas foi
             // deduzido precisa dizer isso, senão vira dado falso com cara de dado bom. Voltar o status
             // desfaz a aprovação (lib/conteudo/producao → trocaDesfazAprovacao).
