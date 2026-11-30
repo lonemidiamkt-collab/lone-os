@@ -260,3 +260,41 @@ describe("gravar a proposta que veio da conversa", () => {
     expect((await reuniaoAtivaDoCliente("c1"))?.id).toBe("manual");
   });
 });
+
+// 30/11/2026: "manda que marcou e, logo embaixo, já manda o lembrete". Caso real: confirmada às
+// 09:25:52 (tela de Reuniões, avisando o cliente) para terça 09:00; véspera saiu às 10:00:19.
+describe("o lembrete não repete a confirmação que acabou de sair", () => {
+  const terca9h = "2026-12-01T12:00:00+00:00";
+
+  it("confirmada hoje às 09:25 para amanhã: a rodada das 10:00 não manda véspera a ninguém", async () => {
+    db.meetings.push(reuniao({ start_at: terca9h, created_at: "2026-11-30T12:25:51Z", confirmado_em: null }));
+    db.cs_outbound.push({ group_jid: CLIENTE, origem: "reuniao-convite-cliente", enviado: true, created_at: "2026-11-30T12:25:52Z" });
+    const r = await rodarCron("2026-11-30T10:00:00");
+    expect(enviados).toEqual([]);
+    expect(r.lembretes.join(" ")).toMatch(/dispensado/);
+    // Nada gravado como lembrado: amanhã, uma hora antes, ele sai normalmente.
+    expect(db.meetings[0].lembrete_vespera_em ?? null).toBeNull();
+    await rodarCron("2026-12-01T08:00:00");
+    expect(enviados.map((e) => e.grupo).sort()).toEqual([CLIENTE, EQUIPE].sort());
+  });
+
+  it("marcada pela tela SEM avisar o cliente: a equipe não recebe de novo, o cliente recebe (é a primeira notícia dele)", async () => {
+    db.meetings.push(reuniao({ start_at: terca9h, created_at: "2026-11-30T12:25:51Z" }));
+    await rodarCron("2026-11-30T10:00:00");
+    expect(enviados.map((e) => e.grupo)).toEqual([CLIENTE]);
+  });
+
+  it("marcada ontem: a véspera de hoje sai para os dois", async () => {
+    db.meetings.push(reuniao({ start_at: terca9h, created_at: "2026-11-27T15:00:00Z" }));
+    db.cs_outbound.push({ group_jid: CLIENTE, origem: "reuniao-convite-cliente", enviado: true, created_at: "2026-11-27T15:00:01Z" });
+    await rodarCron("2026-11-30T10:00:00");
+    expect(enviados).toHaveLength(2);
+  });
+
+  it("fechada pela conversa às 12:10 para 14:00: a 'uma hora antes' das 13:00 não sai", async () => {
+    db.meetings.push(reuniao({ start_at: "2026-11-30T17:00:00+00:00", created_at: "2026-11-20T11:00:00Z", confirmado_em: "2026-11-30T15:10:00Z" }));
+    db.cs_outbound.push({ group_jid: CLIENTE, origem: "cs-reuniao-fechada", enviado: true, created_at: "2026-11-30T15:10:02Z" });
+    await rodarCron("2026-11-30T13:00:00");
+    expect(enviados).toEqual([]);
+  });
+});

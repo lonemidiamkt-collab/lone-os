@@ -624,7 +624,8 @@ async function fecharReuniaoCombinada(p: {
   // Sem link gravado, o "fechado" já vem com o pedido: é a única mensagem que a equipe lê
   // sobre esta reunião hoje, e pedir depois seria uma notificação a mais pelo mesmo assunto.
   const linkJa = (reu.link_reuniao as string) || null;
-  let fechado = textoFechado(nomeCli, quandoTxt);
+  const { textoAvisosPrevistos } = await import("@/lib/cs/reuniao-mensal");
+  let fechado = textoFechado(nomeCli, quandoTxt, textoAvisosPrevistos(iso));
   if (!linkJa) {
     const mm = await mencionar((reu.responsavel as string) || null).catch(() => ({ trecho: "", jids: [] as string[] }));
     fechado += textoPedeLink(mm.trecho);

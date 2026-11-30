@@ -9,6 +9,7 @@ import { registrar, timelineReuniao } from "@/lib/meetings/auditoria";
 import { csSendGroupText } from "@/lib/cs/notify";
 import { mencionar } from "@/lib/cs/mencao";
 import { porExtenso } from "@/lib/cs/parse-horario";
+import { textoAvisosPrevistos } from "@/lib/cs/reuniao-mensal";
 import {
   textoConviteEquipe, textoConviteCliente, textoRemarqueEquipe, textoRemarqueCliente,
   type Convite,
@@ -153,6 +154,7 @@ export async function POST(req: NextRequest) {
       local: b.local ?? null,
       pauta: b.pauta?.trim() || null,
       marcadaPor: quem,
+      avisos: textoAvisosPrevistos(inicio.toISOString()),
     };
     const avisos = await enviarConvite(convite, {
       grupoCliente: (cli.whatsapp_group_jid as string) || null,
@@ -287,6 +289,10 @@ export async function POST(req: NextRequest) {
       patch.lembrete_hora_em = null;
       patch.lembrete_cliente_vespera_em = null;
       patch.lembrete_cliente_hora_em = null;
+      // O aviso do remarque sai agora: é a partir dele que o lembrete conta para não repetir
+      // (lembreteRepeteAviso no cron cs-reuniao-mensal).
+      patch.confirmado_em = new Date().toISOString();
+      patch.confirmado_por = quem;
     }
     const { error } = await supabaseAdmin.from("meetings").update(patch).eq("id", b.reuniaoId);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -306,6 +312,7 @@ export async function POST(req: NextRequest) {
         modalidade: local.toLowerCase().startsWith("presencial") ? "presencial" : "online",
         link: (b.link ?? (reu.link_reuniao as string) ?? null) || null,
         local,
+        avisos: textoAvisosPrevistos(new Date(b.inicio).toISOString()),
       }, {
         grupoCliente: cli?.whatsapp_group_jid ?? null,
         avisarCliente: b.avisarCliente === true,

@@ -725,9 +725,11 @@ export function lerRespostaSocial(texto: string, agora = new Date(), propostoIso
 }
 
 /** Confirmação final, depois do aceite dos dois lados. */
-export function textoFechado(cliente: string, quandoExtenso: string): string {
+export function textoFechado(cliente: string, quandoExtenso: string, avisos = "Aviso na véspera e uma hora antes."): string {
+  // `avisos` vem de `textoAvisosPrevistos`: reunião fechada para amanhã não ganha véspera (a
+  // véspera é hoje, e a confirmação acabou de sair).
   return `📅 Fechado! Reunião de acompanhamento da *${cliente}* em *${quandoExtenso}* `
-    + `(online, ${DURACAO_MIN} min).\nVou lembrar todo mundo na véspera e uma hora antes.`;
+    + `(online, ${DURACAO_MIN} min).${avisos ? `\n${avisos}` : ""}`;
 }
 
 // ── O LINK DA CHAMADA ────────────────────────────────────────────────────

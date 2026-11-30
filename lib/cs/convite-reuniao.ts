@@ -28,6 +28,11 @@ export interface Convite {
   pauta?: string | null;
   /** Quem marcou — vai no texto da equipe, para o convidado saber de quem veio. */
   marcadaPor?: string | null;
+  /**
+   * Quais lembretes vão sair (`textoAvisosPrevistos`). Reunião marcada para amanhã não tem véspera:
+   * a véspera é hoje e a confirmação acabou de sair. Sem o campo, o texto antigo.
+   */
+  avisos?: string;
 }
 
 /** Duração da linha do local/link, comum às duas mensagens. */
@@ -57,7 +62,8 @@ export function textoConviteEquipe(c: Convite, mencao: string): string {
     linhas.push(`👥 ${quem}`);
   }
   if (c.pauta) linhas.push(`📝 ${primeiraLinha(c.pauta)}`);
-  linhas.push("_Aviso na véspera e uma hora antes._");
+  const avisos = c.avisos ?? "Aviso na véspera e uma hora antes.";
+  if (avisos) linhas.push(`_${avisos}_`);
   return linhas.join("\n");
 }
 

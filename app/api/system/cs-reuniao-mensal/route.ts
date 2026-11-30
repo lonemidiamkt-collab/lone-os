@@ -12,7 +12,7 @@ import { lerAbordagem, podeAbordar, descrever } from "@/lib/cs/piloto";
 import { porExtenso } from "@/lib/cs/parse-horario";
 import {
   janelaDoMes, montarCobranca, textoCobranca, lembretesDevidos, textoLembrete,
-  decidirAcao, HORA_OFERTA, type ClienteCiclo,
+  decidirAcao, HORA_OFERTA, type ClienteCiclo, lembreteRepeteAviso, avisoMaisRecente, ORIGENS_CONFIRMACAO_CLIENTE,
 } from "@/lib/cs/reuniao-mensal";
 import {
   sugerirHorarios, textoOfertaTentativa, textoPassarProSocial, textoCobrarSocial,
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   // lembrete no dia 27, quando a janela já fechou.
   const { data: agendadas } = await supabaseAdmin
     .from("meetings")
-    .select("id, client_id, title, start_at, responsavel, attendees, link_reuniao, lembrete_vespera_em, lembrete_hora_em, lembrete_cliente_vespera_em, lembrete_cliente_hora_em, clients(name, nome_fantasia, whatsapp_group_jid)")
+    .select("id, client_id, title, start_at, created_at, confirmado_em, responsavel, attendees, link_reuniao, lembrete_vespera_em, lembrete_hora_em, lembrete_cliente_vespera_em, lembrete_cliente_hora_em, clients(name, nome_fantasia, whatsapp_group_jid)")
     .eq("estado", "agendada")
     .is("deleted_at", null)
     .gte("start_at", instante.toISOString())
@@ -108,6 +108,28 @@ export async function POST(req: NextRequest) {
     }]),
   );
 
+  // QUANDO CADA LADO FOI AVISADO DA MARCAÇÃO (30/11/2026) — para o lembrete não repetir a confirmação
+  // (`lembreteRepeteAviso`). A equipe sempre recebe o aviso na hora de marcar (convite da tela, o
+  // "📅 Fechado!" da conversa, o registro pelo grupo): vale o `confirmado_em`, senão o `created_at`.
+  // O cliente só quando a confirmação saiu de fato no grupo dele, e isso quem sabe é o cs_outbound.
+  const avisoEquipe = new Map<string, string | null>(
+    (agendadas ?? []).map((m) => [m.id as string, avisoMaisRecente([m.confirmado_em as string | null, m.created_at as string | null])]),
+  );
+  const gruposComLembrete = [...new Set(lembretes.map((l) => grupoDaReuniao.get(l.clientId)).filter(Boolean) as string[])];
+  const avisoClientePorGrupo = new Map<string, string>();
+  if (gruposComLembrete.length) {
+    const { data: confirmacoes } = await supabaseAdmin.from("cs_outbound")
+      .select("group_jid, created_at")
+      .in("group_jid", gruposComLembrete)
+      .in("origem", ORIGENS_CONFIRMACAO_CLIENTE)
+      .eq("enviado", true)
+      .gte("created_at", new Date(instante.getTime() - 36 * 3600_000).toISOString());
+    for (const c of confirmacoes ?? []) {
+      const g = c.group_jid as string;
+      avisoClientePorGrupo.set(g, avisoMaisRecente([avisoClientePorGrupo.get(g) ?? null, c.created_at as string]) as string);
+    }
+  }
+
   const lembretesEnviados: string[] = [];
   for (const l of lembretes) {
     const quandoTxt = porExtenso(l.quando);
@@ -130,6 +152,10 @@ export async function POST(req: NextRequest) {
     const equipeJaSabe = l.tipo === "vespera" ? feitoEquipe?.vespera : feitoEquipe?.hora;
     if (equipeJaSabe) {
       // Saiu numa rodada anterior e esta só está tentando de novo o do cliente.
+    } else if (lembreteRepeteAviso(l.tipo, avisoEquipe.get(l.clientId), instante)) {
+      // A equipe leu a marcação há pouco: o lembrete só repetiria. Não grava nada — a próxima
+      // rodada decide de novo, e no dia seguinte (véspera) ou 2h depois (uma hora) ele já vale.
+      lembretesEnviados.push(`(dispensado: confirmado há pouco) equipe:${l.cliente}/${l.tipo}`);
     } else if (!dry && !internalJid) {
       falhas.push({ alvo: `lembrete da equipe (${l.cliente})`, erro: SEM_GRUPO_INTERNO });
     } else if (!dry && internalJid) {
@@ -155,7 +181,10 @@ export async function POST(req: NextRequest) {
     const grupoCli = grupoDaReuniao.get(l.clientId);
     const feito = jaLembrouCliente.get(l.clientId);
     const jaMandou = l.tipo === "vespera" ? feito?.vespera : feito?.hora;
-    if (grupoCli && !jaMandou) {
+    const repete = !!grupoCli && lembreteRepeteAviso(l.tipo, avisoClientePorGrupo.get(grupoCli), instante);
+    if (grupoCli && !jaMandou && repete) {
+      lembretesEnviados.push(`(dispensado: confirmado há pouco) cliente:${l.cliente}/${l.tipo}`);
+    } else if (grupoCli && !jaMandou) {
       if (!dry) {
         const baseCli = textoLembreteCliente(quandoTxt, l.tipo, { faltamMin: l.faltamMin, diaVespera: l.diaVespera });
         const textoCli = ext.link ? `${baseCli}\n🔗 ${ext.link}` : baseCli;
