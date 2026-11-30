@@ -115,7 +115,7 @@ describe("pedido de card arquivado não conta na fila", () => {
     const vivas = demandasVivas(demandas, cardsVivos);
     expect(contagemPorQuadro(vivas, clientes)).toEqual({ "Lia Traço": 1 });
     expect(quadrosDisponiveis(vivas, clientes)).not.toContain(SEM_DONO);
-    expect(demandasVivas([{ clientId: "k1", status: "queued" }], cardsVivos)).toHaveLength(1);
+    expect(demandasVivas<{ clientId: string; status: string; contentCardId?: string | null }>([{ clientId: "k1", status: "queued" }], cardsVivos)).toHaveLength(1);
   });
 });
 
