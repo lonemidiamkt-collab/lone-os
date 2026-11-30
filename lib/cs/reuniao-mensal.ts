@@ -299,7 +299,9 @@ export function textoCobranca(c: CobrancaCiclo, janela: JanelaCiclo, mencao: str
   }
 
   if (c.agendadas) l.push(`✅ ${c.agendadas} já marcada${c.agendadas === 1 ? "" : "s"}.`);
-  l.push("", `_Me chama que eu ofereço horário pro cliente: “Lone, marca a reunião do [cliente]”._`);
+  // Prometia "me chama que eu ofereço horário pro cliente" — e esse comando nunca existiu: a frase caía
+  // no papo (30/11/2026). Agora aponta o que existe: o registro da reunião combinada.
+  l.push("", `_Combinou com o cliente? Me avisa aqui que eu ponho na agenda e nos lembretes: “Lone, reunião do [cliente] quinta 15h”._`);
   return l.join("\n").trim();
 }
 
