@@ -198,6 +198,7 @@ Aviso no grupo interno, uma vez por marco, sem repetir.
 | Dia 20 | Calendário de datas do mês seguinte + pergunta da promoção (§3.1) | grupo do cliente |
 | Dia 1 | Relatório mensal (30 dias) | grupo do cliente |
 | Diário 6h | Sincroniza Instagram orgânico (alcance, seguidores, posts) | interno |
+| Diário 6h30 | "No ar" automático: o post real fecha o card planejado (mesmo cliente, ±1 dia). Fecha card com o cliente, agendado ou com arte entregue; nunca da Pauta nem devolvido pelo designer; e só com post publicado **depois** que o card nasceu e a arte atual foi entregue. Postou antes de registrar a entrega? Marque "No ar" à mão | quadro do social |
 | Dias úteis | Cobrança de pauta, prazo vencido, arte parada e pendência do agente | grupo da equipe |
 | Sex | Relatório interno de entregas por pessoa | grupo da equipe |
 
