@@ -101,6 +101,19 @@ async function socketResponde(n: Numero): Promise<{ ok: boolean; erro?: string }
   }
 }
 
+/**
+ * O número do gestor responde AGORA? Só testa (lê um grupo), não tenta religar — religar no meio de
+ * um pareamento invalida o código que a pessoa está digitando. Usado antes de disparar o relatório
+ * de segunda (30/11/2026): com o número em "connecting", o envio não falha, TRAVA até o tempo
+ * esgotar e volta "incerto" — e incerto nunca cai para o outro número.
+ */
+export async function gestorResponde(): Promise<{ vivo: boolean; erro?: string }> {
+  const gestor = numerosDaOperacao().find((n) => n.instancia === process.env.EVOLUTION_INSTANCE);
+  if (!gestor) return { vivo: false, erro: "número do gestor não configurado" };
+  const r = await socketResponde(gestor);
+  return { vivo: r.ok, erro: r.erro };
+}
+
 /** Pede pra instância reconectar. Não desloga nem invalida sessão — no pior caso devolve um QR. */
 async function tentarReconectar(n: Numero): Promise<void> {
   try {

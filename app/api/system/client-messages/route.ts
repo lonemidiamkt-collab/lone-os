@@ -14,6 +14,9 @@
 //   ?dryRun=1   → lista quem receberia / quem está sem grupo (não envia)
 //   ?clientId=X → testa 1 cliente (ignora a trava global, p/ validar 1 grupo)
 //   ?force=1    → ignora a idempotência do dia
+//   ?refazer=1  → passa pela trava da rodada do dia, mas RESPEITA quem já recebeu (ou pode ter
+//                 recebido): manda só para quem ficou de fora e confere no fim (30/11/2026 — os 54
+//                 relatórios falharam e o force reenviaria também o que já tinha saído)
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,10 +34,12 @@ import {
 } from "@/lib/traffic/weekly-report";
 import { mondayReportMessage, mondaySocialMessage, RESEND_REPORT_MESSAGE, supportMessageFor, socialMessageFor, type ClientMsgKind } from "@/lib/traffic/support-message";
 import { podeFalarDeAnuncio } from "@/lib/clients/servico";
+import { gestorResponde } from "@/lib/whatsapp/saude";
+import { enviarRelatorioPdf } from "@/lib/whatsapp/relatorio-envio";
 import { conferirEAvisar } from "@/lib/cs/entregas";
 import { csSendGroupText } from "@/lib/cs/notify";
 import { montarMensagemCliente } from "@/lib/cs/mensagem-cliente";
-import { sendGroupText, sendMediaDocument } from "@/lib/whatsapp/evolution";
+import { sendGroupText } from "@/lib/whatsapp/evolution";
 import { bloqueiaReenvio, erroParaLog, podeTrocarDeNumero } from "@/lib/whatsapp/desfecho-envio";
 import { montarPlacar, segmentoDeVoz } from "@/lib/traffic/placar-semanal";
 
@@ -167,6 +172,7 @@ export async function POST(req: NextRequest) {
   const withReport = kind === "monday";
   const dryRun = url.searchParams.get("dryRun") === "1";
   const force = url.searchParams.get("force") === "1";
+  const refazer = url.searchParams.get("refazer") === "1";
   const onlyClientId = url.searchParams.get("clientId");
   // resend=1: usa a legenda de "relatório corrigido" (reenvio pós-erro da Meta).
   const resend = url.searchParams.get("resend") === "1";
@@ -177,7 +183,7 @@ export async function POST(req: NextRequest) {
   // rodada seguinte). `force=1` continua passando por cima, pra reenvio manual.
   const { reservarRodada, fecharRodada } = await import("@/lib/system/trava-rodada");
   const chaveTrava = `client-messages:${kind}`;
-  if (!dryRun && !force) {
+  if (!dryRun && !force && !refazer) {
     const reserva = await reservarRodada(chaveTrava, dateKey);
     if (!reserva.conseguiu) {
       // `executado: false` no começo (25/10/2026, auditoria 10.2): o "Rodar agora" e o registro do cron leem
@@ -222,13 +228,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (withGroup.length === 0) {
-      if (!dryRun && !force) await fecharRodada(chaveTrava, dateKey, true, "nenhum cliente com grupo");
+      if (!dryRun && !force && !refazer) await fecharRodada(chaveTrava, dateKey, true, "nenhum cliente com grupo");
       return NextResponse.json({ ok: true, status: "skipped", message: "Nenhum cliente com grupo confirmado", withoutGroup });
     }
 
     // Token Meta só é necessário pros relatórios (segunda, clientes com Meta).
     // Sem token, os relatórios falham por cliente — os social-puro seguem normal.
     const token = withReport ? await getMetaToken() : null;
+    // O número do gestor responde? Testado UMA vez antes da rodada (lib/whatsapp/relatorio-envio.ts).
+    const gestor: { vivo: boolean; erro?: string } = withReport && !dryRun ? await gestorResponde() : { vivo: true };
     // Âncora: conexão de quem já se cadastrou pelo link, antes dos relatórios (o PDF já sai com Atendimento e vendas).
     const deteccaoAncora = withReport ? await detectarAncora() : null;
 
@@ -241,7 +249,7 @@ export async function POST(req: NextRequest) {
     const placarAlertas: { cliente: string; motivo: string }[] = [];
     const hojeSP = todayKeyBRT();
 
-    let supportSent = 0, supportFail = 0, reportSent = 0, reportFail = 0;
+    let supportSent = 0, supportFail = 0, reportSent = 0, reportFail = 0, viaAgente = 0;
     const errors: string[] = [];
     if (deteccaoAncora?.erro) errors.push(`Detecção do Âncora: ${deteccaoAncora.erro}`);
 
@@ -278,8 +286,8 @@ export async function POST(req: NextRequest) {
                   else placarRevisar.push({ cliente: name, texto: placar.texto });
                 }
               }
-              const res = await sendMediaDocument(jid, pdf.buffer.toString("base64"), fileName, legenda);
-              if (res.ok) { reportSent++; await logMsg(c.id, dateKey, "report", "sent"); }
+              const res = await enviarRelatorioPdf({ jid, base64: pdf.buffer.toString("base64"), fileName, legenda, gestorVivo: gestor.vivo });
+              if (res.ok) { reportSent++; if (res.via === "agente") viaAgente++; await logMsg(c.id, dateKey, "report", "sent"); }
               else { reportFail++; errors.push(`${name} (relatório): ${res.error}`); await logMsg(c.id, dateKey, "report", "failed", erroParaLog(res)); }
             }
           }
@@ -419,7 +427,7 @@ export async function POST(req: NextRequest) {
       conferencia = { support: confSup, report: confRel };
     }
 
-    if (!dryRun && !force) {
+    if (!dryRun && !force && !refazer) {
       await fecharRodada(chaveTrava, dateKey, totalSent > 0,
         `suporte ${supportSent}/${supportSent + supportFail} · relatório ${reportSent}/${reportSent + reportFail}`);
     }
@@ -427,7 +435,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: totalSent > 0, status: totalSent > 0 ? "sent" : "failed", kind,
       support: { sent: supportSent, failed: supportFail },
-      report: { sent: reportSent, failed: reportFail },
+      report: { sent: reportSent, failed: reportFail, viaAgente },
+      gestor: withReport && !dryRun ? { vivo: gestor.vivo, erro: gestor.erro ?? null } : undefined,
       semGrupo: withoutGroup,
       conferencia,
       errors: errors.slice(0, 15),
@@ -436,7 +445,7 @@ export async function POST(req: NextRequest) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[client-messages] erro:", msg);
     // Fecha a reserva mesmo com exceção — senão a rotina fica trancada até o destrave de 90 min.
-    if (!dryRun && !force) await fecharRodada(chaveTrava, dateKey, false, msg);
+    if (!dryRun && !force && !refazer) await fecharRodada(chaveTrava, dateKey, false, msg);
     await notifyAdminFailure("Mensagens aos clientes — exceção", msg);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
