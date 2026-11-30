@@ -9,8 +9,28 @@ export interface PdfResult {
   error?: string;
 }
 
-/** Renderiza uma string HTML em PDF A4. Nunca lança — retorna { ok, error }. */
+/** Pausa entre tentativas (ms). Exportado só para os testes zerarem. */
+export const pdfRetry = { esperaMs: 3_000, tentativas: 3 };
+
+/**
+ * Renderiza uma string HTML em PDF A4. Nunca lança — retorna { ok, error }.
+ * O Chromium do browserless cai de vez em quando ("Failed to launch the browser
+ * process", HTTP 500) e volta sozinho em segundos: falha 5xx ou de conexão tenta
+ * de novo (até 3 vezes no total). Tempo esgotado NÃO repete — 60s × 3 estouraria
+ * o tempo das rotas que geram vários PDFs em sequência.
+ */
 export async function htmlToPdf(html: string): Promise<PdfResult> {
+  let ultimo: PdfResult & { repetir?: boolean } = { ok: false, error: "sem tentativa" };
+  for (let i = 0; i < pdfRetry.tentativas; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, pdfRetry.esperaMs * i));
+    ultimo = await umaTentativa(html);
+    if (ultimo.ok || !ultimo.repetir) break;
+  }
+  const { repetir: _r, ...resto } = ultimo;
+  return resto;
+}
+
+async function umaTentativa(html: string): Promise<PdfResult & { repetir?: boolean }> {
   const token = process.env.BROWSERLESS_TOKEN ?? "";
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 60_000);
@@ -34,7 +54,9 @@ export async function htmlToPdf(html: string): Promise<PdfResult> {
 
     if (!res.ok) {
       const txt = await res.text().catch(() => "");
-      return { ok: false, error: `browserless HTTP ${res.status}: ${txt.slice(0, 200)}` };
+      // 5xx = Chromium caiu ou fila cheia (429 também): vale tentar de novo.
+      const repetir = res.status >= 500 || res.status === 429;
+      return { ok: false, repetir, error: `browserless HTTP ${res.status}: ${txt.slice(0, 200)}` };
     }
     const buffer = Buffer.from(await res.arrayBuffer());
     if (buffer.length < 1000) {
@@ -43,10 +65,12 @@ export async function htmlToPdf(html: string): Promise<PdfResult> {
     return { ok: true, buffer };
   } catch (err) {
     clearTimeout(timeout);
+    const abortou = err instanceof Error && err.name === "AbortError";
     const msg = err instanceof Error
-      ? (err.name === "AbortError" ? "timeout (60s) no browserless" : err.message)
+      ? (abortou ? "timeout (60s) no browserless" : err.message)
       : String(err);
-    return { ok: false, error: msg };
+    // Conexão recusada / container reiniciando: repete. Tempo esgotado: não.
+    return { ok: false, repetir: !abortou, error: msg };
   }
 }
 

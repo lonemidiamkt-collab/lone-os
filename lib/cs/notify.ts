@@ -5,6 +5,24 @@
 import { mencoesUnicas } from "./mencoes-unicas";
 import { erroParaLog, falhaDeExcecao, falhaDeResposta } from "@/lib/whatsapp/desfecho-envio";
 
+/** Espera antes da nova tentativa de rede (ms). Exportado só para os testes zerarem. */
+export const redeRetry = { esperaMs: 5_000 };
+
+/**
+ * POST de envio à Evolution. Erro de conexão em que a requisição nem chegou (DNS — o EAI_AGAIN do
+ * destaques de 23/11 —, conexão recusada) tenta UMA vez de novo: é certo que nada saiu. Tempo
+ * esgotado e conexão que caiu no meio NÃO repetem — podem ter saído (lib/whatsapp/desfecho-envio).
+ */
+async function enviarComNovaTentativa(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    if (falhaDeExcecao(e).incerto) throw e;
+    await new Promise((r) => setTimeout(r, redeRetry.esperaMs));
+    return fetch(url, init);
+  }
+}
+
 /** De onde saiu a mensagem — vira `origem` no cs_outbound. Opcional pra não quebrar quem já chama. */
 export interface CsSendMeta {
   origem?: string;
@@ -56,7 +74,7 @@ export async function csSendGroupText(
     if (quotedMsgId) payload.quoted = { key: { id: quotedMsgId } };
     const unicos = mencoesUnicas(mencionados);
     if (unicos.length) payload.mentioned = unicos;
-    const res = await fetch(`${baseUrl}/message/sendText/${encodeURIComponent(instance)}`, {
+    const res = await enviarComNovaTentativa(`${baseUrl}/message/sendText/${encodeURIComponent(instance)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: apiKey },
       body: JSON.stringify(payload),
@@ -162,7 +180,7 @@ export async function csSendGroupDocument(
   if (!baseUrl || !apiKey || !instance) return { ok: false, error: "Evolution (monitor[IA]) não configurada" };
   if (!base64) return { ok: false, error: "documento vazio" };
   try {
-    const res = await fetch(`${baseUrl}/message/sendMedia/${encodeURIComponent(instance)}`, {
+    const res = await enviarComNovaTentativa(`${baseUrl}/message/sendMedia/${encodeURIComponent(instance)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: apiKey },
       body: JSON.stringify({
@@ -213,7 +231,7 @@ export async function csSendGroupImage(
   const registrar = (ok: boolean, erro: string | null) =>
     opcoes?.meta ? registrarSaida(jid, registro, ok, erro, opcoes.meta) : Promise.resolve();
   try {
-    const res = await fetch(`${baseUrl}/message/sendMedia/${encodeURIComponent(instance)}`, {
+    const res = await enviarComNovaTentativa(`${baseUrl}/message/sendMedia/${encodeURIComponent(instance)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: apiKey },
       body: JSON.stringify({

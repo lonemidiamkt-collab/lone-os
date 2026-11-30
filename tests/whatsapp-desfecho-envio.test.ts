@@ -17,7 +17,7 @@ import {
   textoEnviosIncertos, MARCA_INCERTO,
 } from "@/lib/whatsapp/desfecho-envio";
 import { sendText, sendMediaDocument } from "@/lib/whatsapp/evolution";
-import { csSendGroupText, csSendGroupDocument } from "@/lib/cs/notify";
+import { csSendGroupText, csSendGroupDocument, redeRetry } from "@/lib/cs/notify";
 
 const erroDeRede = (code: string) => Object.assign(new TypeError("fetch failed"), { cause: { code } });
 const nomeado = (name: string) => Object.assign(new Error(name), { name });
@@ -116,11 +116,45 @@ describe("envio pelo número do gestor (lib/whatsapp/evolution.ts)", () => {
     expect(r).toMatchObject({ ok: false, incerto: true });
   });
 
+  const envios = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter((c) => String(c[0]).includes("/message/")).length;
+
   it("502 do proxy NÃO repete o envio", async () => {
     const f = vi.fn().mockResolvedValue(new Response("<html>Bad Gateway</html>", { status: 502 }));
     globalThis.fetch = f as never;
     const r = await sendText("123@g.us", "oi");
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(envios(f)).toBe(1);
+    expect(r).toMatchObject({ ok: false, incerto: true });
+  });
+
+  it("500 com o número DESCONECTADO (close) é falha certa: pode cair para o agente (30/11)", async () => {
+    const f = vi.fn(async (url: string) => String(url).includes("/connectionState/")
+      ? new Response('{"instance":{"instanceName":"gestor","state":"close"}}', { status: 200 })
+      : new Response('{"status":500,"error":"Internal Server Error"}', { status: 500 }));
+    globalThis.fetch = f as never;
+    const r = await sendMediaDocument("123@g.us", "UERG", "relatorio.pdf", "bom dia");
+    expect(envios(f)).toBe(1);
+    expect(r.ok).toBe(false);
+    expect(r.incerto).toBeFalsy();
+    expect(podeTrocarDeNumero(r)).toBe(true);
+    expect(r.error).toMatch(/desconectado/);
+  });
+
+  it("500 com o número CONECTADO (open) continua incerto", async () => {
+    const f = vi.fn(async (url: string) => String(url).includes("/connectionState/")
+      ? new Response('{"instance":{"state":"open"}}', { status: 200 })
+      : new Response('{"status":500,"error":"Internal Server Error"}', { status: 500 }));
+    globalThis.fetch = f as never;
+    const r = await sendText("123@g.us", "oi");
+    expect(r).toMatchObject({ ok: false, incerto: true });
+  });
+
+  it("500 e o estado não pôde ser lido: continua incerto", async () => {
+    const f = vi.fn(async (url: string) => {
+      if (String(url).includes("/connectionState/")) throw new Error("ECONNRESET");
+      return new Response('{"status":500,"error":"Internal Server Error"}', { status: 500 });
+    });
+    globalThis.fetch = f as never;
+    const r = await sendText("123@g.us", "oi");
     expect(r).toMatchObject({ ok: false, incerto: true });
   });
 
@@ -141,8 +175,35 @@ describe("envio pelo número do agente (lib/cs/notify.ts)", () => {
     process.env.EVOLUTION_API_URL = "https://evo.teste";
     process.env.EVOLUTION_API_KEY_NEW = "k2";
     process.env.EVOLUTION_INSTANCE_NEW = "agente";
+    redeRetry.esperaMs = 0;
   });
   afterEach(() => { globalThis.fetch = fetchOriginal; });
+
+  it("DNS falhou (EAI_AGAIN) — nada saiu: tenta UMA vez de novo e entrega", async () => {
+    const dns = Object.assign(new TypeError("fetch failed"), { cause: { code: "EAI_AGAIN" } });
+    const f = vi.fn().mockRejectedValueOnce(dns).mockResolvedValueOnce(new Response("{}", { status: 201 }));
+    globalThis.fetch = f as never;
+    const r = await csSendGroupDocument("123@g.us", "UERG", "destaques.pdf", "Oi!");
+    expect(r.ok).toBe(true);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("DNS falhou duas vezes: falha certa, sem terceira tentativa", async () => {
+    const dns = Object.assign(new TypeError("fetch failed"), { cause: { code: "EAI_AGAIN" } });
+    const f = vi.fn().mockRejectedValue(dns);
+    globalThis.fetch = f as never;
+    const r = await csSendGroupText("123@g.us", "Oi, pessoal!");
+    expect(r).toMatchObject({ ok: false });
+    expect(podeTrocarDeNumero(r)).toBe(true);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("timeout NÃO tenta de novo (pode ter saído)", async () => {
+    const f = vi.fn().mockRejectedValue(nomeado("TimeoutError"));
+    globalThis.fetch = f as never;
+    await csSendGroupDocument("123@g.us", "UERG", "x.pdf");
+    expect(f).toHaveBeenCalledTimes(1);
+  });
 
   it("timeout do texto volta INCERTO — e por isso não pode cair pro número do gestor", async () => {
     globalThis.fetch = vi.fn().mockRejectedValue(nomeado("TimeoutError")) as never;

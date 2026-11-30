@@ -145,6 +145,13 @@ export async function POST(req: NextRequest) {
       // gastando a cota que o aquecimento do portal e os relatórios usam no mesmo horário). Para aqui;
       // a próxima rodada começa pelos que ficaram.
       if (ehLimiteDaMeta(msg)) { parouNoLimite = username; break; }
+      // (#10) logo no primeiro perfil = a Meta recusou o APP, não o perfil. Em 27 e 29/11 os 241
+      // perfis deram o mesmo #10, um por um: 241 chamadas gastas e 241 erros iguais no painel.
+      // Para na primeira e registra UMA falha. Depois de algum perfil lido, #10 é do perfil.
+      if (perfisLidos === 0 && ehBloqueioDoApp(msg)) {
+        erros.push(`Meta recusou a permissão do app já no primeiro perfil — rodada parada (${msg.slice(0, 120)})`);
+        break;
+      }
       erros.push(msg.slice(0, 160));
     }
   }
@@ -160,8 +167,12 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // Nenhum perfil lido é falha, mesmo quando foi o limite: em 23 e 30/11 a coleta parou no limite
+  // logo no primeiro perfil e o painel mostrava "ok" num dia em que o Radar não leu nada.
+  const nadaLido = perfis.length > 0 && perfisLidos === 0 && desativados === 0;
   return NextResponse.json({
-    ok: erros.length === 0, dry,
+    ok: erros.length === 0 && !nadaLido, dry,
+    nada_lido: nadaLido ? "nenhum perfil lido nesta rodada — a Meta cortou no começo" : undefined,
     perfis_monitorados: perfis.length, perfis_lidos: perfisLidos, desativados,
     // Parar no limite é o combinado, não falha: os perfis que faltaram vêm primeiro amanhã.
     parou_no_limite: parouNoLimite ? `@${parouNoLimite} — o resto fica para a próxima rodada` : null,
@@ -170,6 +181,11 @@ export async function POST(req: NextRequest) {
     destaques: destaques.slice(0, 15),
     erros, duracao_ms: duracao,
   });
+}
+
+/** (#10) "Application does not have permission for this action": recusa da Meta ao app. */
+function ehBloqueioDoApp(msg: string): boolean {
+  return /\(#10\)|application does not have permission/i.test(msg);
 }
 
 /** Erro de limite de chamadas da Meta (#4 do app, #17 da conta, #32 da página, #613). */

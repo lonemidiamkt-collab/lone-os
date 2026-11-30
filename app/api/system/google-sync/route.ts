@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
 
   const falhas: string[] = [];
   const parciais: string[] = [];
+  const pendencias: string[] = [];
   let ok = 0;
   // Dois por vez: cada cliente faz 4 leituras de Ads e 3–8 de Perfil; o Google limita rajada.
   for (let i = 0; i < clientes.length; i += 2) {
@@ -66,13 +67,26 @@ export async function POST(req: NextRequest) {
         r.perfil && !r.perfil.ok ? `Perfil: ${r.perfil.erro}` : null,
         r.analytics && !r.analytics.ok ? `Analytics: ${r.analytics.erro}` : null,
       ].filter(Boolean);
-      if (erros.length) falhas.push(`${c.name ?? c.id}: ${erros.join(" · ")}`);
-      else ok++;
+      // Acesso que só o CLIENTE pode dar (perfil sem a Lone como gerente) não é falha do sistema:
+      // vai para `pendencias`, que a resposta lista e o relatório de segunda avisa ao time. Antes
+      // deixava o google-sync vermelho todo dia (28–30/11) pelo mesmo motivo, e uma falha real
+      // nova ficaria escondida atrás desse aviso repetido.
+      const doCliente = erros.filter((e) => ehPendenciaDoCliente(e as string));
+      const doSistema = erros.filter((e) => !ehPendenciaDoCliente(e as string));
+      if (doCliente.length) pendencias.push(`${c.name ?? c.id}: ${doCliente.join(" · ")}`);
+      if (doSistema.length) falhas.push(`${c.name ?? c.id}: ${doSistema.join(" · ")}`);
+      else if (!doCliente.length) ok++;
       if (r.ads?.avisos?.length) parciais.push(`${c.name ?? c.id}: ${r.ads.avisos.join("; ")}`);
     }
   }
   return NextResponse.json({
-    ok: falhas.length === 0 && !deteccao?.erros.length, status: falhas.length ? (ok ? "partial" : "failed") : "ok",
-    total: clientes.length, lidos: ok, falhas: falhas.slice(0, 30), parciais: parciais.slice(0, 30), deteccao,
+    ok: falhas.length === 0 && !deteccao?.erros.length, status: falhas.length ? (ok || pendencias.length ? "partial" : "failed") : pendencias.length ? "ok_com_pendencia" : "ok",
+    total: clientes.length, lidos: ok, falhas: falhas.slice(0, 30), parciais: parciais.slice(0, 30),
+    pendencias_do_cliente: pendencias.slice(0, 30), deteccao,
   });
+}
+
+/** Erro que só o cliente resolve (dar acesso à Lone): ver lib/google/perfil-api.ts. */
+function ehPendenciaDoCliente(erro: string): boolean {
+  return /não gerencia este Perfil da Empresa/i.test(erro);
 }

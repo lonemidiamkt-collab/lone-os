@@ -8,12 +8,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 type Run = { routine: string; date_key: string; started_at: string; finished_at: string | null };
 const runs: Run[] = [];
+let colisoes = 0;
 
 vi.mock("@/lib/supabase/server", () => ({
   supabaseAdmin: {
     from: () => ({
       insert: (row: { routine: string; date_key: string }) => {
         if (runs.some((r) => r.routine === row.routine && r.date_key === row.date_key)) {
+          colisoes++;
           return Promise.resolve({ error: { code: "23505", message: "duplicate key" } });
         }
         runs.push({ ...row, started_at: new Date().toISOString(), finished_at: null });
@@ -51,7 +53,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { reservarRodada, fecharRodada } from "@/lib/system/trava-rodada";
 
-beforeEach(() => { runs.length = 0; });
+beforeEach(() => { runs.length = 0; colisoes = 0; });
 
 describe("reservarRodada com permitirNovaRodada", () => {
   it("rodada terminada pode rodar de novo (o 'rodar de novo pra quem ficou de fora')", async () => {
@@ -82,5 +84,27 @@ describe("reservarRodada com permitirNovaRodada", () => {
     await fecharRodada("client-messages:wed", "2026-10-21", true);
     const r = await reservarRodada("client-messages:wed", "2026-10-21");
     expect(r).toMatchObject({ conseguiu: false, motivo: "já rodou hoje" });
+  });
+});
+
+describe("reabrir antes de inserir (log do Postgres limpo, 30/11/2026)", () => {
+  it("rodada já fechada reabre sem bater na chave primária", async () => {
+    await reservarRodada("exec:cs-nao-lidas", "2000-01-01", { permitirNovaRodada: true });
+    await fecharRodada("exec:cs-nao-lidas", "2000-01-01", true);
+    colisoes = 0;
+    expect((await reservarRodada("exec:cs-nao-lidas", "2000-01-01", { permitirNovaRodada: true })).conseguiu).toBe(true);
+    expect(colisoes).toBe(0);
+  });
+
+  it("em andamento continua recusando a segunda", async () => {
+    await reservarRodada("exec:cs-nao-lidas", "2000-01-01", { permitirNovaRodada: true });
+    const r = await reservarRodada("exec:cs-nao-lidas", "2000-01-01", { permitirNovaRodada: true });
+    expect(r.conseguiu).toBe(false);
+  });
+
+  it("sem permitirNovaRodada nada muda: rodada fechada não reabre", async () => {
+    await reservarRodada("client-messages-monday", "2026-11-30");
+    await fecharRodada("client-messages-monday", "2026-11-30", true);
+    expect((await reservarRodada("client-messages-monday", "2026-11-30")).conseguiu).toBe(false);
   });
 });

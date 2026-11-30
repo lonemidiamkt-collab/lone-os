@@ -81,6 +81,14 @@ async function evoFetch<T>(
         }
         // 5xx num ENVIO: se a Evolution não disse que não mandou, pode ter mandado.
         if (envio && falhaDeResposta(res.status, text).incerto) {
+          // 30/11/2026: o número do gestor caiu em 24/11 (aparelho removido) e a Evolution passou a
+          // responder "Internal Server Error" a todo envio. Como 5xx genérico é incerto, os alertas
+          // de saldo, os urgentes e 44 relatórios ficaram "pode ter saído" — sem cair para o número
+          // do agente e sem poder reenviar. Socket FECHADO não manda nada: aí a falha é certa.
+          const estado = await estadoDaInstancia(cfg);
+          if (estado === "close") {
+            return { ok: false, error: `${msg} — número desconectado do WhatsApp (estado close), nada saiu`, status: res.status };
+          }
           return { ok: false, error: `${msg} — pode ter saído`, status: res.status, incerto: true };
         }
         lastError = String(msg);
@@ -102,6 +110,20 @@ async function evoFetch<T>(
     }
   }
   return { ok: false, error: lastError, status: lastStatus };
+}
+
+/** Estado do socket da instância ("open", "close", "connecting") ou null se não deu para ler. */
+async function estadoDaInstancia(cfg: EvoConfig): Promise<string | null> {
+  try {
+    const res = await fetch(`${cfg.baseUrl}/instance/connectionState/${encodeURIComponent(cfg.instance)}`, {
+      headers: { apikey: cfg.apiKey }, signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json().catch(() => null)) as { instance?: { state?: string }; state?: string } | null;
+    return j?.instance?.state ?? j?.state ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**

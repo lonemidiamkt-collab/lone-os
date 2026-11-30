@@ -40,6 +40,19 @@ export interface OpcoesReserva {
  * @returns `conseguiu: false` quando outra execução já pegou o dia — nesse caso NÃO rode.
  */
 export async function reservarRodada(rotina: string, diaChave: string, opcoes: OpcoesReserva = {}): Promise<Reserva> {
+  // Quem pode rodar de novo (as travas exec:* da Central, que rodam o dia todo) tenta PRIMEIRO
+  // reabrir a linha já fechada. Antes o INSERT vinha primeiro e batia na chave toda vez: ~440
+  // "duplicate key value violates unique constraint routine_runs_pkey" por dia no log do Postgres
+  // (30/11), escondendo erro de verdade. O update é condicional a `finished_at` preenchido — entre
+  // duas chamadas juntas, só uma reabre; a outra segue para o caminho de sempre e recebe "rodando".
+  if (opcoes.permitirNovaRodada) {
+    const { data: reaberta, error: eUp } = await supabaseAdmin.from("routine_runs")
+      .update({ started_at: new Date().toISOString(), finished_at: null })
+      .eq("routine", rotina).eq("date_key", diaChave).not("finished_at", "is", null)
+      .select("routine");
+    if (!eUp && reaberta?.length) return { conseguiu: true };
+  }
+
   const { error } = await supabaseAdmin
     .from("routine_runs")
     .insert({ routine: rotina, date_key: diaChave });
@@ -95,4 +108,12 @@ export async function fecharRodada(rotina: string, diaChave: string, ok: boolean
     .update({ finished_at: new Date().toISOString(), ok, detail: detalhe?.slice(0, 500) ?? null })
     .eq("routine", rotina).eq("date_key", diaChave);
   if (error) console.error(`[trava-rodada] não fechou ${rotina}/${diaChave}:`, error.message);
+}
+
+/** Uma rodada só está ok quando saiu algo e nenhum dos tipos (suporte, relatório) falhou por inteiro. */
+export function rodadaOk(c: { supportSent: number; supportFail: number; reportSent: number; reportFail: number }): boolean {
+  const total = c.supportSent + c.reportSent;
+  const suporteCaiu = c.supportFail > 0 && c.supportSent === 0;
+  const relatorioCaiu = c.reportFail > 0 && c.reportSent === 0;
+  return total > 0 && !suporteCaiu && !relatorioCaiu;
 }

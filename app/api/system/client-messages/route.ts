@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
   // UMA RODADA POR DIA. Dois crons de segunda disparavam junto e os dois mandavam o relatório —
   // 161 envios pra 40 grupos, e o dobro de chamadas na Meta (que estoura a cota e derruba a
   // rodada seguinte). `force=1` continua passando por cima, pra reenvio manual.
-  const { reservarRodada, fecharRodada } = await import("@/lib/system/trava-rodada");
+  const { reservarRodada, fecharRodada, rodadaOk } = await import("@/lib/system/trava-rodada");
   const chaveTrava = `client-messages:${kind}`;
   if (!dryRun && !force && !refazer) {
     const reserva = await reservarRodada(chaveTrava, dateKey);
@@ -432,8 +432,12 @@ export async function POST(req: NextRequest) {
         `suporte ${supportSent}/${supportSent + supportFail} · relatório ${reportSent}/${reportSent + reportFail}`);
     }
 
+    // Rodada só é "ok" se nenhum dos dois tipos falhou por inteiro. Em 30/11 o número do gestor
+    // caiu: 0 de 54 relatórios saíram, mas 2 textos de suporte saíram — e `totalSent > 0` gravou a
+    // rodada como ok no painel de automações (falha mascarada; ver docs/ERRO_RECUPERAVEL.md).
+    const ok = rodadaOk({ supportSent, supportFail, reportSent, reportFail });
     return NextResponse.json({
-      ok: totalSent > 0, status: totalSent > 0 ? "sent" : "failed", kind,
+      ok, status: ok ? "sent" : totalSent > 0 ? "partial" : "failed", kind,
       support: { sent: supportSent, failed: supportFail },
       report: { sent: reportSent, failed: reportFail, viaAgente },
       gestor: withReport && !dryRun ? { vivo: gestor.vivo, erro: gestor.erro ?? null } : undefined,
@@ -450,3 +454,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
 }
+
