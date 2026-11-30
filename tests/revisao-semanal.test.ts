@@ -97,3 +97,17 @@ describe("montarRevisao", () => {
     for (const t of ["Revisão da semana", "Postagens por social", "Pendências por responsável", "Carrossel promo"]) expect(html).toContain(t);
   });
 });
+
+describe("post anterior ao card não é do card (30/11/2026)", () => {
+  it("o card do dia criado depois do post da véspera fica 'sem post'", () => {
+    const r = montarRevisao({
+      semana, hoje: "2026-09-28", clientes,
+      posts: [post("vespera", "a", "2026-09-22T15:00:00Z")],
+      cards: [card({ id: "dia23", client_id: "a", due_date: "2026-09-23", status: "client_approval",
+        created_at: "2026-09-23T12:00:00Z", designer_delivered_at: "2026-09-23T15:00:00Z" })],
+      reunioes: [], tarefas: [],
+    });
+    // noAr conta o post real da semana (ele existiu); o que muda é o card dizer que não saiu.
+    expect(r.totais).toMatchObject({ planejados: 1, noAr: 1, semPost: 1, depoisDoDia: 0 });
+  });
+});

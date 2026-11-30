@@ -12,7 +12,7 @@
 
 import { spDateStr } from "@/lib/utils";
 import {
-  casarPostsECards, dataPlanejada, estaNoAr, formatoDoCard, formatoDoInstagram, reservarPostsDeQuemJaEstaNoAr,
+  casarPostsECards, dataPlanejada, estaNoAr, formatoDoCard, formatoDoInstagram, naoAntesDe, reservarPostsDeQuemJaEstaNoAr,
   somarDias, vaiProFeed, JANELA_DIAS, type CardCasavel, type FormatoPost, type LinhaCard, type LinhaPost,
 } from "./no-ar";
 
@@ -104,7 +104,7 @@ export function montarMix(args: {
   const { usados, donoDoPost } = reservarPostsDeQuemJaEstaNoAr(cards, posts, JANELA_DIAS);
   const abertos: CardCasavel[] = cards
     .filter((c) => !estaNoAr(c.status) && dataDoCard.get(c.id))
-    .map((c) => ({ id: c.id, clientId: c.client_id, data: dataDoCard.get(c.id)!, hora: c.due_time ?? null, formato: formatoDoCard(c.format) }));
+    .map((c) => ({ id: c.id, clientId: c.client_id, data: dataDoCard.get(c.id)!, hora: c.due_time ?? null, formato: formatoDoCard(c.format), naoAntesDe: naoAntesDe(c) }));
   const casados = casarPostsECards(abertos, posts.map((p) => ({
     mediaId: p.media_id, clientId: p.client_id, postedAt: p.posted_at, formato: formatoDoInstagram(p.tipo),
   })), { janelaDias: JANELA_DIAS, postsJaUsados: usados });
