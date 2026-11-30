@@ -140,3 +140,26 @@ describe("a cobrança aponta o comando que existe", () => {
     expect(t).toMatch(/Lone, reunião do \[cliente\] quinta 15h/);
   });
 });
+
+import { timeConduzindoAReuniao, lerIntencaoReuniao } from "@/lib/cs/agendar-reuniao";
+
+describe("no grupo do cliente, o agente não fala por cima de quem já está combinando", () => {
+  // 25/11: a social perguntou às 10:24 e às 10:34; às 13:29 o cliente pediu "amanhã" e o agente
+  // respondeu "me confirma só o horário" por cima dela.
+  const agora = brt("2026-11-25T13:29:39");
+  const doTime = [
+    { texto: "Bom dia pessoal, vocês teriam disponibilidade para nossa reunião de alinhamento, amanhã pela parte da tarde?", em: "2026-11-25T13:24:53Z" },
+    { texto: "Podem às 14:30?", em: "2026-11-25T13:34:21Z" },
+  ];
+
+  it("o pedido do cliente seria lido como 'perguntar horário'…", () => {
+    expect(lerIntencaoReuniao("olá boa tarde podemos deixar para amanhã a reunião ?", agora).tipo).toBe("perguntar_horario");
+  });
+  it("…mas a social falou de reunião há 3 horas: a conversa é dela", () => {
+    expect(timeConduzindoAReuniao(doTime, agora)).toBe(true);
+  });
+  it("conversa do time sobre outra coisa, ou de ontem, não segura", () => {
+    expect(timeConduzindoAReuniao([{ texto: "As artes estão prontas!", em: "2026-11-25T13:38:42Z" }], agora)).toBe(false);
+    expect(timeConduzindoAReuniao([{ texto: "Podemos marcar a reunião?", em: "2026-11-24T13:00:00Z" }], agora)).toBe(false);
+  });
+});

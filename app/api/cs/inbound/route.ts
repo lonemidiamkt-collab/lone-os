@@ -3699,7 +3699,23 @@ async function processarInbound(req: NextRequest) {
     // A reunião que este cliente já tem com horário. É ela que uma proposta nova muda, em vez de
     // criar uma segunda reunião com a primeira ainda gerando lembrete.
     const ativa = intencao.tipo !== "nenhuma" ? await reuniaoAtivaDoCliente(c.id as string) : null;
-    const decisao = decidirNaConversa(intencao, msg.text, agoraReal, contexto, ativa);
+    const decisaoBruta = decidirNaConversa(intencao, msg.text, agoraReal, contexto, ativa);
+    // A PESSOA DO TIME JÁ ESTÁ CONDUZINDO (30/11/2026 — timeConduzindoAReuniao): sem pergunta, proposta
+    // ou oferta aberta do agente, ele não puxa pergunta nem propõe horário por cima de quem já está
+    // combinando com o cliente. A mensagem segue o fluxo normal.
+    let decisao = decisaoBruta;
+    if ((decisaoBruta.tipo === "perguntar" || decisaoBruta.tipo === "propor")
+      && !contexto.perguntou && !contexto.pendente && !contexto.oferta) {
+      const { timeConduzindoAReuniao, TIME_CONDUZINDO_H } = await import("@/lib/cs/agendar-reuniao");
+      const { data: doTime } = await supabaseAdmin.from("cs_message_corpus").select("text, created_at")
+        .eq("group_jid", msg.groupJid).eq("is_team", true)
+        .gte("created_at", new Date(agoraReal.getTime() - TIME_CONDUZINDO_H * 3600_000).toISOString())
+        .order("created_at", { ascending: false }).limit(20);
+      if (timeConduzindoAReuniao((doTime ?? []).map((m) => ({ texto: m.text as string | null, em: m.created_at as string })), agoraReal)) {
+        console.log(`[CS/inbound] reunião ${clienteNome}: o time já está conduzindo — não pergunto por cima`);
+        decisao = { tipo: "seguir" };
+      }
+    }
 
     // Gravar falhou: o cliente falou com o agente e não pode ficar sem resposta só no log.
     const avisarFalhaAoGravar = async (iso: string, erro: string | null) => {
