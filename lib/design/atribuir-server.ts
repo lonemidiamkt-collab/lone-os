@@ -4,7 +4,7 @@
 // Fase 2 transformar "solicitar design" em operação de domínio, é esta função que ela chama.
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { escolherDesigner, type EscolhaDesigner, type DesignerDisponivel } from "@/lib/design/atribuicao";
+import { abertasPorDesigner as contarAbertas, escolherDesigner, type EscolhaDesigner, type DesignerDisponivel } from "@/lib/design/atribuicao";
 
 /** Contas de QA criadas pelos scripts de teste não entram na fila de ninguém. */
 const ehContaDeTeste = (email: string) => /^qa-/i.test(email);
@@ -22,7 +22,8 @@ export async function designerDaDemanda(clientId: string): Promise<EscolhaDesign
       supabaseAdmin.from("team_members").select("name, email, unavailable_until")
         .eq("role", "designer").eq("is_active", true).is("deleted_at", null),
       supabaseAdmin.from("design_requests").select("assigned_designer").eq("client_id", clientId),
-      supabaseAdmin.from("design_requests").select("assigned_designer").neq("status", "done"),
+      // Com o card junto: pedido de card arquivado continua "aberto" no banco e não é carga (30/11/2026).
+      supabaseAdmin.from("design_requests").select("assigned_designer, content_cards!design_requests_content_card_id_fkey(archived_at)").neq("status", "done"),
     ]);
 
     const daCarteira = ((cliRes.data?.assigned_designer as string) ?? "").trim();
@@ -37,7 +38,8 @@ export async function designerDaDemanda(clientId: string): Promise<EscolhaDesign
       return m;
     };
     const historicoDoCliente = contar(histRes.data);
-    const abertasPorDesigner = contar(cargaRes.data);
+    if (cargaRes.error) console.error("[design/atribuir] carga não leu — escolha por carga sai sem ela:", cargaRes.error.message);
+    const abertasPorDesigner = contarAbertas(cargaRes.data as unknown as Parameters<typeof contarAbertas>[0]);
 
     const disponiveis: DesignerDisponivel[] = (timeRes.data ?? [])
       .filter((m) => !ehContaDeTeste(String(m.email ?? "")))

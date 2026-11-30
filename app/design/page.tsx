@@ -23,7 +23,7 @@ import { cargaPorDesigner } from "@/lib/conteudo/capacidade";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import MonthObservancesAlert from "@/components/MonthObservancesAlert";
 import { MarkdownEditor } from "@/components/Markdown";
-import { quadrosDisponiveis, contagemPorQuadro, SEM_DONO } from "@/lib/design/dono";
+import { quadrosDisponiveis, contagemPorQuadro, demandasVivas, guardaEscolhaDeFila, quadroInicial, SEM_DONO } from "@/lib/design/dono";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
 import { trilha } from "@/lib/obs/trilha";
@@ -107,7 +107,8 @@ export default function DesignPage() {
   const [quadro, setQuadroRaw] = useState<string | null>(null); // null = ainda não decidiu
   const setQuadro = (valor: string) => {
     setQuadroRaw(valor);
-    void chamar("/api/preferences", { key: "design_workspace", value: valor });
+    // PATCH: a rota não tem POST — com o padrão do `chamar` a escolha nunca foi gravada (30/11/2026).
+    if (guardaEscolhaDeFila(ehDesigner)) void chamar("/api/preferences", { key: "design_workspace", value: valor }, { method: "PATCH" });
   };
   const [tab, setTab] = useState<TabView>("producao");
   // O designer vê só a fila; a gestão e o social escolhem (modoEscolhido) — ver `modo` abaixo.
@@ -174,17 +175,22 @@ export default function DesignPage() {
   }, [contentCards]);
 
   // ── Filas que existem hoje, tiradas do dado (ver lib/design/dono.ts).
-  const quadros = useMemo(() => quadrosDisponiveis(designRequests, clients), [designRequests, clients]);
-  const contagens = useMemo(() => contagemPorQuadro(designRequests, clients), [designRequests, clients]);
+  // Só pedidos de card vivo: arquivar não fecha o pedido, e o seletor somava fantasmas (30/11/2026).
+  const pedidosVivos = useMemo(
+    () => demandasVivas(designRequests, new Set(contentCards.filter((c) => !c.archivedAt).map((c) => c.id))),
+    [designRequests, contentCards],
+  );
+  const quadros = useMemo(() => quadrosDisponiveis(pedidosVivos, clients), [pedidosVivos, clients]);
+  const contagens = useMemo(() => contagemPorQuadro(pedidosVivos, clients), [pedidosVivos, clients]);
 
-  // Preferência salva; na falta dela, o designer cai na própria fila e a gestão na do time.
+  // O designer abre sempre na própria fila; gestão e social, na última escolha (ou no time inteiro).
   useEffect(() => {
     if (quadro !== null || !hydrated) return;
     let vivo = true;
+    if (ehDesigner) { setQuadroRaw(quadroInicial({ ehDesigner, eu: currentUser, salvo: null })); return; }
     chamar<{ design_workspace?: unknown }>("/api/preferences?keys=design_workspace").then((r) => {
       if (!vivo) return;
-      const salvo = typeof r.data?.design_workspace === "string" ? r.data.design_workspace : "";
-      setQuadroRaw(salvo || (ehDesigner ? currentUser : "Todos"));
+      setQuadroRaw(quadroInicial({ ehDesigner, eu: currentUser, salvo: r.data?.design_workspace }));
     });
     return () => { vivo = false; };
   }, [quadro, ehDesigner, currentUser, hydrated]);
