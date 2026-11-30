@@ -59,3 +59,19 @@ describe("mix", () => {
     expect(leituraDoMix({ ...base, real: { ...lado(6, 2, 0), semCard: 0 }, planejado: lado(6, 2, 3) })).toContain("Reels planejados não estão saindo");
   });
 });
+
+describe("post anterior ao card não é do card (30/11/2026)", () => {
+  it("o post da véspera não leva o tema do card criado depois dele", () => {
+    const HOJE = "2026-09-24";
+    const clientes = [{ id: "k1", nome: "Loja", temInstagram: true }];
+    const cards = [{
+      id: "c1", client_id: "k1", title: "Promoção de tintas", status: "client_approval", format: "Post", due_date: "2026-09-11",
+      created_at: "2026-09-11T09:00:00-03:00", designer_delivered_at: "2026-09-11T14:00:00-03:00",
+    }];
+    const posts = [{ media_id: "m1", client_id: "k1", posted_at: "2026-09-10T12:00:00-03:00", tipo: "IMAGE" }];
+    const [m] = montarMix({ clientes, posts, cards, hoje: HOJE });
+    expect(m.real.total).toBe(1);
+    expect(m.real.semCard).toBe(1);
+    expect(m.real.temas.produto).toBe(0);
+  });
+});

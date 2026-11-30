@@ -13,7 +13,7 @@ import {
   type Fechamento, type LinhaCard, type LinhaPost,
 } from "@/lib/conteudo/no-ar";
 
-const COLS_CARD = "id, client_id, title, status, format, platform, due_date, due_time, scheduled_at, designer_delivered_at, client_approved_at, publish_verified_at, status_changed_at, social_media, archived_at, column_entered_at";
+const COLS_CARD = "id, client_id, title, status, format, platform, due_date, due_time, scheduled_at, designer_delivered_at, client_approved_at, publish_verified_at, status_changed_at, social_media, archived_at, column_entered_at, created_at";
 const PAGINA = 1000;
 const LOTE_IN = 60; // `in.(…)` longo estoura o header do PostgREST (ver fetchContentCards)
 

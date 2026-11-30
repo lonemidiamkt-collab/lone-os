@@ -98,3 +98,21 @@ describe("montarResultados", () => {
     expect(r.totais).toMatchObject({ clientes: 4, clientesSemInstagram: 1 });
   });
 });
+
+// 30/11/2026: a mesma regra do "No ar" automático (lib/conteudo/no-ar.ts, naoAntesDe). O post que o
+// cliente fez na véspera, antes de o card do dia nascer, contava como "no prazo" desse card — e a
+// meta de posts no prazo da equipe (lib/goals/calcular-server.ts) lê esta conta.
+describe("post anterior ao card não é do card (30/11/2026)", () => {
+  it("vira 'sem card', e o card do dia fica 'planejado sem post' quando a janela fecha", () => {
+    const r = montarResultados({
+      mes: "2026-10", hoje: "2026-10-30", clientes: [cliente("a", "Duda")],
+      posts: [post("vespera", "2026-10-26T12:00:00")],
+      cards: [card("dia27", "2026-10-27", {
+        status: "client_approval",
+        created_at: new Date("2026-10-27T13:46:00-03:00").toISOString(),
+        designer_delivered_at: new Date("2026-10-27T13:51:00-03:00").toISOString(),
+      })],
+    });
+    expect(r.porCliente[0]).toMatchObject({ posts: 1, noPrazo: 0, atrasados: 0, semCard: 1, planejadosSemPost: 1 });
+  });
+});

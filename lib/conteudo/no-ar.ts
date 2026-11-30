@@ -11,7 +11,8 @@
 //   · post publicado até 1 dia antes ou depois da data planejada do card;
 //   · vários candidatos: primeiro o de mesmo formato (reel/carrossel/post), depois o horário mais
 //     perto;
-//   · um post fecha no máximo UM card (e um card recebe no máximo um post).
+//   · um post fecha no máximo UM card (e um card recebe no máximo um post);
+//   · o post saiu depois que o card nasceu e depois da arte atual (30/11/2026 — ver naoAntesDe).
 //
 // Módulo PURO: sem banco, sem React. As etapas vêm de lib/conteudo/etapas.ts (Leva 5b) — aqui só
 // as duas perguntas que o "No ar" faz a elas (estaNoAr, prontoParaIrAoAr).
@@ -74,10 +75,14 @@ export function rotuloEtapa(status: string | null | undefined): string {
  *
  * Agendado e Com o cliente, sim; nas outras etapas (Revisão interna, Com o designer), só com a arte
  * entregue ou aprovada pelo cliente. Devolvido pelo designer (bloqueado), nunca.
+ *
+ * Pauta, nunca (30/11/2026): card na Pauta com arte entregue é o social que puxou de volta — a peça
+ * parou. Em produção foram 5 fechamentos de card na Pauta e 4 reabertos pelo social no dia seguinte.
  */
 export function prontoParaIrAoAr(c: EstadoDoCard): boolean {
   if (estaNoAr(c.status)) return false;
   if (estaBloqueado(c.status)) return false;
+  if (statusNaEtapa(c.status, "pauta")) return false;
   if (statusNaEtapa(c.status, "agendado", "com_cliente")) return true;
   return !!c.clientApprovedAt || !!c.designerDeliveredAt;
 }
@@ -133,6 +138,11 @@ export interface CardCasavel {
   /** "HH:mm" (ou "HH:mm:ss"), opcional. */
   hora?: string | null;
   formato: FormatoPost;
+  /**
+   * ISO: post publicado antes deste instante não é deste card (ver `naoAntesDe`). Vazio = sem limite
+   * (card antigo, ou card que só segura o post que já é dele).
+   */
+  naoAntesDe?: string | null;
 }
 
 export interface PostCasavel {
@@ -186,9 +196,12 @@ export function casarPostsECards(
   const candidatos: Par[] = [];
   for (const card of cards) {
     const instante = instantePlanejado(card.data, card.hora);
+    const limiteMs = card.naoAntesDe ? Date.parse(card.naoAntesDe) : NaN;
+    const limite = Number.isFinite(limiteMs) ? limiteMs : null;
     for (const post of postsPorCliente.get(card.clientId) ?? []) {
       const dias = diasEntre(card.data, spDateStr(post.postedAt));
       if (Math.abs(dias) > janela) continue;
+      if (limite !== null && Date.parse(post.postedAt) < limite) continue;
       candidatos.push({
         cardId: card.id,
         mediaId: post.mediaId,
@@ -241,6 +254,8 @@ export interface LinhaCard {
   status_changed_at?: string | null;
   social_media?: string | null;
   archived_at?: string | null;
+  /** Quando o card nasceu — post anterior a isso não pode ser dele. */
+  created_at?: string | null;
   /** Coluna da migration 20260924190000 — ausente antes dela. */
   ig_media_id?: string | null;
 }
@@ -254,8 +269,24 @@ export interface LinhaPost {
   permalink?: string | null;
 }
 
-function paraCasavel(c: LinhaCard, data: string): CardCasavel {
-  return { id: c.id, clientId: c.client_id, data, hora: c.due_time ?? null, formato: formatoDoCard(c.format) };
+function paraCasavel(c: LinhaCard, data: string, naoAntesDe: string | null = null): CardCasavel {
+  return { id: c.id, clientId: c.client_id, data, hora: c.due_time ?? null, formato: formatoDoCard(c.format), naoAntesDe };
+}
+
+/**
+ * O post mais cedo que pode ser deste card: o mais tarde entre o card nascer e a arte ATUAL ser
+ * entregue. Um post não leva uma arte que ainda não existia.
+ *
+ * 30/11/2026: o social cria o card do dia D na manhã de D, a arte sai à tarde, e o robô das 06:30 de
+ * D+1 (janela de ±1 dia) casava com o post que o cliente fez em D−1. Em 60 dias de produção, 47 dos
+ * 271 cards fechados pelo robô tinham post anterior ao próprio card, e 57 anterior à primeira arte.
+ * Arte refeita (alteração) também conta: o post de antes da nova entrega era a versão que caiu.
+ */
+export function naoAntesDe(c: Pick<LinhaCard, "created_at" | "designer_delivered_at">): string | null {
+  const ts = [c.created_at, c.designer_delivered_at]
+    .map((x) => (x ? Date.parse(x) : NaN))
+    .filter((n) => Number.isFinite(n));
+  return ts.length ? new Date(Math.max(...ts)).toISOString() : null;
 }
 
 function postCasavel(p: LinhaPost): PostCasavel {
@@ -345,7 +376,7 @@ export function planejarNoAr(cards: readonly LinhaCard[], posts: readonly LinhaP
     if (!vaiProFeed(c)) continue;
     const data = dataPlanejada({ dueDate: c.due_date, scheduledAt: c.scheduled_at });
     if (!data) continue;
-    abertos.push(paraCasavel(c, data));
+    abertos.push(paraCasavel(c, data, naoAntesDe(c)));
     porCard.set(c.id, { linha: c, data });
   }
 

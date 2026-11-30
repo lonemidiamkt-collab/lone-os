@@ -18,7 +18,7 @@
 import { spDateStr } from "@/lib/utils";
 import { ETAPAS_COMPROMETIDAS, rotuloDoStatus, statusNaEtapa } from "@/lib/conteudo/etapas";
 import {
-  casarPostsECards, dataPlanejada, diasEntre, estaNoAr, formatoDoCard, formatoDoInstagram,
+  casarPostsECards, dataPlanejada, diasEntre, estaNoAr, formatoDoCard, formatoDoInstagram, naoAntesDe,
   reservarPostsDeQuemJaEstaNoAr, somarDias, vaiProFeed, JANELA_DIAS,
   type CardCasavel, type LinhaCard, type LinhaPost,
 } from "@/lib/conteudo/no-ar";
@@ -154,6 +154,7 @@ export function montarRevisao(args: {
   const { usados, donoDoPost } = reservarPostsDeQuemJaEstaNoAr(comData, posts, JANELA_DIAS);
   const abertos: CardCasavel[] = comData.filter((c) => !estaNoAr(c.status)).map((c) => ({
     id: c.id, clientId: c.client_id, data: dataDoCard.get(c.id)!, hora: c.due_time ?? null, formato: formatoDoCard(c.format),
+    naoAntesDe: naoAntesDe(c), // post anterior ao card não é dele (30/11/2026)
   }));
   const casados = casarPostsECards(abertos, posts.map((p) => ({
     mediaId: p.media_id, clientId: p.client_id, postedAt: p.posted_at, formato: formatoDoInstagram(p.tipo),

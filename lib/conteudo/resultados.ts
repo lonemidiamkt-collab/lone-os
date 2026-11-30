@@ -16,7 +16,7 @@
 
 import { spDateStr } from "@/lib/utils";
 import {
-  casarPostsECards, dataPlanejada, diasEntre, estaNoAr, formatoDoCard, formatoDoInstagram,
+  casarPostsECards, dataPlanejada, diasEntre, estaNoAr, formatoDoCard, formatoDoInstagram, naoAntesDe,
   reservarPostsDeQuemJaEstaNoAr, somarDias, vaiProFeed, JANELA_DIAS,
   type CardCasavel, type FormatoPost, type LinhaCard, type LinhaPost,
 } from "@/lib/conteudo/no-ar";
@@ -117,7 +117,8 @@ export function montarResultados(args: {
   const { usados, donoDoPost } = reservarPostsDeQuemJaEstaNoAr(cards, posts, janela);
   const abertos: CardCasavel[] = cards
     .filter((c) => !estaNoAr(c.status))
-    .map((c) => ({ id: c.id, clientId: c.client_id, data: dataDoCard.get(c.id)!, hora: c.due_time ?? null, formato: formatoDoCard(c.format) }));
+    // naoAntesDe: o post anterior ao card (ou à arte atual) não é dele — a mesma regra do "No ar" (30/11/2026).
+    .map((c) => ({ id: c.id, clientId: c.client_id, data: dataDoCard.get(c.id)!, hora: c.due_time ?? null, formato: formatoDoCard(c.format), naoAntesDe: naoAntesDe(c) }));
   const casados = casarPostsECards(abertos, posts.map((p) => ({
     mediaId: p.media_id, clientId: p.client_id, postedAt: p.posted_at, formato: formatoDoInstagram(p.tipo),
   })), { janelaDias: janela, postsJaUsados: usados });
