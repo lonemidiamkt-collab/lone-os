@@ -23,6 +23,7 @@ import { lerVista, type Vista } from "@/lib/conteudo/quadro";
 import { slotsSegQuaSex, proximoSlot, chaveDaLinha } from "@/components/kanban/lote";
 import type { ContentCard, Client, Priority } from "@/lib/types";
 import { todaySP } from "@/lib/utils";
+import { conflitoDataDoTitulo } from "@/lib/conteudo/data-do-titulo";
 import {
   Calendar, Instagram, ImageIcon,
   UserPlus, X,
@@ -167,6 +168,9 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
   const [briefing, setBriefing] = useState("");
 
   const selectedClient = visibleClients.find((c) => c.id === clientId);
+  // O título diz um dia e a data outro (30/11/2026): o modal abre com a data de hoje, e "SEX 13" no
+  // título com a data intocada criava o card — e o pedido de arte — para hoje. Avisa no campo.
+  const conflitoData = conflitoDataDoTitulo(title, dueDate, todaySP());
   // Exige o cliente RESOLVIDO, não só o id preenchido: clientName é desnormalizado (aparece no
   // card e na busca do board), e id sem cliente na lista gravaria a demanda com o nome em branco.
   const canSubmit = title.trim() && clientId && selectedClient && dueDate && dueTime && priority;
@@ -433,6 +437,21 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
             <p className="text-[10px] text-destructive -mt-3.5">
               Sem data e horário a demanda não segue pro designer.
             </p>
+          )}
+
+          {conflitoData && (
+            <div role="status" className="-mt-2 flex flex-wrap items-center gap-2 rounded-md border border-lone-warning-border bg-lone-warning-bg px-3 py-2 text-xs text-foreground">
+              <span className="flex-1 min-w-[12rem]">{conflitoData.frase}</span>
+              {conflitoData.sugestao && (
+                <button
+                  type="button"
+                  onClick={() => setDueDate(conflitoData.sugestao!)}
+                  className="h-7 px-2.5 rounded-md border border-lone-warning-border text-xs font-medium text-lone-warning hover:bg-lone-warning-bg transition-colors"
+                >
+                  {conflitoData.botao}
+                </button>
+              )}
+            </div>
           )}
 
           <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider pt-1">Como fazer</p>
