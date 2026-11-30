@@ -186,3 +186,62 @@ describe("planejarNoAr", () => {
     expect(plano[0].mesmoFormato).toBe(true);
   });
 });
+
+// ─── 30/11/2026: o robô fechava card com post que saiu ANTES da arte existir ─────────────────
+//
+// Produção, 60 dias: 271 cards fechados pelo robô; em 47 o post casado tinha saído antes de o card
+// ser criado e em 57 antes da primeira entrega da arte. O padrão: o social cria o card do dia D na
+// manhã de D, a arte sai à tarde, e o robô (06:30 de D+1, janela ±1 dia) casa com o post do
+// cliente de D−1. O card some do quadro como "No ar", e a arte de D nunca foi publicada.
+// Nos 5 fechamentos de card em Pauta, 4 foram reabertos pelo social (80%).
+describe("o post tem que ter saído depois da arte (30/11/2026)", () => {
+  // Card do dia 27, criado às 13h46 do dia 27, arte entregue às 13h51; o cliente postou outra coisa
+  // às 12h do dia 26 e nada no dia 27.
+  const cardDoDia = linhaCard({
+    id: "aviso-27", due_date: "2026-10-27", due_time: "18:00", status: "client_approval",
+    created_at: new Date("2026-10-27T13:46:00-03:00").toISOString(),
+    designer_delivered_at: new Date("2026-10-27T13:51:00-03:00").toISOString(),
+  });
+
+  it("post publicado antes de o card nascer não fecha o card", () => {
+    const plano = planejarNoAr([cardDoDia], [linhaPost("vespera", "2026-10-26T12:00:00")]);
+    expect(plano).toEqual([]);
+  });
+
+  it("post publicado depois do card, mas antes da arte atual ser entregue, não fecha", () => {
+    // Arte refeita no dia 19 às 11h22; o post é do dia 18 às 18h01.
+    const refeita = linhaCard({
+      id: "refeita", due_date: "2026-11-19", due_time: "15:00", status: "scheduled",
+      created_at: new Date("2026-11-18T10:54:00-03:00").toISOString(),
+      designer_delivered_at: new Date("2026-11-19T11:22:00-03:00").toISOString(),
+    });
+    expect(planejarNoAr([refeita], [linhaPost("dia18", "2026-11-18T18:01:00", "VIDEO")])).toEqual([]);
+  });
+
+  it("o post certo (depois da arte) continua fechando, mesmo com a véspera disponível", () => {
+    const plano = planejarNoAr([cardDoDia], [linhaPost("vespera", "2026-10-26T12:00:00"), linhaPost("certo", "2026-10-27T18:00:00")]);
+    expect(plano.map((f) => f.mediaId)).toEqual(["certo"]);
+  });
+
+  it("o post da véspera fica livre para o card da véspera", () => {
+    const vespera = linhaCard({ id: "card-26", due_date: "2026-10-26", status: "scheduled", created_at: new Date("2026-10-24T09:00:00-03:00").toISOString() });
+    const plano = planejarNoAr([cardDoDia, vespera], [linhaPost("p26", "2026-10-26T12:00:00")]);
+    expect(plano.map((f) => [f.cardId, f.mediaId])).toEqual([["card-26", "p26"]]);
+  });
+
+  it("card antigo sem data de criação nem entrega segue a regra de antes", () => {
+    const plano = planejarNoAr([linhaCard({ id: "legado" })], [linhaPost("p", "2026-09-10T11:00:00")]);
+    expect(plano).toHaveLength(1);
+  });
+
+  it("card que o social devolveu para a Pauta não fecha, mesmo com arte entregue", () => {
+    const pauta = linhaCard({
+      id: "pausado", status: "ideas", due_date: "2026-11-17", due_time: "18:18",
+      created_at: new Date("2026-11-17T15:40:00-03:00").toISOString(),
+      designer_delivered_at: new Date("2026-11-17T15:45:00-03:00").toISOString(),
+    });
+    expect(prontoParaIrAoAr({ status: "ideas", designerDeliveredAt: "2026-11-17T18:45:00Z" })).toBe(false);
+    expect(prontoParaIrAoAr({ status: "script", clientApprovedAt: "2026-11-17T18:45:00Z" })).toBe(false);
+    expect(planejarNoAr([pauta], [linhaPost("p", "2026-11-17T18:00:00", "CAROUSEL_ALBUM")])).toEqual([]);
+  });
+});
