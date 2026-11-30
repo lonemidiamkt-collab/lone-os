@@ -5,6 +5,9 @@ export const maxDuration = 60;
 import { estaBloqueado, infoEtapa, statusDaEtapa, statusNaEtapa } from "@/lib/conteudo/etapas";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { trocarEtapa } from "@/lib/conteudo/producao-server";
+import { snakeToContentCard } from "@/lib/supabase/queries";
+import type { ContentCard } from "@/lib/types";
 import { requireRole, GESTAO, type Papel } from "@/lib/api/require-role";
 import { comExecucao, anotar } from "@/lib/obs/correlacao";
 import { csSendGroupImage } from "@/lib/cs/notify";
@@ -201,22 +204,19 @@ export async function POST(req: NextRequest) {
 
     // AVANÇA o card: arte enviada ao cliente = conferida pelo social e agora com o CLIENTE aprovar.
     // Só pra frente, e só se alguma arte chegou. (A arte já foi checada como entregue e sem alteração.)
-    let cardAtualizado: { status: string; social_confirmed_at: string | null } | null = null;
+    let cardAtualizado: ContentCard | null = null;
     let aviso: string | null = null;
     const st = ctx.card.status as string;
     if (enviadas > 0 && statusNaEtapa(st, "pauta", "com_designer", "revisao") && !estaBloqueado(st)) {
-      const nowIso = new Date().toISOString();
-      const social = (ctx.card.social_confirmed_at as string) || nowIso;
-      const { error } = await supabaseAdmin.from("content_cards").update({
-        status: statusDaEtapa("com_cliente"),
-        social_confirmed_at: social,
-        social_confirmed_by: quem,
-        status_changed_at: nowIso,
-      }).eq("id", cardId);
-      if (error) {
-        aviso = `As artes saíram, mas não consegui mover o card para "${infoEtapa("com_cliente").rotulo}" (${error.message}). Mova à mão.`;
-      } else {
-        cardAtualizado = { status: statusDaEtapa("com_cliente"), social_confirmed_at: social };
+      // Pela função única (4.5/4.6): zera o relógio da etapa e só move se o card e a arte ainda são os que foram mandados.
+      const r = await trocarEtapa(cardId, statusDaEtapa("com_cliente"), {
+        quem, soDe: ["pauta", "com_designer", "revisao"], visto: { status: st, entrega: (ctx.card.designer_delivered_at as string) ?? null },
+        extras: (card, agora) => (card.social_confirmed_at ? {} : { social_confirmed_at: agora, social_confirmed_by: quem }),
+      });
+      if (!r.ok) {
+        aviso = `As artes saíram, mas não movi o card para "${infoEtapa("com_cliente").rotulo}": ${r.erro}`;
+      } else if (!r.semEfeito) {
+        cardAtualizado = snakeToContentCard(r.card);
         await supabaseAdmin.from("card_comments").insert({
           card_id: cardId, author: "🤖 CS", role: "system",
           text: `➡️ Card movido pra *${infoEtapa("com_cliente").rotulo}* automaticamente (artes enviadas pro cliente).`,

@@ -25,11 +25,15 @@ import { MarkdownView } from "@/components/Markdown";
 import KitDaMarca from "@/components/conteudo/KitDaMarca";
 import CompararVersoes from "@/components/conteudo/CompararVersoes";
 import EntregarArteModal from "@/components/conteudo/EntregarArteModal";
+import { entregaAtualDoCard } from "@/lib/conteudo/avaliacao";
+import { artesDaEntrega } from "@/lib/conteudo/artes-da-entrega";
+import CancelarEntrega from "@/components/conteudo/CancelarEntrega";
 import MotivoModal from "@/components/conteudo/MotivoModal";
 import ComentariosDoCard from "@/components/conteudo/ComentariosDoCard";
 import { ArquivosDoPedido, ComentarioDoDesigner, HistoricoDaArte, PropostaIa, dataHora, useHistoricoArte } from "@/components/conteudo/EtapaDesign";
 import { useProducao } from "@/components/conteudo/useProducao";
 import LogoDoCliente from "@/components/design/LogoDoCliente";
+import { logoDoCliente } from "@/lib/notificacoes/visual";
 import SeloPrazo from "@/components/design/SeloPrazo";
 import { useContentStore } from "@/stores/useContentStore";
 import { useClientsStore } from "@/stores/useClientsStore";
@@ -97,7 +101,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
   const cliente = clientes.find((c) => c.id === card.clientId);
   const nomeCliente = cliente?.nomeFantasia || cliente?.name || card.clientName;
   const formato = formatoDaPeca(card.format || pedido?.format);
-  const historico = useHistoricoArte(card);
+  const { historico, erro: erroHistorico, tentarDeNovo: recarregarHistorico } = useHistoricoArte(card);
   const rodada = rotuloRodada(historico?.alteracoes.length ?? 0);
   const deve = designerDeve(estado);
   const podeAgir = papel === "designer" || papel === "admin" || papel === "manager";
@@ -125,8 +129,11 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
   }, [card.id, card.designerDeliveredAt, card.imageUrl, tentativa]);
 
   const lista = anexos ?? [];
-  const entregas = lista.filter((a) => a.tipo === "entrega").map((a) => a.url);
-  const refsDoCard = lista.filter((a) => a.tipo !== "entrega" && a.id !== "legacy").map((a) => a.url);
+  // A versão que vale (regra única); antes da 1ª entrega, o que já foi anexado como entrega.
+  const entregas = card.designerDeliveredAt || card.alteracaoPendenteEm
+    ? artesDaEntrega(lista, entregaAtualDoCard(card), null).artes.map((a) => a.url)
+    : lista.filter((a) => a.tipo === "entrega").map((a) => a.url);
+  const refsDoCard = lista.filter((a) => a.tipo !== "entrega" && a.id !== "legacy" && !entregas.includes(a.url)).map((a) => a.url);
   // Card antigo, de antes da multi-arte: a imagem única é a arte (se entregue) ou a referência.
   const legado = anexos && lista.length === 0 && card.imageUrl ? card.imageUrl : null;
   const versaoAtual = entregas.length ? entregas : legado && card.designerDeliveredAt ? [legado] : [];
@@ -147,8 +154,9 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
     try {
       await updateDesignRequest(pedido.id, { assignedDesigner: novo });
       toast.success(novo ? `Arte assumida por ${eu}.` : "Arte devolvida à carteira do cliente.");
-    } catch {
-      toast.error("Não consegui salvar. Tenta de novo?");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não consegui salvar. Tenta de novo?");
+      void useContentStore.getState().refresh(); // outra pessoa pode ter assumido: mostra quem
     }
   };
 
@@ -160,7 +168,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
       <DialogContent className="max-w-6xl h-[92vh] max-h-[92vh] p-0 gap-0 flex flex-col overflow-hidden">
         {/* ── Cabeçalho: de quem, o quê, até quando ── */}
         <header className="px-6 pt-5 pb-4 pr-14 border-b border-border flex items-start gap-4 shrink-0">
-          <LogoDoCliente nome={nomeCliente} logo={cliente?.logo} className="h-11 w-11 rounded-lg" texto="text-sm" />
+          <LogoDoCliente nome={nomeCliente} logo={logoDoCliente(cliente)} className="h-11 w-11 rounded-lg" texto="text-sm" />
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-1.5">
               <span className="text-primary font-medium">{nomeCliente}</span>
@@ -197,7 +205,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
               )}
               {pedido && (
                 <span className="text-[11px] text-muted-foreground">
-                  {pedido.requestedBy === eu ? "Tarefa sua" : `Pedido por ${pedido.requestedBy}`}
+                  {mesmaPessoa(pedido.requestedBy, eu) ? "Tarefa sua" : `Pedido por ${pedido.requestedBy}`}
                   {it.designer && !meu ? ` · arte de ${it.designer}` : ""}
                 </span>
               )}
@@ -227,6 +235,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
                 <Upload size={14} aria-hidden="true" /> Trocar arte
               </button>
             )}
+            <CancelarEntrega card={card} className={cn(botao, "text-muted-foreground hover:text-foreground hover:bg-accent")} />
             <CompararVersoes cardId={card.id} alteracaoPendente={estado === "alteracao" ? card.alteracaoMotivo : null}
               gatilho={`${card.designerDeliveredAt ?? ""}|${card.alteracaoPendenteEm ?? ""}`} className="h-9" />
             {(estado === "na_fila" || estado === "em_andamento") && (
@@ -340,7 +349,7 @@ export default function CardDoDesigner({ card: cardProp, onClose, onVerCompleto 
 
             {pedido && <ComentarioDoDesigner pedido={pedido} editavel={podeAgir} />}
 
-            <HistoricoDaArte historico={historico} aberto={estado === "alteracao"} />
+            <HistoricoDaArte historico={historico} erro={erroHistorico} onTentar={recarregarHistorico} aberto={estado === "alteracao"} />
 
             {/* ── O que é do social: à mão, mas recolhido ── */}
             <details className="rounded-xl border border-border bg-card">

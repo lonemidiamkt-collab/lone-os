@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { exigencia } from "@/lib/clients/equipe-do-servico";
 import { toast } from "sonner";
 import type { Client, Role, ServiceType, ContentProfile } from "@/lib/types";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
@@ -18,7 +19,11 @@ import { listaDocs, adicionarDoc, removerDocDaLista } from "@/lib/onboarding/doc
 import { limiteDoDocumento, MB } from "@/lib/onboarding/etapas";
 import { trocarDocNaLista, cabeMaisUmDoc, descreverDoc, rotuloDoc } from "@/lib/clients/documentos-legais";
 import { rotuloDoCampo } from "@/lib/cofre/versoes";
+import { pareceHeic } from "@/lib/upload/imagem";
+import { prepararImagens, prepararOuOriginal } from "@/lib/upload/preparar-imagens";
+import ImagemGuardada from "@/components/shared/ImagemGuardada";
 import { ACEITA_LOGO, DICA_LOGO, validarLogo } from "@/lib/clients/logo-upload";
+import { opcoesDePessoa } from "@/lib/equipe/pessoa";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import MarcaDoCliente from "@/components/clients/MarcaDoCliente";
 import CofreStatus from "@/components/client/ficha/CofreStatus";
@@ -28,7 +33,7 @@ interface Props {
   client: Client;
   role: Role;
   currentUser: string;
-  updateClientData: (id: string, data: ClientPatch) => Promise<void>;
+  updateClientData: (id: string, data: ClientPatch) => Promise<unknown>;
   onNavigateTab: (tab: string) => void;
   generateOnboardingLink: () => void;
   generatingLink: boolean;
@@ -211,7 +216,8 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
         serviceType: (form.serviceType as ServiceType) || undefined,
         perfilConteudo: (form.perfilConteudo as ContentProfile) || null,
         assignedTraffic: v(form.assignedTraffic),
-        assignedSocial: v(form.assignedSocial),
+        // Serviço sem social: vai vazio daqui (o banco limparia de qualquer jeito, em trg_social_so_com_servico).
+        assignedSocial: exigencia(form.serviceType, "assignedSocial") === "nao_se_aplica" ? null : v(form.assignedSocial),
         assignedDesigner: v(form.assignedDesigner),
       });
       // Só o que a pessoa mudou (25/11/2026): mandando tudo, quem estava com a ficha aberta de antes apagava o
@@ -334,7 +340,8 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
   };
 
   /** Envia um arquivo. `substituir` = url do arquivo que este troca (mesma posição na lista). */
-  const handleDocUpload = async (file: File, docType: string, substituir?: string) => {
+  const handleDocUpload = async (escolhido: File, docType: string, substituir?: string) => {
+    let file = escolhido;
     const field = CAMPO_DOC[docType];
     if (!field) return;
     const rotulo = docType === "contrato_social" ? "Contrato Social" : docType === "identidade" ? "Documento c/ Foto" : "Logo";
@@ -344,13 +351,21 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       return;
     }
     // Logo: formato e tamanho conferidos antes de enviar, com o motivo junto do botão (auditoria 3.12).
-    if (docType === "logo") {
+    // HEIC passa: o limite vale para o JPEG que sai da conversão, logo abaixo.
+    if (docType === "logo" && !pareceHeic(file)) {
       const problema = validarLogo(file);
       if (problema) { setErroLogo(problema); return; }
     }
     setUploading(substituir ? `troca:${substituir}` : docType);
     avisarDoc(field, null);
     try {
+      // Logo em HEIC apareceria quebrado em toda tela: sem conversão, não sobe. Documento sobe como veio.
+      if (docType === "logo") {
+        const { prontos, recusados } = await prepararImagens([file]);
+        const problema = prontos[0] ? validarLogo(prontos[0]) : recusados[0]?.motivo ?? "Não consegui ler o arquivo.";
+        if (problema) { setErroLogo(problema); return; }
+        file = prontos[0];
+      } else file = await prepararOuOriginal(file);
       const fd = new FormData();
       fd.append("file", file); fd.append("clientId", client.id); fd.append("docType", docType);
       const r = await chamar<{ url?: string }>("/api/onboarding/upload", fd);
@@ -539,7 +554,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           <div className="shrink-0">
             {client.docLogo ? (
               <div className="w-28 h-28 rounded-2xl border border-border bg-card flex items-center justify-center overflow-hidden p-2">
-                <img src={client.docLogo} alt={`Logo ${companyName}`} className="max-w-full max-h-full object-contain" />
+                <ImagemGuardada src={client.docLogo} alt={`Logo ${companyName}`} className="max-w-full max-h-full object-contain" />
               </div>
             ) : (
               <div className="w-28 h-28 rounded-2xl border-2 border-dashed border-lone-warning-border bg-lone-warning-bg flex flex-col items-center justify-center gap-1.5">
@@ -869,7 +884,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                               </button>
                               <label className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors ${ocupado ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                                 {trocando ? <Loader2 size={10} className="animate-spin" /> : <RefreshCw size={10} />} {trocando ? "Trocando..." : "Trocar"}
-                                <input type="file" accept="image/*,.pdf" className="hidden" disabled={ocupado} onChange={(e) => {
+                                <input type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" disabled={ocupado} onChange={(e) => {
                                   const f = e.target.files?.[0]; if (f) handleDocUpload(f, docType, url); e.target.value = "";
                                 }} />
                               </label>
@@ -886,7 +901,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     <label className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors ${ocupado ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                       {uploading === docType ? <Loader2 size={10} className="animate-spin" /> : <Plus size={10} />}
                       {uploading === docType ? "Enviando..." : "Adicionar outro arquivo"}
-                      <input type="file" accept="image/*,.pdf" className="hidden" disabled={ocupado} onChange={(e) => {
+                      <input type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" disabled={ocupado} onChange={(e) => {
                         const f = e.target.files?.[0]; if (f) handleDocUpload(f, docType); e.target.value = "";
                       }} />
                     </label>
@@ -899,7 +914,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     <label className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors ${ocupado ? "opacity-50 pointer-events-none" : "cursor-pointer"}`}>
                       {uploading === docType ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
                       {uploading === docType ? "Enviando..." : "Enviar arquivo do WhatsApp"}
-                      <input type="file" accept="image/*,.pdf" className="hidden" disabled={ocupado} onChange={(e) => {
+                      <input type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" disabled={ocupado} onChange={(e) => {
                         const f = e.target.files?.[0]; if (f) handleDocUpload(f, docType); e.target.value = "";
                       }} />
                     </label>
@@ -918,6 +933,12 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
             <Settings size={11} className="text-primary" /> Configuração Operacional
           </p>
+          {editing && team.erro && (
+            <p role="alert" className="text-xs text-destructive">
+              Não consegui carregar a equipe — a lista de responsáveis pode estar incompleta.{" "}
+              <button type="button" onClick={() => void team.recarregar()} className="underline">Tentar de novo</button>
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-x-6 gap-y-3">
             <div className="space-y-1 col-span-2">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Serviço</p>
@@ -965,7 +986,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 <select value={form.assignedTraffic || ""} onChange={(e) => setForm((p) => ({ ...p, assignedTraffic: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50">
                   <option value="">Nenhum</option>
-                  {team.forField("assignedTraffic").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                  {opcoesDePessoa(client.assignedTraffic, team.forField("assignedTraffic")).map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : (
                 <p className="text-sm text-foreground">{form.assignedTraffic || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
@@ -977,7 +998,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 <select value={form.assignedSocial || ""} onChange={(e) => setForm((p) => ({ ...p, assignedSocial: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50">
                   <option value="">Nenhum</option>
-                  {team.forField("assignedSocial").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                  {opcoesDePessoa(client.assignedSocial, team.forField("assignedSocial")).map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : (
                 <p className="text-sm text-foreground">{form.assignedSocial || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
@@ -989,7 +1010,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 <select value={form.assignedDesigner || ""} onChange={(e) => setForm((p) => ({ ...p, assignedDesigner: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50">
                   <option value="">Nenhum</option>
-                  {team.forField("assignedDesigner").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                  {opcoesDePessoa(client.assignedDesigner, team.forField("assignedDesigner")).map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : (
                 <p className="text-sm text-foreground">{form.assignedDesigner || <span className="text-muted-foreground italic">Não atribuído</span>}</p>

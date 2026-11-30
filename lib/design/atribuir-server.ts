@@ -4,6 +4,7 @@
 // Fase 2 transformar "solicitar design" em operação de domínio, é esta função que ela chama.
 
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { chaveDaPessoa } from "@/lib/equipe/pessoa";
 import { abertasPorDesigner as contarAbertas, escolherDesigner, type EscolhaDesigner, type DesignerDisponivel } from "@/lib/design/atribuicao";
 
 /** Contas de QA criadas pelos scripts de teste não entram na fila de ninguém. */
@@ -32,26 +33,33 @@ export async function designerDaDemanda(clientId: string): Promise<EscolhaDesign
     const contar = (linhas: { assigned_designer: unknown }[] | null) => {
       const m = new Map<string, number>();
       for (const l of linhas ?? []) {
-        const n = String(l.assigned_designer ?? "").trim();
+        const n = chaveDaPessoa(l.assigned_designer as string | null);
         if (n) m.set(n, (m.get(n) ?? 0) + 1);
       }
       return m;
     };
     const historicoDoCliente = contar(histRes.data);
     if (cargaRes.error) console.error("[design/atribuir] carga não leu — escolha por carga sai sem ela:", cargaRes.error.message);
-    const abertasPorDesigner = contarAbertas(cargaRes.data as unknown as Parameters<typeof contarAbertas>[0]);
+    // A regra de carga (sem pedido de card arquivado) devolve o nome como gravado; aqui a chave é a pessoa
+    // ("José " e "Jose" somam), para casar com o nome do cadastro logo abaixo.
+    const abertasPorDesigner = new Map<string, number>();
+    for (const [nome, n] of contarAbertas(cargaRes.data as unknown as Parameters<typeof contarAbertas>[0])) {
+      const k = chaveDaPessoa(nome);
+      if (k) abertasPorDesigner.set(k, (abertasPorDesigner.get(k) ?? 0) + n);
+    }
 
     const disponiveis: DesignerDisponivel[] = (timeRes.data ?? [])
       .filter((m) => !ehContaDeTeste(String(m.email ?? "")))
       .map((m) => ({
         nome: String(m.name),
-        abertas: abertasPorDesigner.get(String(m.name)) ?? 0,
+        abertas: abertasPorDesigner.get(chaveDaPessoa(String(m.name))) ?? 0,
         indisponivelAte: (m.unavailable_until as string) ?? null,
       }));
 
     return escolherDesigner({
       daCarteira: null,
-      historico: [...historicoDoCliente].map(([designer, entregas]) => ({ designer, entregas })),
+      // O histórico volta com o nome do cadastro (a regra casa pelo nome); quem saiu da equipe fica de fora, como antes.
+      historico: disponiveis.map((d) => ({ designer: d.nome, entregas: historicoDoCliente.get(chaveDaPessoa(d.nome)) ?? 0 })),
       disponiveis,
     });
   } catch (e) {

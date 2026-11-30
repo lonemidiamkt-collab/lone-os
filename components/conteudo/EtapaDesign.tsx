@@ -10,6 +10,7 @@
 // exportadas: o card do designer (components/design/CardDoDesigner.tsx) monta a mesma arte na ordem
 // de quem faz — briefing e referências primeiro.
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useEffect, useState } from "react";
 import {
   Calendar, CheckCircle, Download, ExternalLink, History, Palette, Play, RotateCcw, Sparkles, ThumbsDown,
@@ -18,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { MarkdownView } from "@/components/Markdown";
 import EntregarArteModal from "@/components/conteudo/EntregarArteModal";
+import CancelarEntrega from "@/components/conteudo/CancelarEntrega";
 import MotivoModal, { type TipoMotivo } from "@/components/conteudo/MotivoModal";
 import CompararVersoes from "@/components/conteudo/CompararVersoes";
 import { useProducao } from "@/components/conteudo/useProducao";
@@ -57,18 +59,30 @@ function ddmmaaaa(ymd: string): string {
 // ─── Peças de apoio (também usadas pelo card do designer) ────────────────────
 
 /** Histórico da arte (versões e alterações). Recarrega quando a entrega ou a alteração mudam. */
-export function useHistoricoArte(card: Pick<ContentCard, "id" | "designerDeliveredAt" | "alteracaoPendenteEm">): HistoricoArte | null {
+export function useHistoricoArte(card: Pick<ContentCard, "id" | "designerDeliveredAt" | "alteracaoPendenteEm">): { historico: HistoricoArte | null; erro: string | null; tentarDeNovo: () => void } {
   const [historico, setHistorico] = useState<HistoricoArte | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
-    chamar<HistoricoArte>(`/api/cards/${card.id}/historico-arte`).then((r) => { if (vivo && r.ok && r.data) setHistorico(r.data); });
+    chamar<HistoricoArte>(`/api/cards/${card.id}/historico-arte`).then((r) => {
+      if (!vivo) return;
+      if (r.ok && r.data) { setHistorico(r.data); setErro(null); }
+      else { setHistorico(null); setErro(r.erro ?? "erro"); } // não carregou ≠ nunca foi entregue
+    });
     return () => { vivo = false; };
-  }, [card.id, card.designerDeliveredAt, card.alteracaoPendenteEm]);
-  return historico;
+  }, [card.id, card.designerDeliveredAt, card.alteracaoPendenteEm, tentativa]);
+  return { historico, erro, tentarDeNovo: () => setTentativa((t) => t + 1) };
 }
 
 /** Versões entregues e alterações pedidas, da mais nova para a mais velha. */
-export function HistoricoDaArte({ historico, aberto }: { historico: HistoricoArte | null; aberto?: boolean }) {
+export function HistoricoDaArte({ historico, aberto, erro, onTentar }: { historico: HistoricoArte | null; aberto?: boolean; erro?: string | null; onTentar?: () => void }) {
+  if (erro) return (
+    <p role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-lone-warning-border bg-lone-warning-bg px-3 py-2 text-[11px] text-foreground">
+      <span className="min-w-0 flex-1 basis-40">O histórico da arte não carregou: {erro}</span>
+      {onTentar && <button type="button" onClick={onTentar} className="rounded-md border border-border bg-card px-2 py-1 font-medium outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring">Tentar de novo</button>}
+    </p>
+  );
   if (!historico || (historico.entregas.length === 0 && historico.alteracoes.length === 0)) return null;
   return (
     <details className="rounded-lg border border-border bg-card p-3" open={aberto}>
@@ -226,20 +240,21 @@ export default function EtapaDesign({ card, briefingIa }: {
 
   const [entregando, setEntregando] = useState(false);
   const [motivo, setMotivo] = useState<TipoMotivo | null>(null);
-  const historico = useHistoricoArte(card);
+  const { historico, erro: erroHistorico, tentarDeNovo: recarregarHistorico } = useHistoricoArte(card);
   const [ocupado, setOcupado] = useState(false);
 
   const executar = async (fn: () => Promise<unknown>) => { setOcupado(true); try { await fn(); } finally { setOcupado(false); } };
 
   const assumir = async () => {
     if (!pedido) return;
-    const meu = dono === eu && !!(pedido.assignedDesigner ?? "").trim();
+    const meu = mesmaPessoa(dono, eu) && !!(pedido.assignedDesigner ?? "").trim();
     const novo = meu ? "" : eu;
     try {
       await updateDesignRequest(pedido.id, { assignedDesigner: novo });
       toast.success(novo ? `Arte assumida por ${eu}.` : "Arte devolvida à carteira do cliente.");
-    } catch {
-      toast.error("Não consegui salvar. Tenta de novo?");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não consegui salvar. Tenta de novo?");
+      void useContentStore.getState().refresh(); // outra pessoa pode ter assumido: mostra quem
     }
   };
 
@@ -271,7 +286,7 @@ export default function EtapaDesign({ card, briefingIa }: {
         {estado === "alteracao" && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3">
             <p className="text-xs font-medium text-destructive flex items-center gap-1.5"><RotateCcw size={12} aria-hidden="true" /> Alteração pedida{card.alteracaoPendenteEm ? ` em ${dataHora(card.alteracaoPendenteEm)}` : ""}</p>
-            {card.alteracaoMotivo && <p className="mt-1 text-sm text-destructive leading-relaxed">{card.alteracaoMotivo}</p>}
+            {card.alteracaoMotivo && <p className="mt-1 text-sm text-destructive leading-relaxed whitespace-pre-wrap">{card.alteracaoMotivo}</p>}
           </div>
         )}
         {estado === "bloqueado" && (
@@ -350,6 +365,7 @@ export default function EtapaDesign({ card, briefingIa }: {
               <CheckCircle size={13} aria-hidden="true" /> Resolvido — voltar pra fila
             </button>
           )}
+          <CancelarEntrega card={card} className={cn(botao, "text-muted-foreground hover:text-foreground hover:bg-accent")} />
           {!ehDesigner && estado === "entregue" && etapa !== "no_ar" && (
             <button type="button" onClick={() => setMotivo("alteracao")} className={cn(botao, "text-destructive hover:bg-destructive/10")}>
               <RotateCcw size={13} aria-hidden="true" /> Pedir alteração
@@ -367,7 +383,7 @@ export default function EtapaDesign({ card, briefingIa }: {
           )}
           {ehDesigner && pedido && (
             <button type="button" onClick={() => void assumir()} className={cn(botao, "text-muted-foreground hover:text-foreground hover:bg-accent ml-auto")}>
-              {dono === eu && pedido.assignedDesigner ? "Devolver à carteira" : dono === eu ? "É sua" : "Assumir esta arte"}
+              {mesmaPessoa(dono, eu) && pedido.assignedDesigner ? "Devolver à carteira" : mesmaPessoa(dono, eu) ? "É sua" : "Assumir esta arte"}
             </button>
           )}
         </div>
@@ -383,7 +399,7 @@ export default function EtapaDesign({ card, briefingIa }: {
 
         {pedido && <ComentarioDoDesigner pedido={pedido} editavel={ehDesigner || gestao} />}
 
-        <HistoricoDaArte historico={historico} aberto={!!historico && historico.alteracoes.length > 0 && estado === "alteracao"} />
+        <HistoricoDaArte historico={historico} erro={erroHistorico} onTentar={recarregarHistorico} aberto={!!historico && historico.alteracoes.length > 0 && estado === "alteracao"} />
       </div>
 
       {entregando && <EntregarArteModal card={card} onClose={() => setEntregando(false)} />}

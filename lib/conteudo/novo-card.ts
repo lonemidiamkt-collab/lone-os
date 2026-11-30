@@ -1,5 +1,5 @@
 // lib/conteudo/novo-card.ts — PARA ONDE VAI O CARD QUE O SOCIAL ACABOU DE CRIAR. Puro (testado em
-// tests/conteudo-novo-card.test.ts); a tela é o "Novo Conteúdo" de app/social/page.tsx.
+// tests/conteudo-novo-card.test.ts); a tela é o "Novo Conteúdo" (components/social/NovoConteudoModal.tsx).
 //
 // POR QUE EXISTE (chamado de 30/11/2026). O social criou o card de um post do dia pelo "Novo
 // Conteúdo" e contou que tinha mandado ao designer — o designer não viu nada. O modal sempre criou o

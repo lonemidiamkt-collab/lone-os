@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { aplicarAjusteNoCard } from "@/lib/cs/card";
 import { criarLimite } from "@/lib/portal/limite";
 import { FRASE_SEM_ALTERACAO, motivoSemAlteracao } from "@/lib/portal/agenda";
+import { esperaOCliente, type LinhaCardPortal } from "@/lib/portal/conteudo";
 import { lerCardEPedido } from "@/lib/conteudo/producao-server";
 import {
   COLUNAS_DA_FOTO, JANELA_DESFAZER_AJUSTE_MS, fotografar, planoDesfazerAjuste, podeDesfazerAjuste, resumoDepois,
@@ -65,10 +66,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   // O card TEM que ser deste cliente (não dá pra aprovar arte de outro).
   const { data: card } = await supabaseAdmin
-    .from("content_cards").select("id, title, status, archived_at, designer_delivered_at, client_approved_at")
+    .from("content_cards").select("id, title, status, archived_at, designer_delivered_at, client_approved_at, alteracao_pendente_em")
     .eq("id", cardId).eq("client_id", client.id as string).maybeSingle();
   if (!card) return NextResponse.json({ error: "Arte não encontrada" }, { status: 404 });
-  if (action === "approve" && !card.designer_delivered_at) return NextResponse.json({ error: "Essa arte ainda não foi entregue." }, { status: 409 });
+  // D1: o cliente só aprova o que já passou pela revisão do social e está com ele.
+  if (action === "approve" && !card.client_approved_at && !esperaOCliente(card as LinhaCardPortal)) {
+    return NextResponse.json({ error: "Essa arte ainda não está esperando a sua aprovação." }, { status: 409 });
+  }
   // N35: o pedido de alteração vale para arte entregue, aprovada ou agendada — não só para a que
   // espera aprovação. Post no ar, card encerrado e arte ainda em produção têm a frase certa.
   const semAlteracao = action === "ajuste" ? motivoSemAlteracao(card) : null;
@@ -81,9 +85,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   if (action === "approve") {
     // Atômico: só marca (e notifica) se ainda NÃO estava aprovada — evita duplo aviso no clique repetido.
-    const { data: upd } = await supabaseAdmin.from("content_cards")
+    // E só se ela continua como o cliente viu: com ele e na mesma entrega (Onda 4).
+    const { data: upd, error: eAprovar } = await supabaseAdmin.from("content_cards")
       .update({ client_approved_at: new Date().toISOString() })
-      .eq("id", cardId).is("client_approved_at", null).select("id");
+      .eq("id", cardId).is("client_approved_at", null).is("alteracao_pendente_em", null)
+      .eq("status", card.status as string).eq("designer_delivered_at", card.designer_delivered_at as string).select("id");
+    if (eAprovar) return NextResponse.json({ error: "Não consegui registrar sua aprovação agora. Tente de novo em instantes." }, { status: 500 });
+    if (!upd?.length && !card.client_approved_at) {
+      return NextResponse.json({ error: "Essa arte mudou agora há pouco. Atualize a página e confira antes de aprovar." }, { status: 409 });
+    }
     if (upd && upd.length > 0) {
       await supabaseAdmin.from("notifications").insert({
         type: "content", title: `🎉 ${nome} aprovou a arte`,

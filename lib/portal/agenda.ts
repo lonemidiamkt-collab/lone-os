@@ -13,6 +13,7 @@
 
 import { dataPlanejada, somarDias } from "@/lib/conteudo/no-ar";
 import { statusNaEtapa } from "@/lib/conteudo/etapas";
+import { urlMostravel } from "@/lib/conteudo/artes-da-entrega";
 import { spDateStr } from "@/lib/utils";
 
 // ─── Pedir alteração (N35) ─────────────────────────────────────────────────
@@ -31,16 +32,16 @@ export type MotivoSemAlteracao = "arquivado" | "no_ar" | "em_producao" | null;
  *
  *  - arquivado: o time encerrou o assunto (post antigo, pedido cancelado);
  *  - no_ar: já está publicado — mudar arte de post no ar não é ajuste de arte, é conversa;
- *  - em_producao: a arte ainda não chegou ao cliente (nada entregue, nada agendado).
+ *  - em_producao: a arte ainda não chegou ao cliente (antes de "Com o cliente", mesmo entregue — D1, 25/11/2026).
  *
- * Com arte entregue, com o cliente, aprovada ou agendada: pode. O pedido passa pelo mesmo caminho
+ * Com o cliente, aprovada ou agendada: pode. O pedido passa pelo mesmo caminho
  * do WhatsApp (lib/cs/card.ts → aplicarAjusteNoCard → transição "pedir_alteracao"): volta pro
  * designer e reabre o pedido de arte, ou seja, vira demanda do time na hora.
  */
 export function motivoSemAlteracao(c: CardParaAlteracao): MotivoSemAlteracao {
   if (c.archived_at) return "arquivado";
   if (statusNaEtapa(c.status, "no_ar")) return "no_ar";
-  if (c.designer_delivered_at || c.client_approved_at) return null;
+  if (c.client_approved_at) return null;
   if (statusNaEtapa(c.status, "com_cliente", "agendado")) return null;
   return "em_producao";
 }
@@ -115,11 +116,6 @@ export function diaNaAgenda(c: LinhaCardAgenda): string | null {
   return dataPlanejada({ dueDate: c.due_date, scheduledAt: c.scheduled_at });
 }
 
-const urlUtil = (u: string | null | undefined): string | null => {
-  const t = (u ?? "").trim();
-  return t.startsWith("http") || t.startsWith("/") ? t : null;
-};
-
 /** Primeiro e último dia de "YYYY-MM". */
 export function limitesMes(mes: string): { inicio: string; fim: string } {
   const [a, m] = mes.split("-").map(Number);
@@ -142,7 +138,7 @@ export const DIAS_PROXIMOS = 7;
 
 export function montarAgenda(args: {
   cards: readonly LinhaCardAgenda[];
-  /** Capa vinda dos anexos (card → url), para quem não tem image_url. */
+  /** A arte da entrega atual de cada card (card → url). Vindo, é ela que vale: sem arte, sem imagem. */
   capas?: ReadonlyMap<string, string>;
   /** Link do Instagram por media_id. */
   links?: ReadonlyMap<string, string>;
@@ -168,7 +164,7 @@ export function montarAgenda(args: {
       dia,
       hora,
       situacao,
-      imagem: urlUtil(c.image_url) ?? args.capas?.get(c.id) ?? null,
+      imagem: (args.capas ? args.capas.get(c.id) : urlMostravel(c.image_url)) ?? null,
       link: situacao === "no_ar" && c.ig_media_id ? args.links?.get(c.ig_media_id) ?? null : null,
       podeAlterar: podePedirAlteracao(c),
     });
@@ -183,26 +179,4 @@ export function montarAgenda(args: {
     proximos: itens.filter((i) => i.dia >= args.hoje && i.dia <= ultimoProximo),
     doMes: itens.filter((i) => i.dia >= inicio && i.dia <= fim),
   };
-}
-
-// ─── Capa da arte ──────────────────────────────────────────────────────────
-
-export interface AnexoCapa { card_id: string; url?: string | null; tipo?: string | null; position?: number | null }
-
-/**
- * A capa de cada card a partir dos anexos: a ARTE entregue, nunca a referência ("referencia" é o
- * print que o social mandou pro designer — às vezes de concorrente). Entrega > sem tipo (legado).
- * Os anexos devem vir ordenados por posição.
- */
-export function capasDosAnexos(anexos: readonly AnexoCapa[]): Map<string, string> {
-  const peso = (t: unknown) => (t === "entrega" ? 0 : t == null ? 1 : 9);
-  const melhor = new Map<string, { url: string; peso: number }>();
-  for (const a of anexos) {
-    const w = peso(a.tipo);
-    const url = urlUtil(a.url);
-    if (w === 9 || !url) continue;
-    const atual = melhor.get(a.card_id);
-    if (!atual || w < atual.peso) melhor.set(a.card_id, { url, peso: w });
-  }
-  return new Map([...melhor].map(([id, m]) => [id, m.url]));
 }

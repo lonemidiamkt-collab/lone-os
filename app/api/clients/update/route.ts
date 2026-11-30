@@ -6,6 +6,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
+import { GESTAO, papelDoUsuario, type Papel } from "@/lib/api/require-role";
 import { dispararLinkDoPortal } from "@/lib/portal/link-automatico";
 import { dispararPastaDoCliente, dispararSincroniaSeTemPasta } from "@/lib/drive/sincronizar-pasta";
 import { decidirVinculo, normalizarContaMeta, type DonoConta } from "@/lib/clients/conta-meta";
@@ -102,7 +103,7 @@ const ClientUpdateSchema = z.object({
   enderecoCidade: txt(128),
   enderecoEstado: txt(32),
   enderecoCep: txt(16),
-  serviceType: z.enum(["lone_growth", "assessoria_trafego", "assessoria_social", "assessoria_design"]).optional(),
+  serviceType: z.enum(["lone_growth", "assessoria_trafego", "assessoria_social", "assessoria_design", "trafego_pago", "trafego_social_site", "site"]).optional(),
   idade: txt(16),
   docLogo: txt(1024),
   docContratoSocial: txt(1024),
@@ -113,6 +114,9 @@ const ClientUpdateSchema = z.object({
   // Não é campo: é a confirmação de "esta conta é do cliente X — transferir para cá" (21/10/2026).
   transferirContaMeta: z.boolean().optional(),
 });
+
+/** O que a tela de Pendentes confere e corrige ao aprovar. Credenciais, verba e status ficam fora. */
+const CAMPOS_DA_REVISAO = new Set(["cpfCnpj", "phone", "razaoSocial", "cnpj", "emailCorporativo", "endereco"]);
 
 export async function POST(req: NextRequest) {
   const user = await getServerUser(req);
@@ -139,7 +143,17 @@ export async function POST(req: NextRequest) {
     "enderecoBairro", "enderecoCidade", "enderecoEstado", "enderecoCep", "idade",
     "docContratoSocial", "docIdentidade", "companyPhone", "contactPhone",
   ]);
-  if (!user.isAdmin && Object.keys(updates).some((k) => SENSITIVE_FIELDS.has(k))) {
+  const sensiveis = Object.keys(updates).filter((k) => SENSITIVE_FIELDS.has(k));
+  let podeSensivel = user.isAdmin || !sensiveis.length;
+  // APROVAR CADASTRO (25/11/2026): a gerência já lê e aprova rascunhos (/api/clients/drafts, /api/onboarding), e a
+  // tela gravava direto do navegador. Por aqui, grava só os campos da revisão, e só enquanto é rascunho.
+  if (!podeSensivel && updates.draftStatus === null && sensiveis.every((k) => CAMPOS_DA_REVISAO.has(k))
+      && GESTAO.includes((await papelDoUsuario(user)) ?? ("" as Papel))) {
+    const { data: linha, error: eLinha } = await supabaseAdmin.from("clients").select("draft_status").eq("id", id).maybeSingle();
+    if (eLinha) return NextResponse.json({ error: `Não consegui conferir o cadastro (${eLinha.message}). Nada foi salvo — tente de novo.` }, { status: 503 });
+    podeSensivel = !!linha?.draft_status;
+  }
+  if (!podeSensivel) {
     return NextResponse.json(
       { error: "Só admin pode alterar credenciais, dados financeiros/PII ou o status do cliente." },
       { status: 403 },

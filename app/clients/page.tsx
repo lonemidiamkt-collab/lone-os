@@ -1,6 +1,6 @@
 "use client";
 
-import { mesmaPessoa } from "@/lib/equipe/pessoa";
+import { chaveDaPessoa, mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Header";
@@ -25,6 +25,7 @@ import {
   ExternalLink, MoreHorizontal, Facebook,
   Loader2, Clock, Archive, RotateCcw, Trash2, Pause, Play,
 } from "lucide-react";
+import { urlEhHeic } from "@/lib/upload/imagem";
 import Link from "next/link";
 import { fetchDraftClients, fetchChurnedClients } from "@/lib/supabase/queries";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
@@ -266,7 +267,7 @@ export default function ClientsPage() {
 
   // Collect unique responsible names for the dropdown (for operator roles) — sem vazios nem arquivados
   const responsibleNames = isOperator
-    ? [...new Set(clients.filter((c) => c.active !== false).map(getAssignedField).filter(Boolean))].sort()
+    ? [...new Map(clients.filter((c) => c.active !== false).map(getAssignedField).filter((n) => !!n?.trim()).map((n) => [chaveDaPessoa(n), n])).values()].sort()
     : [];
 
   const filtered = clients.filter((c) => {
@@ -569,7 +570,7 @@ export default function ClientsPage() {
               >
                 <option value="mine">Meus clientes</option>
                 <option value="all">Todos os clientes</option>
-                {responsibleNames.filter((n) => n !== currentUser).map((name) => (
+                {responsibleNames.filter((n) => !mesmaPessoa(n, currentUser)).map((name) => (
                   <option key={name} value={name}>{name}</option>
                 ))}
               </select>
@@ -692,7 +693,7 @@ export default function ClientsPage() {
                     <div className="flex items-center gap-4">
                       <div className={`${getStatusLed(client.status)}`} />
                       {/* A capa: logo do cliente (doc_logo). 47 de 52 têm desde 14/09; sem logo, a inicial. */}
-                      {client.docLogo && !/\.pdf(\?|$)/i.test(client.docLogo) ? (
+                      {client.docLogo && !/\.pdf(\?|$)/i.test(client.docLogo) && !urlEhHeic(client.docLogo) ? (
                         <img src={client.docLogo} alt="" className="h-11 w-11 shrink-0 rounded-xl border border-border bg-card object-contain p-0.5" loading="lazy" />
                       ) : (
                         <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-muted text-sm font-bold text-muted-foreground">{client.name.trim().charAt(0).toUpperCase()}</div>

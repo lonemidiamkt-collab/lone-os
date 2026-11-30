@@ -16,6 +16,7 @@ import { ROTULO_ESTADO_DESIGN, designerDeve, type EstadoDesign } from "@/lib/con
 import { diasEntre } from "@/lib/conteudo/no-ar";
 import { cronometroDaEtapa } from "@/lib/conteudo/capacidade";
 import { cobrancaDoCard } from "@/lib/conteudo/cobrar-cliente";
+import { resumoDoMotivo } from "@/lib/conteudo/motivo-alteracao";
 import type { ItemQuadro } from "@/lib/conteudo/quadro";
 import CobrarCliente from "@/components/conteudo/CobrarCliente";
 import { CronometroDaEtapa } from "@/components/conteudo/Cronometro";
@@ -209,7 +210,7 @@ export default function CartaoProducao({ item: it, hoje, papel, compacto, mostra
           </p>
         )}
         {estado === "alteracao" && card.alteracaoMotivo && (
-          <p className="text-[11px] text-destructive leading-snug line-clamp-2">{card.alteracaoMotivo}</p>
+          <p className="text-[11px] text-destructive leading-snug line-clamp-2">{resumoDoMotivo(card.alteracaoMotivo)}</p>
         )}
         {estado === "bloqueado" && card.blockedReason && (
           <p className="text-[11px] text-destructive leading-snug line-clamp-2">{card.blockedReason}</p>

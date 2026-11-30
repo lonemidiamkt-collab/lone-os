@@ -26,8 +26,10 @@ import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
 import { entregarArte, novoOperationId } from "@/lib/ops/entregar-arte";
 import { faltaParaEntregar, planejarEntrega, resumoDaEntrega } from "@/lib/conteudo/entrega-anexos";
-import { aplicarEntregaNoStore, depoisDaEntrega } from "@/components/conteudo/entrega";
+import { TEXTO_DO_LIMITE } from "@/lib/upload/limites-arte";
+import { aplicarEntregaNoStore, depoisDaEntrega, dizerQueda } from "@/components/conteudo/entrega";
 import { infoEtapa, statusNaEtapa } from "@/lib/conteudo/etapas";
+import { avisoAntesDeTrocar } from "@/lib/conteudo/producao";
 import type { CardAttachment, ContentCard } from "@/lib/types";
 
 export default function EntregarArteModal({ card, onClose }: { card: ContentCard; onClose: () => void }) {
@@ -44,8 +46,11 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   // Um id por clique em "Entregar": repetição (rede caiu, clique duplo) reaproveita o mesmo id → mesma entrega.
-  const operationIdRef = useRef<string | null>(null);
+  /** Vale para aquelas artes: mudou o que vai, é outra entrega. */
+  const operacao = useRef<{ id: string; artes: string } | null>(null);
   const [error, setError] = useState("");
+  // Foto convertendo ou arte subindo: entregar agora levaria a versão ANTERIOR (ou o carrossel pela metade).
+  const [ocupado, setOcupado] = useState<string | null>(null);
 
   const clientDriveLink = clients.find((c) => c.id === card.clientId)?.driveLink;
   const isImageUrl = (url: string) => /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
@@ -84,8 +89,15 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
 
   const plano = planejarEntrega((attachments ?? []).filter((a) => a.id !== "legacy"), { substituirAnterior: substituir });
 
+  const fechar = () => {
+    if (saving) return;
+    if (ocupado && !window.confirm("Ainda há arte sendo convertida ou subindo. Fechar agora não entrega o card. Fechar mesmo assim?")) return;
+    onClose();
+  };
+
   const handleDeliver = async () => {
     setError("");
+    if (ocupado) { setError("Espere a arte terminar de subir para entregar."); return; }
     const link = artLink.trim();
     trilha("entregar:clique", { card: card.id, artes: plano.entregar.length, refs: plano.referencias, anteriores: plano.anteriores, link: !!link, dr: card.designRequestId ?? null });
     const falta = faltaParaEntregar(plano, link);
@@ -104,15 +116,18 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
 
     setSaving(true);
     try {
-      if (!operationIdRef.current) operationIdRef.current = novoOperationId();
+      const artes = [...plano.entregar, usaLink ? link : ""].join(",");
+      if (operacao.current?.artes !== artes) operacao.current = { id: novoOperationId(), artes };
       const r = await entregarArte({
         cardId: card.id, designRequestId: card.designRequestId ?? null,
         attachmentIds: plano.entregar, urlsExternas: usaLink ? [link] : [],
-        operationId: operationIdRef.current,
+        operationId: operacao.current.id,
       });
+      // Esta operação já tinha sido feita e deixou de valer: o próximo clique é uma entrega nova.
+      if (r.recusa?.refazer) operacao.current = null;
       if (!r.ok || !r.data?.card) throw new Error(r.erro ?? r.data?.error ?? "não entregou");
       const estado = r.data;
-      operationIdRef.current = null;
+      operacao.current = null;
       aplicarEntregaNoStore(card, estado);
       trilha("entregar:ok", { card: card.id, artes: estado.delivery.urls.length });
       // A versão anterior sai do card, como no Modo foco (o arquivo fica para a comparação de versões).
@@ -143,6 +158,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
       toast.success(statusNaEtapa(estado.card.status, "revisao") && !statusNaEtapa(card.status, "revisao")
         ? `Arte entregue — "${card.title}" foi pra ${infoEtapa("revisao").rotulo}.`
         : `Arte entregue em "${card.title}".`);
+      dizerQueda(estado);
       setSaved(true);
       setTimeout(() => { setSaved(false); onClose(); }, 700);
     } catch (err) {
@@ -154,12 +170,13 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
   };
 
   const falta = faltaParaEntregar(plano, artLink);
+  const vaiCair = avisoAntesDeTrocar(card);
   const podeEntregar = !falta;
   const resumo = attachments ? resumoDaEntrega(plano, artLink) : [];
 
   // Dialog do Radix: abre por cima do card aberto (camadas empilhadas) sem perder foco nem clique.
   return (
-    <Dialog open onOpenChange={(aberto) => { if (!aberto && !saving) onClose(); }}>
+    <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
       <DialogContent className="max-w-md max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
         <div className="p-5 pr-12 border-b border-border">
           <DialogTitle className="text-lone-h2 text-foreground flex items-center gap-2">
@@ -179,7 +196,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
           )}
 
           <div className="space-y-1.5">
-            <p className="text-lone-eyebrow uppercase text-muted-foreground">Artes (até 10 · PNG, JPG, WebP, GIF · 10 MB)</p>
+            <p className="text-lone-eyebrow uppercase text-muted-foreground">Artes ({TEXTO_DO_LIMITE})</p>
             {erroAnexos ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
                 <span>Não consegui carregar as artes do card: {erroAnexos}</span>
@@ -194,6 +211,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
                 legacyImageUrl={card.imageUrl}
                 onAttachmentsChange={handleAttachmentsChange}
                 tipo="entrega"
+                onOcupado={setOcupado}
               />
             )}
             {plano.novas > 0 && plano.anteriores > 0 && (
@@ -241,7 +259,7 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
               <div className="flex items-center gap-2"><Clock size={11} className="text-muted-foreground" /><span className="text-muted-foreground">Data de postagem:</span><span className="text-foreground font-medium">{card.dueDate.slice(0, 10).split("-").reverse().join("/")}</span></div>
             )}
             {card.alteracaoMotivo && (
-              <p className="pt-1.5 border-t border-border text-destructive leading-relaxed">Alteração pedida: {card.alteracaoMotivo}</p>
+              <p className="pt-1.5 border-t border-border text-destructive leading-relaxed whitespace-pre-wrap">Alteração pedida: {card.alteracaoMotivo}</p>
             )}
             {card.briefing && (
               <p className="pt-1.5 border-t border-border text-muted-foreground leading-relaxed line-clamp-3">{markdownPlainText(card.briefing)}</p>
@@ -264,19 +282,21 @@ export default function EntregarArteModal({ card, onClose }: { card: ContentCard
 
         <div className="p-5 border-t border-border space-y-3">
           {/* O que vai antes do clique (21/10/2026): a entrega decide o que o cliente vai receber. */}
-          {podeEntregar && resumo.length > 0 && (
+          {podeEntregar && !ocupado && resumo.length > 0 && (
             <ul className="space-y-0.5 text-[11px] text-muted-foreground" aria-label="O que vai nesta entrega">
               {resumo.map((linha) => <li key={linha}>{linha}</li>)}
             </ul>
           )}
           {/* Botão desabilitado diz o que falta (só depois de carregar as artes, para não assustar à toa). */}
-          {attachments && falta && <p className="text-[11px] text-lone-warning">{falta}</p>}
+          {vaiCair && <p className="rounded-md border border-lone-warning-border bg-lone-warning-bg px-2 py-1.5 text-[11px] leading-snug text-lone-warning">{vaiCair}</p>}
+          {ocupado && <p role="status" className="text-[11px] text-muted-foreground">{ocupado} O botão libera quando terminar.</p>}
+          {attachments && falta && !ocupado && <p className="text-[11px] text-lone-warning">{falta}</p>}
           <div className="flex gap-2">
-            <button onClick={onClose} className="flex-1 h-9 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">Cancelar</button>
+            <button onClick={fechar} className="flex-1 h-9 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">Cancelar</button>
             <button
               type="button"
               onClick={handleDeliver}
-              disabled={saved || saving || !podeEntregar}
+              disabled={saved || saving || !podeEntregar || !!ocupado}
               className="flex-1 flex items-center justify-center gap-2 h-9 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-40"
             >
               {saved ? <><CheckCircle size={14} /> Entregue</> : saving ? <><Upload size={14} className="animate-pulse" /> Entregando…</> : <><Upload size={14} /> Entregar arte</>}

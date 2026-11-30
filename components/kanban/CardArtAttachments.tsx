@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { X, Plus, Upload, ImageIcon, ChevronLeft, ChevronRight, Download, Loader2, AlertCircle } from "lucide-react";
 import type { CardAttachment } from "@/lib/types";
+import { toast } from "sonner";
 import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
 import { useImagePaste } from "@/lib/hooks/useImagePaste";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import { ACEITA_ARTE } from "@/lib/upload/imagem";
 import { MAX_ARTES_POR_CARD, frasesDeRecusa, resumoDoUploadParcial, separarArquivos } from "@/lib/upload/limites-arte";
 
 // Limites e mensagens num lugar só (lib/upload/limites-arte.ts) — os mesmos do /api/upload-art.
@@ -26,6 +29,11 @@ interface CardArtAttachmentsProps {
    * com `entrega,null`), que a publicação recusa e o quadro não sabe ler.
    */
   tipo?: "entrega" | "referencia";
+  /**
+   * Frase do que está em andamento (convertendo, subindo); null = nada. Quem decide com base na lista de artes
+   * (o "Entregar") espera: com a foto ainda convertendo, o clique reentregava a versão anterior.
+   */
+  onOcupado?: (frase: string | null) => void;
 }
 
 interface PendingUpload {
@@ -157,7 +165,7 @@ function ConfirmRemoveDialog({
       >
         <p className="text-sm text-foreground font-medium">Remover esta arte?</p>
         <p className="text-xs text-muted-foreground">
-          O arquivo será deletado do Storage e não poderá ser recuperado.
+          Ela sai do card. Dá para desfazer logo em seguida, no aviso que aparece.
         </p>
         <div className="flex items-center gap-2 justify-end">
           <button
@@ -188,6 +196,7 @@ export default function CardArtAttachments({
   maxItems = MAX_ARTES,
   readOnly = false,
   tipo,
+  onOcupado,
 }: CardArtAttachmentsProps) {
   const [attachments, setAttachments] = useState<CardAttachment[]>(() =>
     buildVisibleArts(existingAttachments, cardId, legacyImageUrl),
@@ -247,17 +256,37 @@ export default function CardArtAttachments({
   // envio (inclusive na falha) e o erro fica na tela até a pessoa fechar, dizendo o que subiu e o
   // que falta mandar.
 
-  const handleUpload = useCallback(
-    async (files: File[]) => {
-      setGlobalError(null);
+  const { preparar, convertendo } = usePrepararImagens();
+  // Um envio por vez, na ordem em que a pessoa escolheu: dois em paralelo trocavam a ordem do carrossel.
+  const filaDeEnvio = useRef<Promise<unknown>>(Promise.resolve());
+  const [enviosNaFila, setEnviosNaFila] = useState(0);
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+  // Fechou antes de terminar: o motivo não pode ficar num componente que não está mais na tela.
+  const dizerErro = useCallback((frase: string) => {
+    if (montado.current) setGlobalError(frase);
+    else toast.error(frase, { duration: 15_000 });
+  }, []);
+  const ocupado = convertendo ?? (enviosNaFila > 0 ? "Subindo as artes…" : null);
+  const avisarOcupado = useRef(onOcupado);
+  avisarOcupado.current = onOcupado;
+  useEffect(() => { avisarOcupado.current?.(ocupado); }, [ocupado]);
 
-      // Conta só attachments reais (ignora a capa legada)
+  const enviarAgora = useCallback(
+    async (files: File[]) => {
+      if (montado.current) setGlobalError(null);
+
+      // HEIC do iPhone vira JPEG aqui, antes da regra de tamanho.
+      const { prontos, recusados: naoConvertidos } = await preparar(files);
+
+      // Conta só attachments reais (ignora a capa legada). A lista de AGORA: o envio anterior pode ter acabado de mudá-la.
+      const attachments = atuaisRef.current;
       const realCount = attachments.filter((a) => a.id !== LEGACY_ID).length;
       // Teto menor que o do servidor (prop maxItems) conta como se o card já tivesse a diferença.
-      const { aceitos, recusados } = separarArquivos(files, realCount + Math.max(0, MAX_ARTES_POR_CARD - maxItems));
-      const recusa = frasesDeRecusa(recusados);
+      const { aceitos, recusados } = separarArquivos(prontos, realCount + Math.max(0, MAX_ARTES_POR_CARD - maxItems));
+      const recusa = frasesDeRecusa([...naoConvertidos, ...recusados]);
       if (!aceitos.length) {
-        setGlobalError(recusa ?? "Nenhum arquivo para enviar.");
+        dizerErro(recusa ?? "Nenhum arquivo para enviar.");
         return;
       }
 
@@ -289,17 +318,28 @@ export default function CardArtAttachments({
           const resumo = fresh
             ? resumoDoUploadParcial({ nomes: aceitos.map((f) => f.name), subiram, erro: res.erro ?? "erro no upload" })
             : `O envio falhou (${res.erro ?? "erro no upload"}) e não consegui atualizar a lista — feche e abra o card para ver o que subiu antes de mandar de novo.`;
-          setGlobalError([resumo, recusa].filter(Boolean).join(" "));
+          dizerErro([resumo, recusa].filter(Boolean).join(" "));
           return;
         }
-        if (!fresh) setGlobalError(["A arte subiu, mas não consegui atualizar a lista. Feche e abra o card pra ver.", recusa].filter(Boolean).join(" "));
-        else if (recusa) setGlobalError(`${aceitos.length === 1 ? "1 arte subiu" : `${aceitos.length} artes subiram`}. ${recusa}`);
+        if (!fresh) dizerErro(["A arte subiu, mas não consegui atualizar a lista. Feche e abra o card pra ver.", recusa].filter(Boolean).join(" "));
+        else if (recusa) dizerErro(`${aceitos.length === 1 ? "1 arte subiu" : `${aceitos.length} artes subiram`}. ${recusa}`);
       } finally {
         setPending((prev) => prev.filter((p) => !tempIds.includes(p.tempId)));
       }
     },
-    [cardId, attachments, maxItems, reloadAttachments, updateAttachments, tipo],
+    [cardId, maxItems, reloadAttachments, updateAttachments, tipo, preparar, dizerErro],
   );
+  const envioAtual = useRef(enviarAgora);
+  envioAtual.current = enviarAgora;
+  const handleUpload = useCallback((files: File[]): Promise<void> => {
+    setEnviosNaFila((n) => n + 1);
+    const vez = filaDeEnvio.current
+      .then(() => envioAtual.current(files))
+      .catch((e) => dizerErro(`O envio falhou: ${e instanceof Error ? e.message : "erro"}. Mande de novo.`))
+      .finally(() => setEnviosNaFila((n) => n - 1));
+    filaDeEnvio.current = vez;
+    return vez;
+  }, [dizerErro]);
 
   // ── paste ──────────────────────────────────────────────────────────────────
 
@@ -327,10 +367,17 @@ export default function CardArtAttachments({
         return;
       }
 
-      const next = attachments.filter((a) => a.id !== attachmentId);
-      updateAttachments(next);
+      updateAttachments(atuaisRef.current.filter((a) => a.id !== attachmentId));
+      // Lixeira (4.12): o arquivo fica guardado. O card pode já estar fechado quando a pessoa clica em Desfazer.
+      toast.success("Arte removida do card.", { duration: 10_000, action: { label: "Desfazer", onClick: () => { void (async () => {
+        const d = await chamar(`/api/cards/${cardId}/attachments/${attachmentId}`, { restaurar: true }, { method: "PATCH" });
+        if (!d.ok) { toast.error(`Não devolvi a arte: ${d.erro}`); return; }
+        const fresh = await reloadAttachments();
+        if (fresh) updateAttachments(fresh);
+        toast.success(fresh ? "A arte voltou ao card." : "A arte voltou ao card. Feche e abra o card para ver.");
+      })(); } } });
     },
-    [cardId, attachments, updateAttachments],
+    [cardId, updateAttachments, reloadAttachments],
   );
 
   // ── drag-and-drop ──────────────────────────────────────────────────────────
@@ -368,7 +415,7 @@ export default function CardArtAttachments({
   // ── render ─────────────────────────────────────────────────────────────────
 
   const slots = attachments.length + pending.length;
-  const showAddSlot = slots < maxItems && !readOnly;
+  const showAddSlot = slots < maxItems && !readOnly && !convertendo;
 
   return (
     <>
@@ -396,7 +443,7 @@ export default function CardArtAttachments({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept={ACEITA_ARTE}
           multiple
           className="hidden"
           onChange={handleFileChange}
@@ -519,6 +566,14 @@ export default function CardArtAttachments({
               )}
             </div>
           ))}
+
+          {/* Foto do iPhone virando JPEG */}
+          {convertendo && (
+            <div role="status" className="aspect-square rounded-lg bg-muted border border-border flex flex-col items-center justify-center gap-1">
+              <Loader2 size={14} className="text-primary animate-spin" aria-hidden="true" />
+              <span className="text-[10px] text-muted-foreground text-center px-1">{convertendo}</span>
+            </div>
+          )}
 
           {/* Add slot */}
           {showAddSlot && (

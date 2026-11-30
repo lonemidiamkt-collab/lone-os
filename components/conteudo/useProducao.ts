@@ -8,13 +8,15 @@
 import { toast } from "sonner";
 import { useContentStore } from "@/stores/useContentStore";
 import { useRole } from "@/lib/context/RoleContext";
-import { infoEtapa, type Etapa } from "@/lib/conteudo/etapas";
-import { avisoDoPedidoDeArte, camposDaTroca, papelPode, planejarMovimento, ROTULO_ESTADO_DESIGN, type AcaoDesign, type Movimento } from "@/lib/conteudo/producao";
+import { infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
+import { avisoDoPedidoDeArte, papelPode, planejarMovimento, ROTULO_ESTADO_DESIGN, type AcaoDesign, type Movimento } from "@/lib/conteudo/producao";
 import { pedidoDoCard, paraPedidoDesign } from "@/lib/conteudo/quadro";
 import type { ContentCard } from "@/lib/types";
 
 /** O que o chamador precisa abrir depois de um movimento. */
-export type Pendencia = null | { tipo: "entregar"; card: ContentCard } | { tipo: "alteracao"; card: ContentCard };
+export type Pendencia = null | { tipo: "entregar"; card: ContentCard } | { tipo: "alteracao"; card: ContentCard }
+  /** Agendado/No ar sem arte entregue: confirma e diz por quê (4.7). */
+  | { tipo: "sem_arte"; card: ContentCard; destino: Etapa; aprovar?: boolean };
 
 const SUCESSO: Partial<Record<AcaoDesign["tipo"], (titulo: string) => string>> = {
   iniciar: (t) => `Você pegou "${t}".`,
@@ -66,11 +68,26 @@ export function useProducao() {
         return true;
       }
       const msg = SUCESSO[a.tipo]?.(card.title);
-      if (msg) toast.success(msg);
+      if (!msg) return true;
+      // Pegar e devolver também se desfazem (Onda 4, 4.11): só o que ESTE clique fez.
+      const voltar: { acao: AcaoDesign; extras?: { desassumir?: boolean }; ok: string } | null =
+        a.tipo === "iniciar" && r.comecou && papelPode(role, "soltar") ? { acao: { tipo: "soltar" }, extras: { desassumir: !!r.assumiu }, ok: `"${card.title}" voltou para a fila.` }
+        : a.tipo === "bloquear" && !r.semEfeito && statusNaEtapa(card.status, "com_designer") && papelPode(role, "desbloquear") ? { acao: { tipo: "desbloquear" }, ok: `Devolução desfeita — "${card.title}" continua com o designer.` }
+        : null;
+      toast.success(msg, voltar ? { duration: DESFAZER_MS, action: { label: "Desfazer", onClick: () => { void desfazer(card, voltar); } } } : undefined);
       return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não consegui mexer na arte.");
       return false;
+    }
+  };
+
+  const desfazer = async (card: ContentCard, v: { acao: AcaoDesign; extras?: { desassumir?: boolean }; ok: string }) => {
+    try {
+      await transicaoDesign(card.id, v.acao, v.extras);
+      toast.success(v.ok);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não consegui desfazer.");
     }
   };
 
@@ -96,15 +113,22 @@ export function useProducao() {
       case "entregar": return { tipo: "entregar", card };
       case "alteracao": return { tipo: "alteracao", card };
       case "design": await acao(card, mov.acao); return null;
-      case "status": {
-        const campos = camposDaTroca(card, mov.status, currentUser, new Date().toISOString());
-        await updateContentCard(card.id, campos as Partial<ContentCard>)
-          .then(() => toast.success(`"${card.title}" → ${infoEtapa(destino).rotulo}.`))
-          .catch(() => {}); // o store já avisou e desfez
-        return null;
-      }
+      case "confirmar_sem_arte": return { tipo: "sem_arte", card, destino };
+      case "status": await trocar(card, mov.status, destino); return null;
     }
   };
 
-  return { mover, acao, planejar, papel: role, eu: currentUser, rotuloEstado: ROTULO_ESTADO_DESIGN };
+  /** Só a etapa: hora, nome e os outros carimbos são do servidor (4.4). true = gravou. */
+  const trocar = async (card: ContentCard, status: ContentCard["status"], destino: Etapa, semArteMotivo?: string): Promise<boolean> => {
+    try {
+      await updateContentCard(card.id, { status }, semArteMotivo ? { semArteMotivo } : undefined);
+      toast.success(`"${card.title}" → ${infoEtapa(destino).rotulo}.`);
+      return true;
+    } catch { return false; } // o store já avisou e desfez
+  };
+
+  /** Depois do motivo: leva o card sem arte para Agendado/No ar. */
+  const moverSemArte = (card: ContentCard, destino: Etapa, motivo: string) => trocar(card, statusDaEtapa(destino), destino, motivo);
+
+  return { mover, moverSemArte, acao, planejar, papel: role, eu: currentUser, rotuloEstado: ROTULO_ESTADO_DESIGN };
 }

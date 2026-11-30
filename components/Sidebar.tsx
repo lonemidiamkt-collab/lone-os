@@ -1,5 +1,6 @@
 "use client";
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
@@ -98,9 +99,9 @@ export default function Sidebar() {
   // ── Contadores ────────────────────────────────────────────────
   // Social vê os números do PRÓPRIO quadro (é onde a tela dele abre); o resto vê a agência.
   const soDoSocial = role === "social";
-  const cardsSocial = soDoSocial ? contentCards.filter((c) => c.socialMedia === currentUser) : contentCards;
+  const cardsSocial = soDoSocial ? contentCards.filter((c) => mesmaPessoa(c.socialMedia, currentUser)) : contentCards;
   const hoje = todaySP();
-  const carteiraTrafego = clients.filter((c) => emOperacao(c) && (role !== "traffic" || c.assignedTraffic === currentUser));
+  const carteiraTrafego = clients.filter((c) => emOperacao(c) && (role !== "traffic" || mesmaPessoa(c.assignedTraffic, currentUser)));
   const rotinaFeitaHoje = rotinaTrafego.filter(
     (c) => c.date === hoje && c.type === "support" && (role !== "traffic" || c.completedBy === currentUser),
   ).length;

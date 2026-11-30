@@ -11,6 +11,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, useId } from "react"
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
 import { useOperationalStore } from "@/stores/useOperationalStore";
+import { linkDoCard } from "@/lib/notificacoes/destino";
 import { useRole } from "@/lib/context/RoleContext";
 import type { Role } from "@/lib/types";
 import { GESTAO, normalizar, papelVe, telasParaBusca } from "@/lib/navegacao/menu";
@@ -173,7 +174,7 @@ export default function GlobalSearch() {
         n,
         r: {
           id: `cc-${c.id}`, tipo: "content", titulo: c.title, subtitulo: `${c.clientName} · ${c.format}`,
-          href: `/social?card=${c.id}`, // o /social abre o card direto com ?card=<id>
+          href: linkDoCard(c.id, role),
           icone: Instagram,
         },
       });
@@ -198,7 +199,7 @@ export default function GlobalSearch() {
     return ordem.flatMap((tipo) =>
       porTipo[tipo].sort((a, b) => b.n - a.n).slice(0, LIMITE[tipo]).map((x) => x.r),
     );
-  }, [query, clients, tasks, contentCards, acoes, telas, hrefTarefas]);
+  }, [query, clients, tasks, contentCards, acoes, telas, hrefTarefas, role]);
 
   useEffect(() => { setSelectedIndex(0); }, [results]);
 

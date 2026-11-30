@@ -186,8 +186,9 @@ export default function ClientDetailPage() {
   // ao extra — 24/10/2026 (auditoria 3.1): sem isto o CPF/login salvo continuava aparecendo o antigo,
   // porque na junção o extra tem a palavra final (lib/clients/ficha-sensiveis.ts).
   const salvarCliente = useCallback(async (id: string, patch: ClientPatch) => {
-    await updateClientData(id, patch);
+    const r = await updateClientData(id, patch);
     if (id === clientId) setClientExtra((e) => ({ ...e, ...(separarPatchFicha(patch as Partial<Client>).extra) }));
+    return r;
   }, [clientId, updateClientData]);
   const fecharPortal = useCallback(() => {
     setPortalAberto(false);
@@ -272,8 +273,8 @@ export default function ClientDetailPage() {
   // ── Contexto das abas ─────────────────────────────────────────────────────
   const isAdmin = role === "admin" || role === "manager";
   const naMinhaCarteira =
-    (role === "traffic" && client.assignedTraffic === currentUser) ||
-    (role === "social" && client.assignedSocial === currentUser) ||
+    (role === "traffic" && mesmaPessoa(client.assignedTraffic, currentUser)) ||
+    (role === "social" && mesmaPessoa(client.assignedSocial, currentUser)) ||
     (role === "designer" && mesmaPessoa(client.assignedDesigner, currentUser));
   // Uma régua só — a da Saúde da carteira (lib/saude/carteira.ts): nível do escritor único
   // (/api/scores), sem estimativa local. Sem nota, "Sem dado suficiente", nunca um número inventado.

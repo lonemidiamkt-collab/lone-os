@@ -9,7 +9,7 @@
 
 import type { Client } from "@/lib/types";
 import type { ClientPatch } from "@/stores/useClientsStore";
-import { temSocial as contratouSocial } from "@/lib/clients/servico";
+import { exigencia } from "@/lib/clients/equipe-do-servico";
 
 export interface FormEdicao {
   contactName: string; cpfCnpj: string; idade: string; phone: string; email: string;
@@ -63,17 +63,17 @@ export function formDoCliente(client: Client): FormEdicao {
   };
 }
 
-/** Quem aparece na equipe responsável — a mesma regra que a tela usa para mostrar cada campo. */
+/** Quem aparece na equipe responsável (a regra é uma só: lib/clients/equipe-do-servico.ts). */
 export function camposDaEquipe(serviceType: string, client: Client) {
   const temTraffic = !!client.assignedTraffic;
   const temSocial = !!client.assignedSocial;
   return {
     temSocial,
-    needsTraffic: serviceType === "lone_growth" || serviceType === "assessoria_trafego" || temTraffic,
+    needsTraffic: exigencia(serviceType, "assignedTraffic") !== "nao_se_aplica" || temTraffic,
     // Social segue o contrato, não quem já estava gravado (30/09) — ver o comentário no modal.
-    needsSocial: contratouSocial({ service_type: serviceType }),
+    needsSocial: exigencia(serviceType, "assignedSocial") !== "nao_se_aplica",
     // Em todo serviço (25/11/2026): cliente só de tráfego não tinha como receber o PRIMEIRO designer.
-    needsDesigner: true,
+    needsDesigner: exigencia(serviceType, "assignedDesigner") !== "nao_se_aplica",
   };
 }
 

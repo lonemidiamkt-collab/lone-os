@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { getServerUser } from "@/lib/supabase/auth-server";
+import { exigirPapelDoCard } from "@/lib/api/papel-do-card";
 
 /**
  * GET /api/cards/[id]/attachments
@@ -12,16 +12,14 @@ import { getServerUser } from "@/lib/supabase/auth-server";
  * Retorna [] para cards sem attachments (cards legados com image_url usam
  * o campo imageUrl do próprio card como fallback — responsabilidade do frontend).
  *
- * Auth: qualquer usuário autenticado. Sem auth → 401.
+ * Auth: quem mexe em card (lib/api/papel-do-card.ts).
  */
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await getServerUser(req);
-  if (!user) {
-    return NextResponse.json({ error: "Sessão inválida ou ausente" }, { status: 401 });
-  }
+  const gate = await exigirPapelDoCard(req);
+  if (gate instanceof NextResponse) return gate;
 
   const { id: cardId } = await params;
 

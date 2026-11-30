@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import SignedImage from "@/components/shared/SignedImage";
 import { chamar } from "@/lib/api/chamar";
 import { trilha } from "@/lib/obs/trilha";
-import { useContentStore, marcarMutacao } from "@/stores/useContentStore";
+import { useContentStore } from "@/stores/useContentStore";
 import type { ArteDoEnvio, ModoEnvio, ResultadoArte, SituacaoEnvio, StatusEnvio } from "@/lib/cs/envio-aprovacao";
 import type { ContentCard } from "@/lib/types";
 
@@ -54,7 +54,7 @@ interface RespostaDoEnvio {
   resumo: string;
   resultado: ResultadoArte[];
   aviso: string | null;
-  card: { status: string; social_confirmed_at: string | null } | null;
+  card: ContentCard | null;
 }
 
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", {
@@ -112,15 +112,7 @@ export default function EnviarProClienteModal({ card, onClose }: { card: Content
     if (r.ok && r.data) {
       setResposta(r.data);
       trilha("enviar-cliente:fim", { card: card.id, status: r.data.status, enviadas: r.data.enviadas, total: r.data.total });
-      if (r.data.card) {
-        const c = r.data.card;
-        marcarMutacao();
-        useContentStore.setState((s) => ({
-          contentCards: s.contentCards.map((x) => x.id === card.id
-            ? { ...x, status: c.status as ContentCard["status"], socialConfirmedAt: c.social_confirmed_at ?? x.socialConfirmedAt, statusChangedAt: new Date().toISOString() }
-            : x),
-        }));
-      }
+      if (r.data.card) useContentStore.getState().aplicarDoServidor({ card: r.data.card });
     } else {
       // Sem resposta (rede, painel reiniciando) NÃO é "não saiu": o servidor pode ter mandado tudo
       // ou parte. A verdade está no registro do envio — relê e mostra.

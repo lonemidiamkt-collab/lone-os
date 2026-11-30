@@ -5,9 +5,13 @@ import type { Client, ClientStatus, ChatMessage } from "@/lib/types";
 import { supabase, REALTIME_ENABLED } from "@/lib/supabase/client";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import { equipeQueNaoFicou, fraseDoQueNaoFicou } from "@/lib/clients/equipe-do-servico";
 import { rotuloResultadoAnuncio, TITULO_RESULTADO_ANUNCIO } from "@/lib/scores/resultado-anuncio";
 
 /** Patch de cliente: `null` apaga o campo no banco (undefined = não mexe). */
+/** `aviso`: gravou, mas o banco guardou outro responsável (já foi dito na tela). */
+export interface ResultadoDoSalvar { aviso: string | null }
+
 export type ClientPatch = { [K in keyof Client]?: Client[K] | null };
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -29,7 +33,7 @@ interface ClientsState {
   subscribeRealtime: () => () => void;
 
   addClient: (data: Omit<Client, "id" | "status" | "attentionLevel" | "tags" | "joinDate" | "lastPostDate"> & Partial<Pick<Client, "status" | "attentionLevel" | "tags" | "joinDate" | "lastPostDate">>) => Promise<Client>;
-  updateClient: (id: string, updates: ClientPatch) => Promise<void>;
+  updateClient: (id: string, updates: ClientPatch) => Promise<ResultadoDoSalvar>;
   /** Só o estado local — para quem já gravou por rota própria (portal, ficha viva, pausa). */
   patchClientLocal: (id: string, patch: ClientPatch) => void;
   updateClientStatus: (id: string, status: ClientStatus, actor: string) => Promise<void>;
@@ -189,6 +193,7 @@ export const useClientsStore = create<ClientsState>()(
 
       // ── updateClient ──────────────────────────────────────────────────────
       updateClient: async (id, updates) => {
+        let naoFicou: ReturnType<typeof equipeQueNaoFicou> = [];
         const prev = get().clients.find((c) => c.id === id);
         marcar(); gravando++;
         set((s) => ({
@@ -197,24 +202,34 @@ export const useClientsStore = create<ClientsState>()(
         try {
           const r = await chamar<{ client?: Record<string, unknown> }>("/api/clients/update", { id, ...updates });
           if (!r.ok) throw new Error(r.erro ?? "Não consegui salvar o cliente.");
-          // O banco tem a última palavra sobre a equipe: trocar para um serviço sem social tira o social (gatilho), e a
-          // tela seguia mostrando quem saiu (25/11/2026).
           const g = r.data?.client;
+          // O banco tem a última palavra sobre a equipe (produção, 25/11/2026): trocar para um serviço sem social tira
+          // o social (gatilho), e a tela seguia mostrando quem saiu. Vale para os três campos, pedidos ou não.
+          naoFicou = equipeQueNaoFicou(updates, g);
           if (g && "assigned_social" in g) {
             const real = {
               assignedTraffic: (g.assigned_traffic as string) ?? "", assignedSocial: (g.assigned_social as string) ?? "",
               assignedDesigner: (g.assigned_designer as string) ?? "",
             };
             set((s) => ({ clients: s.clients.map((c) => (c.id === id ? { ...c, ...real } : c)) }), false, "clients/update/equipe-real");
-            const social = updates.assignedSocial === undefined ? prev?.assignedSocial : updates.assignedSocial;
-            if (social && !real.assignedSocial && updates.serviceType !== undefined) {
+            // Campo pedido que não ficou já sai no aviso de baixo (Onda 1); este cobre o social que saiu sem ninguém
+            // pedir, só porque o serviço mudou.
+            const pediuSocial = typeof updates.assignedSocial === "string" && !!updates.assignedSocial.trim();
+            const social = pediuSocial ? updates.assignedSocial : prev?.assignedSocial;
+            const jaAvisado = naoFicou.some((x) => x.campo === "assignedSocial");
+            if (social && !real.assignedSocial && updates.serviceType !== undefined && !jaAvisado) {
               toast.warning(`${social} saiu do social deste cliente: o serviço escolhido não tem social. Se foi engano, volte o serviço e escolha o social de novo.`, { duration: 15_000 });
             }
           }
           // Designer trocado: as artes já abertas continuam com quem estavam — oferece passar (25/11/2026).
           if (updates.assignedDesigner !== undefined && prev) {
-            const ficou = r.data?.client ? (r.data.client.assigned_designer as string | null) : updates.assignedDesigner;
+            const ficou = g ? (g.assigned_designer as string | null) : updates.assignedDesigner;
             void import("@/lib/design/passar-artes").then((m) => m.oferecerPassarArtes(id, prev.assignedDesigner, ficou)).catch(() => {});
+          }
+          // Social trocado: oferece levar os cards abertos (o que o banco GUARDOU, não o que foi pedido).
+          if (updates.assignedSocial !== undefined && prev) {
+            const ficou = g ? (g.assigned_social as string | null) : updates.assignedSocial;
+            void import("@/lib/conteudo/oferecer-mover").then((m) => m.oferecerMoverCards(id, prev.assignedSocial, ficou)).catch(() => {});
           }
         } catch (err) {
           if (prev) {
@@ -224,6 +239,14 @@ export const useClientsStore = create<ClientsState>()(
           }
           throw err;
         } finally { marcar(); gravando--; }
+        // Salvou, mas o banco guardou outra pessoa (gatilho): a tela já mostra o que FICOU (acima) e aqui diz.
+        if (naoFicou.length) {
+          // Não lança: o resto FOI gravado e quem chama ainda tem passos (senhas, campos da ficha).
+          const aviso = fraseDoQueNaoFicou(naoFicou);
+          toast.warning(aviso, { duration: 15_000 });
+          return { aviso };
+        }
+        return { aviso: null };
       },
 
       patchClientLocal: (id, patch) => {

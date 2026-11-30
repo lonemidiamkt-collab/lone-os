@@ -9,6 +9,7 @@
 // (lib/cs/aprender-correcao.ts) e a COBRA aqui, antes da peça chegar ao cliente de novo.
 
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { lerArtesDaEntrega } from "@/lib/conteudo/artes-da-entrega-server";
 import { isOpenAIConfigured } from "@/lib/ai/openai";
 import { fetchClientCsRules, insertNotification } from "@/lib/supabase/queries";
 import { loadBriefingCombinado } from "@/lib/cs/load-briefing";
@@ -38,13 +39,10 @@ export async function verificarArteDoCard(cardId: string): Promise<ResultadoVeri
     if (rules.length === 0) return { status: "pulado", motivo: "cliente sem regras" };
     if (!isOpenAIConfigured()) return { status: "pulado", motivo: "IA off" };
 
-    let arteUrl = (card.image_url as string) || "";
-    if (!isImageUrl(arteUrl)) {
-      const { data: att } = await supabaseAdmin
-        .from("card_attachments").select("url").eq("card_id", cardId)
-        .order("position", { ascending: true }).limit(1).maybeSingle();
-      arteUrl = (att?.url as string) || arteUrl;
-    }
+    // A arte da entrega atual, não a 1ª do card: a 1ª costuma ser a referência do social.
+    const lidas = await lerArtesDaEntrega([{ id: cardId, image_url: card.image_url as string | null }]);
+    if (!lidas.ok) return { status: "pulado", motivo: lidas.erro };
+    const arteUrl = lidas.porCard.get(cardId)?.artes.find((a) => isImageUrl(a.url))?.url ?? "";
     // Entrega por link do Drive é comum aqui: sem imagem direta a visão não tem o que olhar.
     if (!isImageUrl(arteUrl)) return { status: "pulado", motivo: "sem imagem direta" };
 

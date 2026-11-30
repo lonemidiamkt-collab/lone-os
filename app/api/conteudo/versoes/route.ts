@@ -23,7 +23,9 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false }).limit(20),
     supabaseAdmin.from("card_attachments").select("url, delivery_id, position").eq("card_id", cardId).not("delivery_id", "is", null),
   ]);
-  if (entregas.error) return NextResponse.json({ error: entregas.error.message }, { status: 500 });
+  // Qualquer uma que falhe: "os arquivos não estão mais guardados" seria mentira (Onda 4, 4.13).
+  const falha = entregas.error ?? recibos.error ?? anexos.error;
+  if (falha) return NextResponse.json({ error: `Não consegui ler as versões da arte (${falha.message}).` }, { status: 500 });
 
   return NextResponse.json({
     versoes: montarVersoes(

@@ -20,6 +20,7 @@ import {
   ShieldCheck, ShieldOff, Smartphone, Trash2, TrendingUp, UserPlus, Users, X,
 } from "lucide-react";
 import { chamar } from "@/lib/api/chamar";
+import { esquecerEquipe } from "@/lib/hooks/useTeamMembers";
 import { useRole } from "@/lib/context/RoleContext";
 import MedievalAvatar, { AVATAR_OPTIONS, getUserAvatar, setUserAvatar, type AvatarType } from "@/components/MedievalAvatars";
 import {
@@ -168,7 +169,7 @@ export default function GestaoEquipe() {
 
     const mudouAlgo = editName.trim() !== m.name || editRole !== m.role || !!editWhatsapp.trim();
     if (mudouAlgo) {
-      const r = await chamar<{ member: Membro; aviso?: string }>("/api/team", {
+      const r = await chamar<{ member: Membro; aviso?: string; renomeados?: string }>("/api/team", {
         id: m.id, name: editName.trim(), role: editRole,
         ...(editWhatsapp.trim() ? { whatsapp_phone: editWhatsapp.trim() } : {}),
       }, { method: "PATCH" });
@@ -178,7 +179,9 @@ export default function GestaoEquipe() {
         return;
       }
       aplicar(r.data.member);
+      esquecerEquipe(); // os campos de responsável leem a lista de novo
       if (r.data.aviso) toast.warning(r.data.aviso, { duration: 12000 });
+      if (r.data.renomeados) toast.success(`Nome novo em: ${r.data.renomeados}.`, { duration: 12000 });
     }
     // Senha nova → atualiza DE VERDADE no Supabase Auth.
     if (senha.trocar) {

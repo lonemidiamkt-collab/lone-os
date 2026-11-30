@@ -9,6 +9,7 @@
 // Módulo puro (testado em tests/conteudo-capacidade.test.ts).
 
 import { SEM_DONO } from "@/lib/design/dono";
+import { chaveDaPessoa } from "@/lib/equipe/pessoa";
 import type { Etapa } from "./etapas";
 import { designerDeve, type EstadoDesign } from "./producao";
 import { somarDias } from "./no-ar";
@@ -149,10 +150,12 @@ export function cargaPorDesigner(
   const dias = diasUteis(hoje, opts.dias ?? DIAS_DE_CARGA);
   const primeiro = dias[0];
   const ultimo = dias[dias.length - 1];
-  const porDesigner = new Map<string, { contagem: Map<string, number>; vencidas: number; semPrazo: number }>();
+  const porDesigner = new Map<string, { designer: string; contagem: Map<string, number>; vencidas: number; semPrazo: number }>();
   const linha = (nome: string) => {
-    let l = porDesigner.get(nome);
-    if (!l) { l = { contagem: new Map(), vencidas: 0, semPrazo: 0 }; porDesigner.set(nome, l); }
+    // Uma linha por pessoa (o rótulo é a primeira grafia): dividida em duas, a carga nunca passava do limite.
+    const k = nome === SEM_DONO ? nome : chaveDaPessoa(nome);
+    let l = porDesigner.get(k);
+    if (!l) { l = { designer: nome, contagem: new Map(), vencidas: 0, semPrazo: 0 }; porDesigner.set(k, l); }
     return l;
   };
   for (const n of opts.designers ?? []) if (n.trim()) linha(n.trim());
@@ -169,14 +172,14 @@ export function cargaPorDesigner(
     l.contagem.set(alvo, (l.contagem.get(alvo) ?? 0) + 1);
   }
 
-  return [...porDesigner.entries()]
-    .map(([designer, l]) => {
+  return [...porDesigner.values()]
+    .map((l) => {
       const linhaDias = dias.map((data) => {
         const artes = l.contagem.get(data) ?? 0;
         return { data, artes, acima: artes > limite };
       });
       const maxDia = Math.max(0, ...linhaDias.map((d) => d.artes));
-      return { designer, dias: linhaDias, vencidas: l.vencidas, semPrazo: l.semPrazo, maxDia, acima: maxDia > limite };
+      return { designer: l.designer, dias: linhaDias, vencidas: l.vencidas, semPrazo: l.semPrazo, maxDia, acima: maxDia > limite };
     })
     .sort((a, b) => (a.designer === SEM_DONO ? 1 : b.designer === SEM_DONO ? -1 : a.designer.localeCompare(b.designer, "pt-BR")));
 }

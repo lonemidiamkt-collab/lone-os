@@ -1,9 +1,10 @@
 "use client";
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { toast } from "sonner";
-import { trilha } from "@/lib/obs/trilha";
 import Header from "@/components/Header";
 import EmptyState from "@/components/ui/EmptyState";
+import MotivoModal from "@/components/conteudo/MotivoModal";
 import QuadroProducao from "@/components/conteudo/QuadroProducao";
 import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import ContentCardModal from "@/components/ContentCardModal";
@@ -13,48 +14,35 @@ import ResultadosTab from "@/components/social/ResultadosTab";
 import LegendasEmLote from "@/components/social/LegendasEmLote";
 import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
-import MateriaisResumo from "@/components/clients/MateriaisResumo";
-import { MarkdownEditor } from "@/components/Markdown";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
+import { useCardAberto } from "@/lib/hooks/useCardAberto";
+import { arteEmAvaliacao, avaliacaoDaRodada } from "@/lib/conteudo/avaliacao";
+import SignedImage from "@/components/shared/SignedImage";
+import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
+import { chaveDoEnvio, envioDaBarra, novoFormulario, type EnvioDaBarra } from "@/lib/conteudo/chave-envio";
 import { ETAPAS, ETAPAS_FINAIS, infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
-import { avisoDoPedidoDeArte, papelPode } from "@/lib/conteudo/producao";
-import { avisoDoCardNaPauta, planoDoNovoCard, textoMandarAoDesigner } from "@/lib/conteudo/novo-card";
-import { useProducao } from "@/components/conteudo/useProducao";
+import { avisoDoPedidoDeArte, podeConferir } from "@/lib/conteudo/producao";
 import { lerVista, type Vista } from "@/lib/conteudo/quadro";
-import { slotsSegQuaSex, proximoSlot, chaveDaLinha } from "@/components/kanban/lote";
 import type { ContentCard, Client, Priority } from "@/lib/types";
 import { todaySP } from "@/lib/utils";
-import { conflitoDataDoTitulo } from "@/lib/conteudo/data-do-titulo";
-import {
-  Calendar, Instagram, ImageIcon,
-  UserPlus, X,
-  Zap, BarChart2,
-  Check, Plus, ChevronDown,
-  Key, Eye, EyeOff, Save,
-  Download, CheckCircle, ShieldCheck, AlertCircle, Layers, Trash2, Copy, Archive,
-  Palette, Lock, UsersRound, Music, FolderOpen, FileText, Captions,
-} from "lucide-react";
+import { Calendar, Instagram, UserPlus, X, Zap, Check, Plus, ChevronDown, Eye, CheckCircle, ShieldCheck, AlertCircle, Layers, Copy, Archive, Captions } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
-import { imagensDoPaste, imagensDoDrop } from "@/lib/upload/imagens-coladas";
-import { frasesDeRecusa, resumoDasReferencias, separarArquivos } from "@/lib/upload/limites-arte";
-import { chamar } from "@/lib/api/chamar";
-import CampoReferencias from "@/components/social/CampoReferencias";
 import { useRole } from "@/lib/context/RoleContext";
 // AppStateContext removed — all state from Zustand stores
 import { useNav } from "@/lib/context/NavContext";
 // SocialAuthModal removed — using global session auth only
 import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { useClientsStore } from "@/stores/useClientsStore";
-import { temSocial } from "@/lib/clients/servico";
 import { useContentStore } from "@/stores/useContentStore";
 import { useOperationalStore } from "@/stores/useOperationalStore";
+import NovoConteudoModal from "@/components/social/NovoConteudoModal";
+import LoteDeCardsModal from "@/components/social/LoteDeCardsModal";
+import OnboardingTab from "@/components/social/OnboardingTab";
+import AcessosTab from "@/components/social/AcessosTab";
 
 // ── Confetti ──────────────────────────────────────────────────────────────────
 
@@ -137,625 +125,6 @@ function OnboardingCompleteModal({ client, onMoveActive, onMoveActiveAndPlan, on
   );
 }
 
-// ── New Content Card Modal ────────────────────────────────────────────────────
-
-interface NewContentCardModalProps {
-  defaultDate?: string;
-  defaultClient?: Client;
-  onClose: () => void;
-}
-
-function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContentCardModalProps) {
-  const clients = useClientsStore((s) => s.clients);
-  const addContentCard = useContentStore((s) => s.addContentCard);
-  const { currentUser, role } = useRole();
-
-  // Social media só vê seus clientes (carteira). Admin/manager/designer veem todos.
-  // Mesma lógica do workspace selector da página /social.
-  const visibleClients = useMemo(() => {
-    if (role === "social") {
-      // Social no contrato E na carteira. Só o nome gravado não basta: cliente que virou só-tráfego
-      // ficava com o social antigo (Dr. Júnior e JP no quadro do Carlos, 30/09).
-      return clients.filter((c) => c.assignedSocial === currentUser && temSocial({ service_type: c.serviceType }));
-    }
-    return clients;
-  }, [clients, role, currentUser]);
-
-  const [title, setTitle] = useState("");
-  const [clientId, setClientId] = useState(defaultClient?.id ?? "");
-  const [format, setFormat] = useState("Post");
-  const [priority, setPriority] = useState<ContentCard["priority"]>("medium");
-  const [dueDate, setDueDate] = useState(defaultDate ?? "");
-  const [dueTime, setDueTime] = useState("");
-  const [briefing, setBriefing] = useState("");
-  // MANDAR AO DESIGNER NA CRIAÇÃO (chamado de 30/11/2026): o card nascia só na Pauta e o designer não
-  // via; o segundo passo (arrastar) era esquecido. Marcado por padrão — ver lib/conteudo/novo-card.ts.
-  const [mandarAoDesigner, setMandarAoDesigner] = useState(true);
-  const podePedirArte = papelPode(role, "pedir_arte");
-  const { acao } = useProducao();
-
-  const selectedClient = visibleClients.find((c) => c.id === clientId);
-  // O título diz um dia e a data outro (30/11/2026): o modal abre com a data de hoje, e "SEX 13" no
-  // título com a data intocada criava o card — e o pedido de arte — para hoje. Avisa no campo.
-  const conflitoData = conflitoDataDoTitulo(title, dueDate, todaySP());
-  // Exige o cliente RESOLVIDO, não só o id preenchido: clientName é desnormalizado (aparece no
-  // card e na busca do board), e id sem cliente na lista gravaria a demanda com o nome em branco.
-  const canSubmit = title.trim() && clientId && selectedClient && dueDate && dueTime && priority;
-  // O QUE FALTA, ONDE A PESSOA ESTÁ OLHANDO. O modal é longo: quem rola até o fim vê o botão
-  // apagado e, logo acima, o aviso amarelo do Drive — e lê o aviso como se fosse o erro
-  // ("erro para pedir arte", 14/09). O motivo real (sem horário) ficava lá em cima, fora da tela.
-  const faltando = [
-    !title.trim() && "título",
-    !(clientId && selectedClient) && "cliente",
-    !dueDate && "data de postagem",
-    !dueTime && "horário",
-  ].filter(Boolean) as string[];
-
-  // REFERÊNCIA JÁ NA CRIAÇÃO (pedido do social, 03/08). Antes só dava pra anexar DEPOIS: criava a
-  // demanda, reabria, e só então subia a imagem — três passos pra uma coisa só, e no meio disso o
-  // designer já podia ter puxado o card sem a referência.
-  // Sobe DEPOIS de criar porque o upload precisa do id do card; se o upload falhar, a demanda
-  // continua criada (perder o card por causa de um anexo seria pior) e a pessoa é avisada.
-  //
-  // 24/10/2026 (auditoria de erro recuperável, 2.15): o limite não era dito (o print de 14 MB só
-  // falhava DEPOIS de criar), e clicar em "Criar" de novo criava OUTRO card e subia todas as
-  // referências de novo. Agora o arquivo é conferido ao ser escolhido, com o limite escrito; o card
-  // criado fica guardado e a nova tentativa manda só as referências que falharam.
-  const [refs, setRefs] = useState<File[]>([]);
-  const [arrastando, setArrastando] = useState(false);
-  const [subindoRef, setSubindoRef] = useState(false);
-  const [erroRef, setErroRef] = useState<string | null>(null);
-  /** O card que esta janela já criou — "Criar" de novo não cria outro. */
-  const [cardCriado, setCardCriado] = useState<{ id: string; titulo: string; card: ContentCard; pedirArte: boolean } | null>(null);
-
-  /** Confere cada arquivo na hora em que é escolhido/colado/arrastado: o que passa do limite fica de fora com o motivo. */
-  const adicionarRefs = (novos: File[]) => {
-    const { aceitos, recusados } = separarArquivos(novos, refs.length);
-    if (aceitos.length) setRefs((r) => [...r, ...aceitos]);
-    setErroRef(frasesDeRecusa(recusados));
-  };
-
-  // Ctrl+V em qualquer ponto do modal. Só age quando veio imagem — colar texto no briefing segue
-  // funcionando normal.
-  const aoColar = (e: React.ClipboardEvent) => {
-    const imgs = imagensDoPaste(e);
-    if (!imgs.length) return;
-    e.preventDefault();
-    adicionarRefs(imgs);
-  };
-
-  /** Sobe as referências, uma por vez. Devolve as que NÃO subiram (com o motivo). */
-  const anexarReferencias = async (cardId: string, arquivos: File[]): Promise<{ arquivo: File; erro: string }[]> => {
-    setSubindoRef(true); setErroRef(null);
-    const falhas: { arquivo: File; erro: string }[] = [];
-    for (const f of arquivos) {
-      const fd = new FormData();
-      fd.append("file", f);
-      fd.append("cardId", cardId);
-      // O que o social anexa AQUI é referência pro designer, não arte pronta. Sem esta marca, a
-      // publicação automática mandaria o print de referência pro Instagram do cliente.
-      fd.append("tipo", "referencia");
-      const r = await chamar("/api/upload-art", fd);
-      if (!r.ok) falhas.push({ arquivo: f, erro: r.erro ?? "erro no upload" });
-    }
-    setSubindoRef(false);
-    return falhas;
-  };
-
-  /** Depois do upload: o que falhou fica na lista (é o que o "Reenviar" manda) e a frase diz o que houve. */
-  const tratarFalhasDasRefs = (cardId: string, titulo: string, total: number, falhas: { arquivo: File; erro: string }[]): boolean => {
-    trilha("novo-conteudo:refs", { id: cardId, total, falhas: falhas.length });
-    if (!falhas.length) return true;
-    setRefs(falhas.map((f) => f.arquivo));
-    setErroRef(resumoDasReferencias({ titulo, total, falhas: falhas.map((f) => ({ nome: f.arquivo.name, erro: f.erro })) }));
-    return false;
-  };
-
-  const fecharLimpo = () => {
-    setTitle("");
-    setRefs([]);
-    setCardCriado(null);
-    setClientId(defaultClient?.id ?? "");
-    setFormat("Post");
-    setPriority("medium");
-    setDueDate(defaultDate ?? "");
-    setDueTime("");
-    setBriefing("");
-    setMandarAoDesigner(true);
-    onClose();
-  };
-
-  /**
-   * Depois de criado (e das referências): abre o pedido de arte, se marcado, e diz onde o card ficou.
-   * O pedido vem DEPOIS das referências para o designer não puxar o card sem a imagem.
-   * `acao` já mostra "foi pro designer (X)" com Desfazer, ou o erro do servidor.
-   */
-  const concluir = async (card: ContentCard, pedirArte: boolean) => {
-    if (pedirArte && podePedirArte) {
-      const foi = await acao(card, { tipo: "pedir_arte" });
-      if (!foi) {
-        const a = avisoDoCardNaPauta({ titulo: card.title, motivo: "falhou" });
-        toast.warning(a.texto, { duration: 12_000 });
-        trilha("novo-conteudo:pedido-falhou", { id: card.id });
-      }
-    } else {
-      toast.info(avisoDoCardNaPauta({ titulo: card.title, motivo: "escolha" }).texto, { duration: 8_000 });
-    }
-    fecharLimpo();
-  };
-
-  const [criando, setCriando] = useState(false);
-  const handleSubmit = async () => {
-    trilha("novo-conteudo:submit", { canSubmit: !!canSubmit, subindoRef, criando, clientId: clientId || null, faltando, jaCriado: !!cardCriado });
-    if (subindoRef || criando) return;
-    if (cardCriado) {
-      // O card já existe: reenvia só as referências que faltaram (ou conclui sem elas).
-      setCriando(true);
-      try {
-        if (!refs.length) { await concluir(cardCriado.card, cardCriado.pedirArte); return; }
-        const total = refs.length;
-        const falhas = await anexarReferencias(cardCriado.id, refs);
-        if (tratarFalhasDasRefs(cardCriado.id, cardCriado.titulo, total, falhas)) {
-          toast.success(`Referências anexadas em "${cardCriado.titulo}".`);
-          await concluir(cardCriado.card, cardCriado.pedirArte);
-        }
-      } finally { setCriando(false); }
-      return;
-    }
-    if (!canSubmit) return;
-    setCriando(true);
-    try { await criarDeVerdade(); } finally { setCriando(false); }
-  };
-  const criarDeVerdade = async () => {
-    // COM REFERÊNCIA, O MODAL ESPERA. Fechando na hora, o upload virava órfão: se falhasse,
-    // ninguém via o aviso e a demanda ia pro designer sem a imagem — que é justamente o problema
-    // que este campo veio resolver. Sem referência, fecha na hora como antes.
-    const titulo = title.trim();
-    const plano = planoDoNovoCard({ mandarAoDesigner: mandarAoDesigner && podePedirArte });
-    const criado = await addContentCard({
-      title: titulo,
-      clientId,
-      clientName: selectedClient?.name ?? "",
-      socialMedia: role === "social" ? currentUser : (selectedClient?.assignedSocial ?? currentUser),
-      status: plano.status,
-      priority,
-      format,
-      dueDate,
-      dueTime,
-      briefing: briefing.trim() || undefined,
-    } as Omit<ContentCard, "id">, { criadoPor: currentUser }).catch((err: unknown) => {
-      // Antes: .catch(() => null) e o modal fechava como se tivesse criado — a pessoa só descobria
-      // quando o card não aparecia no quadro.
-      toast.error(`Não consegui criar o card${err instanceof Error && err.message ? ` (${err.message})` : ""}. Nada foi salvo — tenta de novo.`);
-      return null;
-    });
-    if (criado === null) return; // modal fica aberto com tudo preenchido
-    trilha("novo-conteudo:criado", { id: criado?.id, refs: refs.length, pedirArte: plano.pedirArte });
-    if (criado?.id && refs.length) {
-      setCardCriado({ id: criado.id, titulo, card: criado, pedirArte: plano.pedirArte });
-      const total = refs.length;
-      const falhas = await anexarReferencias(criado.id, refs);
-      // Falhou algum anexo: mantém o modal aberto com o aviso — a demanda já existe, mas a pessoa
-      // precisa saber que a referência não foi junto (e o próximo clique não cria outro card).
-      // O pedido de arte espera: sai no "Reenviar" ou no "Fechar sem elas".
-      if (!tratarFalhasDasRefs(criado.id, titulo, total, falhas)) return;
-    }
-    await concluir(criado, plano.pedirArte);
-  };
-
-  /** "Fechar sem elas": o card já existe; segue sem as referências que falharam (e pede a arte, se marcado). */
-  const fecharSemAsReferencias = async () => {
-    if (!cardCriado || criando) return;
-    setCriando(true);
-    try { await concluir(cardCriado.card, cardCriado.pedirArte); } finally { setCriando(false); }
-  };
-
-  return (
-    // Card já criado: fechar (Esc, clique fora) é o mesmo "Fechar sem elas" — o pedido de arte marcado não se perde.
-    <Dialog open onOpenChange={(open) => { if (!open) { if (cardCriado) void fecharSemAsReferencias(); else onClose(); } }}>
-      <DialogContent
-        onPaste={aoColar}
-        onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
-        onDragLeave={() => setArrastando(false)}
-        onDrop={(e) => { e.preventDefault(); setArrastando(false); const i = imagensDoDrop(e); if (i.length) adicionarRefs(i); }}
-        className={`max-w-md max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden ${arrastando ? "ring-2 ring-primary" : ""}`}
-      >
-        <DialogHeader className="px-6 pt-6 pb-4 shrink-0">
-          <DialogTitle className="flex items-center gap-2">
-            <ImageIcon size={16} className="text-primary" />
-            Novo Conteúdo
-          </DialogTitle>
-          {defaultDate && (
-            <p className="text-xs text-muted-foreground">Data: {defaultDate}</p>
-          )}
-        </DialogHeader>
-
-        {/* TRÊS BLOCOS, NÃO DEZ CAMPOS IGUAIS. Antes tudo tinha o mesmo peso: o cliente (que
-            decide a carteira e o briefing fixo) parecia tão secundário quanto o formato. Agora a
-            pessoa lê "o quê / quando / como fazer" e sabe onde está. */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 space-y-5 py-2">
-          {/* Card já criado (2.15): os campos travam — mudar aqui não mudaria o card que já existe. */}
-          {cardCriado && (
-            <p role="status" className="rounded-lg border border-lone-info-border bg-lone-info-bg px-3 py-2 text-xs text-foreground">
-              A demanda <b>{cardCriado.titulo}</b> já está no quadro. Para mudar título, data ou briefing, abra o card. Aqui falta só a referência.
-            </p>
-          )}
-          <fieldset disabled={!!cardCriado} className="space-y-5 min-w-0 border-0 p-0 m-0 disabled:opacity-60">
-          {/* Title */}
-          <div>
-            <Label className="mb-1.5 block">Título do Conteúdo *</Label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Post de segunda — dicas de verão"
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              autoFocus
-            />
-          </div>
-
-          {/* Client */}
-          <div>
-            <Label className="mb-1.5 block">Cliente *</Label>
-            <select
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <option value="">Selecione um cliente...</option>
-              {visibleClients.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            {role === "social" && visibleClients.length === 0 && (
-              <p className="text-[10px] text-lone-warning mt-1">Você ainda não tem clientes na sua carteira. Fale com a gerência.</p>
-            )}
-          </div>
-
-          <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider pt-1">Quando vai ao ar</p>
-
-          {/* Format + Priority row */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="mb-1.5 block">Formato</Label>
-              <select
-                value={format}
-                onChange={(e) => setFormat(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                {["Post", "Reels", "Story", "Carrossel", "BTS", "Destaque"].map((f) => (
-                  <option key={f} value={f}>{f}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <Label className="mb-1.5 block">Urgência *</Label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as ContentCard["priority"])}
-                className={`flex h-9 w-full rounded-md border px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                  priority === "critical" ? "border-destructive/50 bg-destructive/5" : priority === "high" ? "border-lone-warning-border bg-primary/5" : "border-input bg-background"
-                }`}
-              >
-                <option value="low">Baixa</option>
-                <option value="medium">Média</option>
-                <option value="high">Alta</option>
-                <option value="critical">Urgente</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Due date + time row */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="mb-1.5 block">Data de Postagem *</Label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className={`flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                  !dueDate ? "border-destructive/30" : "border-input"
-                }`}
-              />
-            </div>
-            <div>
-              <Label className="mb-1.5 block">Horário *</Label>
-              <input
-                type="time"
-                value={dueTime}
-                onChange={(e) => setDueTime(e.target.value)}
-                className={`flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                  !dueTime ? "border-destructive/30" : "border-input"
-                }`}
-              />
-            </div>
-          </div>
-
-          {(!dueDate || !dueTime) && (
-            <p className="text-[10px] text-destructive -mt-3.5">
-              Sem data e horário o card não é criado: é o prazo que o designer usa.
-            </p>
-          )}
-
-          {conflitoData && (
-            <div role="status" className="-mt-2 flex flex-wrap items-center gap-2 rounded-md border border-lone-warning-border bg-lone-warning-bg px-3 py-2 text-xs text-foreground">
-              <span className="flex-1 min-w-[12rem]">{conflitoData.frase}</span>
-              {conflitoData.sugestao && (
-                <button
-                  type="button"
-                  onClick={() => setDueDate(conflitoData.sugestao!)}
-                  className="h-7 px-2.5 rounded-md border border-lone-warning-border text-xs font-medium text-lone-warning hover:bg-lone-warning-bg transition-colors"
-                >
-                  {conflitoData.botao}
-                </button>
-              )}
-            </div>
-          )}
-
-          {podePedirArte && (
-            <label className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5 cursor-pointer">
-              <input type="checkbox" checked={mandarAoDesigner} onChange={(e) => setMandarAoDesigner(e.target.checked)}
-                disabled={!!cardCriado} className="w-4 h-4 accent-primary mt-0.5 shrink-0" />
-              <span className="min-w-0">
-                <span className="block text-sm text-foreground">{textoMandarAoDesigner(selectedClient?.assignedDesigner).rotulo}</span>
-                <span className="block text-[11px] text-muted-foreground">
-                  {mandarAoDesigner
-                    ? (selectedClient ? textoMandarAoDesigner(selectedClient.assignedDesigner).dica : "Escolha o cliente para ver de quem é a fila.")
-                    : "Desmarcado: o card fica na Pauta e o designer não vê até você pedir a arte."}
-                </span>
-              </span>
-            </label>
-          )}
-
-          <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider pt-1">Como fazer</p>
-
-          {/* Briefing — Markdown editor (Trello-like) */}
-          <div>
-            <Label className="mb-1.5 block">Briefing / Descrição</Label>
-            <MarkdownEditor
-              value={briefing}
-              onChange={setBriefing}
-              placeholder={"Use markdown — **negrito**, *itálico*, listas, links\n\nDetalhes do conteúdo: produto, benefícios, CTA, tom de voz..."}
-              minHeight={120}
-            />
-            <p className="text-[10px] text-muted-foreground mt-1">Markdown puro. Designer vê formatado.</p>
-          </div>
-          </fieldset>
-
-          {/* Referência JÁ aqui — antes só dava pra anexar reabrindo a demanda depois de criada. */}
-          <CampoReferencias
-            arquivos={refs}
-            onChange={(f) => { setRefs(f); setErroRef(null); }}
-            onAdicionar={adicionarRefs}
-            erro={erroRef}
-            ocupado={subindoRef}
-          />
-
-          {/* Materiais do cliente (logo, versões, Drive/Figma) — no lugar do aviso "sem pasta Drive" que
-              aparecia para todo cliente (drive_link vazio em 52/52) e mandava a pessoa para Clientes → Editar. */}
-          {selectedClient && <MateriaisResumo clientId={selectedClient.id} clientName={selectedClient.name} />}
-
-          {/* Client fixed briefing preview */}
-          {selectedClient?.fixedBriefing && (
-            <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
-              <p className="text-[10px] text-primary uppercase tracking-wider font-medium mb-1">Briefing Fixo — {selectedClient.name}</p>
-              <p className="text-xs text-muted-foreground leading-relaxed">{selectedClient.fixedBriefing}</p>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter className="px-6 py-4 shrink-0 border-t border-border sm:justify-between">
-          <p className="text-[11px] self-center text-muted-foreground" aria-live="polite">
-            {!cardCriado && faltando.length > 0 && <span className="text-destructive">Falta preencher: {faltando.join(", ")}.</span>}
-            {(cardCriado || faltando.length === 0) && subindoRef && "Subindo a referência…"}
-            {cardCriado && !subindoRef && <span>Card criado{cardCriado.pedirArte ? " (vai ao designer ao concluir)" : " na Pauta"} — {refs.length ? `${refs.length === 1 ? "falta 1 referência" : `faltam ${refs.length} referências`}.` : "pode concluir."}</span>}
-          </p>
-          <div className="flex gap-2">
-            {/* Com o card já criado, fechar não desfaz nada: ele fica no quadro, sem as referências que faltaram. */}
-            <Button variant="ghost" disabled={!!cardCriado && criando} onClick={cardCriado ? () => { void fecharSemAsReferencias(); } : onClose}>{cardCriado ? "Fechar sem elas" : "Cancelar"}</Button>
-            <Button onClick={handleSubmit} disabled={cardCriado ? subindoRef || criando : !canSubmit || subindoRef || criando}>
-              {cardCriado
-                ? (subindoRef || criando ? "Enviando…" : refs.length ? `Reenviar ${refs.length === 1 ? "a referência" : `${refs.length} referências`}` : "Concluir")
-                : criando ? "Criando…" : "Criar Conteúdo"}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ── Batch Create Modal ───────────────────────────────────────────────────────
-
-interface BatchRow {
-  id: string;
-  title: string;
-  format: string;
-  dueDate: string;
-  dueTime: string;
-}
-
-function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: () => void }) {
-  const addContentCard = useContentStore((s) => s.addContentCard);
-  const { currentUser, role } = useRole();
-
-  // Cliente em branco: pré-escolher o primeiro da lista criava o lote no cliente errado.
-  const [clientId, setClientId] = useState("");
-  const [priority, setPriority] = useState<ContentCard["priority"]>("medium");
-  const loteId = useRef(`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`).current;
-  const [rows, setRows] = useState<BatchRow[]>(() =>
-    // Postagem é seg/qua/sex — a próxima semana já vem nesses dias.
-    slotsSegQuaSex(todaySP()).map((ds, i) => ({ id: `batch-${i}`, title: "", format: "Post", dueDate: ds, dueTime: "10:00" })),
-  );
-  const [criando, setCriando] = useState(false);
-
-  const selectedClient = clients.find((c) => c.id === clientId);
-  const filledRows = rows.filter((r) => r.title.trim());
-
-  const addRow = () => {
-    const ds = proximoSlot(rows[rows.length - 1]?.dueDate ?? todaySP());
-    setRows([...rows, { id: `batch-${Date.now()}`, title: "", format: "Post", dueDate: ds, dueTime: "10:00" }]);
-  };
-
-  const removeRow = (id: string) => {
-    if (rows.length <= 1) return;
-    setRows(rows.filter((r) => r.id !== id));
-  };
-
-  const updateRow = (id: string, field: keyof BatchRow, value: string) => {
-    setRows(rows.map((r) => r.id === id ? { ...r, [field]: value } : r));
-  };
-
-  const handleSubmit = async () => {
-    if (!clientId || !selectedClient || filledRows.length === 0 || criando) return;
-    setCriando(true);
-    const resultados = await Promise.allSettled(filledRows.map((row) =>
-      addContentCard({
-        title: row.title.trim(),
-        clientId,
-        clientName: selectedClient.name,
-        socialMedia: role === "social" ? currentUser : (selectedClient.assignedSocial ?? currentUser),
-        status: statusDaEtapa("pauta"),
-        priority,
-        format: row.format,
-        dueDate: row.dueDate,
-        dueTime: row.dueTime,
-      }, { chave: chaveDaLinha(loteId, row.id), criadoPor: currentUser }),
-    ));
-    setCriando(false);
-    const falhas = filledRows.filter((_, i) => resultados[i].status === "rejected");
-    if (falhas.length === 0) {
-      toast.success(`${filledRows.length} card(s) criado(s) para ${selectedClient.name}.`);
-      onClose();
-      return;
-    }
-    // Só as linhas que falharam ficam no modal; reenviar usa a mesma chave e não duplica.
-    const idsFalhos = new Set(falhas.map((r) => r.id));
-    setRows((rs) => rs.filter((r) => idsFalhos.has(r.id)));
-    toast.error(`${falhas.length} de ${filledRows.length} card(s) não foram criados: ${falhas.map((r) => `"${r.title.trim()}"`).join(", ")}. Ficaram no modal pra tentar de novo.`);
-  };
-
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center">
-      <div className="absolute inset-0 bg-overlay backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-2xl mx-4 bg-card border border-border rounded-2xl shadow-lg animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="h-px w-full bg-gradient-to-r from-transparent via-primary/20 to-transparent shrink-0" />
-
-        <div className="p-6 space-y-5 overflow-y-auto flex-1">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-                <Layers size={18} className="text-primary" />
-                Criacao em Batch
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Crie varios cards de conteudo de uma vez
-              </p>
-            </div>
-            <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted">
-              <X size={16} />
-            </button>
-          </div>
-
-          {/* Client + Priority */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Cliente</label>
-              <select value={clientId} onChange={(e) => setClientId(e.target.value)}
-                className={`w-full bg-background border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-primary/50 outline-none ${clientId ? "border-border" : "border-destructive/40"}`}>
-                <option value="">Selecione um cliente...</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Prioridade (todos)</label>
-              <select value={priority} onChange={(e) => setPriority(e.target.value as ContentCard["priority"])}
-                className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-primary/50 outline-none">
-                <option value="low">Baixa</option>
-                <option value="medium">Media</option>
-                <option value="high">Alta</option>
-                <option value="critical">Urgente</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Materiais do cliente — mesmo bloco do pedido único */}
-          {selectedClient && <MateriaisResumo clientId={selectedClient.id} clientName={selectedClient.name} />}
-
-          {/* Rows */}
-          <div className="space-y-2">
-            <div className="grid grid-cols-[1fr_100px_120px_70px_32px] gap-2 text-[10px] text-muted-foreground uppercase tracking-wider px-1">
-              <span>Título</span>
-              <span>Formato</span>
-              <span>Data</span>
-              <span>Hora</span>
-              <span />
-            </div>
-            {rows.map((row, i) => (
-              <div key={row.id} className="grid grid-cols-[1fr_100px_120px_70px_32px] gap-2 items-center">
-                <input
-                  value={row.title}
-                  onChange={(e) => updateRow(row.id, "title", e.target.value)}
-                  placeholder={`Card ${i + 1}...`}
-                  className="bg-background border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 outline-none"
-                />
-                <select
-                  value={row.format}
-                  onChange={(e) => updateRow(row.id, "format", e.target.value)}
-                  className="bg-background border border-border rounded-lg px-2 py-2 text-xs text-foreground focus:border-primary/50 outline-none"
-                >
-                  {["Post", "Reels", "Story", "Carrossel", "BTS"].map((f) => <option key={f}>{f}</option>)}
-                </select>
-                <input
-                  type="date" value={row.dueDate}
-                  onChange={(e) => updateRow(row.id, "dueDate", e.target.value)}
-                  className="bg-background border border-border rounded-lg px-2 py-2 text-xs text-foreground focus:border-primary/50 outline-none"
-                />
-                <input
-                  type="time" value={row.dueTime}
-                  onChange={(e) => updateRow(row.id, "dueTime", e.target.value)}
-                  className="bg-background border border-border rounded-lg px-2 py-2 text-xs text-foreground focus:border-primary/50 outline-none"
-                />
-                <button
-                  onClick={() => removeRow(row.id)}
-                  disabled={rows.length <= 1}
-                  title={rows.length <= 1 ? "Mínimo de 1 linha" : "Remover linha"}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:text-muted-foreground disabled:hover:bg-transparent">
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-            <button onClick={addRow}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-background transition-all w-full justify-center border border-dashed border-border">
-              <Plus size={12} /> Adicionar linha
-            </button>
-          </div>
-
-          {/* Summary */}
-          <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-muted border border-border">
-            <span className="text-xs text-muted-foreground">
-              {filledRows.length} card(s) preenchido(s) de {rows.length} total
-            </span>
-            {selectedClient && (
-              <span className="text-xs text-primary">→ {selectedClient.name}</span>
-            )}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
-          <button onClick={onClose} className="px-4 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
-            Cancelar
-          </button>
-          <button onClick={handleSubmit} disabled={filledRows.length === 0 || !selectedClient || criando}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/80 transition-all disabled:opacity-30">
-            <Layers size={12} /> {criando ? "Criando…" : `Criar ${filledRows.length} Card(s)`}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Quick Task Bar ────────────────────────────────────────────────────────────
 
 interface QuickTaskBarProps {
@@ -777,12 +146,14 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
   const { currentUser, role } = useRole();
 
   const [criando, setCriando] = useState(false);
+  const envio = useRef<EnvioDaBarra>({ formulario: novoFormulario(), assunto: null });
   const canCreate = title.trim() && clientId && dueDate && dueTime && !criando;
 
   const handleCreate = async () => {
     if (!canCreate) return;
     const client = clients.find((c) => c.id === clientId);
     setCriando(true);
+    envio.current = envioDaBarra(envio.current, clientId, title);
     try {
       // "Com o designer" não é um status solto: o card nasce na Pauta e o pedido de arte abre junto
       // (a mesma transição do quadro). As outras etapas nascem direto.
@@ -791,13 +162,15 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
         title: title.trim(),
         clientId,
         clientName: client?.name ?? "",
-        socialMedia: role === "social" ? currentUser : (client?.assignedSocial ?? currentUser),
+        socialMedia: socialDoCard(client, currentUser),
         status: pedeArte ? statusDaEtapa("pauta") : statusDaEtapa(column),
         priority,
         format,
         dueDate,
         dueTime,
-      }, { criadoPor: currentUser });
+      }, { criadoPor: currentUser, chave: chaveDoEnvio(envio.current.formulario) });
+      envio.current = { formulario: novoFormulario(), assunto: null }; // o próximo card desta barra é outro envio
+      if (criado.jaExistia) return; // o store avisou; os campos ficam para a pessoa ajustar
       if (pedeArte && criado?.id) {
         await transicaoDesign(criado.id, { tipo: "pedir_arte" }).then((r) => {
           // Pedido sem dono (24/10/2026, 2.12): avisa em vez de deixar o "Criado!" dizer que foi tudo bem.
@@ -886,7 +259,8 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
         aria-label="Etapa em que o card nasce"
         className="bg-muted border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none cursor-pointer"
       >
-        {ETAPAS.map((col) => (
+        {/* Só onde um card pode nascer: daí em diante é arrastar (4.7). */}
+        {ETAPAS.filter((col) => col.id === "pauta" || col.id === "com_designer").map((col) => (
           <option key={col.id} value={col.id}>{col.rotulo}</option>
         ))}
       </select>
@@ -959,191 +333,6 @@ function AddMemberModal({ onAdd, onClose }: { onAdd: (name: string, password: st
   );
 }
 
-// ── Access Tab (Client Credentials) ──────────────────────────────────────────
-
-interface AccessTabProps {
-  clients: Client[];
-  clientAccess: Record<string, import("@/lib/types").ClientAccess>;
-  onSave: (clientId: string, access: Partial<import("@/lib/types").ClientAccess>) => void;
-  isAdmin: boolean;
-}
-
-function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
-  const [formData, setFormData] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState<string | null>(null);
-  const [logoBusy, setLogoBusy] = useState<string | null>(null);
-
-  // Baixar a logo crua do cliente (server-side) — pro social usar na arte/postagem.
-  const baixarLogo = async (client: { id: string; name: string; nomeFantasia?: string }) => {
-    setLogoBusy(client.id);
-    try {
-      const res = await authedFetch(`/api/clients/${client.id}/logo`);
-      if (!res.ok) return;
-      const blob = await res.blob();
-      const ext = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg");
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `logo-${(client.nomeFantasia || client.name || "cliente").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase()}.${ext}`;
-      document.body.appendChild(a); a.click(); a.remove();
-      URL.revokeObjectURL(url);
-    } catch { /* silencioso */ } finally { setLogoBusy(null); }
-  };
-
-  const FIELDS = [
-    { key: "instagramLogin", label: "Instagram Login", icon: Instagram },
-    { key: "instagramPassword", label: "Instagram Senha", icon: Lock, isPassword: true },
-    { key: "facebookLogin", label: "Facebook Login", icon: UsersRound },
-    { key: "facebookPassword", label: "Facebook Senha", icon: Lock, isPassword: true },
-    { key: "tiktokLogin", label: "TikTok Login", icon: Music },
-    { key: "tiktokPassword", label: "TikTok Senha", icon: Lock, isPassword: true },
-    { key: "mlabsLogin", label: "mLabs Login", icon: BarChart2 },
-    { key: "mlabsPassword", label: "mLabs Senha", icon: Lock, isPassword: true },
-    { key: "canvaLink", label: "Canva Link", icon: Palette },
-    { key: "driveLink", label: "Drive Link", icon: FolderOpen },
-    { key: "otherNotes", label: "Observações", icon: FileText },
-  ];
-
-  const startEdit = (clientId: string) => {
-    const access = clientAccess[clientId] ?? {};
-    const data: Record<string, string> = {};
-    FIELDS.forEach((f) => {
-      data[f.key] = (access as unknown as Record<string, string | undefined>)[f.key] ?? "";
-    });
-    setFormData(data);
-    setEditingId(clientId);
-  };
-
-  const handleSave = (clientId: string) => {
-    const updates: Record<string, string | undefined> = {};
-    FIELDS.forEach((f) => {
-      updates[f.key] = formData[f.key] || undefined;
-    });
-    onSave(clientId, updates);
-    setEditingId(null);
-    setSaved(clientId);
-    setTimeout(() => setSaved(null), 1500);
-  };
-
-  return (
-    <div className="animate-fade-in space-y-4">
-      <div className="flex items-center gap-2 mb-2">
-        <Key size={15} className="text-primary" />
-        <h3 className="font-semibold text-sm tracking-tight">Acessos dos Clientes</h3>
-        <span className="text-xs text-muted-foreground ml-auto">Informações não financeiras · Editável pelo social media</span>
-      </div>
-
-      {clients.length === 0 && (
-        <EmptyState icon={<Key size={20} />} title="Nenhum cliente ativo neste workspace" subtitle="Quando houver clientes ativos na sua carteira, os acessos aparecem aqui." />
-      )}
-
-      {clients.map((client) => {
-        const access = clientAccess[client.id];
-        const isEditing = editingId === client.id;
-        const hasData = access && Object.values(access).some((v) => v && v !== client.id);
-
-        return (
-          <div key={client.id} className="card border border-border">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-sm font-semibold text-primary shrink-0">
-                {client.name[0]}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-foreground text-sm">{client.name}</p>
-                <p className="text-xs text-muted-foreground">{client.assignedSocial}</p>
-              </div>
-              {saved === client.id && (
-                <span className="text-xs text-primary font-medium animate-fade-in">Salvo!</span>
-              )}
-              {client.docLogo && !isEditing && (
-                <button
-                  onClick={() => baixarLogo(client)}
-                  disabled={logoBusy === client.id}
-                  title="Baixar logo do cliente pra usar na arte"
-                  className="btn-ghost text-xs flex items-center gap-1 disabled:opacity-40"
-                >
-                  <Download size={11} /> {logoBusy === client.id ? "..." : "Logo"}
-                </button>
-              )}
-              {!isEditing ? (
-                <button
-                  onClick={() => startEdit(client.id)}
-                  className="btn-ghost text-xs flex items-center gap-1"
-                >
-                  {hasData ? "Editar" : "Preencher"} Acessos
-                </button>
-              ) : (
-                <div className="flex gap-2">
-                  <button onClick={() => setEditingId(null)} className="btn-ghost text-xs">Cancelar</button>
-                  <button onClick={() => handleSave(client.id)} className="btn-primary text-xs flex items-center gap-1">
-                    <Save size={11} /> Salvar
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {isEditing ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {FIELDS.map((field) => (
-                  <div key={field.key}>
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
-                      <field.icon size={11} /> {field.label}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={field.isPassword && !showPasswords[field.key] ? "password" : "text"}
-                        value={formData[field.key] ?? ""}
-                        onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                        placeholder={field.isPassword ? "••••" : `${field.label}...`}
-                        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary pr-8"
-                      />
-                      {field.isPassword && (
-                        <button
-                          type="button"
-                          onClick={() => setShowPasswords((p) => ({ ...p, [field.key]: !p[field.key] }))}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        >
-                          {showPasswords[field.key] ? <EyeOff size={12} /> : <Eye size={12} />}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : hasData ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {FIELDS.filter((f) => (access as unknown as Record<string, string | undefined>)[f.key]).map((field) => {
-                  const val = (access as unknown as Record<string, string | undefined>)[field.key] ?? "";
-                  return (
-                    <div key={field.key} className="flex items-center gap-2 text-xs bg-muted/50 rounded-lg px-3 py-2 border border-border/50">
-                      <field.icon size={12} className="shrink-0 text-muted-foreground" />
-                      <span className="text-muted-foreground">{field.label}:</span>
-                      <span className="text-foreground font-medium truncate">
-                        {field.isPassword ? "••••••" : val}
-                      </span>
-                    </div>
-                  );
-                })}
-                {access?.updatedBy && (
-                  <p className="text-[10px] text-muted-foreground col-span-full mt-1">
-                    Atualizado por {access.updatedBy} {access.updatedAt ? `· ${new Date(access.updatedAt).toLocaleDateString("pt-BR")}` : ""}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground text-center py-3 border border-dashed border-border rounded-lg">
-                Nenhum acesso cadastrado ainda. Clique em "Preencher Acessos" para adicionar.
-              </p>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function SocialPage() {
@@ -1159,7 +348,7 @@ export default function SocialPage() {
       body: JSON.stringify({ key: "social_workspace", value }),
     }).catch(() => { /* silent — preference failure is non-critical */ });
   };
-  const [selectedCard, setSelectedCard] = useState<ContentCard | null>(null);
+  const { card: selectedCard, setCard: setSelectedCard, abrirPeloLink, fechar: fecharCard } = useCardAberto();
   const [nonDeliveryCard, setNonDeliveryCard] = useState<ContentCard | null>(null);
   const [cardToDelete, setCardToDelete] = useState<ContentCard | null>(null);
   const [nonDeliveryReason, setNonDeliveryReason] = useState("");
@@ -1188,6 +377,8 @@ export default function SocialPage() {
   const contentCards = useContentStore((s) => s.contentCards);
   const contentApprovals = useContentStore((s) => s.contentApprovals);
   const contentLoadError = useContentStore((s) => s.loadError);
+  const contentCarregado = useContentStore((s) => s.initialized);
+  const clientesCarregados = useClientsStore((s) => s.initialized);
   const updateContentCard = useContentStore((s) => s.updateContentCard);
   const deleteContentCard = useContentStore((s) => s.deleteContentCard);
   const approveContent = useContentStore((s) => s.approveContent);
@@ -1199,9 +390,9 @@ export default function SocialPage() {
   const cardBuscadoRef = useRef<string | null>(null);
   const subContent = useContentStore((s) => s.subscribeRealtime);
 
-  const onboarding = useOperationalStore((s) => s.onboarding);
+  const [acessosSujos, setAcessosSujos] = useState(false);
+  const errosDaCarga = useOperationalStore((s) => s.erros);
   const clientAccess = useOperationalStore((s) => s.clientAccess);
-  const toggleOnboardingItem = useOperationalStore((s) => s.toggleOnboardingItem);
   const updateClientAccess = useOperationalStore((s) => s.updateClientAccess);
   const initOps = useOperationalStore((s) => s.init);
   const subOps = useOperationalStore((s) => s.subscribeRealtime);
@@ -1305,14 +496,15 @@ export default function SocialPage() {
     // arquivado — e o código antigo, não achando na lista, não fazia NADA: nem abria, nem avisava,
     // nem limpava o ?card= da URL. Era o "clico na notificação e não abre a arte".
     const cardId = searchParams.get("card");
-    if (cardId && cardId !== cardBuscadoRef.current) {
+    if (!cardId) cardBuscadoRef.current = null; // o mesmo aviso, clicado de novo, reabre o card
+    else if (cardId !== cardBuscadoRef.current && contentCards.length) {
+      // Só marca quando o quadro já carregou: marcado no primeiro render, o link aberto do zero não abria nada.
       cardBuscadoRef.current = cardId;
       const card = contentCards.find((c) => c.id === cardId);
       if (card) {
-        setSelectedCard(card);
+        abrirPeloLink(card);
         router.replace(pathname, { scroll: false });
-      } else if (contentCards.length) {
-        // Só busca no servidor depois que o board carregou — senão pergunta à toa no primeiro render.
+      } else {
         (async () => {
           try {
             const r = await authedFetch(`/api/data/content/card?id=${encodeURIComponent(cardId)}`);
@@ -1322,7 +514,7 @@ export default function SocialPage() {
               return;
             }
             const { card: achado, archived } = JSON.parse(txt) as { card: ContentCard; archived: boolean };
-            setSelectedCard(achado);
+            abrirPeloLink(achado);
             if (archived) toast.info("Esse card está arquivado. Ele abre aqui, mas não aparece no quadro.");
           } catch {
             toast.error("Não consegui abrir a arte.");
@@ -1345,7 +537,7 @@ export default function SocialPage() {
     // ?vista=meus|cliente|designer (e os nomes antigos: kanban, unificada…).
     const v = lerVista(searchParams.get("vista"));
     if (v) { setVista(v); setActiveTab("kanban"); router.replace(pathname, { scroll: false }); }
-  }, [searchParams, router, pathname, contentCards, clients]);
+  }, [searchParams, router, pathname, contentCards, clients, abrirPeloLink]);
 
   // Auth: use global session (no secondary login needed)
   const isDesigner = role === "designer";
@@ -1363,31 +555,15 @@ export default function SocialPage() {
   const activeWorkspace = canSelectWorkspace ? adminWorkspace : currentUser;
 
   // O quadro do social é de quem CONTRATOU social — em "Todos" também (só-tráfego não tem pauta aqui).
-  const filteredClients = clients.filter((c) =>
-    temSocial({ service_type: c.serviceType }) && (activeWorkspace === "Todos" || c.assignedSocial === activeWorkspace));
+  const filteredClients = clientesDoQuadro(clients, activeWorkspace);
 
   const filteredCards = contentCards.filter((c) => {
     if (c.archivedAt) return false;
-    if (activeWorkspace !== "Todos" && c.socialMedia !== activeWorkspace) return false;
+    if (activeWorkspace !== "Todos" && !mesmaPessoa(c.socialMedia, activeWorkspace)) return false;
     return true;
   });
 
   const onboardingClients = filteredClients.filter((c) => c.status === "onboarding");
-
-  const handleOnboardingToggle = (clientId: string, itemId: string) => {
-    const client = clients.find((c) => c.id === clientId);
-    if (!client) return;
-    toggleOnboardingItem(clientId, itemId, currentUser);
-    // Check if this toggle completes all items
-    const items = onboarding[clientId] ?? [];
-    const updatedItems = items.map((it) =>
-      it.id === itemId ? { ...it, completed: !it.completed } : it
-    );
-    const allDone = updatedItems.every((it) => it.completed);
-    if (allDone && client.status === "onboarding") {
-      setOnboardingCompleteClient(client);
-    }
-  };
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
@@ -1415,7 +591,7 @@ export default function SocialPage() {
       )}
 
       {/* Modals */}
-      {selectedCard && <ContentCardModal card={selectedCard} onClose={() => setSelectedCard(null)} />}
+      {selectedCard && <ContentCardModal key={selectedCard.id} card={selectedCard} onClose={fecharCard} />}
 
       {/* Delete card confirmation */}
       {cardToDelete && (
@@ -1523,14 +699,8 @@ export default function SocialPage() {
                   await updateContentCard(verifyingCard.id, {
                     // publishVerifyChecks NÃO é coluna do banco — mandá-lo quebrava o update inteiro
                     // (coluna inexistente) → o card não saía da "Verificação de Publicação". Removido.
-                    publishVerifiedAt: now,
-                    publishVerifiedBy: currentUser,
+                    // Hora e nome são do servidor (4.4).
                     status: statusDaEtapa("no_ar"),
-                    statusChangedAt: now,
-                    columnEnteredAt: {
-                      ...(verifyingCard.columnEnteredAt ?? {}),
-                      published: now,
-                    },
                   });
                   } catch {
                     return;
@@ -1549,14 +719,15 @@ export default function SocialPage() {
       )}
       {/* AddMemberModal removed — team managed via CEO area */}
       {newCardDate !== null && (
-        <NewContentCardModal
+        <NovoConteudoModal
           defaultDate={newCardDate}
           defaultClient={newCardClient ?? undefined}
+          quadro={activeWorkspace}
           onClose={() => { setNewCardDate(null); setNewCardClient(null); }}
         />
       )}
       {showBatchCreate && (
-        <BatchCreateModal
+        <LoteDeCardsModal
           clients={filteredClients}
           onClose={() => setShowBatchCreate(false)}
         />
@@ -1597,7 +768,7 @@ export default function SocialPage() {
                 <span className="text-[11px] text-lone-warning bg-lone-warning-bg border border-lone-warning-border px-2.5 py-1 rounded">
                   {activeWorkspace === "Todos"
                     ? "Visão geral — cards de todo mundo"
-                    : `Quadro de ${activeWorkspace} — o que mexer aqui é dele`}
+                    : `Quadro de ${activeWorkspace} — o que você criar ou mexer aqui fica nesse quadro`}
                 </span>
               )}
             </div>
@@ -1753,7 +924,8 @@ export default function SocialPage() {
               </Link>
             </div>
 
-            <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))} />
+            <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))}
+              carregado={contentCarregado && clientesCarregados && !contentLoadError} />
 
             {/* Dias de post vazios das próximas 2 semanas, na cadência de cada cliente (N10). Olha os
                 cards de TODO o time: card do cliente criado por outra pessoa também cobre a lacuna. */}
@@ -1782,86 +954,26 @@ export default function SocialPage() {
 
         {/* ── ONBOARDING TAB ────────────────────────────────────────────────── */}
         {activeTab === "onboarding" && (
-          <div className="animate-fade-in space-y-4">
-            {onboardingClients.length === 0 && (
-              <p className="text-muted-foreground text-sm">Nenhum cliente em onboarding neste workspace.</p>
-            )}
-            {onboardingClients.map((client) => {
-              const items = onboarding[client.id] ?? [];
-              const done = items.filter((i) => i.completed).length;
-              const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
-              return (
-                <div key={client.id} className="card">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-9 h-9 rounded-xl bg-primary/15 flex items-center justify-center text-sm font-semibold text-primary">
-                      {client.name[0]}
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-foreground">{client.name}</p>
-                      <p className="text-xs text-muted-foreground">Social: {client.assignedSocial}</p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-lg font-semibold text-primary">{pct}%</span>
-                      <p className="text-xs text-muted-foreground">{done}/{items.length} etapas</p>
-                    </div>
-                  </div>
-                  <div className="h-2 bg-border rounded-full overflow-hidden mb-4">
-                    <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
-                  </div>
-
-                  {pct === 100 && (
-                    <div className="mb-4 p-3 bg-card border border-primary/20 rounded-lg text-center">
-                      <p className="text-sm font-semibold text-primary inline-flex items-center gap-1.5"><CheckCircle size={14} /> Onboarding concluído!</p>
-                      <p className="text-xs text-primary/70 mt-0.5">Todas as etapas foram finalizadas.</p>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    {items.map((item) => (
-                      <label key={item.id} className="flex items-start gap-3 cursor-pointer group">
-                        <input
-                          type="checkbox"
-                          checked={item.completed}
-                          onChange={() => handleOnboardingToggle(client.id, item.id)}
-                          className="w-4 h-4 rounded accent-primary mt-0.5 shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <span className={`text-sm transition-colors ${item.completed ? "text-muted-foreground line-through" : "text-foreground group-hover:text-foreground"}`}>
-                            {item.label}
-                          </span>
-                          {item.completed && item.completedBy && (
-                            <div className="flex items-center gap-2 mt-1.5">
-                              <div className="w-5 h-5 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-                                <span className="text-[8px] font-semibold text-primary">
-                                  {item.completedBy.split(" ").map((w: string) => w[0]).join("").slice(0, 2)}
-                                </span>
-                              </div>
-                              <span className="text-[11px] text-muted-foreground">{item.completedBy}</span>
-                              {item.completedAt && <span className="text-[10px] text-muted-foreground">· {item.completedAt}</span>}
-                            </div>
-                          )}
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <OnboardingTab clients={onboardingClients} onCompleto={setOnboardingCompleteClient} />
         )}
 
         {/* ── ACESSOS TAB ──────────────────────────────────────────────────── */}
-        {activeTab === "acessos" && (
-          <AccessTab
+        {/* Com acesso digitado e não salvo, trocar de aba só esconde: voltar encontra tudo lá. */}
+        {(activeTab === "acessos" || acessosSujos) && (
+          <div hidden={activeTab !== "acessos"}>
+          <AcessosTab
+            onSujo={setAcessosSujos}
             // Inclui clientes em onboarding: é justamente na entrada que se coletam as
             // credenciais, e a AccessTab é a ÚNICA tela que vê/edita acesso de cliente.
-            // Excluir onboarding aqui deixava esses clientes (ex: Léo Carros, Complexo Vida)
+            // Excluir onboarding aqui deixava esses clientes
             // invisíveis pro social atribuído, mesmo com login/senha já cadastrados.
             clients={filteredClients}
             clientAccess={clientAccess}
             onSave={(clientId, access) => updateClientAccess(clientId, access, currentUser)}
             isAdmin={isAdmin}
+            erroCarga={errosDaCarga.acessos}
           />
+          </div>
         )}
 
         {/* ── RESULTADOS (Leva 5a) ─────────────────────────────────────────────
@@ -1878,6 +990,7 @@ export default function SocialPage() {
               contentApprovals={contentApprovals}
               approveContent={approveContent}
               rejectContent={rejectContent}
+              onAbrir={setSelectedCard}
             />
           )
         )}
@@ -1897,19 +1010,40 @@ function ApprovalQueueTab({
   contentApprovals,
   approveContent: doApprove,
   rejectContent: doReject,
+  onAbrir,
 }: {
+  onAbrir: (card: ContentCard) => void;
   contentCards: ContentCard[];
   currentUser: string;
   contentApprovals: import("@/lib/types").ContentApproval[];
-  approveContent: (cardId: string, reviewer: string) => Promise<boolean>;
+  approveContent: (cardId: string, reviewer: string, semArteMotivo?: string) => Promise<boolean | "sem_arte">;
   rejectContent: (cardId: string, reviewer: string, reason: string) => Promise<boolean>;
 }) {
+  const { role } = useRole();
   const [rejectCardId, setRejectCardId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  // Um clique por card: a tela espera o servidor (4.4) e diz o que está fazendo.
+  const [fazendo, setFazendo] = useState<{ id: string; oque: "aprovar" | "recusar" } | null>(null);
+  const [semArte, setSemArte] = useState<ContentCard | null>(null);
+  const aprovar = async (card: ContentCard) => {
+    if (fazendo) return;
+    setFazendo({ id: card.id, oque: "aprovar" });
+    const r = await doApprove(card.id, currentUser);
+    setFazendo(null);
+    if (r === "sem_arte") setSemArte(card);
+  };
+  const recusar = async (card: ContentCard) => {
+    const m = rejectReason.trim();
+    if (!m || fazendo) return;
+    setFazendo({ id: card.id, oque: "recusar" });
+    const ok = await doReject(card.id, currentUser, m);
+    setFazendo(null);
+    // Só limpa o motivo depois do sim do servidor (24/10/2026, 2.5) — na falha ele continua aqui.
+    if (ok) { setRejectCardId(null); setRejectReason(""); }
+  };
 
   // Approval queue
   const approvalCards = cards.filter((c) => statusNaEtapa(c.status, "com_cliente"));
-  const getApproval = (cardId: string) => contentApprovals.find((a) => a.cardId === cardId);
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -1924,44 +1058,52 @@ function ApprovalQueueTab({
           </div>
           <div className="space-y-2">
             {approvalCards.map((card) => {
-              const approval = getApproval(card.id);
+              const approval = avaliacaoDaRodada(card, contentApprovals);
+              const arte = arteEmAvaliacao(card);
               return (
-                <div key={card.id} className="flex items-center gap-3 bg-muted/50 border border-border rounded-lg px-4 py-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">{card.title}</p>
-                    <p className="text-xs text-muted-foreground">{card.clientName} · {card.format}</p>
-                  </div>
+                <div key={card.id} className="flex flex-wrap items-center gap-3 bg-muted/50 border border-border rounded-lg px-4 py-3">
+                  <button type="button" onClick={() => onAbrir(card)} aria-label={`Abrir ${card.title}`} className="flex flex-1 basis-48 min-w-0 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-muted-foreground">
+                      {arte ? <SignedImage src={arte} alt="" className="h-full w-full object-cover" /> : card.designerDeliveredAt ? "Ver no card" : "Sem arte"}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-foreground">{card.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{card.clientName} · {card.format}</span>
+                    </span>
+                  </button>
                   {approval?.status === "approved" ? (
                     <span className="text-xs text-primary font-medium">Aprovado</span>
                   ) : approval?.status === "rejected" ? (
                     <span className="text-xs text-destructive font-medium">Recusado: {approval.reason}</span>
                   ) : rejectCardId === card.id ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                       <input
+                        aria-label={`Motivo da recusa de ${card.title}`}
                         value={rejectReason}
                         onChange={(e) => setRejectReason(e.target.value)}
                         placeholder="Motivo da recusa..."
-                        className="bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none w-48"
+                        className="bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none min-w-0 flex-1 basis-40"
                         autoFocus
                       />
                       <button
-                        // Só limpa o motivo depois do sim do servidor (24/10/2026, 2.5) — na falha ele continua aqui.
-                        onClick={async () => { const m = rejectReason.trim(); if (!m) return; if (await doReject(card.id, currentUser, m)) { setRejectCardId(null); setRejectReason(""); } }}
-                        className="text-xs bg-destructive/20 text-destructive px-3 py-1.5 rounded-lg hover:bg-destructive/30 transition-colors"
+                        onClick={() => void recusar(card)}
+                        disabled={!rejectReason.trim() || fazendo?.id === card.id}
+                        className="text-xs bg-destructive/20 text-destructive px-3 py-1.5 rounded-lg hover:bg-destructive/30 transition-colors disabled:opacity-50"
                       >
-                        Confirmar
+                        {fazendo?.id === card.id ? "Enviando…" : "Confirmar"}
                       </button>
-                      <button onClick={() => { setRejectCardId(null); setRejectReason(""); }} className="text-xs text-muted-foreground hover:text-foreground">
+                      <button aria-label="Cancelar a recusa" onClick={() => { setRejectCardId(null); setRejectReason(""); }} className="text-xs text-muted-foreground hover:text-foreground">
                         <X size={14} />
                       </button>
                     </div>
-                  ) : (
+                  ) : podeConferir(role) && (
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => doApprove(card.id, currentUser)}
-                        className="text-xs bg-primary/15 text-primary px-3 py-1.5 rounded-lg hover:bg-primary/30 transition-colors font-medium"
+                        onClick={() => void aprovar(card)}
+                        disabled={fazendo?.id === card.id}
+                        className="text-xs bg-primary/15 text-primary px-3 py-1.5 rounded-lg hover:bg-primary/30 transition-colors font-medium disabled:opacity-50"
                       >
-                        Aprovar
+                        {fazendo?.id === card.id ? "Aprovando…" : "Aprovar"}
                       </button>
                       <button
                         onClick={() => setRejectCardId(card.id)}
@@ -1976,6 +1118,11 @@ function ApprovalQueueTab({
             })}
           </div>
         </div>
+      )}
+
+      {semArte && (
+        <MotivoModal tipo="sem_arte" tituloCard={semArte.title} onClose={() => setSemArte(null)}
+          onConfirmar={async (motivo) => (await doApprove(semArte.id, currentUser, motivo)) === true} />
       )}
 
       {approvalCards.length === 0 && (

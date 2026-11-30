@@ -23,6 +23,8 @@ export interface Resposta<T = unknown> {
   erro: string | null;
   /** Código HTTP; 0 quando a requisição nem saiu. */
   status: number;
+  /** O corpo da RECUSA, quando o servidor manda mais que a frase (ex.: as duas versões de um conflito). */
+  recusa?: Record<string, unknown>;
 }
 
 /** Mensagem que ajuda quem está olhando a tela, não quem está olhando o log. */
@@ -83,7 +85,10 @@ export async function chamar<T = unknown>(
     const doServidor = corpoJson && typeof corpoJson === "object" && "error" in corpoJson
       ? String((corpoJson as { error: unknown }).error)
       : undefined;
-    return { ok: false, data: null, erro: frase(res.status, doServidor), status: res.status };
+    // Só quando há algo além de `error`: quem compara a resposta inteira não ganha um campo à toa.
+    const recusa = corpoJson && typeof corpoJson === "object" && !Array.isArray(corpoJson) && Object.keys(corpoJson).some((k) => k !== "error")
+      ? { recusa: corpoJson as Record<string, unknown> } : {};
+    return { ok: false, data: null, erro: frase(res.status, doServidor), status: res.status, ...recusa };
   }
 
   return { ok: true, data: corpoJson as T, erro: null, status: res.status };

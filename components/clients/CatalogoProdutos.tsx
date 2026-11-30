@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Loader2, Package, Pencil, Plus, Trash2, X } from "lucide-react";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
+import { usePrepararImagens } from "@/lib/hooks/usePrepararImagens";
+import { ACEITA_HEIC } from "@/lib/upload/imagem";
 
 // CATÁLOGO DE PRODUTOS (Product Library). Foto, marca, código, preço, categoria — e em quantos
 // anúncios o produto apareceu. Começa semeado pelos produtos do briefing; a equipe completa.
@@ -19,6 +21,7 @@ export default function CatalogoProdutos({ clientId, podeEditar }: { clientId: s
   const [busca, setBusca] = useState("");
   const fotoRef = useRef<HTMLInputElement>(null);
   const fotoPara = useRef<string | null>(null);
+  const { preparar, convertendo } = usePrepararImagens();
 
   const carregar = useCallback(async () => {
     try {
@@ -51,7 +54,9 @@ export default function CatalogoProdutos({ clientId, podeEditar }: { clientId: s
     const produtoId = fotoPara.current; if (!produtoId) return;
     setOcupado(true); setErro(null);
     try {
-      const fd = new FormData(); fd.append("file", file); fd.append("produtoId", produtoId);
+      const { prontos, recusados } = await preparar([file]); // HEIC do iPhone vira JPEG
+      if (!prontos.length) { setErro(recusados[0]?.motivo ?? "Não consegui ler a foto."); return; }
+      const fd = new FormData(); fd.append("file", prontos[0]); fd.append("produtoId", produtoId);
       const r = await authedFetch(`/api/clients/${clientId}/produtos`, { method: "POST", body: fd });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d?.error ?? `HTTP ${r.status}`); return; }
@@ -71,8 +76,9 @@ export default function CatalogoProdutos({ clientId, podeEditar }: { clientId: s
           {podeEditar && <button onClick={() => setForm({ ...vazio })} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground"><Plus size={11} /> Produto</button>}
         </div>
       </div>
+      {convertendo && <p role="status" className="text-[11px] text-muted-foreground">{convertendo}</p>}
       {erro && <p className="text-[11px] text-destructive">{erro}</p>}
-      <input ref={fotoRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subirFoto(f); e.target.value = ""; }} />
+      <input ref={fotoRef} type="file" accept={`image/png,image/jpeg,image/webp,${ACEITA_HEIC}`} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subirFoto(f); e.target.value = ""; }} />
 
       {form && (
         <div className="grid gap-2 rounded-lg border border-primary/30 bg-primary/[0.03] p-3 sm:grid-cols-3">

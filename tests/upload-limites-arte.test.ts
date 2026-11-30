@@ -13,8 +13,8 @@ describe("o arquivo é conferido na hora em que é escolhido", () => {
   it("print de 14 MB: diz o tamanho e o limite (antes só falhava depois de criar a demanda)", () => {
     expect(problemaDoArquivo(arq("print.png", "image/png", 14 * MB))).toBe('"print.png" tem 14,0 MB — o limite é 10 MB. Exporte menor (JPEG costuma resolver).');
   });
-  it("formato fora (HEIC do iPhone, PDF): diz quais formatos servem", () => {
-    expect(problemaDoArquivo(arq("foto.heic", "image/heic"))).toMatch(/não é PNG, JPEG, WebP ou GIF/);
+  it("formato fora (PDF): diz quais formatos servem; HEIC só chega aqui se a conversão não rodou", () => {
+    expect(problemaDoArquivo(arq("foto.heic", ""))).toBe('"foto.heic" ainda está em HEIC — mande de novo ou exporte em JPEG.');
     expect(problemaDoArquivo(arq("cartao.pdf", "application/pdf"))).toMatch(/não é PNG/);
   });
   it("arquivo vazio e arquivo bom", () => {
@@ -22,7 +22,7 @@ describe("o arquivo é conferido na hora em que é escolhido", () => {
     expect(problemaDoArquivo(arq("ok.jpg", "image/jpeg"))).toBeNull();
   });
   it("o limite fica escrito na tela", () => {
-    expect(TEXTO_DO_LIMITE).toBe("PNG, JPEG, WebP ou GIF · até 10 MB cada · até 20 por card");
+    expect(TEXTO_DO_LIMITE).toBe("PNG, JPEG, WebP, GIF ou HEIC (convertemos para JPEG) · até 10 MB cada · até 20 por card");
   });
 });
 

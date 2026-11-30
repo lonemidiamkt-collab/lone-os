@@ -10,15 +10,18 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { planejarPeriodo, executarPlano, pecaParaTexto, datasDoPeriodo, type PecaFinal } from "@/lib/cs/motor";
+import { planejarPeriodo, executarPlano, datasDoPeriodo, type PecaFinal } from "@/lib/cs/motor";
 import type { ModoPeriodo } from "@/lib/cs/motor";
-import { criarCardDemanda } from "@/lib/cs/card";
+import { abrirPlano } from "@/lib/cs/plano-abrir-server";
+import { geracaoParou, type ResultadoDoPlano } from "@/lib/cs/plano-abrir";
 import type { DecisaoDeConteudo, ObjetivoPeriodo, DiagnosticoEstrategico } from "@/lib/cs/pipeline";
 
 // Roda a geração em background e grava o resultado no job (fire-and-forget num server Node vivo).
 async function rodarGeracao(jobId: string, clientId: string, modo: ModoPeriodo, contexto?: string) {
-  const finish = (patch: Record<string, unknown>) =>
-    supabaseAdmin.from("content_calendar_jobs").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", jobId);
+  const finish = async (patch: Record<string, unknown>) => {
+    const { error } = await supabaseAdmin.from("content_calendar_jobs").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", jobId);
+    if (error) console.error("[calendario] não gravei o resultado da geração:", error.message);
+  };
   try {
     // Quarta é dia de vídeo: cliente que não grava só posta seg/sex.
     const { data: perfil } = await supabaseAdmin.from("clients").select("perfil_conteudo").eq("id", clientId).maybeSingle();
@@ -39,9 +42,23 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   const jobId = req.nextUrl.searchParams.get("jobId");
   if (!jobId) return NextResponse.json({ error: "jobId obrigatório" }, { status: 400 });
-  const { data: job } = await supabaseAdmin.from("content_calendar_jobs").select("status, result, error").eq("id", jobId).maybeSingle();
+  const { data: job, error: erroJob } = await supabaseAdmin.from("content_calendar_jobs").select("status, result, error, client_id, created_at").eq("id", jobId).maybeSingle();
+  if (erroJob) return NextResponse.json({ error: `Não consegui ler a geração (${erroJob.message}).` }, { status: 500 });
   if (!job) return NextResponse.json({ error: "job não encontrado" }, { status: 404 });
-  return NextResponse.json({ status: job.status, result: job.result ?? null, error: job.error ?? null });
+  // Servidor reiniciado no meio deixa "running" para sempre: a tela esperava sem fim.
+  if (job.status === "running" && geracaoParou(job.created_at as string, Date.now())) {
+    return NextResponse.json({ status: "error", clientId: job.client_id, result: null, error: "A geração parou no meio (o servidor reiniciou). Gere de novo." });
+  }
+  // Card arquivado depois não conta como "já no board" — a tela deixa criar de novo.
+  const result = job.result as { cardsPorData?: Record<string, string> } | null;
+  if (job.status === "done" && result?.cardsPorData && Object.keys(result.cardsPorData).length) {
+    const { data: vivos, error } = await supabaseAdmin.from("content_cards").select("id").in("id", Object.values(result.cardsPorData)).is("archived_at", null);
+    if (!error) {
+      const ids = new Set((vivos ?? []).map((c) => c.id as string));
+      result.cardsPorData = Object.fromEntries(Object.entries(result.cardsPorData).filter(([, id]) => ids.has(id)));
+    }
+  }
+  return NextResponse.json({ status: job.status, clientId: job.client_id, result: result ?? null, error: job.error ?? null });
 }
 
 export async function POST(req: NextRequest) {
@@ -60,31 +77,34 @@ export async function POST(req: NextRequest) {
     const pecas = (body?.pecas as PecaFinal[]) || [];
     if (!decisoes.length) return NextResponse.json({ error: "sem decisões pra criar" }, { status: 400 });
 
-    const { data: c } = await supabaseAdmin.from("clients").select("name, nome_fantasia").eq("id", clientId).maybeSingle();
-    const nome = (c?.nome_fantasia as string) || (c?.name as string) || "Cliente";
-    const pecaDe = (data: string) => pecas.find((p) => p.data === data);
-
-    const cardIds: string[] = [];
-    for (const d of decisoes) {
-      const p = pecaDe(d.data);
-      const briefing = p
-        ? `${pecaParaTexto(p)}\n\n_${d.formato} · pilar: ${d.pilar} · objetivo: ${d.objetivo} · por que agora: ${d.porQueAgora}_`
-        : `${d.tema}\n\nÂngulo: ${d.angulo}\n\n_${d.formato} · pilar: ${d.pilar} · objetivo: ${d.objetivo}_`;
-      const id = await criarCardDemanda({
-        clientId, clienteNome: nome, titulo: p?.titulo || d.tema, urgencia: "media",
-        briefing, tipo: "arte_nova", dueDate: d.data,
-        decisao: { pilar: d.pilar, objetivo: d.objetivo, posicao_funil: d.posicaoFunil, angulo: d.angulo, dor_alvo: d.dorAlvo, por_que_agora: d.porQueAgora },
-      });
-      if (id) cardIds.push(id);
+    if (decisoes.length > 62 || decisoes.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d?.data ?? ""))) {
+      return NextResponse.json({ error: "O plano veio com datas inválidas — gere de novo." }, { status: 400 });
     }
-    if (objetivo && periodo) {
+
+    const { data: c, error: erroCliente } = await supabaseAdmin.from("clients").select("name, nome_fantasia").eq("id", clientId).maybeSingle();
+    if (erroCliente) return NextResponse.json({ error: `Não consegui ler o cliente (${erroCliente.message}). Nada foi criado.` }, { status: 500 });
+    if (!c) return NextResponse.json({ error: "Cliente não encontrado. Nada foi criado." }, { status: 404 });
+    const nome = (c.nome_fantasia as string) || (c.name as string) || "Cliente";
+
+    let r: ResultadoDoPlano;
+    try {
+      r = await abrirPlano({ clientId, clienteNome: nome, jobId: typeof body?.jobId === "string" ? body.jobId : null, decisoes, pecas, mesmoOcupado: body?.mesmoOcupado === true });
+    } catch (e) {
+      return NextResponse.json({ error: `Não consegui conferir se os cards já existiam (${e instanceof Error ? e.message : "erro"}). Nada foi criado.` }, { status: 500 });
+    }
+    if (!r.criados.length && !r.jaExistiam.length && r.falharam.length) {
+      return NextResponse.json({ error: `Nenhum card foi criado: ${r.falharam[0]?.motivo ?? "erro no banco"}.`, ...r }, { status: 500 });
+    }
+    let aviso: string | null = null;
+    if (objetivo && periodo && (r.criados.length || r.jaExistiam.length)) {
       const diag = body?.diagnostico as DiagnosticoEstrategico | undefined;
-      await supabaseAdmin.from("content_period_plans").upsert({
+      const { error } = await supabaseAdmin.from("content_period_plans").upsert({
         client_id: clientId, periodo, objetivo_principal: objetivo.objetivoPrincipal, narrativa: objetivo.narrativa,
         mix_pilares: objetivo.mixPilares, diagnostico_snapshot: diag ?? null,
       }, { onConflict: "client_id,periodo" });
+      if (error) { console.error("[calendario] plano do período:", error.message); aviso = "Os cards estão no board, mas o objetivo do período não foi guardado. Avise a gestão."; }
     }
-    return NextResponse.json({ ok: true, cardIds, total: cardIds.length });
+    return NextResponse.json({ ok: true, ...r, aviso });
   }
 
   // ── GERAR (assíncrono): cria o job e dispara em background ──

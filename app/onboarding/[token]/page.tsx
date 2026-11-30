@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { chamar } from "@/lib/api/chamar";
+import { prepararOuOriginal } from "@/lib/upload/preparar-imagens";
 import { ROTULO_NICHO } from "@/lib/cs/nicho";
 import { FAIXAS_FATURAMENTO, rotuloFaixa, capitalizar, type EmpresaReceita } from "@/lib/empresa/receita";
 import { faltandoNaEtapa, destinoPermitido, limiteDoDocumento, MB, ORDEM_ETAPAS } from "@/lib/onboarding/etapas";
@@ -158,7 +159,9 @@ function FileUpload({ label, docType, clientId, token, onUploaded, uploaded, pre
   };
 
   /** Envia um arquivo (com nova tentativa sozinha). Devolve o motivo se não subiu; null = subiu. */
-  const handleFile = async (file: File): Promise<{ motivo: string; podeTentar: boolean } | null> => {
+  const handleFile = async (escolhido: File): Promise<{ motivo: string; podeTentar: boolean } | null> => {
+    // Foto do iPhone (HEIC) vira JPEG no aparelho; se não der, sobe como veio — o cliente não fica travado.
+    const file = await prepararOuOriginal(escolhido);
     const limite = limiteDoDocumento(docType);
     if (file.size > limite) {
       return { podeTentar: false, motivo: `arquivo com ${(file.size / MB).toFixed(1).replace(".", ",")} MB — o limite é ${limite / MB} MB.` +

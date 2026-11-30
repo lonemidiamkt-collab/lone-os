@@ -11,7 +11,7 @@
 // no sistema — o cliente aprova e nada fecha). Mas só quando não há nada "Com o cliente" e existe
 // UM único card com o designer, recente, sem entrega e sem devolução.
 
-import { etapaDoStatus, estaBloqueado } from "@/lib/conteudo/etapas";
+import { etapaDoStatus, estaBloqueado, infoEtapa } from "@/lib/conteudo/etapas";
 
 export interface CardCandidato {
   id: string;
@@ -21,6 +21,8 @@ export interface CardCandidato {
   clientApprovedAt?: string | null;
   archivedAt?: string | null;
   createdAt?: string | null;
+  /** Já esteve "Com o cliente" e voltou à Revisão (arte trocada, D6): o "aprovado" pode ser desta. */
+  voltouDoCliente?: boolean;
 }
 
 export type EscolhaAprovacao =
@@ -44,6 +46,9 @@ export function escolherCardAprovado(cards: CardCandidato[], agora: Date): Escol
 
   // 2) Nada com o cliente: a arte pode ter ido direto do designer para o grupo, sem registro.
   //    Só com UM candidato — com dois, inferir a entrega no card errado é pior que não inferir.
+  //    E nunca se uma arte que o cliente JÁ viu voltou para a Revisão: o "aprovado" pode ser dela (25/11/2026).
+  const voltaram = vivos.filter((c) => c.voltouDoCliente && etapaDoStatus(c.status) === "revisao");
+  if (voltaram.length) return { tipo: "perguntar", cards: voltaram };
   const desde = agora.getTime() - JANELA_INFERENCIA_DIAS * 86400_000;
   const comDesigner = vivos.filter((c) =>
     etapaDoStatus(c.status) === "com_designer"
@@ -55,9 +60,10 @@ export function escolherCardAprovado(cards: CardCandidato[], agora: Date): Escol
 }
 
 /** A pergunta ao time quando o cliente aprovou e há mais de uma arte com ele. */
-export function textoAprovacaoAmbigua(cliente: string, cards: Pick<CardCandidato, "title">[]): string {
+export function textoAprovacaoAmbigua(cliente: string, cards: Pick<CardCandidato, "title" | "voltouDoCliente">[]): string {
+  const trocada = cards.length > 0 && cards.every((c) => c.voltouDoCliente);
   const lista = cards.slice(0, 6).map((c) => `• ${c.title || "arte sem título"}`).join("\n");
   const resto = cards.length > 6 ? `\n_e mais ${cards.length - 6}._` : "";
-  return `🎉 A *${cliente}* aprovou no grupo, mas tem *${cards.length} artes* com o cliente:\n${lista}${resto}\n\n`
-    + `Não marquei nenhuma pra não aprovar a arte errada. Qual foi? Abre o card certo e move pra *Agendado*.`;
+  return `🎉 A *${cliente}* aprovou no grupo, mas ${trocada ? `a arte que o cliente viu foi trocada depois e está em *${infoEtapa("revisao").rotulo}*` : `tem *${cards.length} artes* com o cliente`}:\n${lista}${resto}\n\n`
+    + `Não marquei nenhuma pra não aprovar a arte errada. ${trocada ? "Se foi essa, confere a arte nova e manda pro cliente de novo." : "Qual foi? Abre o card certo e move pra *Agendado*."}`;
 }

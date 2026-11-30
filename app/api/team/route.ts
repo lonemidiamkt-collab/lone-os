@@ -28,6 +28,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { fraseDaRenomeacao, renomearPessoa, type Renomeacao } from "@/lib/equipe/renomear-server";
 import { _limparCacheEquipe } from "@/lib/supabase/auth-server";
 import { validarWhatsapp, mesmoWhatsapp } from "@/lib/team/whatsapp";
 import { ehAdminFixo } from "@/lib/auth/admins-fixos";
@@ -291,18 +292,30 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("team_members").update(patch).eq("id", id)
-    .select(COLS).single();
+  // RENOMEAR LEVA O TRABALHO JUNTO (25/11/2026): cliente, card, pedido e tarefa guardam o NOME. Trocar só aqui
+  // separava a pessoa da própria carteira. A função do banco muda tudo numa transação só (20261125120000).
+  let renomeados: Renomeacao | null = null;
+  if (patch.name !== undefined && patch.name !== alvo.name) {
+    const r = await renomearPessoa({ id, de: alvo.name, para: patch.name as string, iniciais: patch.initials as string, por: gate.user.email });
+    if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status });
+    renomeados = r.mudou;
+    if (renomeados) { delete patch.name; delete patch.initials; }
+  }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { data, error } = Object.keys(patch).length
+    ? await supabaseAdmin.from("team_members").update(patch).eq("id", id).select(COLS).single()
+    : await supabaseAdmin.from("team_members").select(COLS).eq("id", id).single();
+
+  if (error) {
+    return NextResponse.json({ error: renomeados ? `O nome mudou (${fraseDaRenomeacao(renomeados)}), mas o resto não foi salvo: ${error.message}` : error.message }, { status: 500 });
+  }
 
   // O servidor guarda "quem está bloqueado / qual a função" por 60 s: esquece esta pessoa para a
   // mudança valer na próxima chamada dela, não em até um minuto.
   _limparCacheEquipe(alvo.email);
   const aviso = patch.role !== undefined ? avisoAdminFixo((data?.name as string) ?? alvo.name, ehAdminFixo(alvo.email), patch.role as string) : null;
   const login = await loginsPorEmail();
-  return NextResponse.json({ ok: true, member: paraTela(data as Record<string, unknown>, login), ...(aviso ? { aviso } : {}) });
+  return NextResponse.json({ ok: true, member: paraTela(data as Record<string, unknown>, login), ...(aviso ? { aviso } : {}), ...(renomeados ? { renomeados: fraseDaRenomeacao(renomeados) } : {}) });
 }
 
 /**

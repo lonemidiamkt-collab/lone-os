@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { getServerUser } from "@/lib/supabase/auth-server";
 import { papelDoUsuario } from "@/lib/api/require-role";
 
@@ -42,7 +43,7 @@ async function podeMexerNoBriefing(
   if (!nome) return false;
   const { data: cli } = await supabaseAdmin
     .from("clients").select(coluna).eq("id", clientId).maybeSingle();
-  return ((cli as Record<string, unknown> | null)?.[coluna] as string | null) === nome;
+  return mesmaPessoa((cli as Record<string, unknown> | null)?.[coluna] as string | null, nome);
 }
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { coletarMateriaPrima, enriquecerBriefing, type BriefingEstruturado } from "@/lib/cs/enriquecer-briefing";

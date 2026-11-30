@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  capasDosAnexos, diaNaAgenda, janelaDaAgenda, mesValido, montarAgenda, motivoSemAlteracao, podePedirAlteracao,
+  diaNaAgenda, janelaDaAgenda, mesValido, montarAgenda, motivoSemAlteracao, podePedirAlteracao,
   situacaoNaAgenda, type LinhaCardAgenda,
 } from "@/lib/portal/agenda";
 import { montarMateriais, tipoDoArquivo } from "@/lib/portal/materiais";
@@ -10,8 +10,8 @@ import { resumoInstagram } from "@/lib/portal/formatDelta";
 // frase do Instagram (N34).
 
 describe("N35: quando o cliente pode pedir alteração", () => {
-  it("arte entregue, aprovada, com o cliente ou agendada: pode", () => {
-    expect(podePedirAlteracao({ status: "approval", designer_delivered_at: "2026-09-20T10:00:00Z" })).toBe(true);
+  it("com o cliente, agendada ou já aprovada: pode; em revisão do social, não (D1)", () => {
+    expect(motivoSemAlteracao({ status: "approval", designer_delivered_at: "2026-09-20T10:00:00Z" })).toBe("em_producao");
     expect(podePedirAlteracao({ status: "client_approval" })).toBe(true);
     expect(podePedirAlteracao({ status: "scheduled" })).toBe(true);
     expect(podePedirAlteracao({ status: "in_production", client_approved_at: "2026-09-20T10:00:00Z" })).toBe(true);
@@ -54,13 +54,13 @@ describe("N36: agenda do cliente", () => {
       mes: "2026-09",
       cards: [
         card({ id: "hoje", status: "scheduled", due_date: "2026-09-24", due_time: "18:00:00" }),
-        card({ id: "semana", status: "scheduled", due_date: "2026-09-30", image_url: "https://cdn/x.jpg" }),
+        card({ id: "semana", status: "scheduled", due_date: "2026-09-30" }),
         card({ id: "outubro", status: "scheduled", due_date: "2026-10-01" }),
         card({ id: "longe", status: "scheduled", due_date: "2026-10-15" }),
         card({ id: "passado", status: "published", due_date: "2026-09-10", publish_verified_at: "2026-09-10T15:00:00Z", ig_media_id: "m1" }),
         card({ id: "pauta", status: "ideas", due_date: "2026-09-25" }),
       ],
-      capas: new Map([["hoje", "https://cdn/capa.jpg"]]),
+      capas: new Map([["hoje", "https://cdn/capa.jpg"], ["semana", "https://cdn/x.jpg"]]),
       links: new Map([["m1", "https://instagram.com/p/abc"]]),
     });
     // 24/09 + 6 dias = 30/09: o dia 1º/10 já fica de fora dos "próximos 7 dias".
@@ -82,19 +82,6 @@ describe("N36: agenda do cliente", () => {
   it("mês da URL só no formato certo", () => {
     expect(mesValido("2026-09")).toBe(true);
     for (const x of ["2026-13", "2026-9", "abc", "", null, "2026-09-01"]) expect(mesValido(x as string)).toBe(false);
-  });
-
-  it("capa é a arte entregue, nunca a referência", () => {
-    const capas = capasDosAnexos([
-      { card_id: "a", url: "https://ref.jpg", tipo: "referencia" },
-      { card_id: "a", url: "https://legado.jpg", tipo: null },
-      { card_id: "a", url: "https://arte.jpg", tipo: "entrega" },
-      { card_id: "b", url: "https://so-ref.jpg", tipo: "referencia" },
-      { card_id: "c", url: "javascript:alert(1)", tipo: "entrega" },
-    ]);
-    expect(capas.get("a")).toBe("https://arte.jpg");
-    expect(capas.has("b")).toBe(false);
-    expect(capas.has("c")).toBe(false);
   });
 });
 

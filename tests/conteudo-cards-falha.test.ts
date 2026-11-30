@@ -12,14 +12,20 @@ import { NextRequest } from "next/server";
 type Linha = Record<string, unknown>;
 const falhas = new Set<string>();
 const dados: Record<string, Linha[]> = {};
+const teto = { linhas: 1000 };
 vi.mock("@/lib/supabase/server", () => ({
   supabaseAdmin: {
     from: (tabela: string) => {
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "order", "eq", "is", "not", "in", "or", "gte", "limit"]) q[m] = () => q;
+      let faixa: [number, number] = [0, 999]; // sem range o PostgREST corta em 1000
+      const filtros: ((l: Linha) => boolean)[] = [];
+      for (const m of ["select", "order", "eq", "is", "not", "or", "gte", "limit"]) q[m] = () => q;
+      q.in = (c: string, vs: unknown[]) => { filtros.push((l) => vs.includes(l[c])); return q; };
+      q.range = (a: number, b: number) => { faixa = [a, Math.min(b, a + teto.linhas - 1)]; return q; };
+      q.maybeSingle = async () => ({ data: dados[tabela]?.[0] ?? null, error: null });
       q.then = (ok: (v: unknown) => unknown) => Promise.resolve(falhas.has(tabela)
         ? { data: null, error: { message: `${tabela} fora do ar` }, count: null }
-        : { data: dados[tabela] ?? [], error: null, count: (dados[tabela] ?? []).length }).then(ok);
+        : { data: (dados[tabela] ?? []).filter((l) => filtros.every((f) => f(l))).slice(faixa[0], faixa[1] + 1), error: null, count: (dados[tabela] ?? []).length }).then(ok);
       return q;
     },
   },
@@ -36,6 +42,7 @@ const raioX = await import("@/app/api/system/cs-raio-x/route");
 const { formatRaioXSemCards, formatRaioXGestor } = await import("@/lib/cs/gestor");
 
 beforeEach(() => {
+  teto.linhas = 1000;
   falhas.clear();
   enviadas.length = 0;
   dados.content_cards = [{ id: "c1", client_id: "k1", title: "Post de Exemplo", status: "com_designer", social_media: "Ana Exemplo", archived_at: null }];
@@ -54,6 +61,37 @@ describe("fetchContentCards: falha lança, não devolve lista vazia", () => {
     expect(cards[0].comments).toHaveLength(1);
     expect(cards[0].cardAttachments).toHaveLength(1);
     expect(cards[0].imageUrl).toBe("https://exemplo.com/arte.png");
+  });
+  it("1.200 cards, comentários, pedidos e aprovações: o último aparece (Onda 3, 3.10)", async () => {
+    dados.card_comments = Array.from({ length: 1200 }, (_, i) => ({ id: `m${i}`, card_id: "c1", author: "Ana", role: "social", text: `t${i}`, created_at: "2026-10-24T12:00:00Z" }));
+    dados.design_requests = Array.from({ length: 1200 }, (_, i) => ({ id: `d${i}`, client_id: "k1", title: "x", status: "queued" }));
+    expect((await db.fetchContentCards())[0].comments?.at(-1)?.text).toBe("t1199");
+    expect(await db.fetchDesignRequests()).toHaveLength(1200);
+    dados.content_approvals = Array.from({ length: 1200 }, (_, i) => ({ id: `a${i}`, card_id: "c1", status: "approved" }));
+    expect(await db.fetchContentApprovals()).toHaveLength(1200);
+    dados.content_cards = Array.from({ length: 1200 }, (_, i) => ({ ...dados.content_cards[0], id: `c${i}` }));
+    expect((await db.fetchContentCards()).at(-1)?.id).toBe("c1199");
+  });
+  it("servidor com teto menor que a página (250): ainda chega ao fim", async () => {
+    vi.resetModules();
+    const limpo = await import("@/lib/supabase/queries");
+    teto.linhas = 250;
+    dados.design_requests = Array.from({ length: 1200 }, (_, i) => ({ id: `d${i}`, client_id: "k1", title: "x", status: "queued" }));
+    dados.content_cards = Array.from({ length: 1200 }, (_, i) => ({ ...dados.content_cards[0], id: `c${i}` }));
+    expect((await limpo.fetchContentCards()).at(-1)?.id).toBe("c1199");
+    expect(await limpo.fetchDesignRequests()).toHaveLength(1200);
+  });
+  it("card arquivado aberto por link vem com comentários e artes; falha não vira 'sem comentários' (3.8)", async () => {
+    const rota = await import("@/app/api/data/content/card/route");
+    dados.content_cards[0].archived_at = "2026-10-25T12:00:00Z";
+    dados.card_comments.push({ id: "m2", card_id: "c1", author: "Bia", role: "designer", text: "feito", created_at: "2026-10-24T13:00:00Z" });
+    const abrir = () => rota.GET(new NextRequest("http://x/api?id=c1"));
+    const r = await (await abrir()).json();
+    expect(r.archived).toBe(true);
+    expect(r.card.comments).toHaveLength(2);
+    expect(r.card.cardAttachments).toHaveLength(1);
+    falhas.add("card_comments");
+    expect((await abrir()).status).toBe(503);
   });
   it("o erro original: a leitura dos cards falhava e voltava [] — agora lança com o motivo", async () => {
     falhas.add("content_cards");

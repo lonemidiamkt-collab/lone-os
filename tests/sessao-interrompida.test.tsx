@@ -44,12 +44,12 @@ vi.mock("@/lib/supabase/client", () => ({
   },
 }));
 
-const servidor = vi.hoisted(() => ({ tokensValidos: new Set<string>(), chamadasSalvar: [] as string[] }));
+const servidor = vi.hoisted(() => ({ tokensValidos: new Set<string>(), chamadasSalvar: [] as string[], nome: "Thiago" }));
 vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
   const auth = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
   if (url === "/api/team/roster") {
     // Como a rota de verdade (leva 0B): sem sessão válida, só id, nome, iniciais e função.
-    const base = { id: "tm-thiago", name: "Thiago", role: "social", initials: "TH", color: "" };
+    const base = { id: "tm-thiago", name: servidor.nome, role: "social", initials: "TH", color: "" };
     const completo = servidor.tokensValidos.has(auth);
     return new Response(JSON.stringify({ profiles: [completo ? { ...base, email: "thiago@lonemidia.com", teamMemberId: "tm-thiago" } : base] }), { status: 200 });
   }
@@ -87,6 +87,7 @@ beforeEach(() => {
   sb.falhaDeRede = false;
   servidor.tokensValidos = new Set(["token-1"]);
   servidor.chamadasSalvar.length = 0;
+  servidor.nome = "Thiago";
 });
 
 describe("8.3: sessão que cai não apaga a página", () => {
@@ -227,5 +228,26 @@ describe("0B: e-mail uma vez por aparelho", () => {
     await escolherThiago();
     fireEvent.click(screen.getByRole("button", { name: "Trocar" }));
     expect(screen.getByLabelText("Seu e-mail")).toHaveValue("");
+  });
+});
+
+// Integração de 30/11/2026: a Onda 1 confere o nome ao voltar para a aba (renomearam a pessoa com a página aberta).
+// Ela buscava a lista SEM token — depois da leva 0B essa é a pública, sem e-mail, e trocava a completa por ela.
+describe("nome novo com a página aberta", () => {
+  function QuemSou() {
+    const { currentUser, profiles } = useRole();
+    return <p>{currentUser} · {profiles.length && profiles.every((p) => !!p.email) ? "com e-mail" : "sem e-mail"}</p>;
+  }
+
+  it("ao voltar para a aba, o nome novo chega e a lista continua a completa (com e-mail)", async () => {
+    render(<RoleProvider><AuthGate><QuemSou /></AuthGate></RoleProvider>);
+    expect(await screen.findByText("Thiago · com e-mail")).toBeInTheDocument();
+    servidor.nome = "Thiago Renomeado";
+    const daqui = Date.now() + 61_000;
+    const relogio = vi.spyOn(Date, "now").mockReturnValue(daqui);
+    try {
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(await screen.findByText("Thiago Renomeado · com e-mail")).toBeInTheDocument();
+    } finally { relogio.mockRestore(); }
   });
 });

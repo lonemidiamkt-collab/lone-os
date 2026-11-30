@@ -7,6 +7,7 @@ import { X, Bell, AlertTriangle, FileText, Activity, Settings, Zap, ArrowUpRight
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { cn } from "@/lib/utils";
 import type { AppNotification } from "@/lib/types";
+import { destinoDaNotificacao } from "@/lib/notificacoes/destino";
 import { useRole } from "@/lib/context/RoleContext";
 import { FRASE_TETO_ARTE, agruparArte, comSaudacao, deveFalar, ehAvisoDeArte, fraseParaFalar, vezDaArte } from "@/lib/avisos/fala";
 import { calar, falar } from "@/lib/avisos/tocar";
@@ -91,13 +92,6 @@ function showOsNotification(id: string, title: string, body: string) {
 // mora em lib/avisos/fala.ts porque a voz usa a mesma.
 const ehEventoDeArte = (n: AppNotification) => ehAvisoDeArte(n);
 
-// Card → abre o card no Social; senão cliente → ficha do cliente.
-function linkDe(n: AppNotification): string | null {
-  if (n.cardId) return `/social?card=${encodeURIComponent(n.cardId)}`;
-  if (n.clientId) return `/clients/${encodeURIComponent(n.clientId)}`;
-  return null;
-}
-
 interface ToastPayload {
   key: string;
   title: string;
@@ -178,7 +172,7 @@ export default function NotificationToast() {
           count: 1,
           isCritical,
           notificationId: items[0].id,
-          href: linkDe(items[0]),
+          href: destinoDaNotificacao(items[0], role),
         });
       } else {
         payloads.push({

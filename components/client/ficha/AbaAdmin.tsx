@@ -29,7 +29,7 @@ export default function AbaAdmin({ ctx, onboarding, dadosCompletos, updateClient
   ctx: FichaCtx;
   onboarding: OnboardingItem[];
   dadosCompletos: boolean;
-  updateClientData: (id: string, data: ClientPatch) => Promise<void>;
+  updateClientData: (id: string, data: ClientPatch) => Promise<unknown>;
   onNavigateTab: (tab: string) => void;
   onboardingLink: string | null;
   gerandoLink: boolean;

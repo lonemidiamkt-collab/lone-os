@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
+import { ERRO_HEIC_CRU, ehHeic } from "@/lib/upload/imagem";
 
 // CATÁLOGO DE PRODUTOS do cliente (Product Library).
 //   GET → produtos ativos + em quantos anúncios cada um apareceu (creative_attributes.produto).
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const fd = await req.formData().catch(() => null);
   const file = fd?.get("file"); const produtoId = String(fd?.get("produtoId") ?? "");
   if (!(file instanceof File) || !produtoId) return NextResponse.json({ error: "file e produtoId são obrigatórios" }, { status: 400 });
+  if (await ehHeic(file)) return NextResponse.json({ error: ERRO_HEIC_CRU }, { status: 415 });
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return NextResponse.json({ error: "Foto em PNG, JPG ou WebP." }, { status: 400 });
   if (file.size > 10 * 1024 * 1024) return NextResponse.json({ error: "Foto acima de 10 MB." }, { status: 400 });
   const { data: prod } = await supabaseAdmin.from("client_products").select("id, fotos").eq("id", produtoId).eq("client_id", id).maybeSingle();

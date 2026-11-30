@@ -180,7 +180,7 @@ export interface Casamento {
 export function casarPostsECards(
   cards: readonly CardCasavel[],
   posts: readonly PostCasavel[],
-  opts: { janelaDias?: number; postsJaUsados?: Iterable<string> } = {},
+  opts: { janelaDias?: number; postsJaUsados?: Iterable<string>; recusado?: (cardId: string, post: PostCasavel) => boolean } = {},
 ): Casamento {
   const janela = opts.janelaDias ?? JANELA_DIAS;
   const usados = new Set(opts.postsJaUsados ?? []);
@@ -202,6 +202,8 @@ export function casarPostsECards(
       const dias = diasEntre(card.data, spDateStr(post.postedAt));
       if (Math.abs(dias) > janela) continue;
       if (limite !== null && Date.parse(post.postedAt) < limite) continue;
+      // Recusa (Onda 4, 4.8): o card foi reaberto por alguém depois de fechar com este post.
+      if (opts.recusado?.(card.id, post)) continue;
       candidatos.push({
         cardId: card.id,
         mediaId: post.mediaId,
@@ -365,7 +367,8 @@ export interface Fechamento {
  * O plano do dia: quais cards prontos fecham e com qual post. Não grava nada — quem chama decide
  * (o ensaio só mostra; o job grava).
  */
-export function planejarNoAr(cards: readonly LinhaCard[], posts: readonly LinhaPost[], janelaDias = JANELA_DIAS): Fechamento[] {
+export function planejarNoAr(cards: readonly LinhaCard[], posts: readonly LinhaPost[], janelaDias = JANELA_DIAS, recusas: readonly PostRecusado[] = []): Fechamento[] {
+  const recusados = new Set(recusas.map((r) => `${r.cardId}|${Date.parse(r.postedAt)}`));
   const ativos = cards.filter((c) => !c.archived_at);
   const { usados } = reservarPostsDeQuemJaEstaNoAr(ativos, posts, janelaDias);
 
@@ -381,7 +384,9 @@ export function planejarNoAr(cards: readonly LinhaCard[], posts: readonly LinhaP
   }
 
   const porPost = new Map(posts.map((p) => [p.media_id, p]));
-  const r = casarPostsECards(abertos, posts.map(postCasavel), { janelaDias, postsJaUsados: usados });
+  const r = casarPostsECards(abertos, posts.map(postCasavel), {
+    janelaDias, postsJaUsados: usados, recusado: (cardId, post) => recusados.has(`${cardId}|${Date.parse(post.postedAt)}`),
+  });
   return r.pares.map((par) => {
     const { linha: card, data } = porCard.get(par.cardId)!;
     const post = porPost.get(par.mediaId)!;
@@ -400,6 +405,11 @@ export function planejarNoAr(cards: readonly LinhaCard[], posts: readonly LinhaP
     };
   }).sort((a, b) => a.postedAt.localeCompare(b.postedAt));
 }
+
+/** O card foi reaberto por alguém: aquele post não é dele. O post se reconhece pela hora (é o que o fechamento grava). */
+export interface PostRecusado { cardId: string; postedAt: string }
+/** Onde fica guardado: ops_log com esta ação. */
+export const ACAO_POST_RECUSADO = "no_ar:post_recusado";
 
 /** Quem fechou, gravado em publish_verified_by — a tela mostra "conferido pelo Instagram". */
 export const VERIFICADO_PELO_INSTAGRAM = "Instagram (automático)";

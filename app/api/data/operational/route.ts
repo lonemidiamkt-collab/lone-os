@@ -7,6 +7,11 @@ import { getServerUser } from "@/lib/supabase/auth-server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import * as db from "@/lib/supabase/queries";
 
+/** Uma leitura que falha não derruba a carga nem vira vazio: volta como o erro. */
+const ouErro = <T,>(p: Promise<T>): Promise<T | Error> => p.then((t) => t, (e: unknown) => (e instanceof Error ? e : new Error(String(e))));
+const seLeu = <T,>(v: T | Error): T | null => (v instanceof Error ? null : v);
+const motivo = (v: unknown): string | null => (v instanceof Error ? v.message : null);
+
 export async function GET(req: NextRequest) {
   const user = await getServerUser(req);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -23,15 +28,15 @@ export async function GET(req: NextRequest) {
     moodEntries, clientAccessCifrado,
   ] = await Promise.all([
     db.fetchTimeline(),
-    db.fetchOnboardingItems(),
+    ouErro(db.lerOnboardingItems()),
     // 25/10/2026 (13.4): tarefas que não carregam vêm como `tarefasErro` (o resto da carga segue) — nunca lista vazia.
-    db.fetchTasks().then((t) => t, (e: unknown) => (e instanceof Error ? e : new Error(String(e)))),
+    ouErro(db.fetchTasks()),
     db.fetchNotices(),
-    db.fetchCreativeAssets(),
+    ouErro(db.lerCreativeAssets()),
     db.fetchSocialProofs(),
     db.fetchQuinzReports(),
     db.fetchMoodEntries(),
-    canSeeCofre ? db.fetchClientAccess() : Promise.resolve({}),
+    canSeeCofre ? ouErro(db.lerClientAccess()) : Promise.resolve({}),
   ]);
 
   // A SENHA SAI DO BANCO CIFRADA E É ABERTA AQUI. Esta rota roda no servidor, único lugar onde a
@@ -40,7 +45,7 @@ export async function GET(req: NextRequest) {
   const CAMPOS_SENHA = ["instagramPassword", "facebookPassword", "tiktokPassword",
                         "linkedinPassword", "youtubePassword", "mlabsPassword"] as const;
   const clientAccess: Record<string, Record<string, unknown>> = {};
-  for (const [id, acc] of Object.entries(clientAccessCifrado as Record<string, Record<string, unknown>>)) {
+  for (const [id, acc] of Object.entries((seLeu(clientAccessCifrado) ?? {}) as Record<string, Record<string, unknown>>)) {
     const aberto: Record<string, unknown> = { ...acc };
     for (const campo of CAMPOS_SENHA) {
       const v = acc[campo];
@@ -53,10 +58,11 @@ export async function GET(req: NextRequest) {
 
   // `crisisNotes` saiu (Leva 6B): a "nota de crise" da ficha foi removida na Leva 1 e ninguém mais lia.
   // `globalChat` saiu (Leva 5a): o Chat Interno não tem tela desde a Leva 1 (2 mensagens na vida).
-  const tarefasErro = tasks instanceof Error ? tasks.message : null;
+  // 25/11/2026 (Onda 2, 2.5/2.11): onboarding, acessos e marca que não carregam vêm null, com o motivo em `erros`.
   return NextResponse.json({
-    timeline, onboardingItems, tasks: tasks instanceof Error ? null : tasks, tarefasErro, notices,
-    creativeAssets, socialProofs, quinzReports,
-    moodEntries, clientAccess,
+    timeline, onboardingItems: seLeu(onboardingItems), tasks: seLeu(tasks), tarefasErro: motivo(tasks), notices,
+    creativeAssets: seLeu(creativeAssets), socialProofs, quinzReports,
+    moodEntries, clientAccess: clientAccessCifrado instanceof Error ? null : clientAccess,
+    erros: { onboarding: motivo(onboardingItems), acessos: motivo(clientAccessCifrado), marca: motivo(creativeAssets) },
   });
 }

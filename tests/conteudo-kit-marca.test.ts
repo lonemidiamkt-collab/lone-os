@@ -43,7 +43,7 @@ describe("últimas aprovadas", () => {
       c("aberto", { client_approved_at: "2026-09-21T00:00:00Z" }),
       c("legado", { status: "scheduled", scheduled_at: "2026-09-05T00:00:00Z", designer_delivered_at: "2026-09-04", image_url: "https://x/capa.png" }),
     ];
-    const artes = new Map([["a", "https://x/a.png"], ["b", "https://x/b.png"], ["aberto", "https://x/o.png"]]);
+    const artes = new Map([["a", "https://x/a.png"], ["b", "https://x/b.png"], ["aberto", "https://x/o.png"], ["legado", "https://x/capa.png"]]); // a capa legada já vem na regra única
     const r = ultimasAprovadas(cards, artes, { excluir: "aberto" });
     expect(r.map((p) => p.cardId)).toEqual(["b", "legado", "a"]);
     expect(r[1].url).toBe("https://x/capa.png");

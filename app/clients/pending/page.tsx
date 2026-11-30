@@ -8,6 +8,9 @@ import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { supabase } from "@/lib/supabase/client";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import ImagemGuardada from "@/components/shared/ImagemGuardada";
+import { urlEhHeic } from "@/lib/upload/imagem";
+import { prepararOuOriginal } from "@/lib/upload/preparar-imagens";
 import { textoRejeitarCadastro } from "@/lib/clients/rejeitar-cadastro";
 import { avisoDoEmail, type ResultadoBoasVindas } from "@/lib/email/boas-vindas-resultado";
 import { toast } from "sonner";
@@ -23,6 +26,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
+import { useClientsStore } from "@/stores/useClientsStore";
+import CampoResponsavel from "@/components/clients/CampoResponsavel";
+import { dicaDoCampo, equipeQueNaoFicou, fraseDoQueNaoFicou, motivoDaEquipe, resolverEquipe, resumoDaEquipe, type CampoDaEquipe } from "@/lib/clients/equipe-do-servico";
 
 const INDUSTRIES = [
   "Tecnologia", "Saude", "Imobiliario", "Fitness", "Gastronomia",
@@ -139,8 +145,12 @@ export default function PendingClientsPage() {
   const [editForm, setEditForm] = useState({
     nomeFantasia: "", razaoSocial: "", cnpj: "", industry: "Outro",
     contactName: "", cpfCnpj: "", phone: "", emailCorporativo: "", endereco: "",
-    serviceType: "lone_growth", assignedTraffic: "", assignedSocial: "", assignedDesigner: "",
+    serviceType: "lone_growth",
   });
+  // Quem cuida: a mesma regra de Novo cliente e Editar (lib/clients/equipe-do-servico.ts).
+  const carteira = useClientsStore((s) => (s.initialized && !s.erro ? s.clients : null));
+  const [escolhas, setEscolhas] = useState<Partial<Record<CampoDaEquipe, string>>>({});
+  const [erroAprovar, setErroAprovar] = useState<string | null>(null);
   const setEdit = (k: string, v: string) => setEditForm((p) => ({ ...p, [k]: v }));
 
   // ─── Load data ────────────────────────────────
@@ -256,17 +266,17 @@ export default function PendingClientsPage() {
       emailCorporativo: sub?.contact_email || draft.emailCorporativo || draft.email || "",
       endereco: composeEndereco(sub) || draft.endereco || "",
       serviceType: draft.serviceType || "lone_growth",
-      assignedTraffic: draft.assignedTraffic || team.forField("assignedTraffic")[0]?.name || "",
-      assignedSocial: draft.assignedSocial || team.forField("assignedSocial")[0]?.name || "",
-      assignedDesigner: draft.assignedDesigner || team.forField("assignedDesigner")[0]?.name || "",
     });
+    setEscolhas({});
+    setErroAprovar(null);
   };
 
-  const needsTraffic = editForm.serviceType === "lone_growth" || editForm.serviceType === "assessoria_trafego";
-  const needsSocial = editForm.serviceType === "lone_growth" || editForm.serviceType === "assessoria_social";
-  // Social sem designer não produz arte (mesma regra do EditClientModal).
-  const needsDesigner = editForm.serviceType === "lone_growth" || editForm.serviceType === "assessoria_design"
-    || editForm.serviceType === "assessoria_social";
+  const camposEquipe = resolverEquipe({
+    servico: editForm.serviceType, escolhas, gravado: selected ?? undefined,
+    candidatos: (c) => team.forField(c), carteira,
+  });
+  const faltaNaEquipe = motivoDaEquipe(camposEquipe, team);
+  const responsavel = (c: CampoDaEquipe) => camposEquipe.find((x) => x.campo === c)?.valor ?? "";
 
   // ─── Upload doc on behalf of client (received via WhatsApp) ──────────────
   const handleAdminDocUpload = async (file: File, docType: "contrato_social" | "identidade") => {
@@ -275,7 +285,7 @@ export default function PendingClientsPage() {
     setUploadingDoc(docType);
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", await prepararOuOriginal(file)); // HEIC do iPhone vira JPEG; se não der, sobe como veio
       fd.append("clientId", selected.id);
       fd.append("docType", docType);
       const res = await authedFetch("/api/onboarding/upload", { method: "POST", body: fd });
@@ -319,35 +329,38 @@ export default function PendingClientsPage() {
   // ─── Approve ──────────────────────────────────
   const handleApprove = async () => {
     if (!selected) return;
+    if (faltaNaEquipe) { setErroAprovar(faltaNaEquipe); return; }
     setApproving(true);
+    setErroAprovar(null);
     const clientName = editForm.nomeFantasia || editForm.razaoSocial || "Cliente";
 
-    // Update client fields + clear draft_status
-    const { error: updErr } = await supabase.from("clients").update({
+    // Pela rota, não direto do navegador (25/11/2026): o update pelo navegador volta SEM erro mesmo quando a
+    // permissão do banco deixa 0 linhas passarem — a tela dizia "aprovado" e nada tinha sido gravado. A rota
+    // confere a linha e devolve o que ficou.
+    const equipe = { assignedTraffic: responsavel("assignedTraffic"), assignedSocial: responsavel("assignedSocial"), assignedDesigner: responsavel("assignedDesigner") };
+    const r = await chamar<{ client?: Record<string, unknown> }>("/api/clients/update", {
+      id: selected.id,
       name: clientName,
-      nome_fantasia: editForm.nomeFantasia || null,
-      razao_social: editForm.razaoSocial || null,
+      nomeFantasia: editForm.nomeFantasia || null,
+      razaoSocial: editForm.razaoSocial || null,
       cnpj: editForm.cnpj || null,
       industry: editForm.industry,
-      contact_name: editForm.contactName || null,
-      cpf_cnpj: editForm.cpfCnpj || null,
+      contactName: editForm.contactName || null,
+      cpfCnpj: editForm.cpfCnpj || null,
       phone: editForm.phone || null,
-      email_corporativo: editForm.emailCorporativo || null,
+      emailCorporativo: editForm.emailCorporativo || null,
       endereco: editForm.endereco || null,
-      service_type: editForm.serviceType,
-      assigned_traffic: needsTraffic ? editForm.assignedTraffic : "",
-      assigned_social: needsSocial ? editForm.assignedSocial : "",
-      assigned_designer: needsDesigner ? editForm.assignedDesigner : "",
-      draft_status: null, // This makes the client visible in the main list
-    }).eq("id", selected.id);
-
-    // ANTES: não checava o erro → dizia "aprovado", sumia dos Pendentes, mas o cliente NUNCA entrava
-    // na carteira (perda silenciosa). Agora só confirma/remove se realmente salvou.
-    if (updErr) {
-      pushNotification("system", "Erro ao aprovar", `Não deu pra ativar ${clientName}: ${updErr.message}. Tente de novo.`, selected.id);
+      serviceType: editForm.serviceType,
+      ...equipe,
+      draftStatus: null, // é isto que põe o cliente na lista principal
+    });
+    if (!r.ok) {
+      setErroAprovar(`Não deu pra ativar ${clientName}: ${r.erro}. Nada foi aprovado — corrija e tente de novo.`);
       setApproving(false);
       return;
     }
+    const naoFicou = equipeQueNaoFicou(equipe, r.data?.client);
+    if (naoFicou.length) toast.warning(`${clientName}: ${fraseDoQueNaoFicou(naoFicou)}`, { duration: 15_000 });
 
     // Dispara o SETUP (checklist de onboarding + notifica o time escalado + e-mail de boas-vindas).
     // Antes a aprovação por esta tela pulava tudo isso (só o botão rápido da lista provisionava) —
@@ -366,7 +379,7 @@ export default function PendingClientsPage() {
       pushNotification("system", "Cliente aprovado",
         `${clientName} foi ativado. Equipe pode iniciar o setup.${emailFoi}${avisos.length ? ` Atenção: ${avisos.join("; ")}.` : ""}`, selected.id);
       if (avisos.length) toast.warning(`${clientName} aprovado, mas ${avisos.join("; ")}.`);
-      else toast.success(`${clientName} aprovado.${emailFoi}`);
+      else toast.success(`${clientName} aprovado. ${resumoDaEquipe(equipe)}.${emailFoi}`);
     } else {
       // O cliente já está ativo (draft_status saiu), mas sem checklist/aviso/e-mail — dizer isso.
       pushNotification("system", "Aprovado sem setup", `${clientName} entrou na carteira, mas o setup falhou: ${prov.erro}. Refaça pelo onboarding do cliente.`, selected.id);
@@ -522,13 +535,17 @@ export default function PendingClientsPage() {
                   <button onClick={handleReject} className="btn-ghost text-xs text-muted-foreground hover:text-destructive flex items-center gap-1 border border-border hover:border-destructive/30">
                     <X size={12} /> Rejeitar
                   </button>
-                  <button onClick={handleApprove} disabled={approving}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-lone-success-bg text-lone-success text-sm font-medium hover:bg-lone-success-bg transition-colors border border-lone-success-border">
+                  <button onClick={handleApprove} disabled={approving || !!faltaNaEquipe} title={faltaNaEquipe ?? undefined}
+                    className="disabled:opacity-50 flex items-center gap-1.5 px-4 py-2 rounded-lg bg-lone-success-bg text-lone-success text-sm font-medium hover:bg-lone-success-bg transition-colors border border-lone-success-border">
                     {approving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                     Confirmar e Ativar Cliente
                   </button>
                 </div>
               </div>
+              {/* Junto do botão de cima também: no rodapé, quem aprovava por aqui não via o motivo. */}
+              {(erroAprovar || faltaNaEquipe) && (
+                <p role="alert" className="text-xs text-destructive">{erroAprovar ?? faltaNaEquipe}</p>
+              )}
 
               {/* ═══ PROGRESSO DO PREENCHIMENTO ═══ */}
               {(() => {
@@ -597,9 +614,9 @@ export default function PendingClientsPage() {
                           e as outras páginas do CNPJ ficavam invisíveis pra quem revisa. */}
                       {resolved.map((url, idx) => (
                         <div key={idx} className="space-y-1.5">
-                          {url.match(/\.(jpg|jpeg|png|webp|heic)$/i) && (
+                          {(url.match(/\.(jpg|jpeg|png|webp)(\?|$)/i) || urlEhHeic(url)) && (
                             <div className="relative w-full h-24 rounded-lg overflow-hidden bg-card border border-border">
-                              <img src={url} alt={`${label} ${idx + 1}`} className="w-full h-full object-cover" />
+                              <ImagemGuardada src={url} alt={`${label} ${idx + 1}`} className="w-full h-full object-cover" />
                             </div>
                           )}
                           <div className="flex gap-1.5 items-center">
@@ -690,33 +707,11 @@ export default function PendingClientsPage() {
                   ))}
                 </div>
                 <div className="space-y-3 pt-2">
-                  {needsTraffic && (
-                    <div className="space-y-1.5">
-                      <Label className="flex items-center gap-1"><UsersIcon size={10} /> Gestor de Tráfego</Label>
-                      <Select value={editForm.assignedTraffic} onValueChange={(v) => setEdit("assignedTraffic", v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>{team.forField("assignedTraffic").map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}</SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                  {needsSocial && (
-                    <div className="space-y-1.5">
-                      <Label className="flex items-center gap-1"><UsersIcon size={10} /> Social Media</Label>
-                      <Select value={editForm.assignedSocial} onValueChange={(v) => setEdit("assignedSocial", v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>{team.forField("assignedSocial").map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}</SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                  {needsDesigner && (
-                    <div className="space-y-1.5">
-                      <Label className="flex items-center gap-1"><UsersIcon size={10} /> Designer</Label>
-                      <Select value={editForm.assignedDesigner} onValueChange={(v) => setEdit("assignedDesigner", v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>{team.forField("assignedDesigner").map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}</SelectContent>
-                      </Select>
-                    </div>
-                  )}
+                  {camposEquipe.filter((c) => c.exigencia !== "nao_se_aplica").map((c) => (
+                    <CampoResponsavel key={c.campo} rotulo={c.rotulo} valor={c.valor} gravado={selected[c.campo]} candidatos={team.forField(c.campo)} equipe={team}
+                      permiteNenhum={c.exigencia === "opcional"} onChange={(v) => setEscolhas((p) => ({ ...p, [c.campo]: v }))}
+                      dica={dicaDoCampo(c, carteira)} />
+                  ))}
                 </div>
               </div>
 
@@ -777,11 +772,14 @@ export default function PendingClientsPage() {
               </div>
 
               {/* Bottom action bar */}
+              {(erroAprovar || faltaNaEquipe) && (
+                <p className="text-xs text-destructive">{erroAprovar ?? faltaNaEquipe}</p>
+              )}
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                 <button onClick={handleReject} className="text-xs text-muted-foreground hover:text-destructive transition-colors px-3 py-2">
                   Rejeitar
                 </button>
-                <button onClick={handleApprove} disabled={approving || !reviewChecks.data || !reviewChecks.access || !reviewChecks.docs}
+                <button onClick={handleApprove} disabled={approving || !!faltaNaEquipe || !reviewChecks.data || !reviewChecks.access || !reviewChecks.docs}
                   className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary/80 text-primary-foreground text-sm font-medium transition-colors disabled:opacity-50">
                   {approving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                   Confirmar e Ativar Cliente
@@ -812,10 +810,10 @@ export default function PendingClientsPage() {
                 </button>
               </div>
             </div>
-            {lightbox.match(/\.pdf$/i) ? (
+            {lightbox.match(/\.pdf(\?|$)/i) ? (
               <iframe src={lightbox} className="w-full h-[80vh] rounded-lg border border-border" />
             ) : (
-              <img src={lightbox} alt="Documento" className="max-w-full max-h-[80vh] rounded-lg mx-auto" />
+              <ImagemGuardada src={lightbox} alt="Documento" className="max-w-full max-h-[80vh] rounded-lg mx-auto" abrirSozinha />
             )}
           </div>
         </div>

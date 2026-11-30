@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { destinoDaNotificacao } from "@/components/NotificationCenter";
+import { destinoDaNotificacao } from "@/lib/notificacoes/destino";
 
 // Roberto (10/09): "quando é enviado a notificação de uma arte que foi entregue nós clicamos e não
 // abre a arte". A causa não estava no destino — estava em quem recebia o destino: o /social
@@ -26,6 +26,13 @@ describe("destino da notificação", () => {
     // renderizavam como botão e clicar não fazia nada — agora a interface não convida ao clique.
     expect(destinoDaNotificacao({ title: "Link de onboarding gerado" })).toBeNull();
     expect(destinoDaNotificacao({})).toBeNull();
+  });
+
+  it("designer cai em /design, com o card dele (inclusive arquivado); o resto não muda", () => {
+    expect(destinoDaNotificacao({ title: "Nova arte", cardId: "a b" }, "designer")).toBe("/design?card=a%20b");
+    expect(destinoDaNotificacao({ title: "Demanda arquivada", cardId: "c" }, "designer")).toBe("/design?card=c");
+    expect(destinoDaNotificacao({ title: "Nova arte", cardId: "c" }, "social")).toBe("/social?card=c");
+    expect(destinoDaNotificacao({ clientId: "k" }, "designer")).toBe("/clients/k");
   });
 
   it("o card ganha prioridade sobre o cliente", () => {

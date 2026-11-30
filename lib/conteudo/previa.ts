@@ -7,6 +7,8 @@
 //
 // Módulo puro (testado em tests/conteudo-previa.test.ts).
 
+import { artesDaEntrega, urlMostravel, type AnexoDoCard, type SituacaoDaArte } from "@/lib/conteudo/artes-da-entrega";
+
 /** Quantos caracteres da legenda o feed do Instagram mostra antes do "mais". */
 export const LIMITE_LEGENDA_INSTAGRAM = 125;
 
@@ -74,19 +76,12 @@ export function extensaoDaArte(url: string, mime?: string | null): string {
   return ext && ["png", "jpg", "webp", "gif", "mp4", "mov"].includes(ext) ? ext : "png";
 }
 
-/**
- * As artes que vão para o agendamento, na ordem: as ENTREGAS do designer; sem entrega marcada, os
- * anexos legados (tipo vazio); só a capa antiga quando não há anexo nenhum. Referência do social
- * NUNCA entra — foi assim que a publicação automática mandou referência pro Instagram do cliente.
- */
-export function artesParaAgendar(
-  anexos: readonly { url: string; path?: string | null; position?: number | null; tipo?: string | null }[],
-  capaLegada?: string | null,
-): { url: string; path: string | null }[] {
-  const ordenados = [...anexos].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-  const entregas = ordenados.filter((a) => a.tipo === "entrega");
-  const escolhidos = entregas.length ? entregas : ordenados.filter((a) => !a.tipo);
-  if (escolhidos.length) return escolhidos.map((a) => ({ url: a.url, path: a.path ?? null }));
-  if (capaLegada && /^https?:\/\//.test(capaLegada) && !/drive\.google\.com/.test(capaLegada)) return [{ url: capaLegada, path: null }];
-  return [];
+/** Link do Drive não é imagem: a prévia não desenha e o zip não baixa. */
+export function ehLinkDoDrive(url: string): boolean {
+  return /drive\.google\.com/.test(url);
+}
+
+/** As artes que a prévia desenha: as da ENTREGA ATUAL (lib/conteudo/artes-da-entrega.ts), na ordem do carrossel. */
+export function artesDaPrevia(anexos: readonly AnexoDoCard[], entregaAtualId: string | null, capa?: string | null, situacao?: SituacaoDaArte): string[] {
+  return artesDaEntrega(anexos, entregaAtualId, capa, situacao).artes.map((a) => a.url).filter((u) => !!urlMostravel(u) && !ehLinkDoDrive(u));
 }

@@ -321,6 +321,42 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     fecharRetomada(true);
   }, [fecharRetomada, marcarAutenticado, marcarInterrompida]);
 
+  // Renomearam a pessoa com a página dela aberta (25/11/2026): o quadro e a carteira comparam pelo nome, e ela ficava
+  // com o antigo — tudo vazio até recarregar. Confere ao voltar para a aba e de 5 em 5 minutos. Só nome e iniciais:
+  // papel continua mudando no login.
+  // Integração com as duas listas (30/11/2026): sem o token a rota devolve a lista PÚBLICA (sem e-mail), que não
+  // reconhece ninguém e não pode substituir a completa. Por isso vai com o token e só aceita a lista com e-mail.
+  // getSession() aqui roda fora do onAuthStateChange (é o mesmo caminho do authedFetch): não é o travamento de 18/09.
+  useEffect(() => {
+    let vivo = true;
+    let ultima = Date.now();
+    const conferir = async () => {
+      if (!autenticadoRef.current || document.visibilityState !== "visible" || Date.now() - ultima < 60_000) return;
+      ultima = Date.now();
+      const token = await tokenAtual();
+      if (!token) return;
+      const d = await fetch("/api/team/roster", { headers: { Authorization: `Bearer ${token}` } })
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const lista = d?.profiles as UserProfile[] | undefined;
+      // Não leu, ou veio a pública: fica como está.
+      if (!vivo || !lista?.length || !lista.some((p) => !!p.email)) return;
+      completaRef.current = true;
+      profilesRef.current = lista;
+      setProfiles(lista);
+      const comNomeNovo = (p: UserProfile): UserProfile => {
+        const email = (p.email ?? "").toLowerCase();
+        const agora = email ? lista.find((x) => (x.email ?? "").toLowerCase() === email) : undefined;
+        return agora && agora.name !== p.name ? { ...p, name: agora.name, initials: agora.initials } : p;
+      };
+      setCurrentProfileState(comNomeNovo);
+      if (perfilAtualRef.current) perfilAtualRef.current = comNomeNovo(perfilAtualRef.current);
+    };
+    const aoVoltar = () => { void conferir(); };
+    document.addEventListener("visibilitychange", aoVoltar);
+    const relogio = setInterval(aoVoltar, 5 * 60_000);
+    return () => { vivo = false; document.removeEventListener("visibilitychange", aoVoltar); clearInterval(relogio); };
+  }, []);
+
   /**
    * Põe esta sessão para dentro: perfil, id da equipe e — se a conta tem autenticador e a sessão está
    * em aal1 — o pedido do código. Um caminho só para restaurar, login, reentrada e outra aba.

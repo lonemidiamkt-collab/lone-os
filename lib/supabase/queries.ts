@@ -20,6 +20,8 @@
  *   passaram contexto de auth pro Supabase. Sistema antigo com
  *   LocalSession mascarava esse problema.
  */
+import { artesDaEntrega, entregaAtualPorCard } from "@/lib/conteudo/artes-da-entrega";
+import { primeiraEntregaPorCard } from "@/lib/conteudo/arte-pronta";
 import { supabase } from "./client";
 import { supabaseAdmin } from "./server";
 import { normalizarEtapa } from "@/lib/crm/etapas";
@@ -426,6 +428,7 @@ export function snakeToContentCard(row: Record<string, unknown>): ContentCard {
     caption: (row.caption as string) ?? undefined,
     hashtags: (row.hashtags as string) ?? undefined,
     imageUrl: (row.image_url as string) ?? undefined,
+    createdAt: (row.created_at as string) ?? undefined,
     archivedAt: (row.archived_at as string) ?? undefined,
     observations: (row.observations as string) ?? undefined,
     statusChangedAt: (row.status_changed_at as string) ?? undefined,
@@ -466,76 +469,74 @@ export async function fetchContentCards(filter?: { socialMedia?: string; archive
   if (filter?.socialMedia) query = query.eq("social_media", filter.socialMedia);
   // Por padrão o board mostra só demandas ativas. archived=true traz só as arquivadas (tela "Arquivadas").
   query = filter?.archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
-  const { data, error } = await query;
   // 25/10/2026 (onda 5 do erro recuperável): leitura que falha LANÇA — cards, comentários ou anexos. Devolver []
   // fazia o raio-x dizer "nada travado" e o quadro abrir vazio (ou sem as artes, ou sem os comentários) como se
   // fosse verdade. Quem chama decide como mostrar a falha (rota: 503; rotina: ok:false).
-  if (error) { console.error("[DB] fetchContentCards:", error); throw new Error(`Não consegui ler os cards (${error.message}).`); }
-  // Also load comments for each card
-  const cards = (data ?? []).map(snakeToContentCard);
-  if (cards.length > 0) {
-    const { data: comments, error: errComments } = await db.from("card_comments").select("*").order("created_at");
-    if (errComments) { console.error("[DB] fetchContentCards comments:", errComments.message); throw new Error(`Não consegui ler os comentários dos cards (${errComments.message}).`); }
-    if (comments) {
-      const commentMap = new Map<string, Array<{ id: string; author: string; role: Role; text: string; createdAt: string }>>();
-      for (const c of comments) {
-        const cardId = c.card_id as string;
-        if (!commentMap.has(cardId)) commentMap.set(cardId, []);
-        commentMap.get(cardId)!.push({
-          id: c.id as string,
-          author: c.author as string,
-          role: (c.role as Role) ?? "social",
-          text: c.text as string,
-          createdAt: c.created_at as string,
-        });
-      }
-      for (const card of cards) {
-        if (commentMap.has(card.id)) {
-          card.comments = commentMap.get(card.id);
-        }
-      }
-    }
+  // Arquivadas: só as mais recentes (uma página) — a lista inteira tem milhares.
+  const linhas = await paginas(query.order("id") as unknown as Consulta, "os cards", filter?.archived ? 1 : undefined);
+  return completarCards(linhas.map(snakeToContentCard));
+}
 
-    // Multi-arte: carrega os anexos de todos os cards em lote e define a capa.
-    // Falha na leitura dos anexos LANÇA (25/10/2026): card sem as artes parecia "sem entrega" no quadro do
-    // designer e na fila. (A tolerância antiga era para a migration 044 ainda não aplicada; hoje o quadro depende dela.)
-    // EM LOTES DE 60: com 100+ cards o `in.(…)` virava uma URL de 3,8 KB, o PostgREST devolvia
-    // essa URL inteira no header Content-Location e o nginx respondia 502 ("upstream sent too big
-    // header"). O erro caía neste console.error e o quadro abria SEM as artes — foi o "clico e a
-    // arte não aparece, dou reload e às vezes volta" (13 × 502 em 48 h, 15–16/09).
-    const cardIds = cards.map((c) => c.id);
-    let atts: Record<string, unknown>[] | null = [];
-    let attErr: { message: string } | null = null;
-    for (let i = 0; i < cardIds.length; i += 60) {
-      const lote = await db
-        .from("card_attachments")
-        .select("id, card_id, url, path, position, created_at, tipo")
-        .in("card_id", cardIds.slice(i, i + 60))
-        .order("position", { ascending: true });
-      if (lote.error) { attErr = lote.error; atts = null; break; }
-      atts.push(...(lote.data ?? []));
-    }
-    if (attErr) {
-      console.error("[DB] fetchContentCards attachments:", attErr.message);
-      throw new Error(`Não consegui ler as artes dos cards (${attErr.message}).`);
-    } else if (atts) {
-      const attMap = new Map<string, CardAttachment[]>();
-      for (const a of atts) {
-        const cid = a.card_id as string;
-        if (!attMap.has(cid)) attMap.set(cid, []);
-        attMap.get(cid)!.push(a as unknown as CardAttachment);
-      }
-      for (const card of cards) {
-        const list = attMap.get(card.id);
-        if (list && list.length > 0) {
-          card.cardAttachments = list;
-          // Capa = 1ª arte (position 0). Mantém todos os leitores de imageUrl
-          // funcionando mesmo após a migração silenciosa zerar image_url.
-          // A arte ENTREGUE vence a referência do social quando as duas existem.
-          if (!card.imageUrl) card.imageUrl = (list.find((a) => a.tipo === "entrega") ?? list[0]).url;
-        }
-      }
-    }
+const PAGINA = 1000; // teto padrão do PostgREST: sem página, a linha 1001 some calada (25/11/2026, Onda 3, 3.10)
+let maiorPagina = 0;
+type Consulta = { range: (de: number, ate: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> };
+
+/** Todas as páginas de uma consulta ordenada por algo único. Falha LANÇA: meia lista não é a lista. */
+async function paginas(consulta: Consulta, oQue: string, max = 50): Promise<Record<string, unknown>[]> {
+  const linhas = new Map<unknown, Record<string, unknown>>(); // por id: linha nova no meio da leitura empurra a página e repetiria
+  let de = 0;
+  for (let n = 0; n < max; n++) {
+    const { data, error } = await consulta.range(de, de + PAGINA - 1);
+    if (error) { console.error(`[DB] ler ${oQue}:`, error.message); throw new Error(`Não consegui ler ${oQue} (${error.message}).`); }
+    for (const l of (data ?? []) as Record<string, unknown>[]) linhas.set(l.id, l);
+    const vieram = data?.length ?? 0;
+    de += vieram;
+    // Fim = página menor que a maior já vista. Comparar com 1000 pararia na 1ª se o teto do servidor fosse menor (250, 500…).
+    if (vieram < maiorPagina || !vieram) break;
+    maiorPagina = vieram;
+  }
+  return [...linhas.values()];
+}
+
+/** As linhas de uma tabela filha, em lotes de 60 cards: `in.(…)` longo estourava o header do PostgREST (502, 15/09). */
+async function dosCards(ids: string[], montar: (lote: string[]) => Consulta, oQue: string) {
+  const out: Record<string, unknown>[] = [];
+  for (let i = 0; i < ids.length; i += 60) out.push(...await paginas(montar(ids.slice(i, i + 60)), oQue));
+  return out;
+}
+
+/** Comentários e artes de cada card. Usado no quadro e no card aberto por link (arquivado inclusive — 3.8). */
+export async function completarCards(cards: ContentCard[]): Promise<ContentCard[]> {
+  if (!cards.length) return cards;
+  const ids = cards.map((c) => c.id);
+  const porId = new Map(cards.map((c) => [c.id, c]));
+  // Comentários e artes ao mesmo tempo: o quadro busca isto a cada 20 s.
+  const [comentarios, artes, entregas] = await Promise.all([dosCards(ids, (lote) => db.from("card_comments").select("*").in("card_id", lote).order("created_at").order("id") as unknown as Consulta, "os comentários dos cards"),
+    // Falha na leitura das artes também lança: card sem as artes parecia "sem entrega" na fila do designer.
+    dosCards(ids, (lote) => db.from("card_attachments").select("id, card_id, url, path, position, created_at, tipo, delivery_id").in("card_id", lote)
+      .order("position", { ascending: true }).order("id") as unknown as Consulta, "as artes dos cards"),
+    // Qual versão vale (Onda 4, 4.2): pelos anexos não dá para saber (reentrega e entrega por link não mudam a data deles).
+    dosCards(ids, (lote) => db.from("creative_deliveries").select("id, card_id, version, status, delivered_at").in("card_id", lote)
+      .order("id") as unknown as Consulta, "as entregas dos cards")]);
+  for (const c of comentarios) {
+    const card = porId.get(c.card_id as string);
+    if (card) (card.comments ??= []).push({ id: c.id as string, author: c.author as string, role: (c.role as Role) ?? "social", text: c.text as string, createdAt: c.created_at as string });
+  }
+  for (const a of artes) {
+    const card = porId.get(a.card_id as string);
+    if (card) (card.cardAttachments ??= []).push(a as unknown as CardAttachment);
+  }
+  const versoes = entregas as unknown as { id: string; card_id: string; version: number; status: string; delivered_at: string }[];
+  const atual = entregaAtualPorCard(versoes.filter((e) => e.status === "entregue"));
+  const primeira = primeiraEntregaPorCard(versoes);
+  // Capa = 1ª arte da entrega atual; sem nenhuma, o 1º anexo (pode ser referência: não prova arte pronta).
+  for (const card of cards) {
+    const lista = card.cardAttachments;
+    card.entregaAtualId = atual.get(card.id) ?? null;
+    card.primeiraEntregaEm = primeira.get(card.id) ?? null;
+    if (!lista?.length) continue;
+    const artes = artesDaEntrega(lista, card.entregaAtualId, card.imageUrl).artes;
+    card.imageUrl = artes[0]?.url ?? (card.imageUrl || lista[0].url);
   }
   return cards;
 }
@@ -607,11 +608,9 @@ export async function fetchDesignRequests(filter?: { assignedSocialClients?: str
     const desde = new Date(Date.now() - 30 * 86_400_000).toISOString();
     query = query.or(`status.neq.done,updated_at.gte.${desde}`);
   }
-  const { data, error } = await query;
   // 25/10/2026 (onda 5): lança como fetchContentCards — vem no mesmo pacote do quadro (/api/data/content), e []
-  // fazia o polling apagar a fila do designer enquanto ele trabalhava.
-  if (error) { console.error("[DB] fetchDesignRequests:", error); throw new Error(`Não consegui ler os pedidos de arte (${error.message}).`); }
-  return (data ?? []).map(snakeToDesignRequest);
+  // fazia o polling apagar a fila do designer no meio do trabalho.
+  return (await paginas(query.order("id") as unknown as Consulta, "os pedidos de arte")).map(snakeToDesignRequest);
 }
 
 export async function insertDesignRequest(req: Omit<DesignRequest, "id">): Promise<{ id: string }> {
@@ -797,8 +796,13 @@ export async function insertClientChatMessage(clientId: string, user: string, te
 // ═══════════════════════════════════════════════════════════
 
 export async function fetchOnboardingItems(): Promise<Record<string, OnboardingItem[]>> {
+  try { return await lerOnboardingItems(); } catch { return {}; }
+}
+
+/** Como `fetchOnboardingItems`, mas a falha LANÇA: erro de leitura não é "0 etapas" (Onda 2, 2.11). */
+export async function lerOnboardingItems(): Promise<Record<string, OnboardingItem[]>> {
   const { data, error } = await db.from("onboarding_items").select("*").order("sort_order");
-  if (error) { console.error("[DB] fetchOnboardingItems:", error); return {}; }
+  if (error) { console.error("[DB] fetchOnboardingItems:", error); throw new Error(error.message); }
   const result: Record<string, OnboardingItem[]> = {};
   for (const row of data ?? []) {
     const clientId = row.client_id as string;
@@ -874,9 +878,20 @@ export async function insertMoodEntry(clientId: string, mood: MoodType, note: st
 // CREATIVE ASSETS
 // ═══════════════════════════════════════════════════════════
 
+/** Coluna que não existe nesta base (as duas migrations antigas divergem). */
+const semColuna = (e: { code?: string }) => e.code === "42703";
+/** Nome onde a coluna é UUID: a base da migration antiga guarda o id da pessoa. */
+const nomeNaoServe = (e: { code?: string }) => e.code === "22P02";
+
 export async function fetchCreativeAssets(): Promise<Record<string, CreativeAsset[]>> {
-  const { data, error } = await db.from("creative_assets").select("*").order("created_at", { ascending: false });
-  if (error) { console.error("[DB] fetchCreativeAssets:", error); return {}; }
+  try { return await lerCreativeAssets(); } catch { return {}; }
+}
+
+/** Como `fetchCreativeAssets`, mas a falha LANÇA (25/11/2026, Onda 2, 2.6). */
+export async function lerCreativeAssets(): Promise<Record<string, CreativeAsset[]>> {
+  let { data, error } = await db.from("creative_assets").select("*").order("created_at", { ascending: false });
+  if (error && semColuna(error)) ({ data, error } = await db.from("creative_assets").select("*").order("uploaded_at", { ascending: false }));
+  if (error) { console.error("[DB] fetchCreativeAssets:", error); throw new Error(error.message); }
   const result: Record<string, CreativeAsset[]> = {};
   for (const row of data ?? []) {
     const clientId = row.client_id as string;
@@ -894,16 +909,12 @@ export async function fetchCreativeAssets(): Promise<Record<string, CreativeAsse
   return result;
 }
 
+/** Falha LANÇA (2.6): só ia para o log e a tela dizia "Referência salva." */
 export async function insertCreativeAsset(asset: Omit<CreativeAsset, "id">): Promise<void> {
-  const { error } = await db.from("creative_assets").insert({
-    client_id: asset.clientId,
-    type: asset.type,
-    url: asset.url,
-    label: asset.label,
-    uploaded_by: asset.uploadedBy,
-    uploaded_at: asset.uploadedAt,
-  });
-  if (error) console.error("[DB] insertCreativeAsset:", error);
+  const linha = { client_id: asset.clientId, type: asset.type, url: asset.url, label: asset.label, uploaded_at: asset.uploadedAt };
+  let { error } = await db.from("creative_assets").insert({ ...linha, uploaded_by: asset.uploadedBy });
+  if (error && nomeNaoServe(error)) ({ error } = await db.from("creative_assets").insert(linha));
+  if (error) { console.error("[DB] insertCreativeAsset:", error); throw new Error(error.message); }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -946,7 +957,7 @@ export async function insertSocialProof(entry: Omit<SocialProofEntry, "id" | "cr
     period: entry.period,
     created_by: entry.createdBy,
   });
-  if (error) console.error("[DB] insertSocialProof:", error);
+  if (error) { console.error("[DB] insertSocialProof:", error); throw new Error(error.message); }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1038,8 +1049,13 @@ export async function insertQuinzReport(report: Omit<QuinzReport, "id" | "create
  * sem acesso enquanto ela acontece.
  */
 export async function fetchClientAccess(): Promise<Record<string, ClientAccess>> {
+  try { return await lerClientAccess(); } catch { return {}; }
+}
+
+/** Como `fetchClientAccess`, mas a falha LANÇA: erro de leitura não é "nenhum acesso cadastrado" (2.5). */
+export async function lerClientAccess(): Promise<Record<string, ClientAccess>> {
   const { data, error } = await db.from("client_access").select("*");
-  if (error) { console.error("[DB] fetchClientAccess:", error); return {}; }
+  if (error) { console.error("[DB] fetchClientAccess:", error.message); throw new Error(error.message); }
   // NÃO DECIFRA AQUI. Este arquivo é importado por página de cliente (app/clients/page.tsx), então
   // qualquer referência a node:crypto vai parar no pacote do navegador — o build quebra, e se
   // passasse seria pior: a chave do cofre indo pro lado de fora. Quem decifra é a rota de servidor
@@ -1072,7 +1088,8 @@ export async function fetchClientAccess(): Promise<Record<string, ClientAccess>>
   return result;
 }
 
-export async function upsertClientAccess(clientId: string, access: Partial<ClientAccess>, actor: string): Promise<void> {
+/** undefined = não mexe; null = apaga o campo. Falha LANÇA (2.5). */
+export async function upsertClientAccess(clientId: string, access: { [K in keyof ClientAccess]?: ClientAccess[K] | null }, actor: string): Promise<void> {
   // NO NAVEGADOR, NÃO ESCREVE DIRETO. A chave é do servidor; gravar daqui produziria texto puro
   // de novo, desfazendo a cifra a cada edição. Vai pela rota, que cifra lá.
   if (typeof window !== "undefined") {
@@ -1081,13 +1098,13 @@ export async function upsertClientAccess(clientId: string, access: Partial<Clien
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "upsertClientAccess", clientId, access, actor }),
     }).catch(() => null);
-    if (!r?.ok) console.error("[DB] upsertClientAccess: rota recusou");
+    if (!r?.ok) throw new Error("a rota não gravou os acessos");
     return;
   }
 
   // Quem chama do servidor já manda o valor CIFRADO (a rota de mutations cuida disso). Este
   // arquivo não importa cripto: ele é compartilhado com o navegador.
-  const cifrar = (v: string | undefined) => v;
+  const cifrar = (v: string | null | undefined) => v;
   const row: Record<string, unknown> = { client_id: clientId, updated_by: actor, updated_at: new Date().toISOString() };
   if (access.instagramLogin !== undefined) row.instagram_login = access.instagramLogin;
   if (access.instagramPassword !== undefined) row.instagram_password = cifrar(access.instagramPassword);
@@ -1105,8 +1122,12 @@ export async function upsertClientAccess(clientId: string, access: Partial<Clien
   if (access.driveLink !== undefined) row.drive_link = access.driveLink;
   if (access.otherNotes !== undefined) row.other_notes = access.otherNotes;
 
-  const { error } = await db.from("client_access").upsert(row, { onConflict: "client_id" });
-  if (error) console.error("[DB] upsertClientAccess:", error);
+  let { error } = await db.from("client_access").upsert(row, { onConflict: "client_id" });
+  if (error && nomeNaoServe(error)) {
+    const { updated_by: _nome, ...semAutor } = row;
+    ({ error } = await db.from("client_access").upsert(semAutor, { onConflict: "client_id" }));
+  }
+  if (error) { console.error("[DB] upsertClientAccess:", error.message); throw new Error(error.message); }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1353,10 +1374,9 @@ export async function fetchClientGroupMessageLog(sinceDateKey: string): Promise<
 // ═══════════════════════════════════════════════════════════
 
 export async function fetchContentApprovals(): Promise<ContentApproval[]> {
-  const { data, error } = await db.from("content_approvals").select("*").order("created_at", { ascending: false });
   // 25/10/2026 (onda 5): lança — a fila de aprovação vazia por falha parecia "nada para aprovar".
-  if (error) { console.error("[DB] fetchContentApprovals:", error); throw new Error(`Não consegui ler as aprovações dos cards (${error.message}).`); }
-  return (data ?? []).map((row: Record<string, unknown>) => ({
+  const linhas = await paginas(db.from("content_approvals").select("*").order("created_at", { ascending: false }).order("id") as unknown as Consulta, "as aprovações dos cards");
+  return linhas.map((row: Record<string, unknown>) => ({
     id: row.id as string,
     cardId: row.card_id as string,
     status: (row.status as ContentApproval["status"]) ?? "pending",

@@ -5,7 +5,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { snakeToContentCard, snakeToDesignRequest } from "@/lib/supabase/queries";
-import { executarTransicao, pedirArteSemCard, nomeDoMembro } from "@/lib/conteudo/producao-server";
+import { executarTransicao, pedirArteSemCard, nomeDoMembro, type ResultadoPedidoSemCard } from "@/lib/conteudo/producao-server";
+
+const porChave = new Map<string, { em: number; conteudo: string; pedido: Promise<ResultadoPedidoSemCard> }>();
 
 /**
  * POST /api/design-requests/create — "Pedir arte".
@@ -43,7 +45,18 @@ export async function POST(req: NextRequest) {
       }));
     }
 
-    const r = await pedirArteSemCard({
+    // Formulário que tentou de novo (Onda 2, 2.3): igual devolve o pedido; mudado avisa, porque a tarefa já está na fila.
+    const chave = typeof body.idempotencyKey === "string" && body.idempotencyKey ? `${gate.user.id}|${body.idempotencyKey}` : null;
+    const conteudo = JSON.stringify([body.clientId, body.title, body.briefing, body.format, body.priority, body.deadline]);
+    const agora = Date.now();
+    for (const [k, v] of porChave) if (agora - v.em > 30 * 60_000) porChave.delete(k);
+    const antes = chave ? porChave.get(chave) : undefined;
+    const feito = antes ? await antes.pedido.catch(() => null) : null;
+    if (antes && feito?.ok) {
+      if (antes.conteudo !== conteudo) return NextResponse.json({ error: "a tarefa já tinha sido criada com o que estava escrito antes. Abra-a na fila para corrigir" }, { status: 409 });
+      return NextResponse.json({ ...await resposta(feito.pedidoId, feito.cardId, { designer: null, atribuicao: null, semDesigner: false, dedupe: true }), motivo: "mesmo_envio" });
+    }
+    const pedido = pedirArteSemCard({
       clientId: String(body.clientId),
       clientName: body.clientName ?? null,
       titulo: String(body.title),
@@ -55,6 +68,8 @@ export async function POST(req: NextRequest) {
       doTrafego: gate.papel === "traffic",
       attachments: Array.isArray(body.attachments) ? body.attachments : [],
     });
+    if (chave) porChave.set(chave, { em: agora, conteudo, pedido });
+    const r = await pedido;
     if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status });
     return NextResponse.json(await resposta(r.pedidoId, r.cardId, {
       designer: r.designer?.designer ?? null,

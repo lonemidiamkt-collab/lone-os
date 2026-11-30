@@ -51,13 +51,10 @@ describe("a semana", () => {
 
 describe("rascunho não se perde (2.14)", () => {
   it("conta o que foi escrito e ainda não está no card — erro e legenda já salva não contam", () => {
-    expect(legendasNaoSalvas([
-      { legenda: "Nova legenda", legendaAtual: null },
-      { legenda: "Igual à salva", legendaAtual: "Igual à salva " },
-      { legenda: "", legendaAtual: null },
-      { legenda: "x", legendaAtual: null, erro: "falhou" },
-      { legenda: "Editada", legendaAtual: "Antiga" },
-    ])).toBe(2);
+    const linha = (legenda: string, caption: string | null, hashtags = "", antes: string | null = null) => ({ legenda, hashtags, base: { caption, hashtags: antes } });
+    expect(legendasNaoSalvas([linha("Nova legenda", null), linha("Igual à salva", "Igual à salva "), linha("", null), linha("Editada", "Antiga")])).toBe(2);
+    // 2.9: apagar a legenda, ou só trocar/limpar as hashtags, também é trabalho não salvo.
+    expect(legendasNaoSalvas([linha("", "Antiga"), linha("a", "a", "", "#velha"), linha("a", "a", "#nova")])).toBe(3);
     expect(legendasNaoSalvas([])).toBe(0);
   });
 });

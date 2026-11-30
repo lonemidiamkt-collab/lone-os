@@ -18,14 +18,19 @@ function dataHora(iso: string): string {
 
 export function useVersoes(cardId: string, gatilho?: unknown) {
   const [versoes, setVersoes] = useState<VersaoArte[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
+    setErro(null);
     chamar<{ versoes: VersaoArte[] }>(`/api/conteudo/versoes?cardId=${cardId}`).then((r) => {
-      if (vivo) setVersoes(r.ok && r.data ? r.data.versoes : []);
+      if (!vivo) return;
+      if (r.ok && r.data) setVersoes(r.data.versoes);
+      else { setVersoes(null); setErro(r.erro ?? "erro"); } // não carregou ≠ não tem versão
     });
     return () => { vivo = false; };
-  }, [cardId, gatilho]);
-  return versoes;
+  }, [cardId, gatilho, tentativa]);
+  return { versoes, erro, tentarDeNovo: () => setTentativa((t) => t + 1) };
 }
 
 function Coluna({ versao, rotulo, destaque }: { versao: VersaoArte | null; rotulo: string; destaque?: boolean }) {
@@ -63,8 +68,14 @@ export default function CompararVersoes({ cardId, alteracaoPendente, gatilho, cl
   /** z-index do diálogo quando ele abre por cima de uma tela cheia (modo foco). */
   camada?: string;
 }) {
-  const versoes = useVersoes(cardId, gatilho);
+  const { versoes, erro, tentarDeNovo } = useVersoes(cardId, gatilho);
   const [aberto, setAberto] = useState(false);
+  if (erro) return (
+    <button type="button" onClick={tentarDeNovo} title={erro}
+      className={cn("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium border border-lone-warning-border bg-lone-warning-bg text-foreground", className)}>
+      As versões não carregaram — tentar de novo
+    </button>
+  );
   if (!versoes || versoes.length === 0) return null;
   const par = parParaComparar(versoes, alteracaoPendente);
   const lado = podeComparar(versoes);

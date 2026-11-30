@@ -21,6 +21,7 @@
 // E `planejarMovimento` traduz o ARRASTE no quadro para uma dessas (ou para uma troca simples de
 // etapa, quando não há arte envolvida).
 
+import { somarMotivo } from "./motivo-alteracao";
 import { etapaDoStatus, estaBloqueado, infoEtapa, statusDaEtapa, type Etapa, type StatusDoCard } from "./etapas";
 
 // ─── O estado que as regras enxergam ─────────────────────────────────────────
@@ -35,7 +36,13 @@ export interface CardDesign {
   designRequestId?: string | null;
   designerDeliveredAt?: string | null;
   alteracaoPendenteEm?: string | null;
+  alteracaoMotivo?: string | null;
   columnEnteredAt?: Record<string, string> | null;
+  // Só quem grava precisa destes (a arte nova derruba o que veio antes dela).
+  statusChangedAt?: string | null;
+  socialConfirmedAt?: string | null;
+  clientApprovedAt?: string | null;
+  scheduledAt?: string | null;
 }
 
 export interface PedidoDesign {
@@ -80,16 +87,19 @@ export function designerDeve(estado: EstadoDesign): boolean {
 export type AcaoDesign =
   | { tipo: "pedir_arte" }
   | { tipo: "iniciar" }
-  | { tipo: "entregue"; quem?: string | null }
-  | { tipo: "pedir_alteracao"; motivo: string }
+  /** arteNova = acabou de entrar uma versão (Entregar arte): o que valia para a anterior cai (D6). */
+  | { tipo: "entregue"; quem?: string | null; arteNova?: boolean }
+  | { tipo: "pedir_alteracao"; motivo: string; quem?: string | null }
   | { tipo: "bloquear"; motivo: string; quem?: string | null }
   | { tipo: "desbloquear" }
+  /** Desfazer o "pegar": a arte volta para a fila (e sem dono, se o pegar tinha gravado o dono). */
+  | { tipo: "soltar" }
   | { tipo: "cancelar_pedido" };
 
 export type TipoAcao = AcaoDesign["tipo"];
 
 export const TIPOS_DE_ACAO: readonly TipoAcao[] = [
-  "pedir_arte", "iniciar", "entregue", "pedir_alteracao", "bloquear", "desbloquear", "cancelar_pedido",
+  "pedir_arte", "iniciar", "entregue", "pedir_alteracao", "bloquear", "desbloquear", "soltar", "cancelar_pedido",
 ];
 
 /** O que fazer com o pedido de arte. */
@@ -178,6 +188,7 @@ export function planejarTransicao(acao: AcaoDesign, card: CardDesign, pedido: Pe
       if (etapa === "pauta" || etapa === "com_designer") {
         Object.assign(cardMuda, entrarEm(card, statusDaEtapa("revisao"), agora), bloqueado ? LIMPA_BLOQUEIO : {});
       }
+      if (acao.arteNova) Object.assign(cardMuda, quedaPelaArteNova(card, agora));
       return plano(cardMuda, pedidoAberto(pedido) ? { status: "done" } : null);
     }
 
@@ -188,7 +199,8 @@ export function planejarTransicao(acao: AcaoDesign, card: CardDesign, pedido: Pe
         ...entrarEm(card, comDesigner, agora),
         ...(bloqueado ? LIMPA_BLOQUEIO : {}),
         alteracao_pendente_em: agora,
-        alteracao_motivo: motivo.slice(0, 1000),
+        // Pedido que chega com outro ainda pendente SOMA (25/11/2026, 2.10): trocar perdia o primeiro.
+        alteracao_motivo: somarMotivo({ motivo: card.alteracaoMotivo, em: card.alteracaoPendenteEm }, { motivo, quem: acao.quem, em: agora }),
         // A entrega anterior deixa de valer: sem isso a vigilância parava de cobrar o designer, o
         // portal mostrava a arte velha como "nova" e o Início dizia "arte pronta, falta postar".
         // O histórico das versões fica em creative_deliveries.
@@ -226,6 +238,12 @@ export function planejarTransicao(acao: AcaoDesign, card: CardDesign, pedido: Pe
       return plano({ ...entrarEm(card, comDesigner, agora), ...LIMPA_BLOQUEIO }, null);
     }
 
+    case "soltar": {
+      if (!pedido) return recusa(409, "Este card não tem pedido de arte.");
+      if (pedido.status === "done") return recusa(409, "Esta arte já foi entregue — não dá para devolver à fila.");
+      return plano({}, pedido.status === "in_progress" ? { status: "queued" } : null);
+    }
+
     case "cancelar_pedido": {
       if (!pedido) return recusa(409, "Este card não tem pedido de arte.");
       if (pedido.status === "done") return recusa(409, "O pedido já foi entregue — não dá pra cancelar.");
@@ -240,6 +258,60 @@ export function planejarTransicao(acao: AcaoDesign, card: CardDesign, pedido: Pe
   }
 }
 
+/**
+ * D6 (dono, 25/11/2026): trocar arte já conferida ou aprovada derruba conferência e aprovação e volta à Revisão interna.
+ * Antes a versão nova herdava o aceite da anterior e ia ao ar sem ninguém ver.
+ *
+ * Pela DATA, não por "é a primeira vez": cai o que é anterior à entrega gravada. Assim repetir a chamada (rede caiu
+ * depois da gravação) refaz o que faltou e não derruba a conferência feita depois. No ar não volta: o post já saiu.
+ */
+export function quedaPelaArteNova(card: CardDesign, agora: string): Record<string, unknown> {
+  const ms = (t?: string | null) => (t ? new Date(t).getTime() : NaN);
+  const entrega = ms(card.designerDeliveredAt);
+  const etapa = etapaDoStatus(card.status);
+  if (Number.isNaN(entrega) || etapa === "no_ar") return {};
+  const antes = (t?: string | null) => !!t && !(ms(t) >= entrega);
+  const cai: Record<string, unknown> = {};
+  if (antes(card.socialConfirmedAt)) Object.assign(cai, { social_confirmed_at: null, social_confirmed_by: null });
+  if (antes(card.clientApprovedAt)) cai.client_approved_at = null;
+  if (etapa === "com_cliente" || etapa === "agendado") {
+    const entrou = card.columnEnteredAt?.[card.status] ?? card.statusChangedAt;
+    if (!(ms(entrou) >= entrega)) Object.assign(cai, entrarEm(card, statusDaEtapa("revisao"), agora), MARCAS_DE_AGENDADO);
+  }
+  return cai;
+}
+
+/** Antes de trocar a arte: o que vai cair. null = nada. A tela avisa ANTES do clique (D6). */
+export function avisoAntesDeTrocar(card: { status: StatusDoCard; designerDeliveredAt?: string | null; socialConfirmedAt?: string | null; clientApprovedAt?: string | null }): string | null {
+  const etapa = etapaDoStatus(card.status);
+  if (etapa === "no_ar") return "O post já está no ar: a arte nova fica guardada no card, mas não muda o que foi publicado.";
+  const cai = [card.socialConfirmedAt ? "a conferência do social" : null, card.clientApprovedAt ? "a aprovação do cliente" : null].filter(Boolean).join(" e ");
+  const volta = etapa === "com_cliente" || etapa === "agendado";
+  if (!cai && !volta) return null;
+  return [
+    cai ? `Entregar uma arte nova derruba ${cai}` : "Entregar uma arte nova",
+    volta ? `${cai ? " e" : ""} devolve o card para ${infoEtapa("revisao").rotulo}` : "", ".",
+    etapa === "agendado" ? " Se já está programado no mLabs, o social precisa trocar lá." : "",
+  ].join("");
+}
+
+/** O que a arte nova derrubou, em palavras, para quem entregou e para o social. null = nada. */
+export function fraseDaQueda(antes: { status?: unknown; social_confirmed_at?: unknown; client_approved_at?: unknown }, depois: { status?: unknown; social_confirmed_at?: unknown; client_approved_at?: unknown }): string | null {
+  const caiu = [
+    antes.social_confirmed_at && !depois.social_confirmed_at ? "a conferência do social" : null,
+    antes.client_approved_at && !depois.client_approved_at ? "a aprovação do cliente" : null,
+  ].filter(Boolean).join(" e ");
+  const de = etapaDoStatus(antes.status as string);
+  const voltou = (de === "com_cliente" || de === "agendado") && etapaDoStatus(depois.status as string) === "revisao";
+  if (!caiu && !voltou) return null;
+  const partes = [
+    caiu ? `A arte mudou: ${caiu} ${caiu.includes(" e ") ? "deixaram" : "deixou"} de valer.` : "A arte mudou.",
+    voltou ? `O card voltou de ${infoEtapa(de).rotulo} para ${infoEtapa("revisao").rotulo}.` : null,
+    voltou && de === "agendado" ? "Se a versão anterior já está programada no mLabs, troque ou cancele lá." : null,
+  ];
+  return partes.filter(Boolean).join(" ");
+}
+
 // ─── Quem pode ───────────────────────────────────────────────────────────────
 
 export type PapelProducao = "admin" | "manager" | "traffic" | "social" | "designer" | "comercial";
@@ -251,6 +323,7 @@ const QUEM_PODE: Record<TipoAcao, readonly PapelProducao[]> = {
   pedir_alteracao: ["admin", "manager", "social"],
   bloquear: ["admin", "manager", "designer"],
   desbloquear: ["admin", "manager", "social", "designer"],
+  soltar: ["admin", "manager", "designer"],
   // Social e tráfego cancelam só o pedido que ninguém começou (ver podeCancelarPedido).
   cancelar_pedido: ["admin", "manager", "social", "traffic"],
 };
@@ -260,6 +333,9 @@ export function papelPode(papel: string | null | undefined, acao: TipoAcao): boo
 }
 
 const ehGestao = (papel: string | null | undefined) => papel === "admin" || papel === "manager";
+
+/** Conferir, aprovar, recusar, agendar e publicar: social e gestão. Tráfego e designer não (4.12). */
+export const podeConferir = (papel: string | null | undefined) => ehGestao(papel) || papel === "social";
 
 /**
  * Quem cancela um pedido de arte, e quando.
@@ -293,6 +369,7 @@ export function lerAcao(bruto: unknown): AcaoDesign | null {
     case "pedir_alteracao": return { tipo: "pedir_alteracao", motivo: texto(a.motivo) };
     case "bloquear": return { tipo: "bloquear", motivo: texto(a.motivo) };
     case "desbloquear": return { tipo: "desbloquear" };
+    case "soltar": return { tipo: "soltar" };
     case "cancelar_pedido": return { tipo: "cancelar_pedido" };
     default: return null;
   }
@@ -310,6 +387,8 @@ export type Movimento =
   | { tipo: "entregar" }
   /** Precisa do motivo: abre o "Pedir alteração". */
   | { tipo: "alteracao" }
+  /** Sem arte entregue indo para Agendado ou No ar: confirma e diz por quê (post sem arte é legítimo). */
+  | { tipo: "confirmar_sem_arte"; status: StatusDoCard }
   | { tipo: "recusar"; motivo: string };
 
 /**
@@ -344,6 +423,11 @@ export function planejarMovimento(
       : "Daqui em diante quem move é o social. Para refazer a arte, use \"Trocar arte\" no card." };
   }
 
+  // Sair da Revisão para a frente carimba a conferência; do cliente para Agendado, o aceite. É decisão do social.
+  if (papel === "traffic" && ordemDestino > infoEtapa("revisao").ordem) {
+    return { tipo: "recusar", motivo: "Quem confere a arte, manda ao cliente e agenda é o social." };
+  }
+
   if (destino === "com_designer") {
     if (origem === "pauta") {
       if (!card.dueDate && !pedidoAberto(pedido)) {
@@ -367,7 +451,24 @@ export function planejarMovimento(
     }
   }
 
+  // 4.7: pular para Agendado ou No ar sem arte pergunta uma vez. De Agendado para No ar já foi perguntado.
+  if (!entregue && ordemDestino >= infoEtapa("agendado").ordem && infoEtapa(origem).ordem < infoEtapa("agendado").ordem) {
+    return { tipo: "confirmar_sem_arte", status: statusDaEtapa(destino) };
+  }
+
   return { tipo: "status", status: statusDaEtapa(destino) };
+}
+
+/** Para onde vai o "Aprovar" (4.4): da revisão, para o cliente; com o cliente, é o aceite dele. null = não é hora. */
+export function destinoDaAprovacao(status: string | null | undefined): Etapa | null {
+  const e = etapaDoStatus(status);
+  return e === "revisao" ? "com_cliente" : e === "com_cliente" ? "agendado" : null;
+}
+
+/** A pessoa decidiu olhando ESTA entrega? Arte nova no meio: confere de novo antes (4.6). */
+export function mesmaEntrega(vista: string | null | undefined, atual: string | null | undefined): boolean {
+  if (!vista || !atual) return !vista === !atual;
+  return new Date(vista).getTime() === new Date(atual).getTime();
 }
 
 /**
@@ -418,6 +519,17 @@ export function camposDaTroca(
   if (card.scheduledAt && ordemPara < infoEtapa("agendado").ordem) campos.scheduledAt = null;
   if (card.publishVerifiedAt && ordemPara < infoEtapa("no_ar").ordem) Object.assign(campos, { publishVerifiedAt: null, publishVerifiedBy: null });
   return campos;
+}
+
+/** As mesmas, nas colunas do banco — o servidor é quem carimba (4.4). */
+export function colunasDaTroca(card: Record<string, unknown>, status: StatusDoCard, quem: string, agora: string): Record<string, unknown> {
+  const campos = camposDaTroca({
+    status: card.status as StatusDoCard, columnEnteredAt: card.column_entered_at as Record<string, string> | null,
+    socialConfirmedAt: card.social_confirmed_at as string | null, scheduledAt: card.scheduled_at as string | null,
+    publishVerifiedAt: card.publish_verified_at as string | null, designerDeliveredAt: card.designer_delivered_at as string | null,
+    clientApprovedAt: card.client_approved_at as string | null,
+  }, status, quem, agora);
+  return Object.fromEntries(Object.entries(campos).map(([k, v]) => [k.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`), v]));
 }
 
 // ─── O aviso depois de pedir a arte ──────────────────────────────────────────

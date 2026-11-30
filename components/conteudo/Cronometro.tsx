@@ -4,6 +4,7 @@
 // (Leva 7B, N18). A conta mora em lib/conteudo/capacidade.ts.
 
 import { AlertTriangle, Gauge, Timer } from "lucide-react";
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { cn } from "@/lib/utils";
 import { SEM_DONO } from "@/lib/design/dono";
 import { LIMITE_ARTES_POR_DIA, type CargaDesigner, type Cronometro, type TomCronometro } from "@/lib/conteudo/capacidade";
@@ -95,9 +96,9 @@ export function CargaDosDesigners({ cargas, hoje, limite = LIMITE_ARTES_POR_DIA,
       </header>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cargas.map((c) => (
-          <div key={c.designer} className={cn("rounded-lg border p-2.5 space-y-2", c.designer === destaque ? "border-primary/40" : "border-border")}>
+          <div key={c.designer} className={cn("rounded-lg border p-2.5 space-y-2", mesmaPessoa(c.designer, destaque) ? "border-primary/40" : "border-border")}>
             <p className="text-xs font-medium text-foreground truncate">
-              {c.designer === SEM_DONO ? "Sem designer" : c.designer}{c.designer === destaque ? " (você)" : ""}
+              {c.designer === SEM_DONO ? "Sem designer" : c.designer}{mesmaPessoa(c.designer, destaque) ? " (você)" : ""}
             </p>
             <FaixaDeCarga carga={c} hoje={hoje} limite={limite} />
           </div>

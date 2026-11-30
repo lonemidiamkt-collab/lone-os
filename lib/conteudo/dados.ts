@@ -10,7 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { todaySP } from "@/lib/utils";
 import {
   dataPlanejada, estaNoAr, planejarNoAr, somarDias, VERIFICADO_PELO_INSTAGRAM, JANELA_DIAS,
-  type Fechamento, type LinhaCard, type LinhaPost,
+  ACAO_POST_RECUSADO, type Fechamento, type LinhaCard, type LinhaPost, type PostRecusado,
 } from "@/lib/conteudo/no-ar";
 
 const COLS_CARD = "id, client_id, title, status, format, platform, due_date, due_time, scheduled_at, designer_delivered_at, client_approved_at, publish_verified_at, status_changed_at, social_media, archived_at, column_entered_at, created_at";
@@ -85,6 +85,20 @@ export async function carregarCards(de: string, ate: string, postIds: string[], 
   return { cards: [...porId.values()], erro };
 }
 
+/** Os pares card × post que alguém recusou ao tirar o card de "No ar". */
+async function carregarRecusas(cardIds: string[]): Promise<{ recusas: PostRecusado[]; erro: string | null }> {
+  const recusas: PostRecusado[] = [];
+  for (let i = 0; i < cardIds.length; i += LOTE_IN) {
+    const { data, error } = await supabaseAdmin.from("ops_log").select("card_id, before").eq("action", ACAO_POST_RECUSADO).in("card_id", cardIds.slice(i, i + LOTE_IN));
+    if (error) return { recusas: [], erro: error.message };
+    for (const l of data ?? []) {
+      const em = (l.before as { posted_at?: string } | null)?.posted_at;
+      if (em) recusas.push({ cardId: l.card_id as string, postedAt: em });
+    }
+  }
+  return { recusas, erro: null };
+}
+
 export interface ResultadoNoAr {
   ensaio: boolean;
   janela: { de: string; ate: string };
@@ -125,7 +139,10 @@ export async function noArPeloInstagram(opts: { ensaio: boolean; dias?: number; 
       const d = dataPlanejada({ dueDate: c.due_date, scheduledAt: c.scheduled_at });
       return !!d && d >= de && d <= ate;
     });
-    const plano = planejarNoAr(naDisputa, posts);
+    // Card que alguém reabriu não fecha de novo com o mesmo post (4.8). Sem ler as recusas, não fecha nada.
+    const { recusas, erro: erroRecusas } = await carregarRecusas(naDisputa.filter((c) => !estaNoAr(c.status)).map((c) => c.id));
+    if (erroRecusas) return { ...base, erro: `recusas: ${erroRecusas}` };
+    const plano = planejarNoAr(naDisputa, posts, JANELA_DIAS, recusas);
     base.aFechar = plano.length;
     base.detalhe = plano.map((f) => ({ ...f, cliente: opts.nomes?.get(f.clientId) ?? f.clientId }));
     if (opts.ensaio) return base;
@@ -144,7 +161,7 @@ export async function noArPeloInstagram(opts: { ensaio: boolean; dias?: number; 
       if (comIg) { linha.ig_media_id = f.mediaId; linha.ig_permalink = f.permalink; }
       // Só fecha se ainda está aberto e ativo: alguém pode ter mexido desde a leitura.
       const { data, error } = await supabaseAdmin.from("content_cards").update(linha)
-        .eq("id", f.cardId).not("status", "in", `(${statusDasEtapas("no_ar").join(",")})`).is("archived_at", null).select("id");
+        .eq("id", f.cardId).eq("status", card?.status ?? "").is("archived_at", null).select("id");
       if (error) { base.falhas.push({ cardId: f.cardId, motivo: error.message }); continue; }
       if (data?.length) base.fechados++;
     }

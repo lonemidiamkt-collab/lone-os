@@ -9,8 +9,12 @@
 // conteúdo" do social e o "Nova Tarefa" do designer. Duplicar isso garantiria que um dia eles
 // divergissem.
 
+import { pareceHeic } from "./imagem";
+
 /** Só imagem: o campo é de referência visual, e PDF/vídeo aqui só geraria erro no upload. */
 const EH_IMAGEM = /^image\//;
+/** O Windows entrega o HEIC do iPhone com tipo vazio: vale a extensão. */
+export const ehImagemOuHeic = (f: { name?: string; type: string }) => EH_IMAGEM.test(f.type) || pareceHeic(f);
 
 /**
  * Imagens de um evento de colar. Vazio quando o que veio não é imagem (texto, link, arquivo comum)
@@ -24,13 +28,13 @@ export function imagensDoPaste(e: ClipboardEvent | React.ClipboardEvent): File[]
   // `items` cobre o print da tela (que vem como item, não como file). `files` cobre o arquivo
   // copiado do explorador. Os dois caminhos existem e nenhum sozinho dá conta.
   for (const item of Array.from(dt.items ?? [])) {
-    if (item.kind !== "file" || !EH_IMAGEM.test(item.type)) continue;
+    if (item.kind !== "file") continue;
     const f = item.getAsFile();
-    if (f) out.push(renomearSePreciso(f));
+    if (f && (EH_IMAGEM.test(item.type) || ehImagemOuHeic(f))) out.push(renomearSePreciso(f));
   }
   if (!out.length) {
     for (const f of Array.from(dt.files ?? [])) {
-      if (EH_IMAGEM.test(f.type)) out.push(renomearSePreciso(f));
+      if (ehImagemOuHeic(f)) out.push(renomearSePreciso(f));
     }
   }
   return out;
@@ -38,7 +42,7 @@ export function imagensDoPaste(e: ClipboardEvent | React.ClipboardEvent): File[]
 
 /** Imagens de um arrastar-e-soltar. Mesma regra do paste. */
 export function imagensDoDrop(e: React.DragEvent): File[] {
-  return Array.from(e.dataTransfer?.files ?? []).filter((f) => EH_IMAGEM.test(f.type));
+  return Array.from(e.dataTransfer?.files ?? []).filter(ehImagemOuHeic);
 }
 
 /**

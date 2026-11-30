@@ -5,12 +5,14 @@
 // clique cria o card na Pauta com a data da lacuna — pelo mesmo caminho do "Novo conteúdo"
 // (store → /api/content-cards/create), com chave de idempotência para o clique repetido.
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CalendarPlus, CalendarX2, ChevronDown, ChevronRight, Loader } from "lucide-react";
 import { toast } from "sonner";
 import { useContentStore } from "@/stores/useContentStore";
 import { useRole } from "@/lib/context/RoleContext";
+import { chaveDoEnvio, novoFormulario } from "@/lib/conteudo/chave-envio";
 import { cn, todaySP } from "@/lib/utils";
+import { socialDoCard } from "@/lib/conteudo/dono-social";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
 import {
   chaveDaLacuna, ddmm, lacunasDePauta, tituloDaLacuna, SEMANAS_DE_LACUNA, type Lacuna, type LacunasDoCliente,
@@ -22,6 +24,8 @@ export default function LacunasDePauta({ clientes, cards }: { clientes: Client[]
   const { currentUser, role } = useRole();
   const [aberto, setAberto] = useState(false);
   const [criando, setCriando] = useState<Set<string>>(new Set());
+  /** Chave do envio de cada lacuna, até ter resposta: a fixa (cliente + data) dizia "criado" meia hora depois sem criar. */
+  const envios = useRef(new Map<string, string>());
   const hoje = todaySP();
 
   const lista = useMemo(() => lacunasDePauta({
@@ -42,20 +46,25 @@ export default function LacunasDePauta({ clientes, cards }: { clientes: Client[]
     if (criando.has(chave)) return;
     const cliente = clientes.find((c) => c.id === l.clientId);
     setCriando((s) => new Set(s).add(chave));
+    const formulario = envios.current.get(chave) ?? novoFormulario();
+    envios.current.set(chave, formulario);
     try {
-      await addContentCard({
+      const criado = await addContentCard({
         title: tituloDaLacuna(lacuna),
         clientId: l.clientId,
         clientName: cliente?.name ?? l.nome,
-        socialMedia: l.social ?? (role === "social" ? currentUser : ""),
+        socialMedia: socialDoCard({ assignedSocial: l.social }, role === "social" ? currentUser : ""),
         status: statusDaEtapa("pauta"),
         priority: "medium",
         format: lacuna.formatoSugerido,
         dueDate: lacuna.data,
-      }, { chave, criadoPor: currentUser });
+      }, { chave: chaveDoEnvio(formulario), criadoPor: currentUser });
+      envios.current.delete(chave); // a lacuna pode reaparecer (card mudou de semana): aí é outro card
+      if (criado.jaExistia) return; // o store avisou
       toast.success(`Card criado na Pauta: ${l.nome}, ${lacuna.rotuloDia} ${ddmm(lacuna.data)}. Defina o tema no card.`);
-    } catch {
-      // o store já avisou
+    } catch (err) {
+      // O store desfaz na tela, mas não avisa: sem isto o clique falhava calado.
+      toast.error(`Não criei o card de ${l.nome}, ${lacuna.rotuloDia} ${ddmm(lacuna.data)}${err instanceof Error && err.message ? `: ${err.message}` : "."}`);
     } finally {
       setCriando((s) => { const n = new Set(s); n.delete(chave); return n; });
     }

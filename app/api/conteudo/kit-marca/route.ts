@@ -4,11 +4,13 @@ export const dynamic = "force-dynamic";
 // GET /api/conteudo/kit-marca?clientId=&cardId= — o KIT DA MARCA ao lado da tarefa de arte (Leva 7B,
 // N16): logo, paleta, tipografia, tom, o que não usar e as últimas 6 peças aprovadas do cliente.
 // Cada pedaço vem de onde já mora (ver lib/conteudo/kit-marca.ts); falta de uma fonte não derruba
-// as outras — o painel mostra o que existe e diz o que falta.
+// as outras — o painel mostra o que existe, diz o que falta e, à parte, o que NÃO CARREGOU.
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { lerArtesDaEntrega } from "@/lib/conteudo/artes-da-entrega-server";
+import { ehLinkDoDrive } from "@/lib/conteudo/previa";
 import { statusDasEtapas } from "@/lib/conteudo/etapas";
 import {
   listaNaoUsar, paletaDaMarca, tomDaMarca, ultimasAprovadas, type CardAprovavel, type KitDaMarca, type LogoDaMarca,
@@ -37,17 +39,17 @@ export async function GET(req: NextRequest) {
   if (cli.error) return NextResponse.json({ error: cli.error.message }, { status: 500 });
   if (!cli.data) return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 });
 
-  // A 1ª ENTREGA de cada card aprovado (referência do social não é peça aprovada).
-  const idsAprovados = (cards.data ?? []).map((c) => c.id as string);
+  // A 1ª arte da entrega atual de cada card aprovado (referência do social não é peça aprovada).
   const artes = new Map<string, string>();
-  if (idsAprovados.length) {
-    const { data: anexos } = await supabaseAdmin.from("card_attachments").select("card_id, url, position, tipo")
-      .in("card_id", idsAprovados).order("position", { ascending: true });
-    for (const a of anexos ?? []) {
-      if (a.tipo === "referencia" || artes.has(a.card_id as string)) continue;
-      artes.set(a.card_id as string, a.url as string);
-    }
-  }
+  const lidas = await lerArtesDaEntrega((cards.data ?? []) as { id: string; image_url: string | null }[]);
+  if (lidas.ok) for (const [id, e] of lidas.porCard) if (e.artes[0] && !ehLinkDoDrive(e.artes[0].url)) artes.set(id, e.artes[0].url);
+
+  // Cada pedaço que NÃO carregou vai dito: antes virava "este cliente não tem logo" (Onda 4, 4.13).
+  const naoCarregou = ([
+    ["as logos", ativos.error], ["o briefing (paleta, tom e logo)", briefing.error], ["o estilo visual", estilo.error],
+    ["as regras de arte", regras.error], ["as últimas aprovadas", cards.error ?? (lidas.ok ? null : lidas.erro)],
+  ] as const).filter(([, e]) => !!e).map(([parte]) => parte);
+  if (naoCarregou.length) console.error("[kit-marca] não carregou:", clientId, naoCarregou.join(", "));
 
   const b = briefing.data as Record<string, unknown> | null;
   const analise = estilo.data?.analise as { tipografia?: string; o_que_evitar?: unknown } | null | undefined;
@@ -73,6 +75,7 @@ export async function GET(req: NextRequest) {
     naoUsar: listaNaoUsar(b?.palavras_proibidas, b?.elementos_evitar, analise?.o_que_evitar),
     regrasDeArte: (regras.data ?? []).map((r) => (r.texto as string) ?? "").filter(Boolean),
     resumoVisual: (estilo.data?.resumo as string) || null,
+    naoCarregou,
     aprovadas: ultimasAprovadas((cards.data ?? []) as CardAprovavel[], artes, { excluir: cardId }),
   };
   return NextResponse.json(kit);

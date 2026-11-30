@@ -7,6 +7,7 @@ import { CheckCircle, Palette, Smartphone, TrendingUp } from "lucide-react";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import { cn } from "@/lib/utils";
 import type { Client, OnboardingItem } from "@/lib/types";
+import ErroDaCarga from "@/components/social/ErroDaCarga";
 import { Vazio } from "./Secao";
 
 const FRENTES = [
@@ -17,7 +18,9 @@ const FRENTES = [
 
 export default function OnboardingChecklist({ client, itens, currentUser }: { client: Client; itens: OnboardingItem[]; currentUser: string }) {
   const toggle = useOperationalStore((s) => s.toggleOnboardingItem);
+  const erro = useOperationalStore((s) => s.erros.onboarding);
   if (itens.length === 0) {
+    if (erro) return <ErroDaCarga oQue="as etapas do onboarding" motivo={erro} />;
     return <Vazio>{client.status === "onboarding" ? "Checklist de onboarding não iniciado." : "Este cliente já concluiu o onboarding."}</Vazio>;
   }
   const feitos = itens.filter((i) => i.completed).length;

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { chamar } from "@/lib/api/chamar";
 import { toast } from "sonner";
+import ImagemGuardada from "@/components/shared/ImagemGuardada";
+import { urlEhHeic } from "@/lib/upload/imagem";
 
 // O material que o CLIENTE mandou pelo painel, na ficha dele.
 //
@@ -87,6 +89,11 @@ export default function MaterialDoCliente({ clientId }: { clientId: string }) {
                   {it.enviado_por ? ` · ${it.enviado_por}` : ""}
                   {it.size_bytes ? ` · ${kb(it.size_bytes)}` : ""}
                 </p>
+                {it.url && (urlEhHeic(it.file_name) || urlEhHeic(it.url)) && (
+                  <div className="mt-2 max-w-xs overflow-hidden rounded-md border border-border">
+                    <ImagemGuardada src={it.url} alt={it.file_name} className="w-full object-contain" />
+                  </div>
+                )}
                 {it.observacao && (
                   <p className="text-xs text-foreground/80 mt-1 italic">&ldquo;{it.observacao}&rdquo;</p>
                 )}

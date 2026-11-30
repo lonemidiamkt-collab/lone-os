@@ -1,6 +1,7 @@
 // lib/inicio/dados.ts — as linhas que o Início lê do banco e o contexto comum às regras.
 // PURO: nenhum I/O aqui. `carregar.ts` busca; regras e resumos só recebem.
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import type { Papel } from "@/lib/api/require-role";
 import { canonizarDono } from "@/lib/cs/cobranca-nominal";
 import { estaPausado, hojeSP } from "@/lib/clients/pausa";
@@ -230,10 +231,7 @@ export function diasDesde(iso: string | null | undefined, agoraMs: number): numb
   return Number.isFinite(t) ? Math.max(0, Math.floor((agoraMs - t) / DIA_MS)) : 0;
 }
 
-export const mesmaPessoa = (a: string | null | undefined, b: string | null | undefined) => {
-  const n = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
-  return !!n(a) && n(a) === n(b);
-};
+export { mesmaPessoa };
 
 export const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
 export const ddmm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;

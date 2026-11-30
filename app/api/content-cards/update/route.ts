@@ -5,121 +5,118 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
 import { papelDoUsuario, GESTAO } from "@/lib/api/require-role";
+import { PAPEIS_DO_CARD } from "@/lib/api/papel-do-card";
 import { montarUpdate } from "../campos";
-import { etapaDoStatus } from "@/lib/conteudo/etapas";
-import { planejarMovimento, type AcaoDesign, type StatusDoPedido } from "@/lib/conteudo/producao";
-import { executarTransicao, lerCardEPedido, nomeDoMembro } from "@/lib/conteudo/producao-server";
-import { registrarAvaliacao } from "@/lib/conteudo/avaliacao-server";
+import { snakeToContentCard, snakeToDesignRequest } from "@/lib/supabase/queries";
+import { ehStatusDoCard, type StatusDoCard } from "@/lib/conteudo/etapas";
+import { papelPode, podeConferir } from "@/lib/conteudo/producao";
+import { aprovarArte, COLUNAS_DA_TROCA, conferirArte, contextoDoPedido, executarTransicao, lerCardEPedido, moverCard, nomeDoMembro } from "@/lib/conteudo/producao-server";
+import { podeAtualizarDemanda } from "@/app/api/design-requests/permissao";
+import { conferirBase, gravarEdicao, type ResultadoGravacao } from "@/lib/conteudo/edicao-card-server";
 
-// Colunas que só descrevem a troca de etapa — quando a troca vira transição de design, quem grava
-// é a transição, não este update.
-const COLUNAS_DA_ETAPA = ["status", "status_changed_at", "column_entered_at"];
+const recusar = (r: Extract<ResultadoGravacao, { ok: false }>) =>
+  NextResponse.json({ error: r.erro, ...(r.conflitos ? { conflitos: r.conflitos } : {}) }, { status: r.status });
+const negar = (status: number, error: string, mais: Record<string, unknown> = {}) => NextResponse.json({ error, ...mais }, { status });
 
+// POST /api/content-cards/update { id, ...campos, base?, statusVisto?, entregaVista?, semArteMotivo?, contentApproval? }
+//
+// Onda 4 (4.4/4.6/4.12): a tela diz o que quer e o que VIA (statusVisto, entregaVista); quem decide a etapa, a hora e o
+// nome de cada carimbo é o servidor. Devolve o card como ficou.
 export async function POST(req: NextRequest) {
   const user = await getServerUser(req);
-  if (!user) return NextResponse.json({ error: "Sessão inválida" }, { status: 401 });
+  if (!user) return negar(401, "Sessão inválida");
+  const papel = await papelDoUsuario(user);
+  if (!papel || !PAPEIS_DO_CARD.includes(papel)) return negar(403, "Seu perfil não mexe nos cards de conteúdo.");
 
   const body = await req.json().catch(() => null);
-  if (!body?.id) return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
+  if (!body?.id) return negar(400, "id obrigatório");
+  const { id, base, contentApproval: avaliacaoPedida, statusVisto, entregaVista, semArteMotivo, ...updates } = body as Record<string, unknown> & { id: string };
+  const contentApproval = avaliacaoPedida as { status: string; reason?: string } | undefined;
+  const visto = { ...(typeof statusVisto === "string" ? { status: statusVisto } : {}), ...(entregaVista !== undefined ? { entrega: entregaVista as string | null } : {}) };
 
-  const { id, ...updates } = body as Record<string, unknown>;
+  if (contentApproval && !podeConferir(papel)) return negar(403, "Quem aprova ou recusa a arte é o social.");
+  if (contentApproval && contentApproval.status !== "approved" && contentApproval.status !== "rejected") return negar(400, "Avaliação desconhecida.");
+  if (contentApproval?.status === "rejected" && !contentApproval.reason?.trim()) return negar(400, "Diga o que precisa mudar na arte.");
 
-  // contentApproval NÃO é coluna de content_cards — é uma linha na tabela
-  // content_approvals (aprovar/reprovar arte). Separa antes de montar o update,
-  // senão o Postgres rejeita a query inteira (coluna inexistente) → "Falha ao confirmar a arte".
-  let contentApproval = updates.contentApproval as
-    | { status: string; reviewedBy?: string; reviewedAt?: string; reason?: string }
-    | undefined;
-  delete updates.contentApproval;
-
-  const papel = await papelDoUsuario(user);
-  const gestao = !!papel && GESTAO.includes(papel);
-  const montado = montarUpdate(updates, { gestao, podeArquivar: gestao || papel === "social" });
-  if (!montado.ok) return NextResponse.json({ error: montado.erro }, { status: montado.status });
+  const gestao = GESTAO.includes(papel);
+  const montado = montarUpdate(updates, { gestao, podeArquivar: gestao || papel === "social", confere: podeConferir(papel) });
+  if (!montado.ok) return negar(montado.status, montado.erro);
   const row = montado.row;
-
-  if (Object.keys(row).length === 0 && !contentApproval) {
-    return NextResponse.json({ success: true });
-  }
+  if (!Object.keys(row).length && !contentApproval) return NextResponse.json({ success: true });
 
   try {
-    // ─── TROCA DE ETAPA QUE MEXE NA ARTE (Leva 5b) ────────────────────────────
-    // Entrar em "Com o designer" é pedir arte; voltar pra lá é pedir alteração; devolver é bloquear.
-    // Isso não é mais um status solto que alguém sincroniza depois: passa pela transição de design
-    // (lib/conteudo/producao-server.ts), que abre/reabre o pedido junto. Passar da etapa de design
-    // sem a arte entregue é recusado aqui também — não só na tela.
-    if (typeof row.status === "string") {
-      const { card, pedido } = await lerCardEPedido(id as string);
-      if (card && row.status !== card.status) {
-        const quem = (await nomeDoMembro(user.email)) || user.email || "equipe";
-        let acao: AcaoDesign | null = null;
-        let origemSocial = false;
-        if (row.status === "blocked") {
-          acao = { tipo: "bloquear", motivo: String(row.blocked_reason ?? "") || "Devolvido pelo designer", quem };
-          delete row.blocked_reason; delete row.blocked_by; delete row.blocked_at;
-        } else {
-          const mov = planejarMovimento(
-            {
-              id: card.id as string, status: card.status as never, archivedAt: (card.archived_at as string) ?? null,
-              dueDate: (row.due_date as string) ?? (card.due_date as string) ?? null,
-              designRequestId: (card.design_request_id as string) ?? null,
-              designerDeliveredAt: (card.designer_delivered_at as string) ?? null,
-              alteracaoPendenteEm: (card.alteracao_pendente_em as string) ?? null,
-            },
-            pedido ? { id: pedido.id as string, status: pedido.status as StatusDoPedido } : null,
-            etapaDoStatus(row.status),
-            papel,
-          );
-          if (mov.tipo === "design") acao = mov.acao;
-          else if (mov.tipo === "alteracao" && contentApproval?.status === "rejected" && contentApproval.reason) {
-            acao = { tipo: "pedir_alteracao", motivo: contentApproval.reason };
-            origemSocial = true;
-            contentApproval = undefined; // a transição grava a reprovação
-          } else if (mov.tipo === "alteracao") {
-            return NextResponse.json({ error: "Para mandar de volta ao designer, use \"Pedir alteração\" e diga o que mudar." }, { status: 409 });
-          } else if (mov.tipo === "entregar") {
-            return NextResponse.json({ error: "A arte ainda não foi entregue — a entrega vai pelo \"Entregar arte\"." }, { status: 409 });
-          } else if (mov.tipo === "recusar") {
-            return NextResponse.json({ error: mov.motivo }, { status: 409 });
-          }
-        }
-        if (acao) {
-          const r = await executarTransicao(id as string, acao, { quem, origem: origemSocial ? "social" : undefined });
-          if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status });
-          for (const c of COLUNAS_DA_ETAPA) delete row[c];
-        }
+    // Outra pessoa mexeu no mesmo campo? Recusa ANTES da troca de etapa — senão metade do pedido valeria.
+    const conferida = await conferirBase(id, row, base);
+    if (!conferida.ok) return recusar(conferida);
+
+    const aprovando = contentApproval?.status === "approved";
+    const recusando = contentApproval?.status === "rejected";
+    let etapa: StatusDoCard | null = null;
+    if (!contentApproval && typeof row.status === "string") {
+      if (!ehStatusDoCard(row.status)) return negar(400, "Etapa desconhecida.");
+      etapa = row.status;
+    }
+    const conferindo = !!row.social_confirmed_at;
+    let movido: Record<string, unknown> | null = null;
+    let pedido: Record<string, unknown> | null = null;
+    let pedidoRemovido: string | null = null;
+    const motivoSemArte = typeof semArteMotivo === "string" ? semArteMotivo : null;
+
+    let nome = "";
+    if (aprovando || recusando || etapa || conferindo) {
+      try { nome = (await nomeDoMembro(user.email)) ?? ""; }
+      catch (e) { return negar(500, `${e instanceof Error ? e.message : "Não consegui conferir quem é você."} Nada mudou.`); }
+    }
+    const quem = nome || user.email || "equipe";
+
+    if (aprovando) {
+      const r = await aprovarArte(id, { quem, visto, semArteMotivo: motivoSemArte });
+      if (!r.ok) return negar(r.status, r.erro, r.precisa ? { precisa: r.precisa } : {});
+      movido = r.card;
+    } else if (recusando) {
+      if (!papelPode(papel, "pedir_alteracao")) return negar(403, "Quem recusa a arte é o social.");
+      const r = await executarTransicao(id, { tipo: "pedir_alteracao", motivo: contentApproval!.reason! }, { quem, origem: "social" });
+      if (!r.ok) return negar(r.status, r.erro);
+      movido = r.card; pedido = r.pedido;
+    } else if (etapa) {
+      // Devolver (bloquear) é do designer dono da arte (4.12) — a mesma regra de /api/conteudo/design.
+      if (etapa === "blocked" && papel === "designer") {
+        const lido = await lerCardEPedido(id);
+        if (lido.erro) return negar(500, `Não consegui conferir de quem é a arte (${lido.erro}). Nada mudou.`);
+        const ctx = lido.pedido ? await contextoDoPedido(lido.pedido.id as string) : null;
+        const d = ctx ? podeAtualizarDemanda(papel, nome, ctx, {}) : { ok: true as const };
+        if (!d.ok) return negar(d.status, d.erro);
+      }
+      const r = await moverCard(id, etapa, {
+        quem, papel, visto, dueDate: (row.due_date as string) ?? null,
+        semArteMotivo: motivoSemArte, motivoBloqueio: (row.blocked_reason as string) || null,
+      });
+      if (!r.ok) return negar(r.status, r.erro, r.precisa ? { precisa: r.precisa } : {});
+      movido = r.card; pedido = r.pedido; pedidoRemovido = r.pedidoRemovido;
+    } else if (conferindo) {
+      const r = await conferirArte(id, quem, visto.entrega);
+      if (!r.ok) return negar(r.status, r.erro);
+      movido = r.card;
+    }
+    if (movido) for (const c of COLUNAS_DA_TROCA) delete row[c];
+
+    if (Object.keys(row).length > 0) {
+      const g = await gravarEdicao(id, row, base);
+      if (!g.ok) {
+        if (!movido) return recusar(g);
+        // A etapa já andou: a tela precisa saber disso junto com o que não gravou.
+        return negar(g.status, `O card mudou de etapa, mas o resto não gravou: ${g.erro}`, { movido: true, ...(g.conflitos ? { conflitos: g.conflitos } : {}) });
       }
     }
 
-    if (Object.keys(row).length > 0) {
-      const { error } = await supabaseAdmin.from("content_cards").update(row).eq("id", id as string);
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    // ─── CONFERE A ARTE CONTRA AS REGRAS DO CLIENTE, NA ENTREGA ───────────────
-    // A verificação existia (api/cs/verificar-arte-regras, apagada em 25/10/2026) e NUNCA era chamada — zero notificações
-    // na base inteira. É aqui que ela faz sentido: no instante em que o designer marca a entrega,
-    // antes da peça ir pro cliente. Se o cliente já corrigiu o endereço uma vez, essa regra está
-    // guardada e o time é avisado ANTES de errar de novo.
-    // Não bloqueia a entrega e não espera: erro aqui não pode impedir o designer de entregar.
-    if (row.designer_delivered_at) {
-      void import("@/lib/cs/verificar-arte")
-        .then(({ verificarArteDoCard }) => verificarArteDoCard(id as string))
-        .then((r) => { if (r.status === "alertado") console.warn(`[content-cards] arte pode violar regra (${id}): ${r.resumo}`); })
-        .catch((e) => console.error("[content-cards] verificação de arte falhou (ignorado):", e));
-    }
-
-    // Prazo e título do pedido de arte NÃO são mais copiados daqui: o banco espelha (trigger
-    // content_cards_espelha_pedido, migration 20260924200000) — vale para qualquer caminho que
-    // mexa no card, não só este.
-
-    if (contentApproval) {
-      const av = await registrarAvaliacao(id as string, contentApproval);
-      if (!av.ok) return NextResponse.json({ error: av.erro }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true });
+    if (!movido) return NextResponse.json({ success: true });
+    // Já está gravado: releitura que falha não vira erro. Sem o card, a tela recarrega o quadro.
+    const { data: final, error: eFinal } = await supabaseAdmin.from("content_cards").select("*").eq("id", id).maybeSingle();
+    if (eFinal) console.error("[content-cards/update] releitura do card:", eFinal.message);
+    const { data: dr, error: eDr } = pedido?.id ? await supabaseAdmin.from("design_requests").select("*").eq("id", pedido.id as string).maybeSingle() : { data: null, error: null };
+    if (eDr) console.error("[content-cards/update] releitura do pedido:", eDr.message);
+    return NextResponse.json({ success: true, card: final ? snakeToContentCard(final) : null, pedido: dr ? snakeToDesignRequest(dr) : null, pedidoRemovido });
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return negar(500, err instanceof Error ? err.message : String(err));
   }
 }

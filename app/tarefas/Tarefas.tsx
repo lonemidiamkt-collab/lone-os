@@ -4,6 +4,7 @@
 // a vista "Tarefas" do Meu Trabalho (/my-work?view=tarefas) e a página /tarefas do comercial, que
 // não tem Meu Trabalho. O botão "Nova tarefa" fica no cabeçalho de quem usa (NovaTarefa.tsx).
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useMemo, useState } from "react";
 import {
   Check, Clock, AlertTriangle, Calendar, CheckCircle,
@@ -59,8 +60,8 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
 
   // Quem vê o quê: gestão vê tudo; staff vê o que é DELE (recebeu) ou o que ELE criou.
   const visiveis = useMemo(() => {
-    let arr = tasks.filter((t) => !isGestao ? (t.assignedTo === currentUser || t.createdBy === currentUser) : true);
-    if (isGestao && filtroPessoa !== "todos") arr = arr.filter((t) => t.assignedTo === filtroPessoa);
+    let arr = tasks.filter((t) => !isGestao ? (mesmaPessoa(t.assignedTo, currentUser) || mesmaPessoa(t.createdBy, currentUser)) : true);
+    if (isGestao && filtroPessoa !== "todos") arr = arr.filter((t) => mesmaPessoa(t.assignedTo, filtroPessoa));
     if (filtroArea) arr = arr.filter((t) => t.role === filtroArea.papel);
     return arr;
   }, [tasks, isGestao, currentUser, filtroPessoa, filtroArea]);
@@ -95,7 +96,7 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
     }
   }
 
-  const podeMexer = (t: Task) => isGestao || t.assignedTo === currentUser || t.createdBy === currentUser;
+  const podeMexer = (t: Task) => isGestao || mesmaPessoa(t.assignedTo, currentUser) || mesmaPessoa(t.createdBy, currentUser);
 
   return (
     <div className="space-y-5">

@@ -2,6 +2,7 @@
 
 import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useMemo, useState, useEffect } from "react";
+import { linkDoCard } from "@/lib/notificacoes/destino";
 import {
   Inbox, Check, Clock, AlertTriangle, FileText, Palette,
   TrendingUp, Instagram, ChevronRight, CheckCircle, Filter,
@@ -40,10 +41,13 @@ export default function Hoje() {
   const tarefasErro = useOperationalStore((s) => s.tarefasErro);
   const cardsProntos = useContentStore((s) => s.initialized && !s.loadError);
   const cardsErro = useContentStore((s) => s.loadError);
+  const cardsCarregados = useContentStore((s) => s.initialized);
+  const atualizarCards = useContentStore((s) => s.refresh);
   const contentCards = useContentStore((s) => s.contentCards);
   const designRequests = useContentStore((s) => s.designRequests);
   const clients = useClientsStore((s) => s.clients);
   const clientesCarregados = useClientsStore((s) => s.initialized);
+  const clientesErro = useClientsStore((s) => s.erro);
   const notifications = useNotificationsStore((s) => s.notifications);
   const markNotificationRead = useNotificationsStore((s) => s.markRead);
   const { role, currentUser } = useRole();
@@ -61,6 +65,14 @@ export default function Hoje() {
   const [historico, setHistorico] = useState<Passada[]>([]);
   const [verHistorico, setVerHistorico] = useState(false);
   const [erroReunioes, setErroReunioes] = useState<string | null>(null);
+
+  // O Hoje também se atualiza (realtime desligado no servidor): pedido novo aparecia só com F5 (3.5).
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") void atualizarCards(); };
+    const t = setInterval(tick, 45_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+  }, [atualizarCards]);
 
   useEffect(() => {
     let vivo = true;
@@ -103,7 +115,7 @@ export default function Hoje() {
   // Tasks: Admin/Manager = ALL open tasks, Staff = only assigned to me
   const myTasks = useMemo(() =>
     tasks
-      .filter((t) => t.status !== "done" && (isAdmin || t.assignedTo === currentUser))
+      .filter((t) => t.status !== "done" && (isAdmin || mesmaPessoa(t.assignedTo, currentUser)))
       .sort(pSort),
     [tasks, currentUser, isAdmin]
   );
@@ -112,7 +124,7 @@ export default function Hoje() {
   const myCards = useMemo(() =>
     contentCards
       // exclui os em aprovação (já contam em "Aprovações") — evita contar/renderizar 2x
-      .filter((c) => !statusNaEtapa(c.status, "no_ar", ...ETAPAS_DE_APROVACAO) && (isAdmin || c.socialMedia === currentUser))
+      .filter((c) => !statusNaEtapa(c.status, "no_ar", ...ETAPAS_DE_APROVACAO) && (isAdmin || mesmaPessoa(c.socialMedia, currentUser)))
       .sort(pSort),
     [contentCards, currentUser, isAdmin]
   );
@@ -123,7 +135,7 @@ export default function Hoje() {
     montarItens(contentCards, designRequests, clients.map((c) => ({ id: c.id, assignedDesigner: c.assignedDesigner })))
       .filter((it) => it.etapa === "com_designer" && (designerDeve(it.estado) || it.estado === "bloqueado"))
       .filter((it) => isAdmin
-        || (role === "designer" ? mesmaPessoa(it.designer, currentUser) : (it.card.socialMedia === currentUser || it.pedido?.requestedBy === currentUser))),
+        || (role === "designer" ? mesmaPessoa(it.designer, currentUser) : (mesmaPessoa(it.card.socialMedia, currentUser) || mesmaPessoa(it.pedido?.requestedBy, currentUser)))),
     [contentCards, designRequests, clients, currentUser, role, isAdmin]
   );
   // Sem a carteira, a regra de dono não sabe o que é do designer — não pode afirmar "tudo em dia".
@@ -143,7 +155,7 @@ export default function Hoje() {
   const pendingApprovals = useMemo(() =>
     contentCards.filter((c) =>
       statusNaEtapa(c.status, ...ETAPAS_DE_APROVACAO) &&
-      (isAdmin || c.socialMedia === currentUser)
+      (isAdmin || mesmaPessoa(c.socialMedia, currentUser))
     ),
     [contentCards, isAdmin, currentUser]
   );
@@ -212,8 +224,10 @@ export default function Hoje() {
         {/* Main content */}
         <div className="space-y-4">
           {/* A FILA DE ARTE DO DESIGNER — primeiro: é o trabalho dele o dia todo. */}
-          {ehDesigner && agendaArte && (filter === "all" || filter === "design") && !designerSemCarteira && (
-            <HojeDoDesigner agenda={agendaArte} hoje={todaySP()} clientes={clients} />
+          {ehDesigner && agendaArte && (filter === "all" || filter === "design") && (
+            <HojeDoDesigner agenda={agendaArte} hoje={todaySP()} clientes={clients}
+              onTentar={() => Promise.all([designerSemCarteira ? useClientsStore.getState().init() : null, cardsCarregados ? null : useContentStore.getState().init()])}
+              estado={(cardsErro && !cardsCarregados) || (designerSemCarteira && clientesErro) ? "erro" : !cardsCarregados || designerSemCarteira ? "carregando" : "pronto"} />
           )}
 
           {/* REUNIÕES — primeiro, porque é o único item da lista com hora marcada e outra pessoa
@@ -342,7 +356,7 @@ export default function Hoje() {
               </h3>
               <div className="space-y-2">
                 {myDesignReqs.map((it) => (
-                  <Link key={it.card.id} href={`/social?card=${it.card.id}`}
+                  <Link key={it.card.id} href={linkDoCard(it.card.id, role)}
                     className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 border border-border/50 hover:border-primary/20 transition-all">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${it.estado === "alteracao" || it.estado === "bloqueado" ? "bg-destructive" : "bg-chart-4"}`} />
                     <div className="flex-1 min-w-0">
@@ -376,7 +390,7 @@ export default function Hoje() {
           )}
 
           {/* Empty state */}
-          {designerSemCarteira && (
+          {designerSemCarteira && !clientesErro && filter !== "all" && filter !== "design" && (
             <p className="text-xs text-muted-foreground">Carregando sua carteira para listar suas demandas de design…</p>
           )}
           {totalItems === 0 && tudoPronto && !erroReunioes && (

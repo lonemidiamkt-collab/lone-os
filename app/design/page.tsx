@@ -9,7 +9,7 @@
 // quadro (lib/conteudo/fila-designer.ts). O card abre no modo arte (components/design/CardDoDesigner.tsx).
 // A gestão e o social trocam para o "Quadro de produção" (as seis etapas, Por cliente, Por designer).
 
-import { mesmaPessoa } from "@/lib/equipe/pessoa";
+import { chaveDaPessoa, mesmaPessoa } from "@/lib/equipe/pessoa";
 import Header from "@/components/Header";
 import CarteiraDoDesigner from "@/components/design/CarteiraDoDesigner";
 import SignedImage from "@/components/shared/SignedImage";
@@ -22,27 +22,29 @@ import { CargaDosDesigners } from "@/components/conteudo/Cronometro";
 import { cargaPorDesigner } from "@/lib/conteudo/capacidade";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import MonthObservancesAlert from "@/components/MonthObservancesAlert";
-import { MarkdownEditor } from "@/components/Markdown";
 import { quadrosDisponiveis, contagemPorQuadro, demandasVivas, guardaEscolhaDeFila, quadroInicial, SEM_DONO } from "@/lib/design/dono";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
-import { trilha } from "@/lib/obs/trilha";
+import { useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { useCardAberto } from "@/lib/hooks/useCardAberto";
+import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import { chamar } from "@/lib/api/chamar";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { cn, spDateStr, todaySP } from "@/lib/utils";
-import {
-  Clock, CheckCircle, Loader, X, AlertTriangle, ImageIcon, Plus, Calendar, RotateCcw, Palette, Focus, Search, Inbox,
-} from "lucide-react";
+import { Clock, CheckCircle, Loader, X, AlertTriangle, ImageIcon, Plus, RotateCcw, Palette, Focus, Search, Inbox } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
-import { imagensDoPaste, imagensDoDrop } from "@/lib/upload/imagens-coladas";
 import { useRole } from "@/lib/context/RoleContext";
 import { useNav } from "@/lib/context/NavContext";
-import type { Client, ContentCard, DesignRequest } from "@/lib/types";
+import type { ContentCard } from "@/lib/types";
 import { infoDoStatus, statusNaEtapa } from "@/lib/conteudo/etapas";
+import { arteEmAvaliacao } from "@/lib/conteudo/avaliacao";
+import { primeiraEntrega, situacaoDoPrazo, type SituacaoDoPrazo } from "@/lib/conteudo/arte-pronta";
 import { designerDeve } from "@/lib/conteudo/producao";
 import { lerVista, montarItens, passaNoFiltro, compararItens, type Vista } from "@/lib/conteudo/quadro";
 import { LIMITE_FAZENDO, resumirFila } from "@/lib/conteudo/fila-designer";
 import { diasEntre, somarDias } from "@/lib/conteudo/no-ar";
+import NovaTarefaModal from "@/components/design/NovaTarefaModal";
 
 // Abas: "producao" é a fila/quadro; "kanbans" e "requests" são os nomes antigos (links, ⌘K,
 // favoritos) e caem nela. "clientes" saiu na Leva 5a (a lista de clientes é uma só).
@@ -54,26 +56,26 @@ function ddmm(ymd: string): string {
   return ymd.slice(0, 10).split("-").reverse().slice(0, 2).join("/");
 }
 
-// A arte ENTREGUE pelo designer. `imageUrl` sozinho não serve: é também onde cai a imagem de
-// referência que o social anexa.
-function arteEntregue(c: ContentCard): string | null {
-  const entrega = c.cardAttachments?.find((a) => a.tipo === "entrega");
-  if (entrega) return entrega.url;
-  return c.designerDeliveredAt && c.imageUrl ? c.imageUrl : null;
-}
+/** Selo do prazo: sem prazo é neutro (Onda 4, 4.10). */
+const SELO_PRAZO: Record<SituacaoDoPrazo, { rotulo: string; ponto: string; selo: string }> = {
+  no_prazo: { rotulo: "No prazo", ponto: "bg-lone-success", selo: "bg-lone-success-bg text-lone-success border-lone-success-border" },
+  atrasada: { rotulo: "Atrasado", ponto: "bg-destructive", selo: "bg-destructive/10 text-destructive border-destructive/20" },
+  sem_prazo: { rotulo: "Sem prazo", ponto: "bg-muted-foreground", selo: "bg-muted text-muted-foreground border-border" },
+};
 
 export default function DesignPage() {
   const clients = useClientsStore((s) => s.clients);
   // Rodrigo (11/09/2026): "todas as demandas sumiram". O dono da arte é resolvido pela lista de
   // clientes; enquanto ela não chega, a fila não pode afirmar que está vazia.
   const clientesCarregados = useClientsStore((s) => s.initialized);
-  const clientesCarregando = useClientsStore((s) => s.loading);
+  const clientesErro = useClientsStore((s) => s.erro);
   const initClients = useClientsStore((s) => s.init);
   const subClients = useClientsStore((s) => s.subscribeRealtime);
 
   const contentCards = useContentStore((s) => s.contentCards);
   const designRequests = useContentStore((s) => s.designRequests);
   const conteudoCarregado = useContentStore((s) => s.initialized);
+  const conteudoErro = useContentStore((s) => s.loadError);
   const addDesignRequest = useContentStore((s) => s.addDesignRequest);
   const initContent = useContentStore((s) => s.init);
   const subContent = useContentStore((s) => s.subscribeRealtime);
@@ -146,14 +148,16 @@ export default function DesignPage() {
     setCurrentTab(tab);
   }, [tab, setCurrentTab]);
 
-  const [detailCard, setDetailCard] = useState<ContentCard | null>(null);
+  const { card: detailCard, setCard: setDetailCard, abrirPeloLink, fechar: fecharCard } = useCardAberto();
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   // Modo foco (Leva 7B, N19): um card por vez, em tela cheia, com a entrega por colar.
   const [focoAberto, setFocoAberto] = useState(false);
 
   // ?card=<id> (Meu Trabalho, avisos) abre o card; ?vista= escolhe fila ou quadro; ?foco=1 abre o
   // modo foco (atalho do Meu Trabalho).
-  const cardDoLinkRef = useRef<string | null>(null);
+  // O ?card= vem do roteador: quem já está em /design e clica no aviso não remonta a página.
+  const cardDoLink = useSearchParams().get("card");
+  const cardBuscadoRef = useRef<string | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const bruto = q.get("vista");
@@ -162,17 +166,22 @@ export default function DesignPage() {
     else if (v === "designer" || v === "cliente") { setTab("producao"); setModoEscolhido("quadro"); setVista(v); }
     else if (v || bruto === "fila") { setTab("producao"); setModoEscolhido("fila"); }
     if (q.get("foco") === "1") setFocoAberto(true);
-    cardDoLinkRef.current = q.get("card");
-    if (!cardDoLinkRef.current && (bruto || q.get("foco"))) window.history.replaceState(null, "", window.location.pathname);
+    if (!q.get("card") && (bruto || q.get("foco"))) window.history.replaceState(null, "", window.location.pathname);
   }, []);
   useEffect(() => {
-    const id = cardDoLinkRef.current;
-    if (!id || !contentCards.length) return;
+    if (!cardDoLink) { cardBuscadoRef.current = null; return; }
+    if (!conteudoCarregado || focoAberto || cardBuscadoRef.current === cardDoLink) return;
+    const id = cardBuscadoRef.current = cardDoLink;
     const card = contentCards.find((c) => c.id === id);
-    cardDoLinkRef.current = null;
-    if (card) setDetailCard(card);
     window.history.replaceState(null, "", window.location.pathname);
-  }, [contentCards]);
+    if (card) { abrirPeloLink(card); return; }
+    // Fora do quadro (arquivado): busca o card e diz, como o /social. Antes o clique no aviso não fazia nada.
+    void chamar<{ card: ContentCard; archived: boolean }>(`/api/data/content/card?id=${encodeURIComponent(id)}`).then((r) => {
+      if (!r.ok || !r.data) { toast.error(r.status === 404 ? "Essa arte não existe mais — o card foi excluído." : `Não consegui abrir a arte: ${r.erro}`); return; }
+      abrirPeloLink(r.data.card);
+      if (r.data.archived) toast.info("Esse card está arquivado. Ele abre aqui, mas não aparece na fila.");
+    });
+  }, [cardDoLink, contentCards, conteudoCarregado, focoAberto, abrirPeloLink]);
 
   // ── Filas que existem hoje, tiradas do dado (ver lib/design/dono.ts).
   // Só pedidos de card vivo: arquivar não fecha o pedido, e o seletor somava fantasmas (30/11/2026).
@@ -231,10 +240,13 @@ export default function DesignPage() {
     [itens, clienteFiltro, busca],
   );
   const myContentCards = useMemo(() => itens.map((it) => it.card), [itens]);
-  const socialPeople = useMemo(() => [...new Set(myContentCards.map((c) => c.socialMedia).filter(Boolean))].sort(), [myContentCards]);
+  // 1ª entrega × prazo da ARTE: ajuste pedido depois não vira atraso do designer.
+  const prazoDe = useMemo(() => new Map(itens.map((it) => [it.card.id, situacaoDoPrazo(it.prazoArte, primeiraEntrega(it.card))])), [itens]);
+  const comPrazo = (s: SituacaoDoPrazo) => [...prazoDe.values()].filter((v) => v === s).length;
+  const socialPeople = useMemo(() => [...new Map(myContentCards.filter((c) => c.socialMedia?.trim()).map((c) => [chaveDaPessoa(c.socialMedia), c.socialMedia.trim()])).values()].sort(), [myContentCards]);
   const cardsBySocial = useMemo(() => {
     const map: Record<string, ContentCard[]> = {};
-    for (const p of socialPeople) map[p] = myContentCards.filter((c) => c.socialMedia === p);
+    for (const p of socialPeople) map[p] = myContentCards.filter((c) => mesmaPessoa(c.socialMedia, p));
     return map;
   }, [myContentCards, socialPeople]);
   // O filtro lista quem tem arte na fila e a carteira inteira: cliente recém-passado aparece antes da 1ª arte (25/11/2026).
@@ -267,6 +279,10 @@ export default function DesignPage() {
   const rotuloFila = (nome: string) => (mesmaPessoa(nome, currentUser) ? "Minha fila" : nome === SEM_DONO ? "Sem designer" : nome.split(" ")[0]);
   const opcoesPessoa = [...opcoesQuadro, "Todos"];
   const carregandoCarteira = !clientesCarregados && quadroAtivo !== "Todos";
+  // Número de fonte que não carregou é "—", nunca 0 (3.5).
+  const pronto = conteudoCarregado && !carregandoCarteira;
+  const num = (n: number) => (pronto ? n : null);
+  const naoCarregou = conteudoErro && !conteudoCarregado;
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
@@ -374,21 +390,21 @@ export default function DesignPage() {
         {/* Números — a mesma leitura da fila */}
         {tab === "producao" && (
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <Numero icone={<AlertTriangle size={18} />} valor={resumo.paraHoje} rotulo="Para hoje (prazo hoje ou vencido)" alerta={resumo.paraHoje > 0}
+            <Numero icone={<AlertTriangle size={18} />} valor={num(resumo.paraHoje)} rotulo="Para hoje (prazo hoje ou vencido)" alerta={resumo.paraHoje > 0}
               extra={resumo.vencidas > 0 ? `${resumo.vencidas} já venceu${resumo.vencidas > 1 ? "ram" : ""}` : undefined} />
-            <Numero icone={<RotateCcw size={18} />} valor={resumo.ajustes} rotulo="Ajustes pedidos" alerta={resumo.ajustes > 0} />
-            <Numero icone={<Inbox size={18} />} valor={resumo.naFila} rotulo="Na fila" destaque={resumo.naFila > 0}
+            <Numero icone={<RotateCcw size={18} />} valor={num(resumo.ajustes)} rotulo="Ajustes pedidos" alerta={resumo.ajustes > 0} />
+            <Numero icone={<Inbox size={18} />} valor={num(resumo.naFila)} rotulo="Na fila" destaque={resumo.naFila > 0}
               extra={resumo.devolvidos > 0 ? `+${resumo.devolvidos} devolvido${resumo.devolvidos > 1 ? "s" : ""} ao social` : undefined} />
-            <Numero icone={<Palette size={18} />} valor={resumo.fazendo} rotulo="Fazendo agora"
+            <Numero icone={<Palette size={18} />} valor={num(resumo.fazendo)} rotulo="Fazendo agora"
               extra={quadroAtivo !== "Todos" ? `limite de ${LIMITE_FAZENDO} por vez` : undefined} />
-            <Numero icone={<CheckCircle size={18} />} valor={totalDone} rotulo="Entregues (30 dias)" />
+            <Numero icone={<CheckCircle size={18} />} valor={num(totalDone)} rotulo="Entregues (30 dias)" />
           </div>
         )}
 
         {/* ═══ FILA / QUADRO ═══ */}
         {tab === "producao" && carregandoCarteira && (
           <div className="card text-center py-14 animate-fade-in">
-            {clientesCarregando ? (
+            {!clientesErro ? (
               <>
                 <Loader size={18} className="mx-auto text-primary animate-spin mb-3" />
                 <p className="text-sm text-muted-foreground">Carregando sua carteira para montar a fila…</p>
@@ -410,7 +426,7 @@ export default function DesignPage() {
             <CsAgentInbox cards={myContentCards} onOpen={setDetailCard} titulo="CS Agente — pra produzir" />
 
             {modo === "fila" && (
-              !conteudoCarregado ? (
+              naoCarregou ? <ErroCargaCards /> : !conteudoCarregado ? (
                 <div className="flex items-center gap-2 py-10 justify-center text-sm text-muted-foreground">
                   <Loader size={16} className="animate-spin" aria-hidden="true" /> Carregando a fila…
                 </div>
@@ -465,13 +481,28 @@ export default function DesignPage() {
               </>
             )}
 
-            <CargaDosDesigners cargas={cargas} hoje={hoje} destaque={ehDesigner ? currentUser : null} />
+            {pronto && <CargaDosDesigners cargas={cargas} hoje={hoje} destaque={ehDesigner ? currentUser : null} />}
           </div>
         )}
       </div>
 
+      {tab !== "producao" && !pronto && (
+        <div className="px-6 pb-6">
+          {naoCarregou ? <ErroCargaCards /> : clientesErro && !clientesCarregados ? (
+            <div role="alert" className="card text-center py-14">
+              <p className="text-sm text-lone-danger">Não consegui carregar a lista de clientes — sem ela não dá pra saber quais artes são suas.</p>
+              <button onClick={() => useClientsStore.getState().init()} className="btn-ghost text-xs mt-3">Tentar de novo</button>
+            </div>
+          ) : (
+            <p role="status" className="flex items-center gap-2 py-10 justify-center text-sm text-muted-foreground">
+              <Loader size={16} className="animate-spin" aria-hidden="true" /> Carregando as artes…
+            </p>
+          )}
+        </div>
+      )}
+
       {/* ═══ PERFORMANCE TAB ═══ */}
-      {tab === "performance" && (
+      {tab === "performance" && pronto && (
         <div className="px-6 pb-6 space-y-6 animate-fade-in">
           {/* Summary cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -483,16 +514,16 @@ export default function DesignPage() {
             <div className="card">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">No Prazo</p>
               <p className="text-2xl font-semibold text-primary">
-                {myContentCards.filter((c) => c.designerDeliveredAt && c.dueDate && spDateStr(c.designerDeliveredAt) <= c.dueDate).length}
+                {comPrazo("no_prazo")}
               </p>
-              <p className="text-xs text-muted-foreground">entregas antes do deadline</p>
+              <p className="text-xs text-muted-foreground">1ª entrega até o prazo da arte</p>
             </div>
             <div className="card">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Atrasadas</p>
               <p className="text-2xl font-semibold text-destructive">
-                {myContentCards.filter((c) => c.designerDeliveredAt && c.dueDate && spDateStr(c.designerDeliveredAt) > c.dueDate).length}
+                {comPrazo("atrasada")}
               </p>
-              <p className="text-xs text-muted-foreground">entregas após deadline</p>
+              <p className="text-xs text-muted-foreground">1ª entrega depois do prazo{comPrazo("sem_prazo") > 0 ? ` · ${comPrazo("sem_prazo")} sem prazo` : ""}</p>
             </div>
             <div className="card">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Pendentes</p>
@@ -540,16 +571,16 @@ export default function DesignPage() {
                   .sort((a, b) => (b.designerDeliveredAt ?? "").localeCompare(a.designerDeliveredAt ?? ""))
                   .slice(0, 10)
                   .map((c) => {
-                    const onTime = c.dueDate && c.designerDeliveredAt && spDateStr(c.designerDeliveredAt) <= c.dueDate;
+                    const prazo = SELO_PRAZO[prazoDe.get(c.id) ?? "sem_prazo"];
                     return (
                       <div key={c.id} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${onTime ? "bg-primary" : "bg-destructive"}`} />
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${prazo.ponto}`} />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs text-foreground truncate">{c.title}</p>
                           <p className="text-[10px] text-muted-foreground">{c.clientName} · {c.socialMedia}</p>
                         </div>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${onTime ? "bg-primary/10 text-primary border border-primary/20" : "bg-destructive/10 text-destructive border border-destructive/20"}`}>
-                          {onTime ? "No prazo" : "Atrasado"}
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium border ${prazo.selo}`}>
+                          {prazo.rotulo}
                         </span>
                       </div>
                     );
@@ -561,7 +592,7 @@ export default function DesignPage() {
       )}
 
       {/* ═══ HISTORY TAB ═══ */}
-      {tab === "history" && (
+      {tab === "history" && pronto && (
         <div className="px-6 pb-6 space-y-4 animate-fade-in">
           <p className="text-xs text-muted-foreground">Cards entregues e aprovados — histórico completo de produção.</p>
           <div className="space-y-2">
@@ -570,13 +601,14 @@ export default function DesignPage() {
               .sort((a, b) => (b.designerDeliveredAt ?? b.statusChangedAt ?? "").localeCompare(a.designerDeliveredAt ?? a.statusChangedAt ?? ""))
               .map((card) => {
                 const client = clients.find((cl) => cl.id === card.clientId);
-                const onTime = card.dueDate && card.designerDeliveredAt && spDateStr(card.designerDeliveredAt) <= card.dueDate;
+                const prazo = SELO_PRAZO[prazoDe.get(card.id) ?? "sem_prazo"];
+                const arte = arteEmAvaliacao(card);
                 return (
                   <div key={card.id} onClick={() => setDetailCard(card)}
                     className="card card-interactive p-4 flex items-center gap-4 cursor-pointer hover:border-primary/20">
-                    {arteEntregue(card) ? (
+                    {arte ? (
                       <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted shrink-0">
-                        <SignedImage src={arteEntregue(card)!} alt="" className="w-full h-full object-cover" />
+                        <SignedImage src={arte} alt="" className="w-full h-full object-cover" />
                       </div>
                     ) : (
                       <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center shrink-0">
@@ -604,10 +636,8 @@ export default function DesignPage() {
                         {statusNaEtapa(card.status, "agendado", "no_ar") ? infoDoStatus(card.status).rotulo : "Entregue"}
                       </span>
                       {card.designerDeliveredAt && (
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${
-                          onTime ? "text-lone-success bg-lone-success-bg" : "text-destructive bg-destructive/10"
-                        }`}>
-                          {onTime ? "No prazo" : "Atrasado"}
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium border ${prazo.selo}`}>
+                          {prazo.rotulo}
                         </span>
                       )}
                     </div>
@@ -628,14 +658,15 @@ export default function DesignPage() {
       {/* O designer abre o card no modo arte (briefing, referências, kit da marca, entrega); a gestão
           também, quando está na fila. O social fica no card completo — cada um troca pelo botão do topo. */}
       {detailCard && (
-        <ContentCardModal card={detailCard} onClose={() => setDetailCard(null)}
+        <ContentCardModal key={detailCard.id} card={detailCard} onClose={fecharCard}
           modo={modo === "fila" && (role === "admin" || role === "manager") ? "arte" : undefined} />
       )}
-      {focoAberto && <ModoFoco pessoa={quadroAtivo} onClose={() => setFocoAberto(false)} onAbrirCard={setDetailCard} />}
+      {focoAberto && <ModoFoco pessoa={quadroAtivo} onClose={() => setFocoAberto(false)} onAbrirCard={setDetailCard}
+        pedeSair={!!cardDoLink} onFicar={() => window.history.replaceState(null, "", window.location.pathname)} />}
 
       {/* ═══ NOVA TAREFA ═══ */}
       {newTaskOpen && (
-        <NewTaskModal
+        <NovaTarefaModal
           clients={clients.filter((c) => !myClientIds || myClientIds.has(c.id))}
           preselectedClient={null}
           requestedBy={currentUser}
@@ -649,7 +680,7 @@ export default function DesignPage() {
 }
 
 function Numero({ icone, valor, rotulo, destaque, alerta, extra }: {
-  icone: React.ReactNode; valor: number; rotulo: string; destaque?: boolean; alerta?: boolean; extra?: string;
+  icone: React.ReactNode; valor: number | null; rotulo: string; destaque?: boolean; alerta?: boolean; extra?: string;
 }) {
   const cor = alerta ? "text-destructive" : destaque ? "text-primary" : "text-foreground";
   const fundo = alerta ? "bg-destructive/15 text-destructive" : destaque ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground";
@@ -657,7 +688,7 @@ function Numero({ icone, valor, rotulo, destaque, alerta, extra }: {
     <div className="card flex items-center gap-4">
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${fundo}`} aria-hidden="true">{icone}</div>
       <div className="min-w-0">
-        <p className={`text-2xl font-semibold tabular-nums ${cor}`}>{valor}</p>
+        <p className={`text-2xl font-semibold tabular-nums ${cor}`}>{valor ?? "—"}</p>
         <p className="text-xs text-muted-foreground">{rotulo}</p>
         {extra && <p className="text-[10px] text-muted-foreground mt-0.5">{extra}</p>}
       </div>
@@ -665,290 +696,3 @@ function Numero({ icone, valor, rotulo, destaque, alerta, extra }: {
   );
 }
 
-// ── Modal Nova Tarefa (designer cria pra si mesmo) ──────────────────
-
-function NewTaskModal({
-  clients,
-  preselectedClient,
-  requestedBy,
-  addDesignRequest,
-  pushNotification,
-  onClose,
-}: {
-  clients: Client[];
-  preselectedClient: Client | null;
-  requestedBy: string;
-  addDesignRequest: (req: Omit<DesignRequest, "id">) => DesignRequest | Promise<DesignRequest>;
-  pushNotification: (type: "sla" | "status" | "content" | "checkin" | "system", title: string, body: string, clientId?: string) => void | Promise<void>;
-  onClose: () => void;
-}) {
-  const [clientId, setClientId] = useState(preselectedClient?.id ?? "");
-  const [title, setTitle] = useState("");
-  const [briefing, setBriefing] = useState("");
-  const [format, setFormat] = useState("Post");
-  const [priority, setPriority] = useState<"low" | "medium" | "high" | "critical">("medium");
-  const [deadline, setDeadline] = useState("");
-  // REFERÊNCIA JÁ NA CRIAÇÃO (pedido do Roberto). Antes: criava a demanda, reabria e só então
-  // anexava — e nesse meio-tempo o designer já podia ter puxado a tarefa sem a referência.
-  // A referência da DEMANDA mora em design_requests.attachments (é o que o designer vê), por isso
-  // sobe com o id da demanda, não o do card.
-  const [refs, setRefs] = useState<File[]>([]);
-  const [erroRef, setErroRef] = useState<string | null>(null);
-  const [arrastando, setArrastando] = useState(false);
-
-  // COLAR VALE EM TODO O MODAL, não só no campo. A pessoa copia a arte e dá Ctrl+V sem pensar
-  // onde o cursor está — exigir foco num input seria uma regra invisível.
-  // Só intercepta quando o que veio É imagem: senão quebraria colar texto no briefing.
-  const aoColar = (e: React.ClipboardEvent) => {
-    const imgs = imagensDoPaste(e);
-    if (!imgs.length) return;
-    e.preventDefault();
-    setRefs((r) => [...r, ...imgs]); setErroRef(null);
-  };
-  // Ler `erroRef` logo após o await devolveria o valor ANTIGO — state não muda no meio da função.
-  const erroRefRef = useRef<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const client = clients.find((c) => c.id === clientId);
-  // DATA OBRIGATÓRIA (Roberto, 03/08). Sem ela a demanda não entra em nenhum controle: o
-  // Fechamento do dia se guia pela data escolhida, e card sem data é trabalho que ninguém cobra
-  // e ninguém vê faltar. Era o único formulário que ainda deixava passar.
-  const canSubmit = !!clientId && title.trim().length > 0 && !!deadline;
-
-  // RETRY SEM DUPLICAR: se a demanda já foi criada e só a referência falhou, o segundo clique
-  // retoma daqui — antes ele criava outra demanda igual.
-  const criadaRef = useRef<DesignRequest | null>(null);
-  const enviadasRef = useRef(new Map<File, string>());
-
-  const handleSubmit = async () => {
-    if (!canSubmit || !client || saving) return;
-    setSaving(true); setErroRef(null); erroRefRef.current = null;
-    trilha("nova-demanda:submit", { clientId: client.id, refs: refs.length, retomada: !!criadaRef.current });
-    let criada = criadaRef.current;
-    if (!criada) {
-      try {
-        criada = await addDesignRequest({
-          title: title.trim(),
-          clientId: client.id,
-          clientName: client.nomeFantasia || client.name,
-          requestedBy,
-          priority,
-          status: "queued",
-          format,
-          briefing: briefing.trim(),
-          deadline: deadline || undefined,
-        });
-        criadaRef.current = criada;
-      } catch (err) {
-        const m = err instanceof Error ? err.message : "erro";
-        trilha("nova-demanda:erro", { msg: m });
-        setErroRef(`Não consegui criar a demanda (${m}). Nada foi salvo — tenta de novo.`);
-        setSaving(false);
-        return;
-      }
-    }
-
-    // Sobe as referências DEPOIS de criar (o upload precisa do id). Leva 5b: a tarefa nasce com card,
-    // e a referência vai pro CARD (card_attachments, tipo referência) — é onde o "Entregar arte"
-    // mostra a referência. Sem card (servidor antigo), cai no pedido como antes. Se falhar, a tarefa
-    // continua criada — perdê-la por causa de um anexo seria pior — e o aviso aparece.
-    if (criada?.id && refs.length) {
-      const alvo = criada.contentCardId ?? criada.id;
-      for (const f of refs) {
-        if (enviadasRef.current.has(f)) continue;
-        const fd = new FormData();
-        // Referência do pedido, não entrega — mesma regra do board social.
-        fd.append("file", f); fd.append("cardId", alvo); fd.append("tipo", "referencia");
-        const r = await chamar<{ url?: string; attachments?: { url: string }[] }>("/api/upload-art", fd);
-        const url = r.data?.url ?? r.data?.attachments?.[r.data.attachments.length - 1]?.url;
-        if (r.ok && url) enviadasRef.current.set(f, url);
-        else {
-          const m = `Tarefa criada, mas a referência "${f.name}" não subiu (${r.erro ?? "sem url"}). Clique de novo para tentar só ela.`;
-          erroRefRef.current = m; setErroRef(m);
-        }
-      }
-      const urls = refs.map((f) => enviadasRef.current.get(f)).filter((u): u is string => !!u);
-      if (urls.length && !erroRefRef.current && !criada.contentCardId) {
-        const r = await chamar("/api/design-requests/update", { id: criada.id, attachments: [...(criada.attachments ?? []), ...urls] });
-        if (!r.ok) {
-          const m = `A demanda foi criada, mas as referências não vincularam (${r.erro}). Clique de novo para tentar.`;
-          erroRefRef.current = m; setErroRef(m);
-        }
-      }
-      // Falhou algo: segura o modal aberto pra pessoa ver o aviso.
-      if (erroRefRef.current) { setSaving(false); return; }
-    }
-
-    // Toast de confirmacao visivel na aba de notificacoes (sino)
-    pushNotification(
-      "content",
-      "Tarefa auto-iniciada criada",
-      `"${title.trim()}" — ${client.nomeFantasia || client.name}. O card já está em "Com o designer" no quadro de produção.`,
-      client.id,
-    );
-    setTimeout(() => {
-      setSaving(false);
-      onClose();
-    }, 400);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-overlay backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in" onClick={onClose}>
-      <div
-        onPaste={aoColar}
-        onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
-        onDragLeave={() => setArrastando(false)}
-        onDrop={(e) => { e.preventDefault(); setArrastando(false); const i = imagensDoDrop(e); if (i.length) { setRefs((r) => [...r, ...i]); setErroRef(null); } }}
-        className="w-full max-w-lg bg-card border border-border rounded-2xl overflow-hidden shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
-              <Plus size={14} className="text-primary" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Nova Tarefa</h2>
-              <p className="text-[10px] text-muted-foreground">Tarefa auto-iniciada pelo designer</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground transition-colors">
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4">
-          {/* Cliente */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Cliente *</label>
-            <select
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-              className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50"
-            >
-              <option value="">Selecione um cliente...</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>{c.nomeFantasia || c.name}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Título */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Título *</label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Rebranding de capa Instagram"
-              className={`w-full bg-muted border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50 ${
-                deadline ? "border-border" : "border-destructive/40"
-              }`}
-            />
-            {!deadline && (
-              <p className="text-[10px] text-destructive mt-1">
-                Sem data a demanda não entra no Fechamento do dia — ninguém vê que ela está faltando.
-              </p>
-            )}
-          </div>
-
-          {/* Formato + Prioridade */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Formato</label>
-              <select
-                value={format}
-                onChange={(e) => setFormat(e.target.value)}
-                className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50"
-              >
-                <option>Post</option>
-                <option>Story</option>
-                <option>Reels</option>
-                <option>Carrossel</option>
-                <option>Banner</option>
-                <option>Outro</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Prioridade</label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as typeof priority)}
-                className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50"
-              >
-                <option value="low">Baixa</option>
-                <option value="medium">Média</option>
-                <option value="high">Alta</option>
-                <option value="critical">Crítica</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Prazo */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-              <Calendar size={10} /> Data de entrega <span className="text-destructive">*</span>
-            </label>
-            <input
-              type="date"
-              value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
-              className={`w-full bg-muted border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50 ${
-                deadline ? "border-border" : "border-destructive/40"
-              }`}
-            />
-            {!deadline && (
-              <p className="text-[10px] text-destructive mt-1">
-                Sem data a demanda não entra no Fechamento do dia — ninguém vê que ela está faltando.
-              </p>
-            )}
-          </div>
-
-          {/* Briefing — Markdown */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Descrição / Briefing</label>
-            <MarkdownEditor
-              value={briefing}
-              onChange={setBriefing}
-              placeholder="O que precisa ser feito (markdown — **negrito**, listas, links, referências)..."
-              minHeight={120}
-              className="bg-muted"
-            />
-          </div>
-
-          {/* Referência JÁ aqui — antes só dava pra anexar reabrindo a demanda depois de criada. */}
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-              Artes de referência <span className="font-normal">(opcional)</span>
-            </label>
-            <input
-              type="file" accept="image/*" multiple
-              onChange={(e) => { setRefs(Array.from(e.target.files ?? [])); setErroRef(null); }}
-              className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/20"
-            />
-            {refs.length > 0 && (
-              <p className="text-[10px] text-primary mt-1">
-                {refs.length} {refs.length === 1 ? "imagem" : "imagens"} — sobem junto com a demanda.
-              </p>
-            )}
-            {erroRef && <p className="text-[10px] text-destructive mt-1">{erroRef}</p>}
-            <p className="text-[10px] text-muted-foreground mt-1">
-              Pode <strong>colar (Ctrl+V)</strong> ou arrastar a imagem aqui.
-            </p>
-          </div>
-        </div>
-
-        <div className="px-6 py-4 border-t border-border flex items-center justify-end gap-2">
-          <button onClick={onClose} className="btn-ghost text-sm">Cancelar</button>
-          <button
-            onClick={handleSubmit}
-            disabled={!canSubmit || saving}
-            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary hover:bg-primary text-primary-foreground text-sm font-medium transition-colors disabled:opacity-50"
-          >
-            {saving ? <Loader size={13} className="animate-spin" /> : <Plus size={13} />}
-            {saving ? "Criando..." : criadaRef.current ? "Tentar anexar de novo" : "Criar Tarefa"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}

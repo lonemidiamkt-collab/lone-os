@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, RefObject } from "react";
+import { pareceHeic } from "@/lib/upload/imagem";
+import { ehImagemOuHeic } from "@/lib/upload/imagens-coladas";
 
 interface UseImagePasteOptions {
   enabled: boolean;
@@ -29,9 +31,10 @@ export function useImagePaste({ enabled, onPaste, containerRef }: UseImagePasteO
       const imageFiles: File[] = [];
       for (const item of Array.from(items)) {
         if (item.kind !== "file") continue;
-        if (!item.type.startsWith("image/")) continue;
         const raw = item.getAsFile();
-        if (!raw) continue;
+        // HEIC copiado do Explorador (Windows) chega com tipo vazio: vale a extensão.
+        if (!raw || !(item.type.startsWith("image/") || ehImagemOuHeic(raw))) continue;
+        if (pareceHeic(raw)) { imageFiles.push(raw); continue; } // nome de verdade, não "image.png"
         // Renomeia para timestamp — getAsFile() retorna "image.png" genérico
         const ext = raw.type.split("/")[1] ?? "png";
         const renamed = new File([raw], `paste_${Date.now()}.${ext}`, { type: raw.type });

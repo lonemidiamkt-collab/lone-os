@@ -277,6 +277,7 @@ export interface ContentCard {
   cardAttachments?: CardAttachment[]; // multi-arte — carregado em lote por fetchContentCards
   observations?: string;
   trafficSuggestion?: string;
+  createdAt?: string;       // ISO — card de antes do registro de versões segue a regra antiga das artes
   archivedAt?: string;      // ISO — soft-delete ("arquivar"); some das visões ativas mas fica no banco
   statusChangedAt?: string; // ISO datetime — tracks SLA per column
   columnEnteredAt?: Record<string, string>; // maps status → ISO timestamp of when card entered that column
@@ -310,6 +311,10 @@ export interface ContentCard {
   igPermalink?: string;
   // Etapa de design (Leva 5b): alteração pedida e ainda não reentregue. Grava "pedir alteração"
   // (social, cliente no portal ou no WhatsApp); a entrega zera.
+  /** A versão entregue que vale (creative_deliveries). null = sem versão registrada; undefined = não veio do servidor. */
+  entregaAtualId?: string | null;
+  /** A 1ª entrega (creative_deliveries): é com ela que o prazo se compara. */
+  primeiraEntregaEm?: string | null;
   alteracaoPendenteEm?: string;
   alteracaoMotivo?: string;
   // Timesheet Invisível

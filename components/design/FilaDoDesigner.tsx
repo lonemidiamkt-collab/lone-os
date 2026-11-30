@@ -9,6 +9,7 @@
 // Arrastar só faz o que é do designer: soltar em "Fazendo" pega a arte; soltar em "Entregue" abre o
 // "Entregar arte". Tudo pela mesma transição do quadro de produção (useProducao → producao-server).
 
+import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock, Download, FolderOpen, Loader, Play, RotateCcw, Undo2, Upload, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import { markdownPlainText } from "@/components/Markdown";
 import EntregarArteModal from "@/components/conteudo/EntregarArteModal";
 import { useProducao } from "@/components/conteudo/useProducao";
 import LogoDoCliente from "@/components/design/LogoDoCliente";
+import { logoDoCliente } from "@/lib/notificacoes/visual";
 import SeloPrazo from "@/components/design/SeloPrazo";
 import { cn, getPriorityColor, getPriorityLabel } from "@/lib/utils";
 import { duracaoCurta } from "@/lib/conteudo/capacidade";
@@ -25,6 +27,7 @@ import {
   LIMITE_FAZENDO, DIAS_APROVADO, DIAS_ENTREGUE, acimaDoLimite, contextoDoSocial, esperaDesde, faltasNoPedido,
   formatoDaPeca, miniaturaDoItem, montarFila, type ColunaFila,
 } from "@/lib/conteudo/fila-designer";
+import { resumoDoMotivo } from "@/lib/conteudo/motivo-alteracao";
 import type { ItemQuadro } from "@/lib/conteudo/quadro";
 import type { Client, ContentCard } from "@/lib/types";
 
@@ -196,7 +199,7 @@ function CartaoFila({ item: it, coluna, hoje, eu, podeAgir, mostrarDesigner, cli
       )}
     >
       <div className="flex items-center gap-2">
-        <LogoDoCliente nome={nomeCliente} logo={cliente?.logo} />
+        <LogoDoCliente nome={nomeCliente} logo={logoDoCliente(cliente)} />
         <span className="text-[11px] text-muted-foreground truncate flex-1">{nomeCliente}</span>
         {aFazer && !devolvido && <SeloPrazo prazo={it.prazoArte} hora={card.dueDate ? card.dueTime : null} hoje={hoje} />}
       </div>
@@ -226,7 +229,7 @@ function CartaoFila({ item: it, coluna, hoje, eu, podeAgir, mostrarDesigner, cli
       {coluna === "ajustes" && (
         <div className="rounded-md border border-destructive/20 bg-destructive/10 px-2 py-1.5">
           <p className="text-[10px] font-medium text-destructive flex items-center gap-1"><RotateCcw size={10} aria-hidden="true" /> Ajuste pedido</p>
-          <p className="text-[11px] text-foreground leading-snug line-clamp-3 mt-0.5">{card.alteracaoMotivo || "Sem motivo registrado — abra o card."}</p>
+          <p className="text-[11px] text-foreground leading-snug line-clamp-3 mt-0.5">{resumoDoMotivo(card.alteracaoMotivo) || "Sem motivo registrado — abra o card."}</p>
         </div>
       )}
       {devolvido && (
@@ -256,7 +259,7 @@ function CartaoFila({ item: it, coluna, hoje, eu, podeAgir, mostrarDesigner, cli
               <Zap size={9} aria-hidden="true" /> {/agente cs/i.test(card.requestedByTraffic) ? "Agente CS" : "Tráfego"}
             </span>
           )}
-          {pedido?.requestedBy === eu && <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">Tarefa sua</span>}
+          {mesmaPessoa(pedido?.requestedBy, eu) && <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">Tarefa sua</span>}
           {mostrarDesigner && it.designer && <span className="text-[10px] text-muted-foreground truncate">{it.designer.split(" ")[0]}</span>}
           <span className="ml-auto flex items-center gap-1">
             {cliente?.driveLink && (
