@@ -18,7 +18,9 @@ import { MarkdownEditor } from "@/components/Markdown";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
 import { ETAPAS, ETAPAS_FINAIS, infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
-import { avisoDoPedidoDeArte } from "@/lib/conteudo/producao";
+import { avisoDoPedidoDeArte, papelPode } from "@/lib/conteudo/producao";
+import { avisoDoCardNaPauta, planoDoNovoCard, textoMandarAoDesigner } from "@/lib/conteudo/novo-card";
+import { useProducao } from "@/components/conteudo/useProducao";
 import { lerVista, type Vista } from "@/lib/conteudo/quadro";
 import { slotsSegQuaSex, proximoSlot, chaveDaLinha } from "@/components/kanban/lote";
 import type { ContentCard, Client, Priority } from "@/lib/types";
@@ -165,6 +167,11 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
   const [dueDate, setDueDate] = useState(defaultDate ?? "");
   const [dueTime, setDueTime] = useState("");
   const [briefing, setBriefing] = useState("");
+  // MANDAR AO DESIGNER NA CRIAÇÃO (chamado de 30/11/2026): o card nascia só na Pauta e o designer não
+  // via; o segundo passo (arrastar) era esquecido. Marcado por padrão — ver lib/conteudo/novo-card.ts.
+  const [mandarAoDesigner, setMandarAoDesigner] = useState(true);
+  const podePedirArte = papelPode(role, "pedir_arte");
+  const { acao } = useProducao();
 
   const selectedClient = visibleClients.find((c) => c.id === clientId);
   // Exige o cliente RESOLVIDO, não só o id preenchido: clientName é desnormalizado (aparece no
@@ -195,7 +202,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
   const [subindoRef, setSubindoRef] = useState(false);
   const [erroRef, setErroRef] = useState<string | null>(null);
   /** O card que esta janela já criou — "Criar" de novo não cria outro. */
-  const [cardCriado, setCardCriado] = useState<{ id: string; titulo: string } | null>(null);
+  const [cardCriado, setCardCriado] = useState<{ id: string; titulo: string; card: ContentCard; pedirArte: boolean } | null>(null);
 
   /** Confere cada arquivo na hora em que é escolhido/colado/arrastado: o que passa do limite fica de fora com o motivo. */
   const adicionarRefs = (novos: File[]) => {
@@ -250,7 +257,27 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
     setDueDate(defaultDate ?? "");
     setDueTime("");
     setBriefing("");
+    setMandarAoDesigner(true);
     onClose();
+  };
+
+  /**
+   * Depois de criado (e das referências): abre o pedido de arte, se marcado, e diz onde o card ficou.
+   * O pedido vem DEPOIS das referências para o designer não puxar o card sem a imagem.
+   * `acao` já mostra "foi pro designer (X)" com Desfazer, ou o erro do servidor.
+   */
+  const concluir = async (card: ContentCard, pedirArte: boolean) => {
+    if (pedirArte && podePedirArte) {
+      const foi = await acao(card, { tipo: "pedir_arte" });
+      if (!foi) {
+        const a = avisoDoCardNaPauta({ titulo: card.title, motivo: "falhou" });
+        toast.warning(a.texto, { duration: 12_000 });
+        trilha("novo-conteudo:pedido-falhou", { id: card.id });
+      }
+    } else {
+      toast.info(avisoDoCardNaPauta({ titulo: card.title, motivo: "escolha" }).texto, { duration: 8_000 });
+    }
+    fecharLimpo();
   };
 
   const [criando, setCriando] = useState(false);
@@ -261,12 +288,12 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
       // O card já existe: reenvia só as referências que faltaram (ou conclui sem elas).
       setCriando(true);
       try {
-        if (!refs.length) { fecharLimpo(); return; }
+        if (!refs.length) { await concluir(cardCriado.card, cardCriado.pedirArte); return; }
         const total = refs.length;
         const falhas = await anexarReferencias(cardCriado.id, refs);
         if (tratarFalhasDasRefs(cardCriado.id, cardCriado.titulo, total, falhas)) {
           toast.success(`Referências anexadas em "${cardCriado.titulo}".`);
-          fecharLimpo();
+          await concluir(cardCriado.card, cardCriado.pedirArte);
         }
       } finally { setCriando(false); }
       return;
@@ -280,12 +307,13 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
     // ninguém via o aviso e a demanda ia pro designer sem a imagem — que é justamente o problema
     // que este campo veio resolver. Sem referência, fecha na hora como antes.
     const titulo = title.trim();
+    const plano = planoDoNovoCard({ mandarAoDesigner: mandarAoDesigner && podePedirArte });
     const criado = await addContentCard({
       title: titulo,
       clientId,
       clientName: selectedClient?.name ?? "",
       socialMedia: role === "social" ? currentUser : (selectedClient?.assignedSocial ?? currentUser),
-      status: statusDaEtapa("pauta"),
+      status: plano.status,
       priority,
       format,
       dueDate,
@@ -298,20 +326,29 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
       return null;
     });
     if (criado === null) return; // modal fica aberto com tudo preenchido
-    trilha("novo-conteudo:criado", { id: criado?.id, refs: refs.length });
+    trilha("novo-conteudo:criado", { id: criado?.id, refs: refs.length, pedirArte: plano.pedirArte });
     if (criado?.id && refs.length) {
-      setCardCriado({ id: criado.id, titulo });
+      setCardCriado({ id: criado.id, titulo, card: criado, pedirArte: plano.pedirArte });
       const total = refs.length;
       const falhas = await anexarReferencias(criado.id, refs);
       // Falhou algum anexo: mantém o modal aberto com o aviso — a demanda já existe, mas a pessoa
       // precisa saber que a referência não foi junto (e o próximo clique não cria outro card).
+      // O pedido de arte espera: sai no "Reenviar" ou no "Fechar sem elas".
       if (!tratarFalhasDasRefs(criado.id, titulo, total, falhas)) return;
     }
-    fecharLimpo();
+    await concluir(criado, plano.pedirArte);
+  };
+
+  /** "Fechar sem elas": o card já existe; segue sem as referências que falharam (e pede a arte, se marcado). */
+  const fecharSemAsReferencias = async () => {
+    if (!cardCriado || criando) return;
+    setCriando(true);
+    try { await concluir(cardCriado.card, cardCriado.pedirArte); } finally { setCriando(false); }
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    // Card já criado: fechar (Esc, clique fora) é o mesmo "Fechar sem elas" — o pedido de arte marcado não se perde.
+    <Dialog open onOpenChange={(open) => { if (!open) { if (cardCriado) void fecharSemAsReferencias(); else onClose(); } }}>
       <DialogContent
         onPaste={aoColar}
         onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
@@ -431,8 +468,23 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
 
           {(!dueDate || !dueTime) && (
             <p className="text-[10px] text-destructive -mt-3.5">
-              Sem data e horário a demanda não segue pro designer.
+              Sem data e horário o card não é criado: é o prazo que o designer usa.
             </p>
+          )}
+
+          {podePedirArte && (
+            <label className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5 cursor-pointer">
+              <input type="checkbox" checked={mandarAoDesigner} onChange={(e) => setMandarAoDesigner(e.target.checked)}
+                disabled={!!cardCriado} className="w-4 h-4 accent-primary mt-0.5 shrink-0" />
+              <span className="min-w-0">
+                <span className="block text-sm text-foreground">{textoMandarAoDesigner(selectedClient?.assignedDesigner).rotulo}</span>
+                <span className="block text-[11px] text-muted-foreground">
+                  {mandarAoDesigner
+                    ? (selectedClient ? textoMandarAoDesigner(selectedClient.assignedDesigner).dica : "Escolha o cliente para ver de quem é a fila.")
+                    : "Desmarcado: o card fica na Pauta e o designer não vê até você pedir a arte."}
+                </span>
+              </span>
+            </label>
           )}
 
           <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider pt-1">Como fazer</p>
@@ -476,11 +528,11 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
           <p className="text-[11px] self-center text-muted-foreground" aria-live="polite">
             {!cardCriado && faltando.length > 0 && <span className="text-destructive">Falta preencher: {faltando.join(", ")}.</span>}
             {(cardCriado || faltando.length === 0) && subindoRef && "Subindo a referência…"}
-            {cardCriado && !subindoRef && <span>Demanda criada — {refs.length ? `${refs.length === 1 ? "falta 1 referência" : `faltam ${refs.length} referências`}.` : "pode concluir."}</span>}
+            {cardCriado && !subindoRef && <span>Card criado{cardCriado.pedirArte ? " (vai ao designer ao concluir)" : " na Pauta"} — {refs.length ? `${refs.length === 1 ? "falta 1 referência" : `faltam ${refs.length} referências`}.` : "pode concluir."}</span>}
           </p>
           <div className="flex gap-2">
             {/* Com o card já criado, fechar não desfaz nada: ele fica no quadro, sem as referências que faltaram. */}
-            <Button variant="ghost" onClick={cardCriado ? fecharLimpo : onClose}>{cardCriado ? "Fechar sem elas" : "Cancelar"}</Button>
+            <Button variant="ghost" disabled={!!cardCriado && criando} onClick={cardCriado ? () => { void fecharSemAsReferencias(); } : onClose}>{cardCriado ? "Fechar sem elas" : "Cancelar"}</Button>
             <Button onClick={handleSubmit} disabled={cardCriado ? subindoRef || criando : !canSubmit || subindoRef || criando}>
               {cardCriado
                 ? (subindoRef || criando ? "Enviando…" : refs.length ? `Reenviar ${refs.length === 1 ? "a referência" : `${refs.length} referências`}` : "Concluir")

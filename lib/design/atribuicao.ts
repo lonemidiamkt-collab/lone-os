@@ -41,6 +41,23 @@ export interface EscolhaDesigner {
   motivo: MotivoEscolha;
 }
 
+/**
+ * A carga de cada designer: pedidos abertos cujo card está vivo (ou que não têm card). Arquivar o card
+ * não fecha o pedido; contar esses fantasmas (30/11/2026: 21 contra 6 vivos) dava a demanda nova a
+ * quem tinha MAIS trabalho de verdade. `linhas` = design_requests abertos com o card embutido.
+ */
+export function abertasPorDesigner(
+  linhas: ReadonlyArray<{ assigned_designer: unknown; content_cards?: { archived_at?: string | null } | null }> | null | undefined,
+): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const l of linhas ?? []) {
+    if (l.content_cards?.archived_at) continue;
+    const n = String(l.assigned_designer ?? "").trim();
+    if (n) m.set(n, (m.get(n) ?? 0) + 1);
+  }
+  return m;
+}
+
 /** Ausente hoje? Data vazia ou no passado = presente. */
 function ausente(d: DesignerDisponivel, agora: Date): boolean {
   if (!d.indisponivelAte) return false;

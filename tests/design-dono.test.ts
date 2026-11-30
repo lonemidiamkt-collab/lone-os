@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { donoDaDemanda, ehDoQuadro, quadrosDisponiveis, contagemPorQuadro, SEM_DONO } from "@/lib/design/dono";
+import { donoDaDemanda, ehDoQuadro, quadrosDisponiveis, contagemPorQuadro, demandasVivas, guardaEscolhaDeFila, quadroInicial, SEM_DONO } from "@/lib/design/dono";
 
 // Números reais de 10/09/2026: 490 demandas de clientes do Rodrigo, 184 do Gabriel Sodre, 58 de
 // clientes sem designer. E 13 demandas com o nome cravado no título ("[Gabriel] SEX 11 - ..."),
@@ -90,5 +90,49 @@ describe("contagem por quadro", () => {
       { clientId: "c3", status: "queued" },
     ];
     expect(contagemPorQuadro(demandas, CLIENTES)).toEqual({ Rodrigo: 1, "Gabriel Sodre": 1, [SEM_DONO]: 1 });
+  });
+});
+
+// 30/11/2026: o seletor de fila contava pedidos de card ARQUIVADO (o arquivamento não fecha o pedido).
+// Em produção, um designer via "21" no seletor e 6 artes na fila; e uma fila "(sem designer)" vazia
+// aparecia só por causa de dois pedidos fantasmas. Nomes inventados.
+describe("pedido de card arquivado não conta na fila", () => {
+  const clientes = [{ id: "k1", assignedDesigner: "Lia Traço" }, { id: "k2", assignedDesigner: null }];
+  const cardsVivos = new Set(["vivo"]);
+  const demandas = [
+    { clientId: "k1", contentCardId: "vivo", status: "queued" },
+    { clientId: "k1", contentCardId: "arquivado-1", status: "queued" },
+    { clientId: "k1", contentCardId: "arquivado-2", status: "in_progress" },
+    { clientId: "k2", contentCardId: "arquivado-3", status: "queued" },
+  ];
+
+  it("o defeito: contando tudo, o seletor diz 3 e mostra uma fila sem designer que não tem nada", () => {
+    expect(contagemPorQuadro(demandas, clientes)).toEqual({ "Lia Traço": 3, [SEM_DONO]: 1 });
+    expect(quadrosDisponiveis(demandas, clientes)).toContain(SEM_DONO);
+  });
+
+  it("só pedido com card vivo (ou sem card) entra na conta e cria fila", () => {
+    const vivas = demandasVivas(demandas, cardsVivos);
+    expect(contagemPorQuadro(vivas, clientes)).toEqual({ "Lia Traço": 1 });
+    expect(quadrosDisponiveis(vivas, clientes)).not.toContain(SEM_DONO);
+    expect(demandasVivas([{ clientId: "k1", status: "queued" }], cardsVivos)).toHaveLength(1);
+  });
+});
+
+// 30/11/2026: a escolha de fila era gravada com POST numa rota que só aceita PATCH — nunca salvou
+// (0 linhas no banco). Antes de consertar a gravação, a regra: o designer SEMPRE abre na própria
+// fila (olhar a do colega é para ajudar, não pode virar o padrão de amanhã e esconder as artes dele).
+describe("em que fila a tela abre", () => {
+  it("designer abre na própria, mesmo com outra salva", () => {
+    expect(quadroInicial({ ehDesigner: true, eu: "Lia Traço", salvo: "Davi Cor" })).toBe("Lia Traço");
+  });
+  it("gestão e social abrem na salva; sem salva, no time inteiro", () => {
+    expect(quadroInicial({ ehDesigner: false, eu: "Gestora", salvo: "Davi Cor" })).toBe("Davi Cor");
+    expect(quadroInicial({ ehDesigner: false, eu: "Gestora", salvo: "" })).toBe("Todos");
+    expect(quadroInicial({ ehDesigner: false, eu: "Gestora", salvo: 42 })).toBe("Todos");
+  });
+  it("só a escolha de quem não é designer é guardada", () => {
+    expect(guardaEscolhaDeFila(true)).toBe(false);
+    expect(guardaEscolhaDeFila(false)).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escolherDesigner, avisoDeAtribuicao } from "@/lib/design/atribuicao";
+import { escolherDesigner, avisoDeAtribuicao, abertasPorDesigner } from "@/lib/design/atribuicao";
 
 // Números reais de 23/09/2026: 26 demandas sem dono nenhum, 23 delas do EDUMAR AUTO PEÇAS —
 // cliente só de tráfego, sem designer na ficha, com demanda subindo até hoje. O Rodrigo fazia
@@ -92,5 +92,20 @@ describe("aviso pra quem criou", () => {
     expect(t).toContain("EDUMAR AUTO PEÇAS");
     expect(t).toContain("Rodrigo");
     expect(t).toContain("já faz as artes");
+  });
+});
+
+// 30/11/2026: a carga ("menor demanda aberta") contava pedidos de card arquivado — um designer com
+// 6 artes vivas aparecia com 21 e perdia a vez para quem tinha mais trabalho de verdade. Nomes inventados.
+describe("carga para a atribuição", () => {
+  it("conta só pedido aberto de card vivo ou sem card; ignora nome em branco", () => {
+    const linhas = [
+      { assigned_designer: "Lia Traço", content_cards: { archived_at: null } },
+      { assigned_designer: "Lia Traço", content_cards: { archived_at: "2026-11-20T10:00:00Z" } },
+      { assigned_designer: "Lia Traço", content_cards: { archived_at: "2026-11-21T10:00:00Z" } },
+      { assigned_designer: " Davi Cor ", content_cards: null },
+      { assigned_designer: "  ", content_cards: { archived_at: null } },
+    ];
+    expect(Object.fromEntries(abertasPorDesigner(linhas))).toEqual({ "Lia Traço": 1, "Davi Cor": 1 });
   });
 });

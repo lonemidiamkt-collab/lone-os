@@ -97,7 +97,34 @@ export function quadrosDisponiveis(
   return temOrfa ? [...ordenados, SEM_DONO] : ordenados;
 }
 
-/** Quantas demandas abertas cada quadro tem — para mostrar no seletor. */
+/**
+ * Em que fila o /design abre. O designer SEMPRE na própria: olhar a do colega é para ajudar, e se isso
+ * virasse o padrão do dia seguinte as artes dele sumiriam da tela. Gestão e social: a última escolha
+ * guardada, senão o time inteiro.
+ */
+export function quadroInicial(p: { ehDesigner: boolean; eu: string; salvo: unknown }): string {
+  if (p.ehDesigner) return p.eu;
+  return typeof p.salvo === "string" && p.salvo.trim() ? p.salvo : "Todos";
+}
+
+/** A escolha de fila é guardada? Só para quem não é designer (ver `quadroInicial`). */
+export function guardaEscolhaDeFila(ehDesigner: boolean): boolean {
+  return !ehDesigner;
+}
+
+/**
+ * Só as demandas que ainda existem para o designer: sem card (pedido avulso) ou com o card na lista
+ * de cards vivos. Arquivar o card não fecha o pedido de arte; sem este corte, o seletor de fila somava
+ * pedidos fantasmas (30/11/2026: "21" no seletor e 6 artes na fila) e criava uma fila "(sem designer)" vazia.
+ */
+export function demandasVivas<T extends { contentCardId?: string | null }>(
+  demandas: ReadonlyArray<T>,
+  idsDosCardsVivos: ReadonlySet<string>,
+): T[] {
+  return demandas.filter((d) => !d.contentCardId || idsDosCardsVivos.has(d.contentCardId));
+}
+
+/** Quantas demandas abertas cada quadro tem — para mostrar no seletor. Passe `demandasVivas(...)`. */
 export function contagemPorQuadro(
   demandas: ReadonlyArray<DemandaComDono & { status?: string }>,
   clientes: ReadonlyArray<ClienteComDesigner>,
