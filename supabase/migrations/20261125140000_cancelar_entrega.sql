@@ -154,6 +154,8 @@ begin
   return v_resultado;
 end $$;
 
-revoke all on function public.cancelar_entrega(uuid, uuid, text, text, text, text) from public;
+-- anon e authenticated também (como em renomear_pessoa_equipe): onde o Supabase dá EXECUTE padrão a eles, só
+-- "from public" deixaria a função security definer aberta para a chave do navegador.
+revoke all on function public.cancelar_entrega(uuid, uuid, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.cancelar_entrega(uuid, uuid, text, text, text, text) to service_role;
 notify pgrst, 'reload schema';

@@ -338,8 +338,9 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       const d = await fetch("/api/team/roster", { headers: { Authorization: `Bearer ${token}` } })
         .then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const lista = d?.profiles as UserProfile[] | undefined;
-      // Não leu, ou veio a pública: fica como está.
-      if (!vivo || !lista?.length || !lista.some((p) => !!p.email)) return;
+      // Não leu, ou veio a pública: fica como está. Saiu enquanto a busca voava: o logout já limpou a lista e a
+      // resposta atrasada não pode pôr os e-mails de volta na tela de login.
+      if (!vivo || !autenticadoRef.current || !lista?.length || !lista.some((p) => !!p.email)) return;
       completaRef.current = true;
       profilesRef.current = lista;
       setProfiles(lista);

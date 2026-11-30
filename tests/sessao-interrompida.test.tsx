@@ -44,13 +44,14 @@ vi.mock("@/lib/supabase/client", () => ({
   },
 }));
 
-const servidor = vi.hoisted(() => ({ tokensValidos: new Set<string>(), chamadasSalvar: [] as string[], nome: "Thiago" }));
+const servidor = vi.hoisted(() => ({ tokensValidos: new Set<string>(), chamadasSalvar: [] as string[], nome: "Thiago", segurar: null as Promise<void> | null }));
 vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
   const auth = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
   if (url === "/api/team/roster") {
     // Como a rota de verdade (leva 0B): sem sessão válida, só id, nome, iniciais e função.
     const base = { id: "tm-thiago", name: servidor.nome, role: "social", initials: "TH", color: "" };
     const completo = servidor.tokensValidos.has(auth);
+    if (completo && servidor.segurar) await servidor.segurar; // a resposta com token demora (corrida com o Sair)
     return new Response(JSON.stringify({ profiles: [completo ? { ...base, email: "thiago@lonemidia.com", teamMemberId: "tm-thiago" } : base] }), { status: 200 });
   }
   if (url === "/api/auth/team-member") {
@@ -88,6 +89,7 @@ beforeEach(() => {
   servidor.tokensValidos = new Set(["token-1"]);
   servidor.chamadasSalvar.length = 0;
   servidor.nome = "Thiago";
+  servidor.segurar = null;
 });
 
 describe("8.3: sessão que cai não apaga a página", () => {
@@ -248,6 +250,31 @@ describe("nome novo com a página aberta", () => {
     try {
       await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
       expect(await screen.findByText("Thiago Renomeado · com e-mail")).toBeInTheDocument();
+    } finally { relogio.mockRestore(); }
+  });
+});
+
+// Revisão da integração: a conferência estava em voo quando a pessoa clicou em Sair. A resposta chegava depois e punha a
+// lista completa (com e-mails) de volta na tela de login, desfazendo a limpeza do logout (Fase 0).
+describe("Sair durante a conferência de nome", () => {
+  function Sonda() {
+    const { profiles, isAuthenticated } = useRole();
+    return <p data-testid="sonda">{isAuthenticated ? "dentro" : "fora"} · {profiles.some((p) => !!p.email) ? "com e-mail" : "sem e-mail"}</p>;
+  }
+  function Sair() { const { logout } = useRole(); return <button onClick={() => void logout()}>Sair</button>; }
+
+  it("a lista completa que chega depois do Sair não volta para a tela de login", async () => {
+    render(<RoleProvider><Sonda /><AuthGate><Sair /></AuthGate></RoleProvider>);
+    await waitFor(() => expect(screen.getByTestId("sonda")).toHaveTextContent("dentro · com e-mail"));
+    let soltar!: () => void;
+    servidor.segurar = new Promise<void>((r) => { soltar = r; });
+    const relogio = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+    try {
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await new Promise((r) => setTimeout(r, 20)); });
+      fireEvent.click(screen.getByText("Sair"));
+      await waitFor(() => expect(screen.getByTestId("sonda")).toHaveTextContent("fora · sem e-mail"));
+      await act(async () => { soltar(); await new Promise((r) => setTimeout(r, 50)); });
+      expect(screen.getByTestId("sonda")).toHaveTextContent("fora · sem e-mail");
     } finally { relogio.mockRestore(); }
   });
 });
