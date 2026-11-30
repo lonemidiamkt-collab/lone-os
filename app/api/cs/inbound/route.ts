@@ -77,7 +77,7 @@ import { sincronizarBriefingAprendido } from "@/lib/cs/briefing-sync";
 import { conversarComEquipe } from "@/lib/cs/conversa";
 import { analisarSentimentoCliente } from "@/lib/cs/sentimento";
 import { decidirAlerta } from "@/lib/cs/portao-satisfacao";
-import { detectarEventoFuturo, pareceTerData } from "@/lib/cs/evento";
+import { detectarEventoFuturo, pareceTerData, resolverDataDoEvento } from "@/lib/cs/evento";
 import { montarSnapshotCS } from "@/lib/cs/snapshot";
 import { ehPerguntaProLone, ehVisaoGeralDemandas } from "@/lib/cs/intent";
 import { gerarRoteiros, formatRoteiro, extrairPreferenciaRoteiro } from "@/lib/cs/criativo";
@@ -3729,10 +3729,17 @@ async function processarInbound(req: NextRequest) {
   // lembrete no calendário do social responsável. O cron cs-eventos avisa faltando 5 e 2 dias. Não
   // atrapalha a classificação de demanda (roda em paralelo, best-effort). Pré-filtro barato antes da IA.
   if (c.id && !sandbox && pareceTerData(msg.text) && isOpenAIConfigured()) {
-    const hojeISO = spAgora.toISOString().slice(0, 10);
-    const ev = await detectarEventoFuturo(msg.text, hojeISO, DIAS_SEMANA[spAgora.getDay()]);
-    const d = ev.ok ? ev.data : null;
-    if (d?.is_evento && d.data && /^\d{4}-\d{2}-\d{2}$/.test(d.data) && d.data > hojeISO) {
+    // O DIA SAI DO CÓDIGO (30/11/2026): a IA errava o calendário ("sexta" virava quarta, "Black
+    // Friday" virava 25/11). Ela só aponta o trecho; `resolverDataDoEvento` faz a conta em SP.
+    const agoraEv = new Date();
+    const ev = await detectarEventoFuturo(msg.text, agoraEv);
+    const dIa = ev.ok ? ev.data : null;
+    const resolvida = dIa?.is_evento ? resolverDataDoEvento(dIa, agoraEv) : null;
+    if (dIa?.is_evento && !resolvida) {
+      console.log(`[CS/inbound] evento sem dia confiável (${clienteNome}): trecho "${dIa.trecho_data}", IA "${dIa.data}" — não anotei`);
+    }
+    const d = dIa && resolvida ? { ...dIa, data: resolvida.ymd } : null;
+    if (d) {
       const tituloEv = d.titulo.slice(0, 80);
       // Dedup: mesma data + título parecido já anotado pro cliente → não duplica.
       const { data: jaEv } = await supabaseAdmin.from("cs_client_events")
@@ -3745,11 +3752,12 @@ async function processarInbound(req: NextRequest) {
           descricao: (d.descricao || "").slice(0, 300), event_date: d.data,
           assigned_social: assignedSocial, source_message: msg.text.slice(0, 500),
         });
-        const dataBR = new Date(`${d.data}T12:00:00`).toLocaleDateString("pt-BR");
+        // Com o dia da semana: "sexta-feira, 20/11" deixa o erro visível para quem lê; "20/11" sozinho, não.
+        const dataBR = new Date(`${d.data}T12:00:00-03:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit" });
         // Notificação no sistema pro social responsável (por cliente).
         await supabaseAdmin.from("notifications").insert({
           type: "content", title: `📅 Data do ${clienteNome}: ${tituloEv}`,
-          body: `${clienteNome} avisou: ${d.descricao} — dia ${dataBR}. Vale preparar conteúdo. Lembro faltando 5 e 2 dias.`,
+          body: `${clienteNome} avisou: ${d.descricao} — ${dataBR}. Vale preparar conteúdo. Lembro faltando 5 e 2 dias.`,
           client_id: c.id as string,
         }).then(() => {}, () => {});
         // Confirma no grupo interno (tom do time; não fala com o cliente).
