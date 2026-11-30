@@ -221,7 +221,10 @@ export async function conversarComEquipe(inp: ConversaInput): Promise<OpenAiResu
   const [estiloTime, base] = await Promise.all([getEstiloTime(), treinamentoBase()]);
   const user = [
     inp.contexto ? `Contexto agora: ${inp.contexto}` : "",
-    inp.historico ? `# Últimas mensagens do grupo (memória curta — pra você não repetir, não perder o fio e entender fragmentos):\n${inp.historico}\n` : "",
+    // As linhas do histórico vêm com hora e incluem conversa entre colegas (30/11/2026). Elas são
+    // CONTEXTO: o agente responde só à mensagem de AGORA, e não toma para si uma pergunta que um
+    // colega fez a outro ("tem mais alguma?") minutos antes.
+    inp.historico ? `# Últimas mensagens do grupo, com hora (memória curta — pra você não repetir, não perder o fio e entender fragmentos). São CONTEXTO: inclui conversa entre colegas que não era com você. Responda só à mensagem de AGORA:\n${inp.historico}\n` : "",
     `AGORA ${inp.autor || "Alguém"} falou com você: "${inp.mensagem}"`,
     ``,
     estiloTime ? `# Seu tom de escrita (jeito do time da Lone — siga fielmente, é conversa interna):\n${estiloTime}\n` : "",

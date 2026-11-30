@@ -101,6 +101,142 @@ export function lerHora(texto: string): { hora: number; minuto: number; explicit
   return null;
 }
 
+// ── O DIA (sem hora) ─────────────────────────────────────────────────────
+//
+// 30/11/2026. A agenda de datas do cliente (cs_client_events) deixava a IA transformar "sexta" e
+// "Black Friday" em data, e ela errava o calendário. Em produção:
+//   • segunda 16/11, "Sexta feira 7:30 as 13hs"  → gravou quarta 18/11 (era sexta 20/11);
+//   • terça 10/11, "Entre sábado e domingo"      → gravou quinta 12/11 (era sábado 14/11);
+//   • "Black Friday" → gravou 25/11 e 26/11 em mensagens diferentes (foi sexta 27/11).
+// Conta de calendário é do código. A IA só aponta o trecho; o dia sai daqui.
+
+export interface DiaLido {
+  /** YYYY-MM-DD no calendário de São Paulo. */
+  ymd: string;
+  /** O trecho que gerou a data. */
+  trecho: string;
+}
+
+const p2 = (n: number) => String(n).padStart(2, "0");
+const ymdDe = (a: number, m: number, d: number) => `${a}-${p2(m)}-${p2(d)}`;
+
+/** O dia existe? "31/11" não existe — devolver 01/12 seria inventar. */
+function diaExiste(a: number, m: number, d: number): boolean {
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(a, m - 1, d));
+  return dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+/** Dias corridos entre dois YYYY-MM-DD. */
+const diasEntre = (de: string, ate: string) =>
+  Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000);
+
+/**
+ * Data sem ano: este ano, a menos que já tenha passado há mais de 60 dias — aí é o ano que vem.
+ * Em dezembro, "05/01" é janeiro que vem; em 30/11, "28/11" é anteontem (quem chama decide se uma
+ * data passada serve), não novembro de 2027.
+ */
+function anoProvavel(hojeYmd: string, ano: number, m: number, d: number): number {
+  return diasEntre(ymdDe(ano, m, d), hojeYmd) > 60 ? ano + 1 : ano;
+}
+
+/** O n-ésimo dia da semana (0=dom) de um mês. */
+function enesimoDiaDaSemana(ano: number, mes: number, semana: number, n: number): number {
+  const primeiro = new Date(Date.UTC(ano, mes - 1, 1)).getUTCDay();
+  return 1 + ((semana - primeiro + 7) % 7) + (n - 1) * 7;
+}
+
+/** Datas comemorativas que o cliente cita pelo nome. Só as de dia fixo ou calculável. */
+const COMEMORATIVAS: { rx: RegExp; dia: (ano: number) => [number, number] }[] = [
+  // Black Friday: a sexta depois da 4ª quinta de novembro.
+  { rx: /\bblack\s*friday\b/, dia: (a) => [11, enesimoDiaDaSemana(a, 11, 4, 4) + 1] },
+  { rx: /\bcyber\s*monday\b/, dia: (a) => [11, enesimoDiaDaSemana(a, 11, 4, 4) + 4] },
+  { rx: /\bvespera\s+de\s+natal\b/, dia: () => [12, 24] },
+  { rx: /\bnatal\b/, dia: () => [12, 25] },
+  { rx: /\breveillon\b|\bvirada\s+do\s+ano\b/, dia: () => [12, 31] },
+  { rx: /\bano\s+novo\b/, dia: () => [1, 1] },
+  { rx: /\bdia\s+das\s+maes\b/, dia: (a) => [5, enesimoDiaDaSemana(a, 5, 0, 2)] },
+  { rx: /\bdia\s+dos\s+pais\b/, dia: (a) => [8, enesimoDiaDaSemana(a, 8, 0, 2)] },
+  { rx: /\bdia\s+dos\s+namorados\b/, dia: () => [6, 12] },
+  { rx: /\bdia\s+das\s+criancas\b/, dia: () => [10, 12] },
+  { rx: /\bdia\s+do\s+consumidor\b/, dia: () => [3, 15] },
+  { rx: /\bdia\s+da\s+mulher\b/, dia: () => [3, 8] },
+];
+
+const RX_DIA_SEMANA = /\b(domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:\s*-?\s*feira)?\b/;
+
+/**
+ * Lê o DIA de uma frase, relativo a `agora` (instante real), no calendário de São Paulo.
+ *
+ * "18/09", "18/09/2027", "dia 18", "dia 18 de outubro", "18 de outubro", "hoje", "amanhã",
+ * "depois de amanhã", "sexta", "sexta que vem" e, com `comemorativas`, "Black Friday", "Natal"…
+ * Com dois dias da semana ("entre sábado e domingo"), vale o primeiro citado.
+ * Na dúvida (dia que não existe, nada reconhecível) devolve null.
+ */
+export function lerDia(texto: string, agora = new Date(), opts: { comemorativas?: boolean } = {}): DiaLido | null {
+  const t = semAcento(texto || "");
+  if (!t.trim()) return null;
+  const hoje = componentesSP(agora);
+
+  // ── 1. "18/09" ou "18/09/2026" ──────────────────────────────────────────
+  const mData = /\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/.exec(t);
+  if (mData) {
+    const d = parseInt(mData[1], 10), m = parseInt(mData[2], 10);
+    let a = mData[3] ? parseInt(mData[3], 10) : anoProvavel(hoje.ymd, hoje.ano, m, d);
+    if (a < 100) a += 2000;
+    if (diaExiste(a, m, d)) return { ymd: ymdDe(a, m, d), trecho: mData[0] };
+  }
+
+  // ── 2. "dia 18 de setembro" / "18 de setembro" / "dia 18" ───────────────
+  for (const mDiaMes of t.matchAll(/\b(?:dia\s+(\d{1,2})(?:\s+de\s+([a-z]+))?|(\d{1,2})\s+de\s+([a-z]+))\b/g)) {
+    const d = parseInt(mDiaMes[1] ?? mDiaMes[3], 10);
+    const nomeMes = mDiaMes[2] ?? mDiaMes[4];
+    const mesDito = nomeMes ? MESES[nomeMes] : undefined;
+    // "18 de abril" só vale com nome de mês de verdade; "2 de desconto" não é data.
+    if (mDiaMes[3] !== undefined && !mesDito) continue;
+    let m = mesDito ?? hoje.mes;
+    let a = hoje.ano;
+    if (mesDito) a = anoProvavel(hoje.ymd, a, m, d);
+    // "dia 3" quando hoje é dia 20 significa o mês que vem — ninguém marca para trás.
+    else if (d < hoje.dia) { m += 1; if (m > 12) { m = 1; a += 1; } }
+    return diaExiste(a, m, d) ? { ymd: ymdDe(a, m, d), trecho: mDiaMes[0] } : null;
+  }
+
+  const daquiA = (dias: number, trecho: string): DiaLido => ({ ymd: componentesSP(somarDias(agora, dias)).ymd, trecho });
+
+  // ── 3. "hoje" / "amanhã" ────────────────────────────────────────────────
+  if (/\bhoje\b/.test(t)) return daquiA(0, "hoje");
+  if (/\bdepois\s+de\s+amanha\b/.test(t)) return daquiA(2, "depois de amanhã");
+  if (/\bamanha\b/.test(t)) return daquiA(1, "amanhã");
+
+  // ── 4. Datas comemorativas pelo nome ────────────────────────────────────
+  if (opts.comemorativas) {
+    for (const c of COMEMORATIVAS) {
+      const mc = c.rx.exec(t);
+      if (!mc) continue;
+      let [m, d] = c.dia(hoje.ano);
+      let a = hoje.ano;
+      // Já passou este ano: é a do ano que vem.
+      if (ymdDe(a, m, d) < hoje.ymd) { a += 1; [m, d] = c.dia(a); }
+      return { ymd: ymdDe(a, m, d), trecho: mc[0] };
+    }
+  }
+
+  // ── 5. Dia da semana: o PRIMEIRO citado ─────────────────────────────────
+  const mSem = RX_DIA_SEMANA.exec(t);
+  if (mSem) {
+    const alvo = DIAS_SEMANA[mSem[1]];
+    let delta = (alvo - hoje.diaSemana + 7) % 7;
+    // "quinta" dita numa quinta significa a PRÓXIMA quinta, não hoje.
+    if (delta === 0) delta = 7;
+    // "que vem" / "próxima" empurra uma semana — mas só se já não tivermos pulado a semana.
+    if (/\b(que\s+vem|proxima|proximo)\b/.test(t) && delta < 7) delta += 7;
+    return daquiA(delta, mSem[0]);
+  }
+
+  return null;
+}
+
 /**
  * Lê data e hora de uma frase, relativas a `agora`.
  *
@@ -110,66 +246,18 @@ export function lerHora(texto: string): { hora: number; minuto: number; explicit
  * `agora` é o instante REAL (`new Date()`), nunca o `spNow()`. O calendário é o de São Paulo em
  * qualquer fuso de servidor: o container roda em UTC, e das 21h em diante `agora.getDate()` já era
  * amanhã. "Amanhã 10h" dito na quarta à noite virava sexta, e "quinta 10h" virava a semana que vem.
+ *
+ * O dia vem de `lerDia` (30/11/2026): antes este parser tinha a própria conta e não virava o ano —
+ * "05/01 às 10h" dito em dezembro caía em janeiro DESTE ano, no passado, e a reunião não marcava.
  */
 export function lerHorario(texto: string, agora = new Date()): HorarioLido | null {
-  const t = semAcento(texto);
   const hora = lerHora(texto);
   // Sem hora nenhuma, uma data solta não vira reunião — vira intenção. Quem chama deve perguntar.
   if (!hora) return null;
-
-  const hoje = componentesSP(agora);
-  const ano = hoje.ano;
-  const mesAtual = hoje.mes;
-  const diaAtual = hoje.dia;
-  const daquiA = (dias: number, trecho: string, nome = trecho): HorarioLido => {
-    const d = componentesSP(somarDias(agora, dias));
-    return { iso: iso(d.ano, d.mes, d.dia, hora.hora, hora.minuto), trecho: nome, horaExplicita: hora.explicita };
-  };
-
-  // ── 1. "18/09" ou "18/09/2026" ──────────────────────────────────────────
-  const mData = /\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/.exec(t);
-  if (mData) {
-    const d = parseInt(mData[1], 10);
-    const m = parseInt(mData[2], 10);
-    let a = mData[3] ? parseInt(mData[3], 10) : ano;
-    if (a < 100) a += 2000;
-    if (d >= 1 && d <= 31 && m >= 1 && m <= 12) {
-      return { iso: iso(a, m, d, hora.hora, hora.minuto), trecho: mData[0], horaExplicita: hora.explicita };
-    }
-  }
-
-  // ── 2. "dia 18 de setembro" / "dia 18" ──────────────────────────────────
-  const mDiaMes = /\bdia\s+(\d{1,2})(?:\s+de\s+([a-z]+))?\b/.exec(t);
-  if (mDiaMes) {
-    const d = parseInt(mDiaMes[1], 10);
-    const nomeMes = mDiaMes[2];
-    let m = nomeMes && MESES[nomeMes] ? MESES[nomeMes] : mesAtual;
-    let a = ano;
-    // "dia 3" quando hoje é dia 20 significa o mês que vem — ninguém marca para trás.
-    if (!nomeMes && d < diaAtual) { m += 1; if (m > 12) { m = 1; a += 1; } }
-    if (d >= 1 && d <= 31) {
-      return { iso: iso(a, m, d, hora.hora, hora.minuto), trecho: mDiaMes[0], horaExplicita: hora.explicita };
-    }
-  }
-
-  // ── 3. "hoje" / "amanhã" ────────────────────────────────────────────────
-  if (/\bhoje\b/.test(t)) return daquiA(0, "hoje");
-  if (/\bdepois\s+de\s+amanha\b/.test(t)) return daquiA(2, "depois de amanhã");
-  if (/\bamanha\b/.test(t)) return daquiA(1, "amanhã");
-
-  // ── 4. Dia da semana: "quinta", "terça que vem", "próxima segunda" ──────
-  for (const [nome, alvo] of Object.entries(DIAS_SEMANA)) {
-    const rx = new RegExp(`\\b${semAcento(nome)}(?:-?feira)?\\b`);
-    if (!rx.test(t)) continue;
-    let delta = (alvo - hoje.diaSemana + 7) % 7;
-    // "quinta" dita numa quinta significa a PRÓXIMA quinta, não hoje.
-    if (delta === 0) delta = 7;
-    // "que vem" / "próxima" empurra uma semana — mas só se já não tivermos pulado a semana.
-    if (/\b(que\s+vem|proxima|proximo)\b/.test(t) && delta < 7) delta += 7;
-    return daquiA(delta, nome);
-  }
-
-  return null;
+  const dia = lerDia(texto, agora);
+  if (!dia) return null;
+  const [a, m, d] = dia.ymd.split("-").map(Number);
+  return { iso: iso(a, m, d, hora.hora, hora.minuto), trecho: dia.trecho, horaExplicita: hora.explicita };
 }
 
 /** Escreve a data como uma pessoa diria — para o agente confirmar sem parecer robô. */

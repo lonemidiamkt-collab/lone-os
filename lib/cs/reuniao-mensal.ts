@@ -299,7 +299,9 @@ export function textoCobranca(c: CobrancaCiclo, janela: JanelaCiclo, mencao: str
   }
 
   if (c.agendadas) l.push(`✅ ${c.agendadas} já marcada${c.agendadas === 1 ? "" : "s"}.`);
-  l.push("", `_Me chama que eu ofereço horário pro cliente: “Lone, marca a reunião do [cliente]”._`);
+  // Prometia "me chama que eu ofereço horário pro cliente" — e esse comando nunca existiu: a frase caía
+  // no papo (30/11/2026). Agora aponta o que existe: o registro da reunião combinada.
+  l.push("", `_Combinou com o cliente? Me avisa aqui que eu ponho na agenda e nos lembretes: “Lone, reunião do [cliente] quinta 15h”._`);
   return l.join("\n").trim();
 }
 
@@ -370,6 +372,73 @@ export function lembretesDevidos(
     }
   }
   return out;
+}
+
+// ── O LEMBRETE QUE SÓ REPETE A CONFIRMAÇÃO ───────────────────────────────
+//
+// 30/11/2026. Roberto: "o cliente marcou uma reunião para amanhã, ele manda que marcou e, logo
+// embaixo, já manda o lembrete". Em produção, cinco vezes em seis semanas (sem nome de cliente):
+//   • 22/10 09:57:26 "Reunião confirmada — sexta 23/10 10:15" → 10:00:10 "Lembrete: amanhã…" (2 min);
+//   • 29/10 14:32 → 15:00 · 30/11 09:25 → 10:00 (duas reuniões) · 30/11 11:13 → 12:00.
+// A conta estava certa (faltavam 20 a 28 horas, é "a véspera"), mas quem acabou de ler "confirmado
+// para amanhã" não precisa ler "amanhã tem reunião" meia hora depois. Mensagem que parece repetida
+// ensina o grupo a ignorar o Loninho, inclusive o lembrete que importa (o de uma hora antes).
+//
+// A regra:
+//   • VÉSPERA só quando a confirmação saiu num DIA ANTERIOR ao do lembrete (calendário de SP). Se o
+//     aviso foi hoje, o "amanhã tem reunião" já foi dito hoje.
+//   • UMA HORA ANTES só quando a confirmação saiu há pelo menos 2 horas. Marcou às 12:10 para as
+//     14:00? O "começa em uma hora" das 13:00 repetiria o que foi lido há 50 minutos.
+// Vale por público: o cliente que não recebeu a confirmação (a pessoa marcou pela tela sem avisar o
+// grupo dele) continua recebendo o lembrete — para ele, o lembrete é a primeira notícia.
+
+/**
+ * As mensagens que confirmam a marcação no grupo do CLIENTE (cs_outbound.origem): o convite e o
+ * remarque da tela de Reuniões, o "📅 Confirmado!" da conversa e o "já está marcada".
+ */
+export const ORIGENS_CONFIRMACAO_CLIENTE = [
+  "reuniao-convite-cliente", "reuniao-remarque-cliente", "cs-reuniao-fechada", "cs-reuniao-ja-marcada",
+];
+
+/** O mais recente de vários instantes ISO (nulos e inválidos ignorados). */
+export function avisoMaisRecente(datas: (string | null | undefined)[]): string | null {
+  let melhor: string | null = null;
+  for (const d of datas) {
+    if (!d || Number.isNaN(new Date(d).getTime())) continue;
+    if (!melhor || new Date(d).getTime() > new Date(melhor).getTime()) melhor = d;
+  }
+  return melhor;
+}
+
+/** Mínimo entre a confirmação e o lembrete de uma hora antes. */
+export const MIN_ENTRE_AVISO_E_LEMBRETE_H = 2;
+
+/** Este lembrete só repetiria a confirmação que este público recebeu em `avisadoEm`? */
+export function lembreteRepeteAviso(tipo: TipoLembrete, avisadoEm: string | null | undefined, agora: Date): boolean {
+  if (!avisadoEm) return false;
+  const t = new Date(avisadoEm);
+  if (Number.isNaN(t.getTime()) || t.getTime() > agora.getTime()) return false;
+  if (tipo === "vespera") return componentesSP(t).ymd === componentesSP(agora).ymd;
+  return agora.getTime() - t.getTime() < MIN_ENTRE_AVISO_E_LEMBRETE_H * 3600_000;
+}
+
+/**
+ * O que a confirmação promete, conforme o que vai mesmo sair (`lembreteRepeteAviso`). Antes ela
+ * dizia "aviso na véspera e uma hora antes" para uma reunião de amanhã — e a véspera era hoje.
+ */
+export function textoAvisosPrevistos(inicioIso: string, agora = new Date()): string {
+  const inicio = new Date(inicioIso);
+  const faltamH = (inicio.getTime() - agora.getTime()) / 3600_000;
+  // O dia em que a véspera sai: o dia anterior, ou a sexta para reunião de segunda (o cron não roda
+  // no fim de semana). Só há véspera se esse dia ainda não chegou e for dia útil.
+  const semanaIni = componentesSP(inicio).diaSemana;
+  const vespera = componentesSP(new Date(inicio.getTime() - (semanaIni === 1 ? 3 : 1) * 86400_000));
+  const temVespera = vespera.ymd > componentesSP(agora).ymd && vespera.diaSemana >= 1 && vespera.diaSemana <= 5;
+  // Folga de 1h30 sobre o mínimo: o cron é de hora em hora e a janela da "uma hora" tem 60 min.
+  // Prometer menos do que sai é melhor que prometer o que não sai.
+  const umaHora = faltamH >= MIN_ENTRE_AVISO_E_LEMBRETE_H + 1.5;
+  if (temVespera) return "Aviso na véspera e uma hora antes.";
+  return umaHora ? "Aviso uma hora antes." : "";
 }
 
 export function textoLembrete(l: Lembrete, quandoExtenso: string, mencao: string): string {

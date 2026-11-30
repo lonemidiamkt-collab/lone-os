@@ -10,7 +10,11 @@ import { classifyBlock, type ClassifierContext } from "@/lib/cs/classifier";
 import { csSendGroupText as csSendRaw, csSendGroupDocument, csFetchMediaBase64, csFindGroupByName } from "@/lib/cs/notify";
 import type { CsSendMeta } from "@/lib/cs/notify";
 import { ehSoRecibo } from "@/lib/cs/recibo";
-import { deveOuvir, deveFalar, abreJanela, type SinaisDoPapo } from "@/lib/cs/porta-do-papo";
+import { deveOuvir, deveFalar, abreJanela, chamadoPeloNomeNoPapo, type SinaisDoPapo } from "@/lib/cs/porta-do-papo";
+import {
+  lerRegistroDeReuniao, textoReuniaoRegistrada, textoRegistroSemHorario, textoRegistroSemCliente,
+  textoRegistroHorarioInvalido, textoJaTemReuniao, afirmaQueRegistrou, RESPOSTA_NAO_REGISTREI,
+} from "@/lib/cs/registro-reuniao-time";
 import { ehPalpiteSobreSistema, ehFillerComNome, RESPOSTA_SEM_VISAO_DO_PAINEL } from "@/lib/cs/palpite";
 import { proporRegra, decidirRegra, decidirRegras, parseDecisaoLote, textoDoLote } from "@/lib/cs/regras-propostas";
 import { podeAgir, numerosDaEquipe } from "@/lib/cs/autoridade";
@@ -77,7 +81,7 @@ import { sincronizarBriefingAprendido } from "@/lib/cs/briefing-sync";
 import { conversarComEquipe } from "@/lib/cs/conversa";
 import { analisarSentimentoCliente } from "@/lib/cs/sentimento";
 import { decidirAlerta } from "@/lib/cs/portao-satisfacao";
-import { detectarEventoFuturo, pareceTerData } from "@/lib/cs/evento";
+import { detectarEventoFuturo, pareceTerData, resolverDataDoEvento } from "@/lib/cs/evento";
 import { montarSnapshotCS } from "@/lib/cs/snapshot";
 import { ehPerguntaProLone, ehVisaoGeralDemandas } from "@/lib/cs/intent";
 import { gerarRoteiros, formatRoteiro, extrairPreferenciaRoteiro } from "@/lib/cs/criativo";
@@ -624,7 +628,8 @@ async function fecharReuniaoCombinada(p: {
   // Sem link gravado, o "fechado" já vem com o pedido: é a única mensagem que a equipe lê
   // sobre esta reunião hoje, e pedir depois seria uma notificação a mais pelo mesmo assunto.
   const linkJa = (reu.link_reuniao as string) || null;
-  let fechado = textoFechado(nomeCli, quandoTxt);
+  const { textoAvisosPrevistos } = await import("@/lib/cs/reuniao-mensal");
+  let fechado = textoFechado(nomeCli, quandoTxt, textoAvisosPrevistos(iso));
   if (!linkJa) {
     const mm = await mencionar((reu.responsavel as string) || null).catch(() => ({ trecho: "", jids: [] as string[] }));
     fechado += textoPedeLink(mm.trecho);
@@ -657,7 +662,12 @@ async function responderPapo(p: {
   autorEquipe?: string | null; naoConferiAutor?: boolean; messageId?: string | null;
 }) {
   try {
-    const historico = histTexto(p.groupJid);       // memória = mensagens ANTERIORES
+    // MEMÓRIA = o que o GRUPO disse nas últimas horas, do banco (30/11/2026 — lib/cs/historico-grupo):
+    // inclui a conversa entre colegas que não chamou o agente e sobrevive ao deploy. A memória do
+    // processo fica só de reserva, para quando o banco não responde.
+    const { carregarHistoricoDoGrupo } = await import("@/lib/cs/historico-grupo");
+    const historico = (await carregarHistoricoDoGrupo(p.groupJid, { atual: p.texto, autorAtual: p.authorName ?? null }))
+      ?? histTexto(p.groupJid);
     pushHist(p.groupJid, p.authorName || "Alguém", p.texto);
     const snap = await montarSnapshotCS();
     const conv = await conversarComEquipe({
@@ -696,6 +706,18 @@ async function responderPapo(p: {
       pushHist(p.groupJid, "Você (Lone)", "(calei: tarefa avisada não foi marcada)");
       console.log(`[CS/inbound] calei a promessa de marcar tarefa (${p.podeAgir ? "sem tarefa que bata" : "sem autoridade"}): "${p.texto.slice(0, 40)}"`);
       return;
+    }
+    // "ANOTEI" SEM TER ANOTADO NÃO SAI (30/11/2026). Caso real (25/11): "Reunião do [cliente] dia 25 às
+    // 14:30 tá anotada 📅" — nada gravado. O papo não grava nada; só o "ensino" (regra proposta) e a
+    // tarefa marcada são escritas de verdade, e elas têm a própria confirmação.
+    const escreveuDeVerdade = !!(conv.ok && conv.data?.ensino?.cliente && conv.data?.ensino?.regra) || (!!aviso && aviso.tipo !== "nada");
+    if (!escreveuDeVerdade && afirmaQueRegistrou(resp)) {
+      console.log(`[CS/inbound] "anotei" sem gravação barrado: "${resp.slice(0, 60)}"`);
+      if (!p.sinais.chamadoPeloNome) {
+        pushHist(p.groupJid, "Você (Lone)", "(calei: diria que anotei algo que não gravei)");
+        return;
+      }
+      resp = RESPOSTA_NAO_REGISTREI;
     }
     // Manda ou cala? Só o chamado pelo nome passa por cima do "ignorar" e do recibo vazio.
     const veredicto = {
@@ -2107,6 +2129,87 @@ async function processarInbound(req: NextRequest) {
     return NextResponse.json({ ok: true, cobranca: alvo.nome });
   }
 
+  // ─── Agente "Lone": o TIME AVISA QUE MARCOU A REUNIÃO ("Lone, reunião do X quinta 15h") ───
+  // 30/11/2026 (lib/cs/registro-reuniao-time): antes não havia comando — a frase caía no papo, que
+  // respondia "tá anotada 📅" sem gravar nada (25/11). Grava com o dia do parser (SP), confere a
+  // agenda do responsável, e responde com "hoje/amanhã" + dia da semana para o erro de data aparecer.
+  // Antes do RESUMO de propósito: "Lone, anota a reunião do X amanhã 10h" não é ata.
+  const pedidoRegistro = !demandaDaSugestao && podeAgirC ? lerRegistroDeReuniao(msg.text, new Date()) : null;
+  if (pedidoRegistro) {
+    const alvo = await resolveClientePorNome(msg.text);
+    if (pedidoRegistro.tipo === "falta_horario") {
+      await csSendGroupText(msg.groupJid, textoRegistroSemHorario(alvo?.nome), msg.messageId, { origem: "cs-reuniao-registro", destino: "interno" });
+      return NextResponse.json({ ok: true, registro_reuniao: "sem_horario" });
+    }
+    if (pedidoRegistro.tipo === "horario_invalido") {
+      await csSendGroupText(msg.groupJid, textoRegistroHorarioInvalido(pedidoRegistro.motivo), msg.messageId, { origem: "cs-reuniao-registro", destino: "interno" });
+      return NextResponse.json({ ok: true, registro_reuniao: "horario_invalido" });
+    }
+    if (!alvo) {
+      await csSendGroupText(msg.groupJid, textoRegistroSemCliente(), msg.messageId, { origem: "cs-reuniao-registro", destino: "interno" });
+      return NextResponse.json({ ok: true, registro_reuniao: "sem_cliente" });
+    }
+    const iso = pedidoRegistro.iso;
+    const fimIso = new Date(new Date(iso).getTime() + 3600_000).toISOString();
+    const { reuniaoAtivaDoCliente, atualizarReuniao, SEM_LEMBRETES } = await import("@/lib/cs/reuniao-ciclo-server");
+    const ativa = await reuniaoAtivaDoCliente(alvo.id);
+    if (ativa?.estado === "agendada") {
+      // Mesma hora: já está. Outra hora: não cria a segunda nem muda sozinho — mudar é pela tela.
+      await csSendGroupText(msg.groupJid, textoJaTemReuniao(alvo.nome, ativa.start_at), msg.messageId, { origem: "cs-reuniao-registro", destino: "interno" });
+      return NextResponse.json({ ok: true, registro_reuniao: "ja_tem", reuniaoId: ativa.id });
+    }
+    const { data: cliReg } = await supabaseAdmin.from("clients").select("assigned_social").eq("id", alvo.id).maybeSingle();
+    const quemMarcou = autoridade.autor?.nome || msg.authorName || "equipe";
+    const responsavel = (cliReg?.assigned_social as string) || quemMarcou;
+    const { conflitoDoResponsavel } = await import("@/lib/cs/conflito-reuniao");
+    const conf = await conflitoDoResponsavel(responsavel, iso, fimIso);
+    if (conf) {
+      const { porExtenso } = await import("@/lib/cs/parse-horario");
+      await csSendGroupText(msg.groupJid,
+        `⚠️ Não anotei: *${responsavel}* já tem reunião com *${conf.cliente}* em *${porExtenso(iso)}*. Confere o horário e me manda de novo.`,
+        msg.messageId, { origem: "cs-reuniao-registro", destino: "interno" });
+      return NextResponse.json({ ok: true, registro_reuniao: "conflito" });
+    }
+    const agoraIso = new Date().toISOString();
+    const campos = {
+      estado: "agendada", start_at: iso, end_at: fimIso, responsavel,
+      confirmado_em: agoraIso, confirmado_por: quemMarcou, ...SEM_LEMBRETES,
+    };
+    // A reunião do ciclo do mês em negociação (oferta, proposta) é ESTA: fechar nela para o agente
+    // parar de oferecer horário a quem já marcou. Senão, uma reunião nova, como a tela faz.
+    const { janelaDoMes, textoAvisosPrevistos } = await import("@/lib/cs/reuniao-mensal");
+    const { data: doCiclo } = await supabaseAdmin.from("meetings").select("id")
+      .eq("client_id", alvo.id).eq("meeting_type", "mensal").eq("mes_referencia", janelaDoMes(spNow()).mes)
+      .in("estado", ["pendente", "ofertada", "proposta", "aguardando_social"]).is("deleted_at", null)
+      .limit(1).maybeSingle();
+    let reuniaoId: string | null = null;
+    let erroReg: string | null = null;
+    if (doCiclo?.id) {
+      const g = await atualizarReuniao(doCiclo.id as string, { ...campos, horario_proposto: null, proposto_lado: null });
+      reuniaoId = g.id; erroReg = g.erro;
+    } else {
+      const { data: nova, error } = await supabaseAdmin.from("meetings").insert({
+        client_id: alvo.id, title: `Reunião — ${alvo.nome}`, meeting_type: "alinhamento", location: "Online",
+        status: "scheduled", created_by: quemMarcou, convidado_por: quemMarcou, ...campos,
+      }).select("id").single();
+      reuniaoId = (nova?.id as string) ?? null;
+      erroReg = error ? (/duplicate key|uniq_meeting_cliente_inicio/i.test(error.message) ? "já existe uma reunião desse cliente nesse horário" : error.message) : null;
+    }
+    if (!reuniaoId) {
+      // Falha aparece como falha: nada de "anotei".
+      await csSendGroupText(msg.groupJid, `⚠️ Não consegui anotar a reunião da *${alvo.nome}* (${erroReg ?? "erro ao gravar"}). Marca pela aba Reuniões?`,
+        msg.messageId, { origem: "cs-reuniao-registro", destino: "interno" });
+      return NextResponse.json({ ok: true, registro_reuniao: "falhou", erro: erroReg });
+    }
+    await supabaseAdmin.from("client_journey")
+      .upsert({ client_id: alvo.id, proxima_reuniao: iso }, { onConflict: "client_id" })
+      .then(() => {}, () => {});
+    await csSendGroupText(msg.groupJid, textoReuniaoRegistrada(alvo.nome, iso, responsavel, textoAvisosPrevistos(iso)),
+      msg.messageId, { origem: "cs-reuniao-registro", destino: "interno", clientId: alvo.id });
+    console.log(`[CS/inbound] reunião registrada pelo time: ${alvo.nome} → ${iso} (${quemMarcou})`);
+    return NextResponse.json({ ok: true, registro_reuniao: "anotada", reuniaoId, cliente: alvo.nome });
+  }
+
   // ─── Agente "Lone": PREPARO de reunião ("Lone, prepara a reunião do X") ───
   // Briefing do estado do cliente (risco consolidado + atrasos + pendências + valor) + pontos pra puxar.
   if (!demandaDaSugestao && podeAgirC && ehPedidoPrepReuniao(msg.text)) {
@@ -3090,7 +3193,8 @@ async function processarInbound(req: NextRequest) {
   // "Está assim...ainda" virou "pode ser que a atualização não rolou direito". Agora só o NOME abre
   // os freios; a continuação passa pelo modelo com os freios ligados. Regra em lib/cs/porta-do-papo.
   const sinais = {
-    chamadoPeloNome: ehFalaComAgente(msg.text),
+    // "adiciona o loninho lá" fala DELE, não com ele (30/11/2026) — ver chamadoPeloNomeNoPapo.
+    chamadoPeloNome: chamadoPeloNomeNoPapo(msg.text),
     continuacao: emConversa(msg.groupJid, msg.authorJid),
     perguntaOperacional: ehPerguntaProLone(msg.text),
   };
@@ -3595,7 +3699,23 @@ async function processarInbound(req: NextRequest) {
     // A reunião que este cliente já tem com horário. É ela que uma proposta nova muda, em vez de
     // criar uma segunda reunião com a primeira ainda gerando lembrete.
     const ativa = intencao.tipo !== "nenhuma" ? await reuniaoAtivaDoCliente(c.id as string) : null;
-    const decisao = decidirNaConversa(intencao, msg.text, agoraReal, contexto, ativa);
+    const decisaoBruta = decidirNaConversa(intencao, msg.text, agoraReal, contexto, ativa);
+    // A PESSOA DO TIME JÁ ESTÁ CONDUZINDO (30/11/2026 — timeConduzindoAReuniao): sem pergunta, proposta
+    // ou oferta aberta do agente, ele não puxa pergunta nem propõe horário por cima de quem já está
+    // combinando com o cliente. A mensagem segue o fluxo normal.
+    let decisao = decisaoBruta;
+    if ((decisaoBruta.tipo === "perguntar" || decisaoBruta.tipo === "propor")
+      && !contexto.perguntou && !contexto.pendente && !contexto.oferta) {
+      const { timeConduzindoAReuniao, TIME_CONDUZINDO_H } = await import("@/lib/cs/agendar-reuniao");
+      const { data: doTime } = await supabaseAdmin.from("cs_message_corpus").select("text, created_at")
+        .eq("group_jid", msg.groupJid).eq("is_team", true)
+        .gte("created_at", new Date(agoraReal.getTime() - TIME_CONDUZINDO_H * 3600_000).toISOString())
+        .order("created_at", { ascending: false }).limit(20);
+      if (timeConduzindoAReuniao((doTime ?? []).map((m) => ({ texto: m.text as string | null, em: m.created_at as string })), agoraReal)) {
+        console.log(`[CS/inbound] reunião ${clienteNome}: o time já está conduzindo — não pergunto por cima`);
+        decisao = { tipo: "seguir" };
+      }
+    }
 
     // Gravar falhou: o cliente falou com o agente e não pode ficar sem resposta só no log.
     const avisarFalhaAoGravar = async (iso: string, erro: string | null) => {
@@ -3728,10 +3848,17 @@ async function processarInbound(req: NextRequest) {
   // lembrete no calendário do social responsável. O cron cs-eventos avisa faltando 5 e 2 dias. Não
   // atrapalha a classificação de demanda (roda em paralelo, best-effort). Pré-filtro barato antes da IA.
   if (c.id && !sandbox && pareceTerData(msg.text) && isOpenAIConfigured()) {
-    const hojeISO = spAgora.toISOString().slice(0, 10);
-    const ev = await detectarEventoFuturo(msg.text, hojeISO, DIAS_SEMANA[spAgora.getDay()]);
-    const d = ev.ok ? ev.data : null;
-    if (d?.is_evento && d.data && /^\d{4}-\d{2}-\d{2}$/.test(d.data) && d.data > hojeISO) {
+    // O DIA SAI DO CÓDIGO (30/11/2026): a IA errava o calendário ("sexta" virava quarta, "Black
+    // Friday" virava 25/11). Ela só aponta o trecho; `resolverDataDoEvento` faz a conta em SP.
+    const agoraEv = new Date();
+    const ev = await detectarEventoFuturo(msg.text, agoraEv);
+    const dIa = ev.ok ? ev.data : null;
+    const resolvida = dIa?.is_evento ? resolverDataDoEvento(dIa, agoraEv) : null;
+    if (dIa?.is_evento && !resolvida) {
+      console.log(`[CS/inbound] evento sem dia confiável (${clienteNome}): trecho "${dIa.trecho_data}", IA "${dIa.data}" — não anotei`);
+    }
+    const d = dIa && resolvida ? { ...dIa, data: resolvida.ymd } : null;
+    if (d) {
       const tituloEv = d.titulo.slice(0, 80);
       // Dedup: mesma data + título parecido já anotado pro cliente → não duplica.
       const { data: jaEv } = await supabaseAdmin.from("cs_client_events")
@@ -3744,11 +3871,12 @@ async function processarInbound(req: NextRequest) {
           descricao: (d.descricao || "").slice(0, 300), event_date: d.data,
           assigned_social: assignedSocial, source_message: msg.text.slice(0, 500),
         });
-        const dataBR = new Date(`${d.data}T12:00:00`).toLocaleDateString("pt-BR");
+        // Com o dia da semana: "sexta-feira, 20/11" deixa o erro visível para quem lê; "20/11" sozinho, não.
+        const dataBR = new Date(`${d.data}T12:00:00-03:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit" });
         // Notificação no sistema pro social responsável (por cliente).
         await supabaseAdmin.from("notifications").insert({
           type: "content", title: `📅 Data do ${clienteNome}: ${tituloEv}`,
-          body: `${clienteNome} avisou: ${d.descricao} — dia ${dataBR}. Vale preparar conteúdo. Lembro faltando 5 e 2 dias.`,
+          body: `${clienteNome} avisou: ${d.descricao} — ${dataBR}. Vale preparar conteúdo. Lembro faltando 5 e 2 dias.`,
           client_id: c.id as string,
         }).then(() => {}, () => {});
         // Confirma no grupo interno (tom do time; não fala com o cliente).

@@ -725,9 +725,11 @@ export function lerRespostaSocial(texto: string, agora = new Date(), propostoIso
 }
 
 /** Confirmação final, depois do aceite dos dois lados. */
-export function textoFechado(cliente: string, quandoExtenso: string): string {
+export function textoFechado(cliente: string, quandoExtenso: string, avisos = "Aviso na véspera e uma hora antes."): string {
+  // `avisos` vem de `textoAvisosPrevistos`: reunião fechada para amanhã não ganha véspera (a
+  // véspera é hoje, e a confirmação acabou de sair).
   return `📅 Fechado! Reunião de acompanhamento da *${cliente}* em *${quandoExtenso}* `
-    + `(online, ${DURACAO_MIN} min).\nVou lembrar todo mundo na véspera e uma hora antes.`;
+    + `(online, ${DURACAO_MIN} min).${avisos ? `\n${avisos}` : ""}`;
 }
 
 // ── O LINK DA CHAMADA ────────────────────────────────────────────────────
@@ -848,4 +850,30 @@ export function textoRecusaSemHorario(cliente: string): string {
 export function textoLinkSemCitacao(clientes: string[]): string {
   const lista = clientes.length ? ` Tenho sem link: ${clientes.map((n) => `*${n}*`).join(", ")}.` : "";
   return `🔗 Vi um link de chamada. Se é de reunião com cliente, responde *na minha mensagem que pediu o link* (a do 📅 Fechado!) que eu sei de qual cliente é.${lista}`;
+}
+
+// ── QUANDO A PESSOA DO TIME JÁ ESTÁ CONDUZINDO ───────────────────────────────
+//
+// 30/11/2026. Caso real (25/11, sem nome de cliente): a social perguntou no grupo do cliente às
+// 10:24 "teriam disponibilidade para nossa reunião amanhã à tarde?" e às 10:34 "Podem às 14:30?".
+// Às 13:29 o cliente escreveu "podemos deixar para amanhã a reunião?" e o agente respondeu em um
+// segundo "📅 Perfeito! Me confirma só o horário — por exemplo, 'dia 18 às 14h'" — por cima da
+// pessoa, que respondeu logo em seguida e fechou "Marcado para amanhã às 14:30". Duas vozes da Lone
+// falando a mesma coisa de jeitos diferentes no grupo do cliente.
+//
+// Se alguém do time falou de reunião/horário neste grupo nas últimas horas e o agente não tem
+// pergunta, proposta ou oferta aberta, a conversa é da pessoa: o agente não puxa pergunta nem
+// propõe horário. (Resposta a algo que o PRÓPRIO agente perguntou continua sendo dele.)
+
+/** Horas em que a fala do time sobre a reunião ainda "segura" a conversa. */
+export const TIME_CONDUZINDO_H = 6;
+
+const RX_TIME_FALA_DE_REUNIAO = /\b(?:reuni[ãa]o|call|meet|alinhamento|hor[áa]rio|agenda|marcad[oa]|agendad[oa])\b/i;
+
+export function timeConduzindoAReuniao(doTime: { texto: string | null; em: string }[], agora = new Date()): boolean {
+  const desde = agora.getTime() - TIME_CONDUZINDO_H * 3600_000;
+  return doTime.some((m) => {
+    const t = new Date(m.em).getTime();
+    return !Number.isNaN(t) && t >= desde && t <= agora.getTime() && RX_TIME_FALA_DE_REUNIAO.test(m.texto ?? "");
+  });
 }

@@ -65,3 +65,39 @@ export const JANELA_CONTINUACAO_MS = 5 * 60 * 1000;
 export function abreJanela(s: SinaisDoPapo): boolean {
   return s.chamadoPeloNome;
 }
+
+// ── FALAR DO LONINHO NÃO É FALAR COM O LONINHO ───────────────────────────────
+//
+// 30/11/2026, grupo do time, 11:16. Dois colegas combinando um relatório: "beleza, tem mais alguma?
+// adiciona o loninho la" → "loninho ja ta la" → "[cliente A] e [cliente B]". Três respostas do
+// agente em dois minutos ("Fala, beleza! Nada mais no momento", "Show, [colega]! Tô por aqui", e um
+// status que ninguém pediu). O nome estava na frase, mas como ASSUNTO ("adiciona o loninho"), e o
+// chamado pelo nome desliga os freios (`deveFalar`) e abre a janela de continuação.
+//
+// Quem fala COM alguém não põe artigo antes do nome: "Loninho, ..." ou "... loninho?". Quem fala
+// DELE diz "o loninho", "do loninho", "pro loninho". O mesmo vale para "a Lone" e para os produtos
+// com o nome da casa ("Lone OS", "Lone Academy", "Lone Growth"), que o diagnóstico de 25/11 já
+// listou como falso chamado (E1).
+//
+// Só a decisão do PAPO usa esta régua. Os comandos ("Lone, roteiro pro X") continuam com a de
+// sempre: um comando reconhecido é pedido explícito, e mudar a porta deles é outra frente (1-R).
+
+const NOME = /\blon(?:e|inho|ezinho)\b/g;
+const ANTES_EM_TERCEIRA_PESSOA = /(?:^|\s)(?:o|a|do|da|no|na|pro|pra|pelo|pela|ao|à|com\s+o|com\s+a|nosso|nossa|o\s+nosso|a\s+nossa|esse|essa|este|esta)\s+$/;
+const DEPOIS_PRODUTO = /^\s*(?:os|academy|growth|m[íi]dia|midia)\b/;
+
+/** A mensagem fala COM o agente (e não só DELE)? */
+export function chamadoPeloNomeNoPapo(texto: string): boolean {
+  const t = (texto || "").toLowerCase();
+  for (const m of t.matchAll(NOME)) {
+    const i = m.index ?? 0;
+    const antes = t.slice(Math.max(0, i - 20), i);
+    const depois = t.slice(i + m[0].length, i + m[0].length + 12);
+    // Vírgula, "!" ou "?" logo depois é vocativo ("ô loninho, me ajuda", "o loninho?"): é chamado.
+    const vocativo = /^\s*[,!?]/.test(depois);
+    if (!vocativo && ANTES_EM_TERCEIRA_PESSOA.test(antes)) continue;
+    if (DEPOIS_PRODUTO.test(depois)) continue;
+    return true;
+  }
+  return false;
+}
