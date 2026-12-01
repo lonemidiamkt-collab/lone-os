@@ -123,6 +123,52 @@ export async function fetchAccountReach(
   }
 }
 
+/**
+ * Totais da CONTA no período, numa chamada só (01/12/2026, auditoria B5/B6 da aba Anúncios Meta).
+ *  - reach: o alcance DEDUPLICADO da conta (somar o de cada campanha conta a mesma pessoa várias vezes);
+ *  - spend/impressions/clicks: TUDO o que a conta gastou no período, inclusive campanha arquivada ou
+ *    apagada — a lista de campanhas só traz ACTIVE/PAUSED e o gasto das outras sumia do total.
+ * `null` = a leitura falhou (a tela mostra "indisponível", nunca soma nem zero). Conta sem entrega no
+ * período = a Meta devolve `data: []` → zeros de verdade.
+ */
+export async function fetchAccountTotals(
+  token: string,
+  accountId: string,
+  days: number = 7,
+  dateFrom?: string,
+  dateTo?: string,
+): Promise<{ spend: number; impressions: number; reach: number; clicks: number } | null> {
+  try {
+    // Mesmo período das campanhas (fetchCampaignInsights): preset da Meta no fuso da conta, ou intervalo.
+    const PRESET_MAP: Record<number, string> = { 7: "last_7d", 14: "last_14d", 30: "last_30d", 90: "last_90d" };
+    const usePreset = !dateFrom && !dateTo && days in PRESET_MAP;
+    if (!usePreset && (!dateFrom || !dateTo)) return null;
+    const params = new URLSearchParams({
+      access_token: token,
+      fields: "spend,impressions,reach,clicks",
+      level: "account",
+      ...(usePreset
+        ? { date_preset: PRESET_MAP[days] }
+        : { time_range: JSON.stringify({ since: dateFrom, until: dateTo }) }),
+      limit: "1",
+    });
+    const data = await metaJson<any>(`${GRAPH_URL}/${accountId}/insights?${params}`, {
+      label: `totais da conta ${accountId}`,
+    });
+    if (!data || !Array.isArray(data.data)) return null;
+    const linha = data.data[0];
+    if (!linha) return { spend: 0, impressions: 0, reach: 0, clicks: 0 };
+    return {
+      spend: safeFloat(linha.spend),
+      impressions: safeInt(linha.impressions),
+      reach: safeInt(linha.reach),
+      clicks: safeInt(linha.clicks),
+    };
+  } catch {
+    return null;
+  }
+}
+
 // ── Campanhas e demografia ──────────────────────────────────────────────────
 
 export async function fetchCampaignInsights(

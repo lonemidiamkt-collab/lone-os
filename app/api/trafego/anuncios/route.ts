@@ -7,8 +7,8 @@ import { requireRole, type Papel } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { todaySP } from "@/lib/utils";
 import {
-  lerPeriodo, chavePeriodo, mapearCampanhas, resumirCampanhas, podeSincronizar, mensagemConexao,
-  type ResumoAnuncios,
+  lerPeriodo, chavePeriodo, mapearCampanhas, resumirCampanhas, podeSincronizar, mensagemConexao, lerTotaisConta,
+  type ResumoAnuncios, type TotaisConta,
 } from "@/lib/trafego/anuncios";
 import {
   lerCache, lerConexao, sincronizarAnuncios, emAndamento, ultimaTentativa,
@@ -40,6 +40,8 @@ interface ItemAnuncios {
   resumo: ResumoAnuncios;
   campanhas?: AdCampaign[];
   demografia?: unknown | null;
+  /** Totais da conta no período (alcance deduplicado, gasto com arquivadas). null = indisponível. */
+  totaisConta?: TotaisConta | null;
 }
 
 type Dono = { id: string; name: string; meta_ad_account_id: string | null };
@@ -48,14 +50,15 @@ function montarItem(clientId: string, linha: LinhaCache | null, dono: Dono | und
   const campanhas = linha && dono
     ? mapearCampanhas(linha.campaigns, { clientId, clientName: dono.name, accountId: linha.meta_ad_account_id ?? dono.meta_ad_account_id ?? "" })
     : [];
+  const totais = lerTotaisConta(linha?.account_totals);
   return {
     clientId,
     sincronizadoEm: linha?.synced_at ?? null,
     tentativaEm: linha?.attempted_at ?? null,
     erro: linha?.error ?? null,
     atualizando: emAndamento(clientId, periodo),
-    resumo: resumirCampanhas(campanhas),
-    ...(completo ? { campanhas, demografia: linha?.demographics ?? null } : {}),
+    resumo: resumirCampanhas(campanhas, totais),
+    ...(completo ? { campanhas, demografia: linha?.demographics ?? null, totaisConta: totais } : {}),
   };
 }
 

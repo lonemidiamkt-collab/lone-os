@@ -50,6 +50,8 @@ const mensalRota = await import("@/app/api/scores/mensal/route");
 const { agregarVerba, lerAoVivo } = await import("@/lib/goals/ao-vivo");
 const aoVivoRota = await import("@/app/api/okr/traffic-metrics/route");
 const { default: CartaoMeta } = await import("@/components/goals/CartaoMeta");
+// O gasto do mês só vale com a marca do mês corrente (auditoria B10, lib/trafego/gasto-do-mes).
+const { mesDoGasto } = await import("@/lib/trafego/gasto-do-mes");
 
 beforeEach(() => {
   banco.falhas.clear();
@@ -61,7 +63,7 @@ beforeEach(() => {
     clients: [{ id: "k1", name: "Cliente Exemplo", status: "good", assigned_social: "Ana Exemplo", posts_goal: 12, service_type: "social_media", meta_ad_account_id: "act_1", draft_status: null }],
     client_ig_posts: [{ client_id: "k1", posted_at: "2026-10-10T12:00:00Z" }],
     content_cards: [], meetings: [],
-    ad_accounts: [{ meta_account_id: "act_1", monthly_budget: 1000, current_month_spend: 500 }],
+    ad_accounts: [{ meta_account_id: "act_1", monthly_budget: 1000, current_month_spend: 500, current_month_spend_mes: mesDoGasto() }],
   };
 });
 

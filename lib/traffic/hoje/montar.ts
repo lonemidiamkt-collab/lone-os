@@ -53,6 +53,8 @@ export interface ContaHojeRow {
   is_prepaid: boolean | null;
   monthly_budget: number | null;
   current_month_spend: number | null;
+  /** Mês do gasto acima (lib/trafego/gasto-do-mes). */
+  current_month_spend_mes?: string | null;
   last_3d_avg_spend: number | null;
   last_synced_at?: string | null;
 }

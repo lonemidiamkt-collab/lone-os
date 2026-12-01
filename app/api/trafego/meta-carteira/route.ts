@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { hojeSP } from "@/lib/clients/pausa";
 import { somarDias } from "@/lib/reports/relatorioCliente";
 import { faltaNoBanco } from "@/lib/trafego/anuncios-server";
+import { comGastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
 import { montarLinhaMeta, frequenciaDaConta, type ContaMeta, type DiaMeta, type LinhaMeta } from "@/lib/trafego/carteira-meta";
 
 // GET /api/trafego/meta-carteira?de=YYYY-MM-DD&ate=YYYY-MM-DD — a visão "Carteira" da aba Anúncios Meta (19/11/2026).
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
 
     const [cliRes, contasRes, freqRes] = await Promise.all([
       supabaseAdmin.from("clients").select("id, name, nome_fantasia, assigned_traffic, active, churned_at, draft_status, meta_ad_account_id"),
-      supabaseAdmin.from("ad_accounts").select("client_id, monthly_budget, current_month_spend, last_3d_avg_spend, last_balance, is_prepaid, account_status, sync_error, last_synced_at"),
+      supabaseAdmin.from("ad_accounts").select("client_id, monthly_budget, current_month_spend, current_month_spend_mes, last_3d_avg_spend, last_balance, is_prepaid, account_status, sync_error, last_synced_at"),
       lerTudo<{ client_id: string | null; ate: string; impressions: number | null; reach: number | null }>((a, b) => supabaseAdmin.from("meta_ad_period")
         .select("client_id, ate, impressions, reach").eq("dias", 7).gte("ate", somarDias(ate, -3)).lte("ate", hoje).order("ad_id").range(a, b)),
     ]);
@@ -67,7 +68,8 @@ export async function GET(req: NextRequest) {
 
     type Cli = { id: string; name: string | null; nome_fantasia: string | null; assigned_traffic: string | null; active: boolean | null; churned_at: string | null; draft_status: string | null; meta_ad_account_id: string | null };
     const clientes = ((cliRes.data ?? []) as Cli[]).filter((c) => c.active !== false && !c.churned_at && c.draft_status == null && c.meta_ad_account_id);
-    const contaDe = new Map(((contasRes.data ?? []) as (ContaMeta & { client_id: string; last_synced_at: string | null })[]).map((c) => [c.client_id, c]));
+    // Gasto do mês de OUTRO mês vira null (auditoria B10): o ritmo mostra "sem leitura", não a verba estourada.
+    const contaDe = new Map(comGastoDoMesValido((contasRes.data ?? []) as (ContaMeta & { client_id: string; last_synced_at: string | null })[]).map((c) => [c.client_id, c]));
     const snapsDe = new Map<string, DiaMeta[]>();
     for (const s of snaps.data) { const arr = snapsDe.get(s.client_id) ?? []; arr.push(s); snapsDe.set(s.client_id, arr); }
     const freqDe = new Map<string, { ate: string; impressions: number | null; reach: number | null }[]>();

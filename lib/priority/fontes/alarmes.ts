@@ -11,6 +11,7 @@ import { lerTodasAsLinhas } from "@/lib/scores/ler-tudo";
 import { podeReceber, hojeSP } from "@/lib/clients/pausa";
 import { diasAntes } from "@/lib/traffic/alarmes/sem-conversa";
 import { lerRitmoVerba, ritmoParaFila, fatoRitmo, acaoRitmo, type LeituraRitmoVerba } from "@/lib/traffic/alarmes/ritmo-verba";
+import { gastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
 import type { ItemBruto } from "../tipos";
 import type { ClienteRef } from "./index";
 
@@ -39,7 +40,7 @@ export async function itensDosAlarmes(clientes: { porId: Map<string, ClienteRef>
   // teto do PostgREST cortaria clientes em silêncio. Erro numa página lança (a fonte falha à vista).
   const [{ data: ajustes }, { data: contas, error: eC }, { data: cadastro, error: eCad }, snaps, { data: abertos, error: eA }] = await Promise.all([
     supabaseAdmin.from("agency_settings").select("value").eq("key", "hidden_ad_accounts").maybeSingle(),
-    supabaseAdmin.from("ad_accounts").select("client_id, meta_account_id, monthly_budget, current_month_spend, is_prepaid, last_balance, account_status"),
+    supabaseAdmin.from("ad_accounts").select("client_id, meta_account_id, monthly_budget, current_month_spend, current_month_spend_mes, is_prepaid, last_balance, account_status"),
     supabaseAdmin.from("clients").select("id, monthly_budget, active, churned_at, paused_at, paused_until"),
     lerTodasAsLinhas<{ client_id: string; metric_date: string; spend: number | string | null }>((de, ate, contar) =>
       supabaseAdmin.from("metric_snapshots").select("client_id, metric_date, spend", contar ? { count: "exact" } : undefined)
@@ -67,10 +68,11 @@ export async function itensDosAlarmes(clientes: { porId: Map<string, ClienteRef>
     const k = cad.get(a.client_id as string);
     if (!c || !c.temTrafego || !k || !podeReceber(k as never, agora)) continue;
     if (ocultas.includes(a.meta_account_id as string)) continue;
-    if (a.current_month_spend == null) continue; // sem leitura do mês, não julga
+    // Sem leitura do mês — ou leitura de OUTRO mês (auditoria B10: no dia 1º era o gasto de ontem) —, não julga.
+    const gastoMes = gastoDoMesValido(a.current_month_spend as number | null, a.current_month_spend_mes as string | null, agora);
+    if (gastoMes == null) continue;
     const dias = gastoDia.get(c.id) ?? new Map<string, number>();
     const ateOntem = [...dias.entries()].filter(([d]) => d >= primeiroDoMes).reduce((s, [, v]) => s + v, 0);
-    const gastoMes = Number(a.current_month_spend);
     const vConta = Number(a.monthly_budget ?? 0);
     const vCliente = Number(k.monthly_budget ?? 0);
     const isPrepaid = a.is_prepaid !== false;

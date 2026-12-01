@@ -4,7 +4,11 @@
 // zeros"): a tela mostrava "Sem contato +15d: 0 de 0" em verde e "Contas no orçamento 0%". Agora o que não tem fonte
 // vem null e a tela mostra "—"; conta nenhuma com verba também é null (não é "0% no orçamento").
 
-export interface ContaVerba { meta_account_id: string | null; monthly_budget: number | string | null; current_month_spend: number | string | null }
+export interface ContaVerba {
+  meta_account_id: string | null; monthly_budget: number | string | null; current_month_spend: number | string | null;
+  /** Mês do gasto (lib/trafego/gasto-do-mes) — a rota filtra o de outro mês antes de agregar. */
+  current_month_spend_mes?: string | null;
+}
 export interface ClienteConta { meta_ad_account_id: string | null; status: string | null; draft_status: string | null }
 
 export interface Verba {

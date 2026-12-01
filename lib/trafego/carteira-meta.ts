@@ -34,6 +34,8 @@ export interface DiaMeta {
 export interface ContaMeta {
   monthly_budget: number | null;
   current_month_spend: number | null;
+  /** Mês do gasto acima (lib/trafego/gasto-do-mes); a rota já zera para null o de outro mês. */
+  current_month_spend_mes?: string | null;
   last_3d_avg_spend: number | null;
   last_balance: number | null;
   is_prepaid: boolean | null;

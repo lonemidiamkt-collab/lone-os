@@ -43,7 +43,8 @@ export default function ResumoCarteira({
   onAtualizarTodos: () => void;
 }) {
   const comLeitura = clientes.filter((c) => itens.get(c.id)?.sincronizadoEm);
-  const total: ResumoAnuncios = { spend: 0, results: 0, leads: 0, messages: 0, clicks: 0, impressions: 0, campanhas: 0, ativas: 0, semDados: 0 };
+  // alcance não se soma entre clientes (nem entre campanhas): o resumo da carteira não mostra alcance.
+  const total: ResumoAnuncios = { spend: 0, results: 0, leads: 0, messages: 0, clicks: 0, impressions: 0, campanhas: 0, ativas: 0, semDados: 0, alcance: null, fonteGasto: "campanhas" };
   for (const c of comLeitura) {
     const r = itens.get(c.id)!.resumo;
     total.spend += r.spend; total.results += r.results; total.leads += r.leads; total.messages += r.messages;

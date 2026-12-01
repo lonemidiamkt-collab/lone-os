@@ -157,9 +157,41 @@ export function mapearCampanhas(
     });
 }
 
+// ─── Totais da conta (auditoria B5/B6, 01/12/2026) ──────────────────────────
+//
+// A lista de campanhas só traz ACTIVE/PAUSED (lib/meta/insights-server fetchCampaignInsights): o gasto de
+// campanha ARQUIVADA ou APAGADA que gastou no período sumia do total. E o alcance era a soma do alcance de
+// cada campanha — a mesma pessoa contada uma vez por campanha. O servidor agora lê também os totais da
+// CONTA no período (fetchAccountTotals) e guarda em meta_campaign_cache.account_totals.
+
+export interface TotaisConta {
+  spend: number;
+  impressions: number;
+  /** Alcance DEDUPLICADO da conta no período. */
+  reach: number;
+  clicks: number;
+}
+
+/** O que veio do banco → TotaisConta. Qualquer coisa fora do formato = null ("indisponível"), nunca zero. */
+export function lerTotaisConta(v: unknown): TotaisConta | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const ok = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+  if (!ok(o.spend) || !ok(o.impressions) || !ok(o.reach) || !ok(o.clicks)) return null;
+  return { spend: o.spend, impressions: o.impressions, reach: o.reach, clicks: o.clicks };
+}
+
+/** Divisão que nunca devolve NaN nem Infinity: divisor zero (ou conta inválida) = null, e a tela mostra "—". */
+export function razao(num: number, den: number, fator = 1): number | null {
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) return null;
+  const r = (num / den) * fator;
+  return Number.isFinite(r) ? r : null;
+}
+
 // ─── Resumo por cliente (visão "Todos") ─────────────────────────────────────
 
 export interface ResumoAnuncios {
+  /** Gasto do período: o total da CONTA quando há leitura dela (inclui arquivadas); senão a soma das campanhas lidas. */
   spend: number;
   results: number;
   leads: number;
@@ -168,12 +200,19 @@ export interface ResumoAnuncios {
   impressions: number;
   campanhas: number;
   ativas: number;
-  /** Campanhas cuja leitura falhou — os totais acima NÃO as incluem. */
+  /** Campanhas cuja leitura falhou — as somas de campanha acima NÃO as incluem. */
   semDados: number;
+  /** Alcance deduplicado da conta; null = sem leitura da conta (nunca a soma das campanhas). */
+  alcance: number | null;
+  /** De onde veio o `spend`. */
+  fonteGasto: "conta" | "campanhas";
 }
 
-export function resumirCampanhas(campanhas: AdCampaign[]): ResumoAnuncios {
-  const r: ResumoAnuncios = { spend: 0, results: 0, leads: 0, messages: 0, clicks: 0, impressions: 0, campanhas: 0, ativas: 0, semDados: 0 };
+export function resumirCampanhas(campanhas: AdCampaign[], conta: TotaisConta | null = null): ResumoAnuncios {
+  const r: ResumoAnuncios = {
+    spend: 0, results: 0, leads: 0, messages: 0, clicks: 0, impressions: 0, campanhas: 0, ativas: 0, semDados: 0,
+    alcance: conta ? conta.reach : null, fonteGasto: conta ? "conta" : "campanhas",
+  };
   for (const c of campanhas) {
     r.campanhas++;
     if (c.status === "active") r.ativas++;
@@ -185,7 +224,77 @@ export function resumirCampanhas(campanhas: AdCampaign[]): ResumoAnuncios {
     r.clicks += c.clicks;
     r.impressions += c.impressions;
   }
+  if (conta) r.spend = conta.spend;
   return r;
+}
+
+// ─── Números do cliente aberto (os cartões da aba) ──────────────────────────
+
+export interface PainelAnuncios {
+  spend: number;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  messages: number;
+  leads: number;
+  results: number;
+  /** null = indisponível (sem leitura da conta, ou filtro com várias campanhas: alcance não se soma). */
+  reach: number | null;
+  /** null = divisor zero — a tela mostra "—", nunca NaN, Infinity ou 0%. */
+  ctr: number | null;
+  cpc: number | null;
+  cpm: number | null;
+  costPerConv: number | null;
+  costPerLead: number | null;
+  costPerResult: number | null;
+  /** "conta" = gasto, impressões e cliques são os totais da conta (filtro "Todas" com leitura da conta). */
+  fonte: "conta" | "campanhas";
+  /**
+   * Gasto da conta que não está em nenhuma campanha listada com leitura (campanha arquivada, apagada
+   * ou sem leitura). null quando os números não vêm da conta.
+   */
+  foraDaLista: number | null;
+}
+
+/**
+ * Os cartões da aba para as campanhas FILTRADAS. Com o filtro "Todas" e a leitura da conta, gasto,
+ * impressões, cliques e alcance são os da CONTA (batem com o Gerenciador, arquivadas inclusive); com
+ * outro filtro, a soma das campanhas filtradas — e o alcance só existe se for uma campanha só.
+ * Custo por conversão/lead/resultado usa o gasto das MESMAS campanhas de onde saem as conversões.
+ */
+export function montarPainel(filtradas: AdCampaign[], opts: { todas: boolean; conta: TotaisConta | null }): PainelAnuncios {
+  const lidas = filtradas.filter((c) => !c.insightsFailed);
+  const soma = (f: (c: AdCampaign) => number | undefined) => lidas.reduce((s, c) => {
+    const v = f(c) ?? 0;
+    return s + (Number.isFinite(v) ? v : 0);
+  }, 0);
+  const gastoCampanhas = soma((c) => c.spend);
+  const conversions = soma((c) => c.conversions);
+  const leads = soma((c) => c.leads);
+  const results = soma((c) => c.results);
+  const conta = opts.todas ? opts.conta : null;
+
+  const spend = conta ? conta.spend : gastoCampanhas;
+  const impressions = conta ? conta.impressions : soma((c) => c.impressions);
+  const clicks = conta ? conta.clicks : soma((c) => c.clicks);
+  const reach = opts.todas
+    ? (conta ? conta.reach : null)
+    : (filtradas.length === 1 && lidas.length === 1 && Number.isFinite(lidas[0].reach) ? lidas[0].reach : null);
+  const fora = conta ? Math.round((conta.spend - gastoCampanhas) * 100) / 100 : null;
+
+  return {
+    spend, impressions, clicks, conversions, leads, results,
+    messages: soma((c) => c.messages),
+    reach,
+    ctr: razao(clicks, impressions, 100),
+    cpc: razao(spend, clicks),
+    cpm: razao(spend, impressions, 1000),
+    costPerConv: razao(gastoCampanhas, conversions),
+    costPerLead: razao(gastoCampanhas, leads),
+    costPerResult: razao(gastoCampanhas, results),
+    fonte: conta ? "conta" : "campanhas",
+    foraDaLista: fora == null ? null : Math.max(0, fora),
+  };
 }
 
 // ─── Frescor e limite de atualização ────────────────────────────────────────

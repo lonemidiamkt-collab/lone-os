@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { runBalanceSync } from "@/lib/traffic/sync-core";
 import { requireCronOrUser } from "@/lib/api/cron-guard";
+import { comGastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
 
 // ── GET /api/traffic/sync-balances ───────────────────────────
 // Retorna dados atuais do DB (sem chamar Meta) para o frontend.
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     // next_payment_date (Contas & Verba) vem da migração 20260924160000; antes dela, lê sem a coluna.
     const colunas = (comAporte: boolean) => `
         id, meta_account_id, account_name, is_prepaid, billing_type_source, spend_cap,
-        last_balance, last_amount_spent, current_month_spend, last_3d_avg_spend, daily_spend_3d,
+        last_balance, last_amount_spent, current_month_spend, current_month_spend_mes, last_3d_avg_spend, daily_spend_3d,
         last_synced_at, currency, account_status, sync_error, last_error_message, monthly_budget,
         clients!inner (
           id, name, nome_fantasia, client_finance_phone, client_pix_key, daily_budget, payment_method${comAporte ? ", next_payment_date" : ""}
@@ -38,7 +39,11 @@ export async function GET(req: NextRequest) {
     if (cfgErr) return NextResponse.json({ error: cfgErr.message }, { status: 500 });
     const verbaPorCliente = new Map((cfgs ?? []).map((c) => [c.client_id as string, c.verba_minima as number | null]));
     // select montado em string (com/sem a coluna nova) perde a tipagem do supabase-js: tipa à mão.
-    const linhas = (data ?? []) as unknown as Array<Record<string, unknown> & { clients: { id: string } | null }>;
+    // Gasto do mês de OUTRO mês sai como null (auditoria B10): no dia 1º a tela mostrava "Verba estourada"
+    // com o gasto do mês anterior. Null aqui = "sync pendente" na tela, nunca o número velho.
+    const linhas = comGastoDoMesValido((data ?? []) as unknown as Array<Record<string, unknown> & {
+      clients: { id: string } | null; current_month_spend: number | null; current_month_spend_mes: string | null;
+    }>);
     const accounts = linhas.map((a) => {
       const cli = a.clients;
       return { ...a, verba_minima: cli ? verbaPorCliente.get(cli.id) ?? null : null };

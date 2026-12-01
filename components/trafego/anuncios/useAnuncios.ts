@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { chamar } from "@/lib/api/chamar";
-import { minutosDesde, precisaAtualizar, type EstadoConexao, type ResumoAnuncios } from "@/lib/trafego/anuncios";
+import { minutosDesde, precisaAtualizar, type EstadoConexao, type ResumoAnuncios, type TotaisConta } from "@/lib/trafego/anuncios";
 import type { AdCampaign } from "@/lib/types";
 
 export interface Demografia {
@@ -32,6 +32,8 @@ export interface ItemAnuncios {
   resumo: ResumoAnuncios;
   campanhas?: AdCampaign[];
   demografia?: Demografia | null;
+  /** Totais da conta no período (alcance deduplicado, gasto com arquivadas). null/ausente = indisponível. */
+  totaisConta?: TotaisConta | null;
 }
 
 export interface ConexaoAnuncios {

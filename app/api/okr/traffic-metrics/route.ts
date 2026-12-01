@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireCronOrUser } from "@/lib/api/cron-guard";
 import { agregarVerba, lerAoVivo, type ClienteConta, type ContaVerba } from "@/lib/goals/ao-vivo";
+import { comGastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
 
 // GET /api/okr/traffic-metrics
 // Agrega o investimento REAL (gasto ÷ verba) das contas de anúncio dos clientes
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
   try {
     const falhas: string[] = [];
     const [contasQ, clientesQ, liveQ] = await Promise.all([
-      supabaseAdmin.from("ad_accounts").select("meta_account_id, monthly_budget, current_month_spend"),
+      supabaseAdmin.from("ad_accounts").select("meta_account_id, monthly_budget, current_month_spend, current_month_spend_mes"),
       supabaseAdmin.from("clients").select("meta_ad_account_id, status, draft_status"),
       // Métricas REAIS agregadas (função deduplicada — evita o bug do 95× de capturas/dia):
       // qualidade de tráfego (CTR/alcance) e relacionamento. Ver 074/075_okr_live_metrics.
@@ -31,7 +32,8 @@ export async function GET(req: NextRequest) {
     if (liveQ.error) falhas.push(`indicadores ao vivo (okr_live_metrics): ${liveQ.error.message}`);
 
     const verbaLida = !contasQ.error && !clientesQ.error;
-    const verba = verbaLida ? agregarVerba((contasQ.data ?? []) as ContaVerba[], (clientesQ.data ?? []) as ClienteConta[]) : null;
+    // Gasto de OUTRO mês não entra (auditoria B10): conta sem leitura do mês fica de fora da conta.
+    const verba = verbaLida ? agregarVerba(comGastoDoMesValido((contasQ.data ?? []) as ContaVerba[]), (clientesQ.data ?? []) as ClienteConta[]) : null;
     const vivo = lerAoVivo(liveQ.error ? null : liveQ.data);
 
     return NextResponse.json({

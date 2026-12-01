@@ -401,10 +401,15 @@ export function dailySeriesFromRows(
 /**
  * Resume a série diária da Meta. `undefined` (leitura falhou) → null, para quem chama manter o
  * último valor bom. Série sem gasto → média 0 (≠ "sem dado").
+ *
+ * A média é dos 3 ÚLTIMOS DIAS DO CALENDÁRIO, com os dias zerados contando como 0 (01/12/2026,
+ * auditoria B3). Antes ela pulava os dias sem gasto e pegava os 3 últimos dias QUE GASTARAM dentro
+ * da janela de 7: a conta que parou seguia com média > 0 e o aviso "sem gasto" / "conta parada" só
+ * aparecia depois de 7 dias zerados.
  */
 export function gastoDiario(serie: number[] | undefined): { last3: number[]; avg: number } | null {
   if (!serie) return null;
-  const last3 = serie.filter((v) => v > 0).slice(-3);
+  const last3 = serie.slice(-3).map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
   const avg = last3.length > 0 ? last3.reduce((a, b) => a + b, 0) / last3.length : 0;
   return { last3, avg };
 }
