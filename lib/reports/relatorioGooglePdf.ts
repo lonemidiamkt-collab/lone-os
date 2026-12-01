@@ -10,6 +10,7 @@
 // o time em `avisos` (montarHtmlRelatorioCliente). PDF dizendo "não consegui ler" no grupo do cliente é pior que
 // o bloco ausente; o time precisa saber, o cliente não.
 
+import { olhoComSimbolo } from "@/lib/reports/simbolosPlataforma";
 import { formatarVariacao } from "@/components/ui/painel-comparativo-utils";
 import { ticksRedondos, diaDaSemana, diaCurto, diaLongo } from "./relatorioCliente";
 import {
@@ -125,7 +126,7 @@ function adsFolha(r: RelatorioGoogleAds, clienteNome: string): string {
     </section>` : "";
 
   return `<section class="abertura">
-      <div class="olho olho-google">Google Ads · ${esc(r.janela.rotulo)}</div>
+      ${olhoComSimbolo("google", `Google Ads · ${esc(r.janela.rotulo)}`, "olho-google")}
       <h1>${esc(clienteNome)}</h1>
       <p class="frase">${esc(r.frase)}</p>
       ${antes ? `<p class="frase-sub">${esc(antes)}</p>` : ""}
@@ -154,7 +155,7 @@ function perfilFolha(r: RelatorioGooglePerfil, clienteNome: string): string {
     ? `<div class="g-lista">${r.termos.map((t, i) => `<div class="numero"><span>${i + 1}. ${esc(t.termo)}</span><b>${t.valor != null ? inteiro(t.valor) : t.limiar != null ? `menos de ${inteiro(t.limiar)}` : "—"}</b></div>`).join("")}</div>`
     : `<div class="vazio">O Google ainda não liberou os termos de busca do mês.</div>`;
   return `<section class="abertura">
-      <div class="olho olho-google-perfil">Perfil da Empresa no Google · ${esc(r.janela.rotulo)}</div>
+      ${olhoComSimbolo("maps", `Perfil da Empresa no Google · ${esc(r.janela.rotulo)}`, "olho-google-perfil")}
       <h1>${esc(clienteNome)}</h1>
       <p class="frase">${esc(r.frase)}</p>
       ${antes || r.nota ? `<p class="frase-sub">${esc([r.nota, antes].filter(Boolean).join(" "))}</p>` : ""}

@@ -19,6 +19,7 @@
 // sobra (o PDF antigo deixava meia página vazia embaixo). Com Instagram, a folha 2 é do Instagram —
 // decisão antiga que continua valendo: anúncio e perfil não se misturam na mesma página.
 
+import { olhoComSimbolo, CSS_SIMBOLOS } from "@/lib/reports/simbolosPlataforma";
 import type { IgSnapshot, IgAudiencia } from "@/lib/meta/igSnapshot";
 import type { RelatorioGoogle } from "@/lib/google/relatorio";
 import { folhasGoogle, CSS_GOOGLE } from "./relatorioGooglePdf";
@@ -368,7 +369,7 @@ function igConteudo(snap: IgSnapshot, geradoEm: string, clienteNome?: string): s
     ? `<h1>${esc(clienteNome)}</h1><div class="arroba">@${esc(snap.conta?.username)}</div>`
     : `<h1>@${esc(snap.conta?.username)}</h1>`;
   return `<section class="abertura">
-      <div class="olho olho-ig">Instagram · últimos ${esc(snap.periodoLabel ?? `${dias} dias`)}, até ${d}/${m}</div>
+      ${olhoComSimbolo("instagram", `Instagram · últimos ${esc(snap.periodoLabel ?? `${dias} dias`)}, até ${d}/${m}`, "olho-ig")}
       ${titulo}
       ${frase ? `<p class="frase">${esc(frase)}</p>` : ""}
     </section>
@@ -398,7 +399,7 @@ export function relatorioClienteHtml(o: OpcoesRelatorio): string {
         : `Sem ${r.anterior.rotulo} pra comparar: os anúncios desta conta começaram neste período.`;
     folhas.push(`${cabecalho(o, titulo)}
       <section class="abertura">
-        <div class="olho">Resultado dos anúncios · ${esc(r.janela.rotulo)}</div>
+        ${olhoComSimbolo("meta", `Meta Ads · Resultado dos anúncios · ${esc(r.janela.rotulo)}`)}
         <h1>${esc(o.clienteNome)}</h1>
         <p class="frase">${esc(r.frase)}</p>
         ${antes ? `<p class="frase-sub">${esc(antes)}</p>` : ""}
@@ -472,6 +473,7 @@ b { font-weight: 600; }
 .abertura { display: flex; flex-direction: column; }
 .olho { font-size: 7pt; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; color: ${C.marcaClara}; margin-bottom: 5px; }
 .olho-ig { color: ${C.instagram}; }
+${CSS_SIMBOLOS}
 .arroba { font-size: 9pt; color: ${C.suave}; margin-top: 3px; }
 .frase { margin-top: 3.5mm; font-size: 11.5pt; line-height: 1.45; color: ${C.secundario}; max-width: 165mm; text-wrap: pretty; }
 .frase-sub { margin-top: 2px; font-size: 7.8pt; color: ${C.suave}; }
