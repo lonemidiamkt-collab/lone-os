@@ -187,6 +187,8 @@ export interface ResultadoArte {
   /** Esta arte levou o texto como legenda. */
   comTexto?: boolean;
   erro?: string | null;
+  /** Id da mensagem no WhatsApp: a resposta do cliente citando a arte casa com o card por ele. */
+  msgId?: string;
 }
 
 export interface EnvioRegistrado {
@@ -307,7 +309,7 @@ export function decidirEnvio(
 
 // ─── O envio em si (com o mensageiro injetado, para testar sem WhatsApp) ────
 
-export interface RespostaDoMensageiro { ok: boolean; error?: string; incerto?: boolean }
+export interface RespostaDoMensageiro { ok: boolean; error?: string; incerto?: boolean; id?: string }
 
 /**
  * Manda as artes em ordem. Regras:
@@ -348,7 +350,7 @@ export async function mandarArtes(
     try { r = await mandar(a.url, legenda); } catch (err) { r = { ok: false, error: err instanceof Error ? err.message : "erro" }; }
 
     if (r.ok) {
-      resultado.push({ id: a.id, url: a.url, ok: true, comTexto: !!legenda });
+      resultado.push({ id: a.id, url: a.url, ok: true, comTexto: !!legenda, ...(r.id ? { msgId: r.id } : {}) });
       if (legenda) textoPendente = null;
     } else if (r.incerto) {
       resultado.push({ id: a.id, url: a.url, ok: false, incerto: true, comTexto: !!legenda, erro: r.error ?? "o WhatsApp não respondeu a tempo" });

@@ -11,6 +11,8 @@ import { temSocial } from "@/lib/clients/servico";
 import { estaPausado } from "@/lib/clients/pausa";
 import { classificarVespera, diasDePostAnteriores } from "@/lib/cs/vespera-classificar";
 import { resultadoDosEnvios, SEM_GRUPO_INTERNO, type FalhaEnvio } from "@/lib/automacoes/envios";
+import { cardsDosPedidos, semCardArquivado } from "@/lib/design/pedido-de-card-arquivado";
+import { cardsArquivadosEntre } from "@/lib/design/pedido-de-card-arquivado-server";
 
 // POST /api/system/cs-vespera — VÉSPERA de postagem. Roda na tarde do dia ANTERIOR a um dia de
 // post (seg/qua/sex) — ou seja dom/ter/qui — e cobra o time a ADIANTAR: a arte de amanhã já está
@@ -60,7 +62,7 @@ export async function POST(req: NextRequest) {
   const [{ data: cardsData, error: errCards }, { data: demandasData, error: errDemandas }] = await Promise.all([
     supabaseAdmin.from("content_cards").select("client_id, designer_delivered_at, status")
       .eq("due_date", amanhaKey).is("archived_at", null),
-    supabaseAdmin.from("design_requests").select("client_id, status").eq("deadline", amanhaKey),
+    supabaseAdmin.from("design_requests").select("client_id, status, content_card_id").eq("deadline", amanhaKey),
   ]);
   // Leitura que falha não vira "ninguém tem card amanhã" (24/10/2026): a cobrança sairia acusando o time à toa.
   if (errCards || errDemandas) return NextResponse.json({ ok: false, error: `não li os pedidos de amanhã: ${(errCards ?? errDemandas)!.message}` }, { status: 500 });
@@ -70,7 +72,11 @@ export async function POST(req: NextRequest) {
     pedidoPorCliente.set(cid, { entregue: (prev?.entregue ?? true) && entregue });
   };
   for (const k of cardsData ?? []) marcar(k.client_id as string, !!k.designer_delivered_at || passouDaEntrega(k.status as string));
-  for (const d of demandasData ?? []) marcar(d.client_id as string, String(d.status) === "done");
+  // Pedido de card arquivado não é arte pendente de amanhã (01/12/2026): arquivar o card não fecha o pedido.
+  const pedidosAmanha = (demandasData ?? []) as Array<{ client_id: string; status: string; content_card_id: string | null }>;
+  const { arquivados: cardsArquivados, erro: errArquivados } = await cardsArquivadosEntre(cardsDosPedidos(pedidosAmanha));
+  if (errArquivados) return NextResponse.json({ ok: false, error: `não li os cards dos pedidos de amanhã: ${errArquivados}` }, { status: 500 });
+  for (const d of semCardArquivado(pedidosAmanha, cardsArquivados)) marcar(d.client_id, String(d.status) === "done");
 
   // O QUE ACONTECEU DE VERDADE: posts do Instagram dos últimos ~5 semanas, por dia (SP).
   const desde = ymd(addDays(now, -35));

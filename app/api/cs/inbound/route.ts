@@ -95,7 +95,7 @@ import {
 } from "@/lib/cs/plano-confirmacao";
 import { planejarPeriodo, executarPlano, datasDoPeriodo } from "@/lib/cs/motor";
 import { calendarioPdfHtml } from "@/lib/cs/calendario-pdf";
-import { proximaPergunta, registrarEnvio, capturarResposta, textoParaEnvio } from "@/lib/cs/checkin";
+import { proximaPergunta, registrarEnvio, capturarResposta, temCheckinAguardando, textoParaEnvio } from "@/lib/cs/checkin";
 import { tratarRespostaNps } from "@/lib/cs/nps-server";
 import { gerarCobrancaPendencias } from "@/lib/cs/cobranca";
 import { montarJornada } from "@/lib/cs/jornada";
@@ -111,6 +111,9 @@ import { confirmarDemanda } from "@/lib/cs/confirmar-demanda-server";
 import { textoFalhaConfirmacao, textoPautaParcial } from "@/lib/cs/confirmar-demanda";
 import { marcarAprovacaoDoCliente, voltouDoCliente } from "@/lib/cs/marcar-aprovacao";
 import { escolherCardAprovado, textoAprovacaoAmbigua } from "@/lib/cs/aprovacao-cliente";
+import { clientePeloNome, textoAprovacaoGrupoCompartilhado } from "@/lib/cs/aprovacao-grupo-compartilhado";
+import { clienteDaAprovacaoNoGrupo } from "@/lib/cs/aprovacao-grupo-compartilhado-server";
+import { juntarNomes } from "@/lib/whatsapp/grupo-compartilhado";
 import { chaveCobrancaPendencias } from "@/lib/cs/envio-cliente";
 import { notaLeituraAtrasada } from "@/lib/cs/nao-lidas";
 import { ETAPAS_DE_APROVACAO, infoEtapa, rotuloCompleto, statusDaEtapa, statusDasEtapas, statusNaEtapa, type StatusDoCard } from "@/lib/conteudo/etapas";
@@ -447,7 +450,10 @@ const SATISFACAO_COOLDOWN_MS = 6 * 60 * 60 * 1000;     // 6h por cliente
 async function checarSatisfacao(
   client: { id: string; name?: string | null; nome_fantasia?: string | null; assigned_social?: string | null },
   mensagem: string,
+  /** Grupo de mais de um cliente sem dizer de qual (B11): avisa com os nomes do grupo e não grava no cadastro. */
+  opcoes?: { nomeDoGrupo?: string },
 ) {
+  const semCadastro = !!opcoes?.nomeDoGrupo;
   try {
     if (!isOpenAIConfigured() || !mensagem || mensagem.trim().length < 6) return;
     const last = satisfacaoCooldown.get(client.id);
@@ -472,7 +478,7 @@ async function checarSatisfacao(
     // aparecendo no score em vez de no grupo.
     const mood = porta.churn ? "angry" : (alerta && s.sentimento === "negativo") ? "frustrated"
       : s.sentimento === "positivo" ? "happy" : "neutral";
-    void supabaseAdmin.from("mood_entries").insert({
+    if (!semCadastro) void supabaseAdmin.from("mood_entries").insert({
       client_id: client.id, mood,
       note: `🤖 (agente, do WhatsApp) "${mensagem.slice(0, 200)}" — ${s.motivo}`
         + (porta.veto ? ` [não alertado: ${porta.veto}, sobre=${s.sobre}]` : ""),
@@ -486,7 +492,7 @@ async function checarSatisfacao(
 
     // Sinal grave sobe o nível de atenção do cliente (só ESCALA, nunca abaixa sozinho — quem melhora
     // o cliente é o time, e o rebaixamento fica com o humano).
-    if (alerta) {
+    if (alerta && !semCadastro) {
       const novo = porta.churn ? "critical" : "high";
       void supabaseAdmin.from("clients")
         .update({ attention_level: novo }).eq("id", client.id)
@@ -496,7 +502,7 @@ async function checarSatisfacao(
 
     if (!alerta) return;
     satisfacaoCooldown.set(client.id, Date.now());
-    const nome = client.nome_fantasia || client.name || "Cliente";
+    const nome = opcoes?.nomeDoGrupo ? `${opcoes.nomeDoGrupo} (grupo de mais de um cliente — confira de qual)` : (client.nome_fantasia || client.name || "Cliente");
     // Menção de verdade quando há número cadastrado; primeiro nome sem arroba quando não há. Um
     // "@" que não notifica é pior que nenhum: dá a impressão de que a pessoa foi avisada.
     const { mencionar } = await import("@/lib/cs/mencao");
@@ -512,7 +518,7 @@ async function checarSatisfacao(
       type: "content",
       title: `${porta.churn ? "🚨 Risco de churn" : "⚠️ Cliente pode estar insatisfeito"} — ${nome}`,
       body: `"${mensagem.slice(0, 140)}" — ${s.motivo}`,
-      client_id: client.id,
+      client_id: semCadastro ? null : client.id,
     }).then(() => {}, () => {});
     console.log(`[CS/inbound] termômetro: ${nome} sentimento=${s.sentimento} risco=${s.risco} sobre=${s.sobre} churn=${porta.churn}`);
   } catch (e) {
@@ -528,9 +534,12 @@ async function checarSatisfacao(
 // já entregue pelo designer, ainda parado em produção/aprovação) — assim nunca marca o card errado.
 async function autoAvancarPorArteNoGrupo(groupJid: string, autorNome?: string | null) {
   try {
-    const { data: cli } = await supabaseAdmin
-      .from("clients").select("id, name, nome_fantasia").eq("whatsapp_group_jid", groupJid).maybeSingle();
-    if (!cli) return;
+    // Grupo de mais de um cliente (B11, 01/12/2026): a foto não diz de qual cliente é a arte — não
+    // avança nada. (O maybeSingle já falhava com duas linhas; agora a regra está escrita.)
+    const { data: clis } = await supabaseAdmin
+      .from("clients").select("id, name, nome_fantasia").eq("whatsapp_group_jid", groupJid).limit(2);
+    if (!clis || clis.length !== 1) return;
+    const cli = clis[0];
     const há4dias = new Date(Date.now() - 4 * 86400000).toISOString();
     const { data: cards } = await supabaseAdmin
       .from("content_cards").select("id, title, status")
@@ -556,6 +565,70 @@ async function autoAvancarPorArteNoGrupo(groupJid: string, autorNome?: string | 
   } catch (e) {
     console.error("[CS/inbound] autoAvancarPorArteNoGrupo erro:", e);
   }
+}
+
+/**
+ * "Aprovado" num grupo de MAIS DE UM cliente sem dizer de qual (auditoria 01/12/2026, B11).
+ *
+ * Não marca card nenhum: olha as artes esperando aprovação de TODOS os clientes do grupo e, se o
+ * cliente aprovou mesmo, avisa a equipe que o grupo tem mais de um cliente e a aprovação precisa ser
+ * confirmada à mão. Sem arte esperando, não gasta IA nem avisa. Devolve o marcador da aprovação
+ * (a mensagem não coalesce numa demanda) ou null.
+ */
+async function aprovacaoEmGrupoCompartilhado(texto: string, clientes: ClientRow[]): Promise<string | null> {
+  const ids = clientes.map((k) => k.id as string).filter(Boolean);
+  if (!ids.length) return null;
+  const nomes = clientes.map(nomeOf);
+  const desde15 = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const { data: aprovouRecem } = await supabaseAdmin.from("content_cards").select("id")
+    .in("client_id", ids).gte("client_approved_at", desde15).limit(1);
+  if (aprovouRecem?.length) return null;
+
+  const { data: cand, error: eCand } = await supabaseAdmin.from("content_cards")
+    .select("id, client_id, title, status, designer_delivered_at, client_approved_at, archived_at, created_at, column_entered_at")
+    .in("client_id", ids).is("client_approved_at", null).is("archived_at", null)
+    .in("status", statusDasEtapas("com_designer", "revisao", "com_cliente"))
+    .order("created_at", { ascending: false }).limit(400);
+  const nomePorId = new Map(clientes.map((k) => [k.id as string, nomeOf(k)]));
+  const esperando: { title: string; cliente: string }[] = [];
+  for (const id of ids) {
+    const escolha = escolherCardAprovado((cand ?? []).filter((k) => k.client_id === id).map((k) => ({
+      id: k.id as string, title: (k.title as string) || "", status: k.status as string,
+      designerDeliveredAt: (k.designer_delivered_at as string) ?? null,
+      clientApprovedAt: (k.client_approved_at as string) ?? null,
+      archivedAt: (k.archived_at as string) ?? null, createdAt: (k.created_at as string) ?? null,
+      voltouDoCliente: voltouDoCliente(k.status as string, k.column_entered_at as Record<string, string> | null, new Date()),
+    })), new Date());
+    const cards = escolha.tipo === "marcar" ? [escolha.card] : escolha.tipo === "perguntar" ? escolha.cards : [];
+    for (const k of cards) esperando.push({ title: k.title, cliente: nomePorId.get(id) ?? "Cliente" });
+  }
+  // Não li ≠ não há arte esperando: na dúvida, confere se foi aprovação e avisa.
+  if (!esperando.length && !eCand) return null;
+
+  const ap = await detectarAprovacao(texto, `uma das artes de ${juntarNomes(nomes)}`);
+  if (!ap.ok || !ap.data?.aprovou) return null;
+
+  const jid = internalGroupJid();
+  if (jid) {
+    // Um aviso por rajada: "aprovado" + "pode postar" não viram duas mensagens.
+    const desde30 = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { data: jaAvisou } = await supabaseAdmin.from("cs_outbound").select("id")
+      .in("client_id", ids).eq("origem", "cs-aprovacao-grupo-compartilhado").eq("enviado", true)
+      .gte("created_at", desde30).limit(1);
+    if (!jaAvisou?.length) {
+      const { mencionar } = await import("@/lib/cs/mencao");
+      const sociais = [...new Set(clientes.map((k) => ((k.assigned_social as string) || "").trim()).filter(Boolean))];
+      const mencoes = await Promise.all(sociais.map((n) => mencionar(n).catch(() => ({ trecho: "", jids: [] as string[] }))));
+      const trecho = mencoes.map((m) => m.trecho).filter(Boolean).join(" ");
+      const aviso = eCand
+        ? `⚠️ Chegou um "aprovado" no grupo de *${juntarNomes(nomes)}* (grupo de mais de um cliente), e não consegui ler os cards. Não marquei nenhum — confirma qual arte foi e marca à mão.`
+        : textoAprovacaoGrupoCompartilhado(nomes, esperando);
+      await csSendGroupText(jid, `${trecho ? `${trecho} ` : ""}${aviso}`, undefined,
+        { origem: "cs-aprovacao-grupo-compartilhado", destino: "interno", clientId: ids[0] }, mencoes.flatMap((m) => m.jids));
+    }
+  }
+  console.log(`[CS/inbound] aprovação no grupo de ${juntarNomes(nomes)} sem dizer de qual cliente — não marquei, avisei a equipe`);
+  return "grupo_compartilhado";
 }
 
 // 21/10/2026 (auditoria 5.1): a resposta do social só vale CITANDO a pergunta do agente. O id da
@@ -1267,9 +1340,12 @@ async function processarInbound(req: NextRequest) {
   // "não ouvi, manda por escrito". Do time no grupo do cliente → segue ignorado, como o texto dele.
   if (msg.isAudio && !msg.text) {
     // Nome do cliente (por grupo) viesa a grafia do Whisper — evita errar nome próprio na demanda.
-    const { data: cliAud } = await supabaseAdmin
-      .from("clients").select("id, name, nome_fantasia, nicho, agente_ativo").eq("whatsapp_group_jid", msg.groupJid).limit(1).maybeSingle();
-    const nomeAud = cliAud ? ((cliAud.nome_fantasia as string) || (cliAud.name as string)) : null;
+    const { data: clisAud } = await supabaseAdmin
+      .from("clients").select("id, name, nome_fantasia, nicho, agente_ativo").eq("whatsapp_group_jid", msg.groupJid).limit(10);
+    // Grupo de mais de um cliente (B11): o áudio não é atribuído a um deles no escuro.
+    const variosAud = (clisAud?.length ?? 0) > 1;
+    const cliAud = clisAud?.find((k) => k.agente_ativo !== false) ?? clisAud?.[0] ?? null;
+    const nomeAud = cliAud ? (variosAud ? juntarNomes((clisAud ?? []).map(nomeOf)) : nomeOf(cliAud)) : null;
     const ctxAud = cliAud ? [nomeAud, cliAud.nicho as string].filter(Boolean).join(", ") : undefined;
     const ouvido = await ouvirAudio(payload.data ?? {}, ctxAud);
     if (!ouvido.ok) {
@@ -1292,7 +1368,7 @@ async function processarInbound(req: NextRequest) {
       }
       const { guardarNaoLida } = await import("@/lib/cs/nao-lidas-server");
       const guardado = await guardarNaoLida({
-        messageId: msg.messageId, groupJid: msg.groupJid, clientId: (cliAud.id as string) ?? null, clienteNome: nomeAud,
+        messageId: msg.messageId, groupJid: msg.groupJid, clientId: variosAud ? null : ((cliAud.id as string) ?? null), clienteNome: nomeAud,
         authorJid: msg.authorJid, authorName: msg.authorName, texto: "", recebidaEmSeg: msg.timestamp, erro: motivo,
         audio: { midia: midiaParaGuardar(payload.data), desistir: !tentarDeNovo(ouvido.motivo) },
       });
@@ -3240,14 +3316,19 @@ async function processarInbound(req: NextRequest) {
     if (msg.text?.trim()) {
       void (async () => {
         try {
-          const { data: cl } = await supabaseAdmin.from("clients")
-            .select("id").eq("whatsapp_group_jid", msg.groupJid).limit(1).maybeSingle();
-          if (!cl?.id) return;
+          // Todos os clientes do grupo (B11, 01/12/2026): num grupo de dois cadastros o limit(1) pegava
+          // qualquer um, e a pendência aberta no outro seguia cobrando resposta já dada no mesmo grupo.
+          const { data: cls } = await supabaseAdmin.from("clients")
+            .select("id").eq("whatsapp_group_jid", msg.groupJid).limit(10);
+          if (!cls?.length) return;
           const { fecharPorResposta } = await import("@/lib/cs/requests");
-          const n = await fecharPorResposta({
-            clientId: cl.id as string, texto: msg.text,
-            messageId: msg.messageId, autor: msg.authorName ?? undefined,
-          });
+          let n = 0;
+          for (const cl of cls) {
+            n += await fecharPorResposta({
+              clientId: cl.id as string, texto: msg.text,
+              messageId: msg.messageId, autor: msg.authorName ?? undefined,
+            });
+          }
           if (n) console.log(`[CS/requests] time respondeu — ${n} pendência(s) fechada(s)`);
         } catch (err) { console.error("[CS/requests] fechar falhou:", String(err)); }
       })();
@@ -3301,7 +3382,9 @@ async function processarInbound(req: NextRequest) {
     if (jaProcessada) return NextResponse.json({ ok: true, skip: "message_id já processado (dedup)" });
   }
 
-  let { data: clients } = await supabaseAdmin.from("clients").select(CLIENT_COLS).eq("whatsapp_group_jid", msg.groupJid);
+  // Ordem fixa: num grupo de mais de um cliente, `clients[0]` deixa de ser sorteio do banco (B11).
+  let { data: clients } = await supabaseAdmin.from("clients").select(CLIENT_COLS).eq("whatsapp_group_jid", msg.groupJid)
+    .order("created_at", { ascending: true });
   const isTestGroup = (!clients || clients.length === 0) && allow.includes(msg.groupJid);
   if (isTestGroup && process.env.CS_TEST_CLIENT_ID) {
     // Grupo de teste: usa o cliente de teste (com briefing/assigned cadastrados) como stand-in.
@@ -3316,7 +3399,17 @@ async function processarInbound(req: NextRequest) {
   // TERMÔMETRO DE SATISFAÇÃO: em paralelo, sem travar o webhook. Só cliente real (não sandbox/teste)
   // e só texto de verdade (pula descrição de imagem). Se detectar insatisfação, avisa o time.
   if (!sandbox && !isTestGroup && msg.text && !msg.text.startsWith("[Imagem")) {
-    void checarSatisfacao(clients[0] as { id: string; name?: string | null; nome_fantasia?: string | null; assigned_social?: string | null }, msg.text);
+    // Grupo de mais de um cliente (B11, 01/12/2026): o termômetro só grava no cadastro (humor, nível de
+    // atenção) do cliente que a mensagem nomeia; sem isso avisa a equipe com os nomes do grupo e não
+    // grava em nenhum dos dois.
+    type AlvoTermometro = { id: string; name?: string | null; nome_fantasia?: string | null; assigned_social?: string | null };
+    if (clients.length > 1) {
+      const nomeado = clientePeloNome(clients.map((k) => ({ id: k.id as string, nome: nomeOf(k) })), msg.text, msg.quotedText);
+      const alvo = nomeado ? clients.find((k) => k.id === nomeado) : null;
+      void checarSatisfacao((alvo ?? clients[0]) as AlvoTermometro, msg.text, alvo ? undefined : { nomeDoGrupo: juntarNomes(clients.map(nomeOf)) });
+    } else {
+      void checarSatisfacao(clients[0] as AlvoTermometro, msg.text);
+    }
   }
 
   const multiCliente = clients.length > 1;
@@ -3325,10 +3418,25 @@ async function processarInbound(req: NextRequest) {
   // Carimba a última atividade do CLIENTE no grupo → detector de "cliente esfriando" (churn precoce).
   // Best-effort, não bloqueia (só falha se a migration 063 não estiver aplicada).
   // (Na releitura isto já aconteceu na primeira passada — e "agora" não é quando o cliente falou.)
-  if (c.id && !sandbox && !releitura) void supabaseAdmin.from("clients").update({ last_client_msg_at: new Date().toISOString() }).eq("id", c.id as string).then(() => {});
+  // Grupo de mais de um cliente (B11): o grupo falou → nenhum dos cadastros está "esfriando".
+  const idsDoGrupo = clients.map((k) => k.id as string).filter(Boolean);
+  if (idsDoGrupo.length && !sandbox && !releitura) void supabaseAdmin.from("clients").update({ last_client_msg_at: new Date().toISOString() }).in("id", idsDoGrupo).then(() => {});
   // CHECK-IN: se há uma pergunta de check-in aguardando pra este cliente, a 1ª resposta dele é
   // capturada e registrada na ficha (Jornada CS). Silencioso — não bloqueia a classificação de demanda.
-  if (c.id && !sandbox && !releitura && msg.text && !msg.text.startsWith("[Imagem")) void capturarResposta(c.id as string, "cliente", msg.text);
+  if (c.id && !sandbox && !releitura && msg.text && !msg.text.startsWith("[Imagem")) {
+    if (!multiCliente) void capturarResposta(c.id as string, "cliente", msg.text);
+    else {
+      // Grupo de mais de um cliente (B11): a resposta vai para o cliente que a mensagem nomeia, ou
+      // para o único do grupo com check-in esperando. Dois esperando e sem nome → não grava.
+      void (async () => {
+        const esperando: string[] = [];
+        for (const id of idsDoGrupo) if (await temCheckinAguardando(id, "cliente").catch(() => false)) esperando.push(id);
+        const nomeado = clientePeloNome(clients.map((k) => ({ id: k.id as string, nome: nomeOf(k) })), msg.text, msg.quotedText);
+        const alvo = nomeado ? (esperando.includes(nomeado) ? nomeado : null) : (esperando.length === 1 ? esperando[0] : null);
+        if (alvo) await capturarResposta(alvo, "cliente", msg.text);
+      })().catch(() => {});
+    }
+  }
   const clienteNome = nomeOf(c);
   // Texto livre OU o briefing estruturado (client_briefings) — o texto livre está vazio na base real.
   const clienteBriefing = await loadBriefingCombinado(c.id as string, briefingCompleto(c));
@@ -3343,11 +3451,32 @@ async function processarInbound(req: NextRequest) {
   // genérica ("ficou top" + "pode postar") não pode marcar o PRÓXIMO card que o cliente nem viu.
   // Update atômico (.is null): retry/corrida não re-aprova nem re-avisa. ───
   let aprovacaoDetectada: string | null = null;
-  if (isOpenAIConfigured()) {
+
+  // ── GRUPO DE MAIS DE UM CLIENTE (auditoria 01/12/2026, B11) ──────────────────
+  //
+  // `c` é clients[0] — num grupo de dois cadastros, qualquer um dos dois. O "aprovado" do cliente B
+  // marcava o card do cliente A. Agora, num grupo assim, a aprovação só vale para o cliente (e o card)
+  // que a MENSAGEM aponta: resposta citando a arte, id do card ou o nome de um dos clientes
+  // (lib/cs/aprovacao-grupo-compartilhado). Sem isso não marca nada e avisa a equipe.
+  let cAprov: typeof c | null = multiCliente ? null : c;
+  let cardApontado: string | null = null;
+  if (multiCliente) {
+    const qual = await clienteDaAprovacaoNoGrupo({
+      groupJid: msg.groupJid, clientes: clients, nomeDe: nomeOf,
+      texto: msg.text, quotedMsgId: msg.quotedMsgId, quotedText: msg.quotedText,
+    });
+    cAprov = qual.cliente;
+    cardApontado = qual.cardId;
+    if (cAprov) console.log(`[CS/inbound] grupo de ${clients.length} clientes — mensagem de ${nomeOf(cAprov)} (${qual.por})`);
+    else if (isOpenAIConfigured()) aprovacaoDetectada = await aprovacaoEmGrupoCompartilhado(msg.text, clients);
+  }
+  if (isOpenAIConfigured() && cAprov) {
+    const cA = cAprov;
+    const nomeA = nomeOf(cA);
     const desde15 = new Date(Date.now() - 15 * 60 * 1000).toISOString();
     const { data: aprovouRecem } = await supabaseAdmin
       .from("content_cards").select("id")
-      .eq("client_id", c.id as string).gte("client_approved_at", desde15).limit(1);
+      .eq("client_id", cA.id as string).gte("client_approved_at", desde15).limit(1);
     if (!aprovouRecem || aprovouRecem.length === 0) {
       // ── QUAL ARTE O CLIENTE APROVOU (21/10/2026, auditoria 2.4) ──────────
       //
@@ -3364,21 +3493,24 @@ async function processarInbound(req: NextRequest) {
       // 206 dos 208 cards de agosto ficaram presos — o cliente aprova e nada fecha. Se não há nada
       // "Com o cliente" e existe UM único card recente com o designer, a aprovação vale como prova de
       // entrega. Com dois, não mexe (a regra da casa: pergunta > roteamento errado).
-      const { data: candAprov, error: eCand } = await supabaseAdmin
+      let qCand = supabaseAdmin
         .from("content_cards")
         .select("id, title, status, designer_delivered_at, client_approved_at, archived_at, created_at, column_entered_at")
-        .eq("client_id", c.id as string)
+        .eq("client_id", cA.id as string)
         .is("client_approved_at", null)
         .is("archived_at", null)
-        .in("status", statusDasEtapas("com_designer", "revisao", "com_cliente"))
+        .in("status", statusDasEtapas("com_designer", "revisao", "com_cliente"));
+      // Grupo de mais de um cliente e a mensagem citou a arte (ou o id do card): só esse card conta.
+      if (cardApontado) qCand = qCand.eq("id", cardApontado);
+      const { data: candAprov, error: eCand } = await qCand
         .order("created_at", { ascending: false })
         .limit(200);
       // Não li ≠ não há arte com o cliente: o "aprovado" sumiria sem ninguém saber.
       if (eCand) {
-        console.error(`[CS/inbound] cards para a aprovação de ${clienteNome}: ${eCand.message}`);
-        const ap = await detectarAprovacao(msg.text, clienteNome);
+        console.error(`[CS/inbound] cards para a aprovação de ${nomeA}: ${eCand.message}`);
+        const ap = await detectarAprovacao(msg.text, nomeA);
         const jid = internalGroupJid();
-        if (jid && ap.ok && ap.data?.aprovou) await csSendGroupText(jid, `⚠️ O cliente *${clienteNome}* aprovou no grupo, mas não consegui ler os cards — não marquei nenhum. Abra o card e marque à mão.`);
+        if (jid && ap.ok && ap.data?.aprovou) await csSendGroupText(jid, `⚠️ O cliente *${nomeA}* aprovou no grupo, mas não consegui ler os cards — não marquei nenhum. Abra o card e marque à mão.`);
       }
       const escolha = escolherCardAprovado((candAprov ?? []).map((k) => ({
         id: k.id as string, title: (k.title as string) || "", status: k.status as string,
@@ -3390,16 +3522,16 @@ async function processarInbound(req: NextRequest) {
 
       if (escolha.tipo === "marcar") {
         const card = escolha.card;
-        const ap = await detectarAprovacao(msg.text, card.title || clienteNome);
+        const ap = await detectarAprovacao(msg.text, card.title || nomeA);
         if (ap.ok && ap.data?.aprovou) {
           // Aprovou → marca client_approved_at E AVANÇA pra Agendado (pedido do Roberto). Atômico:
           // ainda sem aprovação, não arquivado e na MESMA etapa em que foi escolhido (corrida/retry).
-          const designer = (c.assigned_designer as string) || null;
+          const designer = (cA.assigned_designer as string) || null;
           const marcado = await marcarAprovacaoDoCliente(card, { inferirEntrega: escolha.inferirEntrega, designer });
           if (!marcado.ok) {
             console.error(`[CS/inbound] aprovação do card ${card.id} não gravou: ${marcado.erro}`);
             const jid = internalGroupJid();
-            if (jid) await csSendGroupText(jid, `⚠️ O cliente *${clienteNome}* aprovou no grupo, mas não marquei *${card.title}*: ${marcado.erro}`);
+            if (jid) await csSendGroupText(jid, `⚠️ O cliente *${nomeA}* aprovou no grupo, mas não marquei *${card.title}*: ${marcado.erro}`);
           }
           if (marcado.ok) {
             aprovacaoDetectada = card.id;
@@ -3414,30 +3546,30 @@ async function processarInbound(req: NextRequest) {
             }).then(() => {}, () => {});
             const jid = internalGroupJid();
             if (jid) await csSendGroupText(jid, escolha.inferirEntrega
-              ? `🎉 O cliente *${clienteNome}* aprovou a arte *${card.title}*! A entrega não estava marcada — registrei e movi pra *${infoEtapa("agendado").rotulo}*. 🚀`
-              : `🎉 O cliente *${clienteNome}* aprovou a arte *${card.title}*! Já movi pra *${infoEtapa("agendado").rotulo}* — é só publicar. 🚀`);
+              ? `🎉 O cliente *${nomeA}* aprovou a arte *${card.title}*! A entrega não estava marcada — registrei e movi pra *${infoEtapa("agendado").rotulo}*. 🚀`
+              : `🎉 O cliente *${nomeA}* aprovou a arte *${card.title}*! Já movi pra *${infoEtapa("agendado").rotulo}* — é só publicar. 🚀`);
             console.log(`[CS/inbound] cliente aprovou card ${card.id} → ${infoEtapa("agendado").rotulo}${escolha.inferirEntrega ? " (entrega inferida)" : ""}`);
           }
         }
       } else if (escolha.tipo === "perguntar") {
         // Mais de uma arte com o cliente: aprovar a errada é pior que perguntar.
         const ap = await detectarAprovacao(msg.text,
-          `uma das artes da ${clienteNome} (${escolha.cards.slice(0, 3).map((k) => k.title).join("; ")})`);
+          `uma das artes da ${nomeA} (${escolha.cards.slice(0, 3).map((k) => k.title).join("; ")})`);
         if (ap.ok && ap.data?.aprovou) {
           aprovacaoDetectada = "ambigua";
           // Uma pergunta por rajada: "aprovado" + "pode postar" não viram duas mensagens no grupo.
           const desde30 = new Date(Date.now() - 30 * 60 * 1000).toISOString();
           const { data: jaPerguntou } = await supabaseAdmin.from("cs_outbound").select("id")
-            .eq("client_id", c.id as string).eq("origem", "cs-aprovacao-ambigua").eq("enviado", true)
+            .eq("client_id", cA.id as string).eq("origem", "cs-aprovacao-ambigua").eq("enviado", true)
             .gte("created_at", desde30).limit(1);
           const jid = internalGroupJid();
           if (jid && !jaPerguntou?.length) {
             const { mencionar } = await import("@/lib/cs/mencao");
-            const m = await mencionar((c.assigned_social as string) || null).catch(() => ({ trecho: "", jids: [] as string[] }));
-            await csSendGroupText(jid, `${m.trecho ? `${m.trecho} ` : ""}${textoAprovacaoAmbigua(clienteNome, escolha.cards)}`,
-              undefined, { origem: "cs-aprovacao-ambigua", destino: "interno", clientId: c.id as string }, m.jids);
+            const m = await mencionar((cA.assigned_social as string) || null).catch(() => ({ trecho: "", jids: [] as string[] }));
+            await csSendGroupText(jid, `${m.trecho ? `${m.trecho} ` : ""}${textoAprovacaoAmbigua(nomeA, escolha.cards)}`,
+              undefined, { origem: "cs-aprovacao-ambigua", destino: "interno", clientId: cA.id as string }, m.jids);
           }
-          console.log(`[CS/inbound] ${clienteNome} aprovou, mas ${escolha.cards.length} artes com o cliente — perguntei ao time`);
+          console.log(`[CS/inbound] ${nomeA} aprovou, mas ${escolha.cards.length} artes com o cliente — perguntei ao time`);
         }
       }
     }
@@ -4043,14 +4175,17 @@ async function processarInbound(req: NextRequest) {
     // ao cliente que o A1 identificou (it.cliente), não sempre a clients[0]. Sem isso a demanda de
     // uma filial virava card da outra. Se o A1 não distinguir, mantém clients[0].
     let cItem = c;
+    let clienteIncerto = multiCliente;
     if (multiCliente && it.cliente) {
       const alvoN = normNome(it.cliente);
       const match = (clients ?? []).find((cl) => {
         const n = normNome(nomeOf(cl));
         return n === alvoN || (n.length >= 4 && alvoN.length >= 4 && (n.includes(alvoN) || alvoN.includes(n)));
       });
-      if (match) cItem = match;
+      if (match) { cItem = match; clienteIncerto = false; }
     }
+    // Nem o A1 nem a aprovação acharam o cliente: vale o que a mensagem aponta (B11, 01/12/2026).
+    if (clienteIncerto && cAprov) { cItem = cAprov; clienteIncerto = false; }
     const clienteNomeItem = nomeOf(cItem);
 
     // COBRANÇA/STATUS: o cliente pode estar perguntando por algo JÁ em andamento. Antes de cobrar,
@@ -4180,7 +4315,12 @@ async function processarInbound(req: NextRequest) {
       // Gramática visual fixa: cabeçalho (tipo — cliente) · 👤 responsável · 📩 fala do cliente · 👉 ação.
       // Na releitura (5.10) a sugestão diz que é leitura atrasada e de quando é a mensagem.
       const atrasada = releitura ? notaLeituraAtrasada(msg.timestamp, new Date()) : "";
-      const txt = atrasada + aviso + (statusBriefing
+      // Grupo de mais de um cliente e ninguém disse de qual (B11): o "ok" criaria o card no cadastro
+      // escolhido por ordem. A sugestão avisa para a equipe conferir antes.
+      const notaGrupo = clienteIncerto
+        ? `⚠️ _Grupo de ${clients.length} clientes (${juntarNomes(clients.map(nomeOf))}) e a mensagem não diz de qual — abri como *${clienteNomeItem}*. Confira o cliente antes do *ok*._\n\n`
+        : "";
+      const txt = atrasada + notaGrupo + aviso + (statusBriefing
         ? `👀 *ACOMPANHAMENTO — ${clienteNomeItem}*\n👤 ${responsavel}\n\n${statusBriefing}\n\n_Não é pedido novo._\n👉 *não* se já tratou · *ok* pra abrir um follow-up`
         : ehReclamacao
         ? `🔴 *RECLAMAÇÃO — ${clienteNomeItem}*\n👤 ${responsavel}, atenção.\n\n📩 O cliente disse:\n_"${a3d ? a3d.briefing.trim() : msg.text}"_\n\n👉 Responde aqui: *ok* (registro como demanda) · *não* (vocês tratam direto)`
