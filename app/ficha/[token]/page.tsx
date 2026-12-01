@@ -5,6 +5,7 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { fichaLiberada, COLUNAS_ACESSO_FICHA } from "@/lib/fichaViva/link";
 import FichaVivaClient from "@/components/fichaviva/FichaVivaClient";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +25,12 @@ export default async function FichaVivaPage({
 
   const { data: client } = await supabaseAdmin
     .from("clients")
-    .select("ficha_viva_enabled, ficha_viva_token_revoked_at, ficha_viva_raiox_token")
+    .select(`ficha_viva_raiox_token, ${COLUNAS_ACESSO_FICHA}`)
     .or(`ficha_viva_token.eq.${token},ficha_viva_raiox_token.eq.${token}`)
     .single();
 
-  if (!client || !client.ficha_viva_enabled || client.ficha_viva_token_revoked_at) {
+  // Mesma regra do portal: desligado, revogado, ex-cliente (arquivado/churn) e pausado não abrem.
+  if (!client || !fichaLiberada(client)) {
     notFound();
   }
 

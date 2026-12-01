@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { fichaLiberada, COLUNAS_ACESSO_FICHA } from "@/lib/fichaViva/link";
 import { checkAccessCode, ipTravado, pinTravado, registrarTentativaPin, mensagemTrava } from "@/lib/fichaViva/pin";
 import { criarLimite, ipDe } from "@/lib/portal/limite";
 import { mesesPermitidosCliente } from "@/lib/portal/mesesCliente";
@@ -29,10 +30,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const { data: client } = await supabaseAdmin
     .from("clients")
-    .select("id, name, nome_fantasia, ficha_viva_enabled, ficha_viva_token_revoked_at")
+    .select(`id, name, nome_fantasia, ${COLUNAS_ACESSO_FICHA}`)
     .eq("ficha_viva_token", token)
     .maybeSingle();
-  if (!client || !client.ficha_viva_enabled || client.ficha_viva_token_revoked_at) {
+  // Mesma regra do portal: desligado, revogado, ex-cliente (arquivado/churn) e pausado não abrem.
+  if (!client || !fichaLiberada(client)) {
     return NextResponse.json({ error: "Link inválido ou expirado" }, { status: 404 });
   }
   if (LIMITE.estourou(token)) return NextResponse.json({ error: "Muitas tentativas. Aguarde 1 minuto." }, { status: 429 });

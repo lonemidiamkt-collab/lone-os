@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { fichaLiberada, COLUNAS_ACESSO_FICHA } from "@/lib/fichaViva/link";
 import { decidirGravacao } from "@/lib/fichaViva/raiox";
 import { checkAccessCode, ipTravado, pinTravado, registrarTentativaPin, mensagemTrava } from "@/lib/fichaViva/pin";
 import { criarLimite, ipDe } from "@/lib/portal/limite";
@@ -30,11 +31,12 @@ export async function POST(
   // Valida token
   const { data: client } = await supabaseAdmin
     .from("clients")
-    .select("id, name, nome_fantasia, ficha_viva_enabled, ficha_viva_token_revoked_at, ficha_viva_raiox_token")
+    .select(`id, name, nome_fantasia, ficha_viva_raiox_token, ${COLUNAS_ACESSO_FICHA}`)
     .or(`ficha_viva_token.eq.${token},ficha_viva_raiox_token.eq.${token}`)
     .single();
 
-  if (!client || !client.ficha_viva_enabled || client.ficha_viva_token_revoked_at) {
+  // Mesma regra do portal: desligado, revogado, ex-cliente (arquivado/churn) e pausado não abrem.
+  if (!client || !fichaLiberada(client)) {
     return NextResponse.json({ error: "Link inválido ou expirado" }, { status: 404 });
   }
   if (LIMITE.estourou(token)) {
