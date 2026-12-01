@@ -10,7 +10,7 @@ import { resultadoDosEnvios, type FalhaEnvio } from "@/lib/automacoes/envios";
 import { idsCobrados, tipoDaCobranca, separarQuemJaRecebeu } from "@/lib/tarefas/cobranca";
 
 // POST /api/system/task-reminders — COBRANÇA de tarefas pelo Lone CS no grupo da Equipe.
-// Regra (pedido do Roberto): véspera, dia do prazo e atrasadas; se estourar, cobra 1x/dia até marcarem como feita.
+// Regra (pedido da direção): véspera, dia do prazo e atrasadas; se estourar, cobra 1x/dia até marcarem como feita.
 // ?preview = não posta.
 //
 // Só em DIA ÚTIL (seg a sex, fora feriado nacional, fuso de SP). O crontab chama todo dia (`0 12 * * *` e
