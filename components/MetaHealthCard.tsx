@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getMetaHealth, type MetaHealthData } from "@/lib/actions/metaHealth";
+import { supabase } from "@/lib/supabase/client";
 
 // Cores por status via tokens lone-* (resolvem em claro e escuro).
 const STATUS_CONFIG = {
@@ -21,7 +22,12 @@ export default function MetaHealthCard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getMetaHealth().then((d) => { setData(d); setLoading(false); });
+    // A action só responde à equipe logada: vai o token da sessão (lib/auth/sessao-da-acao.ts).
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => getMetaHealth(session?.access_token ?? null))
+      .then((d) => setData(d))
+      .catch(() => setData(null))
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
