@@ -21,7 +21,7 @@ import {
 
 const TABELA = "meta_campaign_cache";
 const COLUNAS_BASE = "client_id, period, meta_ad_account_id, campaigns, demographics, synced_at, attempted_at, error";
-// account_totals vem da migração 20261201120000. Antes dela a coluna não existe: lê/grava sem ela
+// account_totals vem da migração 20261201121000. Antes dela a coluna não existe: lê/grava sem ela
 // (os totais da conta ficam "indisponíveis") em vez de cair na memória e perder o cache inteiro.
 const COLUNAS = `${COLUNAS_BASE}, account_totals`;
 export const MAX_SIMULTANEAS = 4;
@@ -35,7 +35,7 @@ export interface LinhaCache {
   /**
    * Totais da CONTA no período (gasto, impressões, alcance deduplicado, cliques), lidos junto com as
    * campanhas (auditoria B5/B6, 01/12/2026). null = a leitura falhou ou é anterior à migração
-   * 20261201120000 — a tela mostra o alcance como indisponível, nunca a soma das campanhas.
+   * 20261201121000 — a tela mostra o alcance como indisponível, nunca a soma das campanhas.
    */
   account_totals?: unknown | null;
   synced_at: string | null;

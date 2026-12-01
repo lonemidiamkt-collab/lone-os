@@ -4,7 +4,7 @@
 // valor quando a leitura do mês na Meta dá certo; se ela falha (ou o sync não roda) na virada, o banco
 // segue com o gasto do mês ANTERIOR. No dia 1º a tela comparava esse gasto velho com a verba do mês novo
 // e mostrava "Verba estourada". Agora o sync grava junto `current_month_spend_mes` (o 1º dia do mês, em
-// São Paulo, a que o valor se refere — migration 20261201120000) e toda leitura passa por aqui: valor de
+// São Paulo, a que o valor se refere — migration 20261201121000) e toda leitura passa por aqui: valor de
 // outro mês, ou sem marca, vira null = "sem leitura do mês" (a tela mostra "—"/"sync pendente"), nunca
 // o número velho e nunca zero.
 //

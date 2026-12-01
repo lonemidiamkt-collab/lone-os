@@ -1,4 +1,4 @@
--- 20261201120000_trafego_numeros_internos.sql — números de tráfego internos (auditoria de 01/12/2026).
+-- 20261201121000_trafego_numeros_internos.sql — números de tráfego internos (auditoria de 01/12/2026).
 --
 -- 1) ad_accounts.current_month_spend_mes (bug B10). `current_month_spend` não dizia de que mês era. O sync
 --    (lib/traffic/sync-core.ts) só regrava o gasto quando a leitura do mês na Meta dá certo; se ela falha na
