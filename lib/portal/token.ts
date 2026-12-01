@@ -34,6 +34,23 @@ export type LeituraDoLink<T> =
  */
 const FORMATO_DO_LINK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * LINK QUE CHEGOU CORTADO (01/12/2026). Celulares abriram o link do painel com só o começo do código —
+ * 10 caracteres em 16/11, 8 em 30/11, sempre num iPhone e com o link inteiro na mensagem do grupo — e
+ * viam "link expirado ou inválido", como se o painel tivesse morrido. Um começo de UUID (com ou sem os
+ * hífens até ali) é link cortado, não link errado: a tela pede o link de novo em vez de dar o painel
+ * por perdido. Nunca abre o painel pelo pedaço — o começo do código não identifica o cliente com
+ * segurança (8 caracteres viram adivinhação).
+ */
+const MOLDE_DO_UUID = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
+
+export function pareceLinkCortado(token: string): boolean {
+  const t = (token || "").trim();
+  if (t.length < 4 || t.length >= MOLDE_DO_UUID.length) return false;
+  // Cada caractere no lugar certo do molde: hexadecimal onde vai "x", hífen onde vai "-".
+  return [...t].every((ch, i) => (MOLDE_DO_UUID[i] === "-" ? ch === "-" : /[0-9a-f]/i.test(ch)));
+}
+
 /** Frase para o cliente quando a leitura falhou (não é o link). */
 export const FRASE_INDISPONIVEL = "Não consegui abrir seu painel agora. Tente de novo em instantes.";
 

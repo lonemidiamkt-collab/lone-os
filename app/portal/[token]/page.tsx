@@ -7,10 +7,11 @@ import { lerIgDoCache, paraOPortal } from "@/lib/meta/igSnapshot";
 import type { SnapshotData } from "@/lib/portal/types";
 import { WHATSAPP_EQUIPE } from "@/lib/portal/contato";
 import PortalDashboard from "@/components/portal/PortalDashboard";
-import { clienteDoLink, lerLinkDoPortal, type LinhaDeAcesso } from "@/lib/portal/token";
+import { clienteDoLink, lerLinkDoPortal, pareceLinkCortado, type LinhaDeAcesso } from "@/lib/portal/token";
 import { abaValida, abasDisponiveis, paraPeriodKind, periodoValido } from "@/lib/portal/navegacao";
 import { FUNDO_PORTAL } from "@/lib/portal/manifesto";
 import PortalIndisponivel from "@/components/portal/PortalIndisponivel";
+import PortalLinkCortado from "@/components/portal/PortalLinkCortado";
 import { temColunasGoogle, temColunasAnalytics } from "@/lib/google/colunas";
 import { temGoogleNoRelatorio } from "@/lib/google/relatorio-dados";
 import { clientesComCrm } from "@/lib/crm-externo/servidor";
@@ -73,7 +74,11 @@ export default async function PortalPage({
   const lido = await lerLinkDoPortal<LinhaDeAcesso & Record<string, unknown> & { id: string }>(token,
     `id, name, nome_fantasia, whatsapp_team_phone, portal_welcome_message, service_type, meta_ad_account_id, ig_business_account_id, ig_public_username, status, join_date${comGoogle ? ", google_ads_customer_id, google_perfil_local" : ""}${comAnalytics ? ", google_analytics_propriedade" : ""}`);
   if (lido.estado === "indisponivel") return <PortalIndisponivel />;
-  if (lido.estado === "invalido") notFound();
+  if (lido.estado === "invalido") {
+    // Link pela metade (o começo do código) não é link morto: pede o link de novo (lib/portal/token.ts).
+    if (pareceLinkCortado(token)) return <PortalLinkCortado />;
+    notFound();
+  }
   const client = lido.linha;
 
   // Pacote do cliente decide as seções do portal. Anúncios aparecem POR PADRÃO (retrocompatível e à
