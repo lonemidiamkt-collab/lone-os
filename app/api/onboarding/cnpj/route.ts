@@ -16,6 +16,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { consultarCnpj } from "@/lib/empresa/receita-server";
 import { colunasDaReceita } from "@/lib/empresa/receita";
+import { linkAceitaEscrita, recusaDeEscrita } from "@/lib/onboarding/link";
 
 const JANELA_MS = 10 * 60 * 1000;
 const MAX_POR_JANELA = 12;
@@ -36,9 +37,14 @@ export async function GET(req: NextRequest) {
   if (!token) return NextResponse.json({ error: "Link de cadastro ausente." }, { status: 400 });
 
   const { data: sub, error } = await supabaseAdmin
-    .from("client_onboarding_submissions").select("id").eq("token", token).maybeSingle();
+    .from("client_onboarding_submissions").select("id, status, submitted_at").eq("token", token).maybeSingle();
   if (error) return NextResponse.json({ error: "Não deu para validar o link agora. Tente de novo." }, { status: 500 });
   if (!sub) return NextResponse.json({ error: "Link de cadastro inválido." }, { status: 404 });
+  // Cadastro já enviado não consulta nem grava mais pelo link (01/12/2026, lib/onboarding/link.ts).
+  if (!linkAceitaEscrita(sub)) {
+    const r = recusaDeEscrita(sub);
+    return NextResponse.json(r.corpo, { status: r.status });
+  }
   if (estourou(token)) return NextResponse.json({ error: "Muitas consultas seguidas. Espere alguns minutos ou preencha à mão." }, { status: 429 });
 
   const r = await consultarCnpj(cnpj);

@@ -8,6 +8,7 @@ import { ACOES_PUBLICAS_DO_CADASTRO } from "@/lib/onboarding/acoes";
 import { sincronizarRascunho } from "@/lib/onboarding/sincronia-server";
 import { acessosDoRascunho, paraPaginaPublica, faltasNosAcessosDoEnvio, ACESSOS, COLUNAS_SENHA } from "@/lib/onboarding/acessos";
 import { fichaDoEnvio, observacaoDoCliente, COLUNAS_DO_ENVIO } from "@/lib/onboarding/envio";
+import { estadoDoLink, linkAceitaEscrita, recusaDeEscrita, respostaDeEnviado, FRASE_EXPIRADO, type LinhaDoLink } from "@/lib/onboarding/link";
 import { createClient } from "@supabase/supabase-js";
 import { encryptVault } from "@/lib/crypto/vault";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
@@ -69,6 +70,27 @@ function safeEncrypt(value: string | null | undefined): string | null {
   }
 }
 
+/**
+ * Portão das escritas PÚBLICAS do cadastro (auto_save, submit, remover_doc): o link tem que existir e
+ * ainda não ter sido enviado (01/12/2026 — antes, o link enviado seguia aceitando reescrita).
+ * Devolve a resposta de recusa, ou null quando pode gravar.
+ */
+async function recusaDoLinkPublico(token: string): Promise<NextResponse | null> {
+  const { data, error } = await supabase
+    .from("client_onboarding_submissions").select("status, submitted_at").eq("token", token).maybeSingle();
+  if (error) {
+    console.error("[onboarding] leitura do link falhou:", error.message);
+    return NextResponse.json({ error: "Não consegui validar o link de cadastro agora. Seus dados continuam aqui — tente de novo em instantes." }, { status: 503 });
+  }
+  if (!data) return NextResponse.json({ error: "Link de cadastro inválido ou expirado." }, { status: 404 });
+  const linha = data as unknown as LinhaDoLink;
+  if (!linkAceitaEscrita(linha)) {
+    const r = recusaDeEscrita(linha);
+    return NextResponse.json(r.corpo, { status: r.status });
+  }
+  return null;
+}
+
 // GET — Fetch submission by token (public, used by onboarding page)
 // SEGURANÇA: a SENHA nunca sai. Antes o select("*") mandava as creds (cifradas, mas 1 legada em
 // plaintext) pra qualquer portador do token; a allowlist fecha isso.
@@ -101,8 +123,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Não consegui abrir o seu cadastro agora. Tente de novo em instantes." }, { status: 503 });
   }
   if (!data) return NextResponse.json({ error: "Link inválido ou expirado." }, { status: 404 });
+  // 01/12/2026 (auditoria de segurança): cadastro ENVIADO não devolve mais os dados (CPF, endereço,
+  // documentos, logins) — só o status. Passado o prazo depois do envio, nem isso (lib/onboarding/link.ts).
+  const linha = data as unknown as LinhaDoLink;
+  const estado = estadoDoLink(linha);
+  if (estado === "expirado") return NextResponse.json({ error: FRASE_EXPIRADO, codigo: "expirado" }, { status: 410 });
+  if (estado === "enviado") return NextResponse.json(respostaDeEnviado(linha));
   const publico = paraPaginaPublica(data as unknown as Record<string, unknown>);
-  if (publico.status === "submitted") return NextResponse.json({ error: "already_submitted", submission: publico });
 
   return NextResponse.json(publico);
 }
@@ -356,8 +383,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
     }
     const { data: subRow } = await supabase.from("client_onboarding_submissions")
-      .select("id, client_id, doc_logo, doc_contrato_social, doc_identidade").eq("token", t).maybeSingle();
+      .select("id, client_id, status, submitted_at, doc_logo, doc_contrato_social, doc_identidade").eq("token", t).maybeSingle();
     if (!subRow) return NextResponse.json({ error: "Link de cadastro inválido." }, { status: 404 });
+    // Cadastro já enviado não muda mais pelo link (01/12/2026).
+    if (!linkAceitaEscrita(subRow as unknown as LinhaDoLink)) {
+      const r = recusaDeEscrita(subRow as unknown as LinhaDoLink);
+      return NextResponse.json(r.corpo, { status: r.status });
+    }
     const subDoc = subRow as unknown as Record<string, unknown>;
     const tirar = (valor: unknown) => removerDocDaLista(valor as string | null, url);
     const valor = tirar(subDoc[campo]);
@@ -378,7 +410,10 @@ export async function POST(req: NextRequest) {
   // ─── Auto-save draft (debounced from client) ───
   if (body.action === "auto_save") {
     const { token: t, ...fields } = body;
-    if (!t) return NextResponse.json({ error: "Token required" }, { status: 400 });
+    if (!t || typeof t !== "string") return NextResponse.json({ error: "Token required" }, { status: 400 });
+    // Depois de enviado, o rascunho não aceita mais nada (01/12/2026).
+    const recusa = await recusaDoLinkPublico(t);
+    if (recusa) return recusa;
     const { error: autoSaveErr } = await supabase.from("client_onboarding_submissions").update({
       contact_name: fields.contactName || null,
       contact_cpf: fields.contactCpf || null,
@@ -406,7 +441,8 @@ export async function POST(req: NextRequest) {
       doc_identidade: fields.docIdentidade || null,
       doc_logo: fields.docLogo || null,
       notes: fields.notes || null,
-    }).eq("token", t);
+    // A trava também na própria escrita: um envio no meio do caminho não é sobrescrito pelo rascunho.
+    }).eq("token", t).neq("status", "submitted");
     if (autoSaveErr) {
       console.error("[onboarding/auto_save] update failed:", autoSaveErr);
       return NextResponse.json({ error: autoSaveErr.message }, { status: 500 });
@@ -430,7 +466,7 @@ export async function POST(req: NextRequest) {
     // Os acessos já guardados vêm junto para conferir o par login + senha (item 1.6). Ficam só aqui.
     const { data: sub, error: subErr } = await supabase
       .from("client_onboarding_submissions")
-      .select(["id", "client_id", ...ACESSOS.flatMap((a) => [a.login, a.senha, a.status])].join(", "))
+      .select(["id", "client_id", "status", "submitted_at", ...ACESSOS.flatMap((a) => [a.login, a.senha, a.status])].join(", "))
       .eq("token", token)
       .maybeSingle<Record<string, unknown>>();
     if (subErr) {
@@ -438,6 +474,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Não consegui validar o link de cadastro agora. Seus dados continuam aqui — tente de novo em instantes." }, { status: 503 });
     }
     if (!sub) return NextResponse.json({ error: "Link de cadastro inválido ou expirado." }, { status: 404 });
+    // Cadastro já enviado não é reenviado pelo link (01/12/2026): antes o reenvio regravava a ficha por
+    // cima do que a equipe conferiu. Para corrigir, a equipe gera um link novo.
+    if (!linkAceitaEscrita(sub as LinhaDoLink)) {
+      const r = recusaDeEscrita(sub as LinhaDoLink);
+      return NextResponse.json(r.corpo, { status: r.status });
+    }
     const clientId: string | null = (sub.client_id as string | null) ?? null;
 
     // ── Integrity gate: re-validate required fields server-side (defense vs DevTools bypass) ──
@@ -507,6 +549,7 @@ export async function POST(req: NextRequest) {
         submitted_at: new Date().toISOString(),
       })
       .eq("id", sub.id as string)
+      .neq("status", "submitted")
       .select(COLUNAS_DO_ENVIO)
       .maybeSingle();
 
