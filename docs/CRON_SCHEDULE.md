@@ -37,11 +37,11 @@
 | seg a sex, 8h | `0 11 * * 1-5` | Resumo da manhã | `POST /api/system/cs-manha` | — |
 | segunda, 8h30 | `30 11 * * 1` | Radar de datas comemorativas | `POST /api/system/cs-datas` | Datas comemorativas |
 | todo dia, 9h | `0 12 * * *` | Datas e promoções dos clientes | `POST /api/system/cs-eventos` | — |
-| todo dia, 9h e 10h | `0 12 * * *` | Cobrança de tarefas | `POST /api/system/task-reminders` | — |
+| dia útil, 9h (10h repescagem) | `0 12 * * *` | Cobrança de tarefas | `POST /api/system/task-reminders` | — |
 | segunda, 9h | `0 12 * * 1` | Roteiros da semana | `POST /api/system/cs-roteiro-semanal` | Roteiros (Agente Criativo) |
 | segunda, 9h15 | `15 12 * * 1` | Revisão semanal de operação (PDF) | `POST /api/system/revisao-semanal` | — |
 | segunda, 9h30 | `30 12 * * 1` | Clientes pedindo atenção | `POST /api/system/cs-risco-semanal` | — |
-| todo dia, 9h e 10h | `0 13 * * *` | Cobrança de tarefas | `POST /api/system/task-reminders` | — |
+| dia útil, 9h (10h repescagem) | `0 13 * * *` | Cobrança de tarefas | `POST /api/system/task-reminders` | — |
 | segunda, 10h | `0 13 * * 1` | Acurácia do agente | `POST /api/system/cs-autoavaliacao` | — |
 | seg a sex, 10h, 13h e 16h | `0 13,16,19 * * 1-5` | Vigilância de fluxo | `POST /api/system/cs-vigilancia` | — |
 | segunda, 10h15 | `15 13 * * 1` | Regras esperando ok | `POST /api/system/regras-propostas` | — |

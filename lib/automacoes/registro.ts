@@ -147,9 +147,10 @@ export const AUTOMACOES: Automacao[] = [
     familia: "CS / time", destino: "grupo do time", cron: "30 11 * * 1", agendaBRT: "segunda, 8h30", maxSilencioHoras: 8 * 24, ensaio: "preview=1",
   }),
   ep("task-reminders", {
-    nome: "Cobrança de tarefas", descricao: "Cobra no grupo da equipe as tarefas da véspera, do dia e as atrasadas (no máximo 1 vez por dia cada).",
+    nome: "Cobrança de tarefas", descricao: "Cobra no grupo da equipe as tarefas da véspera, do dia e as atrasadas, em dia útil. No máximo um PDF por pessoa por dia: a rodada das 10h só repete para quem não recebeu às 9h.",
     familia: "CS / time", destino: "grupo do time", cron: "0 12 * * *", cronExtra: ["0 13 * * *"],
-    agendaBRT: "todo dia, 9h e 10h", maxSilencioHoras: 26, ensaio: "preview=1",
+    // O crontab chama todo dia; sábado, domingo e feriado a rota responde "fora de dia útil" sem enviar.
+    agendaBRT: "dia útil, 9h (10h repescagem)", maxSilencioHoras: 26, ensaio: "preview=1",
   }),
   ep("cs-eventos", {
     nome: "Datas e promoções dos clientes", descricao: "Avisa o time das datas que o cliente marcou, faltando ~5 e ~2 dias.",
