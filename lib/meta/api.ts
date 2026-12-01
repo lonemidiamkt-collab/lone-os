@@ -229,12 +229,40 @@ export async function getHourlyInsights(accountId: string, accessToken: string, 
   return data.data ?? [];
 }
 
+/**
+ * Segue `paging.next` da Meta até `maxPaginas` páginas. Lança se alguma página falhar (quem chama decide).
+ * Se ainda sobrar página no teto, avisa no log: a lista saiu cortada, não completa.
+ */
+async function paginarMeta<T>(primeira: string, label: string, maxPaginas: number): Promise<T[]> {
+  const out: T[] = [];
+  let url: string | null = primeira;
+  for (let i = 0; url && i < maxPaginas; i++) {
+    const pagina: { data?: T[]; paging?: { next?: string } } = await metaJson(url, { label: `${label} p${i + 1}` });
+    out.push(...(pagina.data ?? []));
+    url = pagina.paging?.next ?? null;
+  }
+  if (url) console.warn(`[meta] ${label}: parou no teto de ${maxPaginas} páginas (${out.length} linhas)`);
+  return out;
+}
+
+/** Teto de páginas dos anúncios do período: 3 × 500 = 1.500 anúncios com veiculação, e no máximo 3 chamadas. */
+export const PAGINAS_ANUNCIOS_DO_PERIODO = 3;
+
+/**
+ * Todos os anúncios com veiculação no período, com os números de cada um. É daqui que sai o ranking
+ * "os anúncios que mais trouxeram resultado" do portal.
+ *
+ * POR QUE (B7, auditoria de 01/12/2026). Antes vinha uma página só, com os 10 anúncios de MAIOR GASTO, e
+ * o ranking por resultado era feito só entre eles: um anúncio barato que trouxe muitas conversas ficava
+ * de fora. A Meta não ordena por um tipo de ação específico, então a leitura traz todos (500 por página,
+ * até PAGINAS_ANUNCIOS_DO_PERIODO páginas) e quem chama escolhe pelo resultado e corta no que exibe. Segue
+ * ordenada por verba: se o teto for atingido, o que fica de fora é a cauda de menor gasto.
+ */
 export async function getTopAdInsights(
   accountId: string,
   accessToken: string,
   since: string,
   until: string,
-  limit = 10,
 ): Promise<MetaAdInsight[]> {
   const url = getGraphUrl(`/${accountId}/insights`);
   const params = new URLSearchParams({
@@ -244,15 +272,12 @@ export async function getTopAdInsights(
     action_attribution_windows: '["7d_click"]',
     level: "ad",
     sort: "spend_descending",
-    limit: String(limit),
+    limit: "500",
   });
   // LANÇA em vez de devolver []. Antes, uma recusa da Meta virava "este cliente não teve criativo
   // nenhum" e o portal mostrava os números certos com a seção de criativos vazia — sem ninguém
   // saber que tinha falhado. Quem chama decide o que fazer com o erro.
-  const data = await metaJson<{ data?: MetaAdInsight[] }>(`${url}?${params}`, {
-    label: `top ads ${accountId} ${since}→${until}`,
-  });
-  return data.data ?? [];
+  return paginarMeta<MetaAdInsight>(`${url}?${params}`, `anúncios do período ${accountId} ${since}→${until}`, PAGINAS_ANUNCIOS_DO_PERIODO);
 }
 
 export async function getAdThumbnail(
@@ -323,16 +348,7 @@ export async function getActiveAdsWithInsights(
   since: string,
   until: string,
 ): Promise<{ ads: MetaActiveAd[]; insights: MetaAdInsight[] }> {
-  async function paginar<T>(primeira: string, label: string): Promise<T[]> {
-    const out: T[] = [];
-    let url: string | null = primeira;
-    for (let i = 0; url && i < PAGINAS_ANUNCIOS_ATIVOS; i++) {
-      const pagina: { data?: T[]; paging?: { next?: string } } = await metaJson(url, { label: `${label} p${i + 1}` });
-      out.push(...(pagina.data ?? []));
-      url = pagina.paging?.next ?? null;
-    }
-    return out;
-  }
+  const paginar = <T,>(primeira: string, label: string) => paginarMeta<T>(primeira, label, PAGINAS_ANUNCIOS_ATIVOS);
 
   const adsParams = new URLSearchParams({
     access_token: accessToken,

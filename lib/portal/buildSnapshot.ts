@@ -257,7 +257,8 @@ export async function buildSnapshot(params: {
     ehHoje
       ? getHourlyInsights(metaAccountId, metaToken, period.previous_start).then((l) => porHora(l, period.previous_start, ateHora))
       : getInsightsByDateRange(metaAccountId, metaToken, period.previous_start, period.previous_end),
-    getTopAdInsights(metaAccountId, metaToken, period.start, period.end, 10),
+    // Todos os anúncios do período (paginado): o ranking por resultado é feito aqui, não pela verba (B7).
+    getTopAdInsights(metaAccountId, metaToken, period.start, period.end),
     getDemographicBreakdown(metaAccountId, metaToken, period.start, period.end),
     // Alcance DEDUPLICADO no nível da conta (Meta dedup numa chamada só). Somar o reach diário
     // super-conta (mesma pessoa atingida em 2 dias = 2). Usa a janela exata do período.
@@ -361,6 +362,8 @@ export async function buildSnapshot(params: {
   const peakIdx    = msgSeries.indexOf(Math.max(...msgSeries));
 
   // ── Top 5 criativos ───────────────────────────────────────────────────────
+  // Escolhidos entre TODOS os anúncios do período pelo resultado; o corte nos 5 vem depois. Empate fica
+  // na ordem da Meta (maior verba primeiro): o sort é estável.
   const byMessages = [...ads]
     .map((a) => ({ ...a, msgs: contarAnuncio(a.actions) }))
     .sort((a, b) => b.msgs - a.msgs)
