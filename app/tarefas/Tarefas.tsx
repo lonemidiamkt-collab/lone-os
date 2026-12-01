@@ -21,6 +21,7 @@ import { useColaboradores, NovaTarefaModal } from "./NovaTarefa";
 import { getPriorityColor, getPriorityLabel, todaySP } from "@/lib/utils";
 import { ordenarConcluidas } from "@/lib/tarefas/concluidas";
 import { mudancasDaTarefa } from "@/lib/tarefas/editar";
+import { PRAZO_DESFAZER_EXCLUSAO_MS } from "@/lib/tarefas/lixeira";
 import type { Task } from "@/lib/types";
 import { toast } from "sonner";
 
@@ -43,7 +44,8 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
   const COLABORADORES = useColaboradores();
   const tasks = useOperationalStore((s) => s.tasks);
   const updateTask = useOperationalStore((s) => s.updateTask);
-  const deleteTask = useOperationalStore((s) => s.deleteTask);
+  const excluirTarefa = useOperationalStore((s) => s.excluirTarefa);
+  const desfazerExclusao = useOperationalStore((s) => s.desfazerExclusao);
   // 25/10/2026 (13.4): carregando ou com erro, a lista NÃO diz "Nenhuma tarefa em aberto".
   const prontas = useOperationalStore(selectTarefasProntas);
   const tarefasErro = useOperationalStore((s) => s.tarefasErro);
@@ -85,9 +87,19 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
   const { concluir: marcarFeita, reabrir } = useConcluirTarefa({
     aoConcluir: (t) => setRecemConcluidas((ids) => [t.id, ...ids.filter((x) => x !== t.id)]),
   });
-  async function remover(t: Task) {
-    if (!window.confirm(`Excluir a tarefa "${t.title}"?`)) return;
-    try { await deleteTask(t.id); toast.success("Tarefa excluída."); } catch (e) { toast.error(`Não excluí a tarefa: ${motivoDoErro(e)}`); }
+  // Excluir tem volta (01/12/2026, auditoria B17): a tarefa some na hora e o aviso traz "Desfazer"; o servidor só é
+  // chamado quando o aviso some, e manda para a lixeira. O "tem certeza?" saiu: o "Desfazer" é a rede de segurança.
+  function remover(t: Task) {
+    excluirTarefa(t.id, {
+      aoFalhar: (motivo) => toast.error(`Não excluí a tarefa: ${motivo}. Ela voltou para a lista.`, { duration: 12000 }),
+    });
+    toast.success("Tarefa excluída", {
+      duration: PRAZO_DESFAZER_EXCLUSAO_MS,
+      action: {
+        label: "Desfazer",
+        onClick: () => { if (desfazerExclusao(t.id)) toast.success("Tarefa de volta."); },
+      },
+    });
   }
   // Editar (25/10/2026, auditoria 13.5): prazo, pessoa, cliente ou título errado se corrige aqui — antes só excluindo
   // e criando de novo. Só o que mudou vai para o servidor; na falha, o formulário continua aberto com o que foi digitado.

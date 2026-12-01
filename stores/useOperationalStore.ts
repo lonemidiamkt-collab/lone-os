@@ -14,6 +14,7 @@ import type {
 } from "@/lib/types";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import { PRAZO_DESFAZER_EXCLUSAO_MS } from "@/lib/tarefas/lixeira";
 import type { MudancasDeAcesso } from "@/lib/clients/mudancas-acesso";
 import { toast } from "sonner";
 import { supabase, REALTIME_ENABLED } from "@/lib/supabase/client";
@@ -63,6 +64,13 @@ interface OperationalState {
   addTask: (task: Omit<Task, "id">) => Promise<Task>;
   updateTask: (id: string, updates: Partial<Task>) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
+  /**
+   * Exclusão com "Desfazer" (01/12/2026, auditoria B17): a tarefa some da tela na hora e o servidor só é chamado
+   * depois de PRAZO_DESFAZER_EXCLUSAO_MS. Se o servidor recusar, ela volta e `aoFalhar` recebe o motivo.
+   */
+  excluirTarefa: (id: string, opcoes?: { aoFalhar?: (motivo: string) => void }) => void;
+  /** Desfaz uma exclusão que ainda está no prazo. `false` = não havia o que desfazer (já foi para o servidor). */
+  desfazerExclusao: (id: string) => boolean;
 
   addNotice: (data: { title: string; body: string; urgent: boolean; createdBy: string; scheduledAt?: string; category?: string }) => Promise<void>;
   deleteNotice: (id: string) => Promise<void>;
@@ -92,6 +100,12 @@ export const selectNotices = (s: OperationalState) => s.notices;
 
 /** Carga em andamento — init do casco e da tela ao mesmo tempo não fazem duas idas ao servidor. */
 let carregando: Promise<void> | null = null;
+
+/** Exclusões no prazo do "Desfazer": o timer que chama o servidor e a tarefa para devolver. */
+const exclusoesNoPrazo = new Map<string, { timer: ReturnType<typeof setTimeout>; tarefa: Task }>();
+/** Tarefas que a tela esconde: no prazo do "Desfazer" ou com a exclusão a caminho do servidor. Uma recarga nesse
+ *  intervalo ainda as traz do banco e não pode fazê-las reaparecer. */
+const ocultas = new Set<string>();
 
 export const useOperationalStore = create<OperationalState>()(
   devtools(
@@ -153,7 +167,7 @@ export const useOperationalStore = create<OperationalState>()(
             socialProofs: d.socialProofs, quinzReports: d.quinzReports, moodHistory: d.moodEntries, clientAccess: acessos,
             erros: { ...SEM_ERROS, ...d.erros },
             // Tarefas que não vieram mantêm as que já estavam na tela (se havia), com o aviso de erro por cima.
-            tasks: d.tasks ?? s.tasks,
+            tasks: (d.tasks ?? s.tasks).filter((t) => !ocultas.has(t.id)),
             tarefasErro: d.tasks ? null : `Não consegui carregar as tarefas: ${d.tarefasErro || "o servidor não devolveu a lista"}`,
             loadError: null, initialized: true,
           }), false, "ops/init/done");
@@ -353,6 +367,33 @@ export const useOperationalStore = create<OperationalState>()(
           if (prev) set((s) => ({ tasks: s.tasks.some((t) => t.id === id) ? s.tasks : [...s.tasks, prev] }), false, "ops/task/delete/rollback");
           throw new Error(r.erro ?? "Não consegui excluir a tarefa.");
         }
+      },
+
+      excluirTarefa: (id, opcoes = {}) => {
+        const tarefa = get().tasks.find((t) => t.id === id);
+        if (!tarefa || exclusoesNoPrazo.has(id)) return;
+        ocultas.add(id);
+        set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }), false, "ops/task/excluir/prazo");
+        const timer = setTimeout(async () => {
+          exclusoesNoPrazo.delete(id);
+          const r = await chamar("/api/tasks/delete", { id });
+          ocultas.delete(id);
+          if (!r.ok) {
+            set((s) => ({ tasks: s.tasks.some((t) => t.id === id) ? s.tasks : [...s.tasks, tarefa] }), false, "ops/task/excluir/rollback");
+            opcoes.aoFalhar?.(r.erro ?? "Não consegui excluir a tarefa.");
+          }
+        }, PRAZO_DESFAZER_EXCLUSAO_MS);
+        exclusoesNoPrazo.set(id, { timer, tarefa });
+      },
+
+      desfazerExclusao: (id) => {
+        const pendente = exclusoesNoPrazo.get(id);
+        if (!pendente) return false;
+        clearTimeout(pendente.timer);
+        exclusoesNoPrazo.delete(id);
+        ocultas.delete(id);
+        set((s) => ({ tasks: s.tasks.some((t) => t.id === id) ? s.tasks : [...s.tasks, pendente.tarefa] }), false, "ops/task/excluir/desfeita");
+        return true;
       },
 
       addNotice: async (data) => {
