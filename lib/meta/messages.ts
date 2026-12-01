@@ -40,10 +40,41 @@ export const MESSAGE_ACTION_TYPES = [
 
 export type MessageActionType = typeof MESSAGE_ACTION_TYPES[number];
 
+/**
+ * A MÉTRICA SE ESCOLHE PELO PERÍODO, NÃO PELA LINHA (01/12/2026). Somando linhas (campanha × dia,
+ * anúncio), a reserva entrava sozinha em cada linha que não tinha "conversa iniciada": um dia só com
+ * reconexão (cliente antigo voltando a mandar mensagem, total_messaging_connection = 1) virava
+ * conversa nova. O relatório de novembro de uma conta saiu com 10 conversas; o Gerenciador
+ * mostrava 9 — a 10ª era a reconexão de 10/11, num dia sem gasto. Medido em 01/12: 17 de 26 contas
+ * com veiculação tinham 1 a 21 conversas a mais pela soma das linhas.
+ *
+ * Devolve o primeiro tipo da lista de prioridade que aparece em QUALQUER linha do conjunto. Contando
+ * todas as linhas com esse tipo, a reserva só vale para a conta que não reporta "conversa iniciada"
+ * em lugar nenhum do período.
+ */
+export function tipoDeMensagemDoPeriodo(
+  linhas: readonly ({ actions?: { action_type: string; value: string }[] | null } | null | undefined)[],
+): MessageActionType | null {
+  for (const type of MESSAGE_ACTION_TYPES) {
+    if (linhas.some((l) => l?.actions?.some((a) => a.action_type === type))) return type;
+  }
+  return null;
+}
+
+/**
+ * Conversas de UMA linha. Com `tipoFixo` (o do período, tipoDeMensagemDoPeriodo), conta só esse tipo —
+ * a linha que não o tem conta 0, sem cair na reserva. Sem `tipoFixo`, a prioridade de sempre.
+ */
 export function countMessagesFromActions(
   actions?: { action_type: string; value: string }[],
+  tipoFixo?: MessageActionType | null,
 ): number {
   if (!actions) return 0;
+  if (tipoFixo) {
+    const found = actions.find((a) => a.action_type === tipoFixo);
+    const v = found ? parseInt(found.value, 10) : 0;
+    return Number.isFinite(v) ? v : 0;
+  }
   for (const type of MESSAGE_ACTION_TYPES) {
     const found = actions.find((a) => a.action_type === type);
     if (found) {

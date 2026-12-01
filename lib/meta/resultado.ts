@@ -16,7 +16,7 @@
 //
 // Módulo puro (sem banco, sem fetch). Testado em tests/meta-resultado.test.ts.
 
-import { countMessagesFromActions } from "@/lib/meta/messages";
+import { countMessagesFromActions, type MessageActionType } from "@/lib/meta/messages";
 
 export type TipoResultado = "mensagens" | "leads" | "compras";
 /** Conta que mistura tipos (ex.: campanha de WhatsApp + campanha de cadastro). */
@@ -67,9 +67,10 @@ export function contarCompras(actions?: Acao[] | null): number {
   return primeiro(actions, PURCHASE_ACTION_TYPES);
 }
 
-export function contarPorTipo(actions?: Acao[] | null): Contagem {
+/** `tipoMensagem`: a métrica de conversa escolhida para o período inteiro (messages.ts › tipoDeMensagemDoPeriodo). */
+export function contarPorTipo(actions?: Acao[] | null, tipoMensagem?: MessageActionType | null): Contagem {
   return {
-    mensagens: countMessagesFromActions(actions ?? undefined),
+    mensagens: countMessagesFromActions(actions ?? undefined, tipoMensagem),
     leads: contarLeads(actions),
     compras: contarCompras(actions),
   };
@@ -89,8 +90,12 @@ export interface ResultadoCampanha {
 }
 
 /** Resultado de UMA campanha (ou conjunto/anúncio) pelas ações dela e o objetivo da campanha. */
-export function resultadoDaCampanha(objetivo: string | null | undefined, actions?: Acao[] | null): ResultadoCampanha {
-  const c = contarPorTipo(actions);
+export function resultadoDaCampanha(
+  objetivo: string | null | undefined,
+  actions?: Acao[] | null,
+  tipoMensagem?: MessageActionType | null,
+): ResultadoCampanha {
+  const c = contarPorTipo(actions, tipoMensagem);
   const pedido = tipoDoObjetivo(objetivo);
   if (pedido === "compras") {
     if (c.compras > 0) return { valor: c.compras, tipo: "compras" };

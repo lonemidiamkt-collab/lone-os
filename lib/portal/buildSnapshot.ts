@@ -10,6 +10,7 @@ import {
   getActiveAdsWithInsights,
 } from "@/lib/meta/api";
 import { contarPorTipo, resultadoSemObjetivo, type TipoResultado } from "@/lib/meta/resultado";
+import { tipoDeMensagemDoPeriodo } from "@/lib/meta/messages";
 import { fetchAccountReach } from "@/lib/meta/insights-server";
 import { hojeSP } from "@/lib/clients/pausa";
 import { montarAnunciosAtivos } from "./anunciosAtivos";
@@ -352,7 +353,16 @@ export async function buildSnapshot(params: {
   // N4: "messages" continua sendo o nome do campo (o snapshot já gravado e as telas leem assim), mas o
   // número é o RESULTADO do tipo do período — conversas, leads ou compras (result_kind).
   const tipoResultado = tipoResultadoDoPeriodo(cur, prev);
-  const contarResultado = (actions?: { action_type: string; value: string }[]) => contarPorTipo(actions)[tipoResultado];
+  // Uma métrica de conversa POR CONJUNTO de linhas (período atual, anterior, anúncios): dia só com
+  // reconexão não vira conversa nova (lib/meta/messages.ts › tipoDeMensagemDoPeriodo, 01/12/2026).
+  type Acoes = { action_type: string; value: string }[] | undefined;
+  const contadorDe = (linhas: readonly { actions?: Acoes | null }[]) => {
+    const tipoMsg = tipoDeMensagemDoPeriodo(linhas);
+    return (actions?: Acoes) => contarPorTipo(actions, tipoMsg)[tipoResultado];
+  };
+  const contarResultado = contadorDe(cur);
+  const contarAnterior = contadorDe(prev);
+  const contarAnuncio = contadorDe(ads);
 
   const curMessages = cur.reduce((acc, r) => acc + contarResultado(r.actions), 0);
   const curSpend    = sumNum(cur, "spend");
@@ -361,7 +371,7 @@ export async function buildSnapshot(params: {
   const curReach: number | null = ehHoje ? curReachDedup : (curReachDedup ?? sumNum(cur, "reach"));
   const curCpa: number | null  = curMessages > 0 ? curSpend / curMessages : null;
 
-  const prevMessages = prev.reduce((acc, r) => acc + contarResultado(r.actions), 0);
+  const prevMessages = prev.reduce((acc, r) => acc + contarAnterior(r.actions), 0);
   const prevSpend    = sumNum(prev, "spend");
   const prevReach    = prevReachDedup ?? sumNum(prev, "reach");
   const prevCpa: number | null = prevMessages > 0 ? prevSpend / prevMessages : null;
@@ -382,7 +392,7 @@ export async function buildSnapshot(params: {
     return linha ? valor(linha) : 0;
   });
   const temAnterior = prevInsights.status === "fulfilled";
-  const previous_messages = temAnterior ? alinharAnterior((r) => contarResultado(r.actions)) : null;
+  const previous_messages = temAnterior ? alinharAnterior((r) => contarAnterior(r.actions)) : null;
   const previous_series = temAnterior
     ? {
         clicks: alinharAnterior((r) => parseFloat(r.clicks) || 0),
@@ -394,7 +404,7 @@ export async function buildSnapshot(params: {
 
   // ── Top 5 criativos ───────────────────────────────────────────────────────
   const byMessages = [...ads]
-    .map((a) => ({ ...a, msgs: contarResultado(a.actions) }))
+    .map((a) => ({ ...a, msgs: contarAnuncio(a.actions) }))
     .sort((a, b) => b.msgs - a.msgs)
     .slice(0, 5);
 

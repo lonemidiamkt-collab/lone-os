@@ -21,6 +21,7 @@ import {
   resultadoDaCampanha, tipoDominante, ROTULO_RESULTADO,
   type Contagem, type TipoResultado, type TipoResultadoConta,
 } from "@/lib/meta/resultado";
+import { tipoDeMensagemDoPeriodo, type MessageActionType } from "@/lib/meta/messages";
 import { variacao, tomDaVariacao, type Natureza, type Tom } from "@/components/ui/painel-comparativo-utils";
 import { formatarBRL } from "@/lib/portal/formatos";
 import { lerPublico, type LinhaDemografia, type Publico } from "@/lib/meta/publico";
@@ -269,9 +270,11 @@ export function resumirPeriodo(linhas: readonly LinhaCampanhaDia[]): ResumoPerio
     porDia: new Map(), campanhas: new Map(), linhas: linhas.length,
   };
   const pedidoPorCampanha = new Map<string, TipoResultado>();
+  // Uma métrica de conversa para o período inteiro: linha só com reconexão não vira conversa (messages.ts).
+  const tipoMsg = tipoDeMensagemDoPeriodo(linhas);
   for (const l of linhas) {
     const gasto = num(l.spend);
-    const res = resultadoDaCampanha(l.objective, l.actions);
+    const res = resultadoDaCampanha(l.objective, l.actions, tipoMsg);
     const c = zero();
     c[res.tipo] = res.valor;
     r.investimento += gasto;
@@ -312,8 +315,10 @@ export function tipoDoRelatorio(atual: ResumoPeriodo, anterior: ResumoPeriodo | 
 
 // ── Criativos e conjuntos ────────────────────────────────────────────────────
 
-const contaNoTipo = (objetivo: string | undefined, actions: Acao[] | undefined, tipo: TipoResultadoConta): number => {
-  const r = resultadoDaCampanha(objetivo, actions);
+const contaNoTipo = (
+  objetivo: string | undefined, actions: Acao[] | undefined, tipo: TipoResultadoConta, tipoMsg: MessageActionType | null,
+): number => {
+  const r = resultadoDaCampanha(objetivo, actions, tipoMsg);
   return tipo === "misto" || r.tipo === tipo ? r.valor : 0;
 };
 
@@ -331,11 +336,12 @@ export interface Criativo {
 /** Os anúncios que mais trouxeram resultado do tipo do relatório (desempate: o mais barato). */
 export function topCriativos(linhas: readonly LinhaAnuncio[], tipo: TipoResultadoConta, n = 3): Criativo[] {
   const porId = new Map<string, Criativo>();
+  const tipoMsg = tipoDeMensagemDoPeriodo(linhas);
   for (const l of linhas) {
     const id = l.ad_id || l.ad_name || "";
     if (!id) continue;
     const atual = porId.get(id) ?? { id, nome: (l.ad_name ?? "").trim() || "Anúncio sem nome", campanha: l.campaign_name?.trim() || null, resultados: 0, investimento: 0, custo: null, miniatura: null };
-    atual.resultados += contaNoTipo(l.objective, l.actions, tipo);
+    atual.resultados += contaNoTipo(l.objective, l.actions, tipo, tipoMsg);
     atual.investimento += num(l.spend);
     porId.set(id, atual);
   }
@@ -361,11 +367,12 @@ export interface Conjunto {
  */
 export function melhorConjunto(linhas: readonly LinhaConjunto[], tipo: TipoResultadoConta): Conjunto | null {
   const porId = new Map<string, Conjunto>();
+  const tipoMsg = tipoDeMensagemDoPeriodo(linhas);
   for (const l of linhas) {
     const id = l.adset_id || l.adset_name || "";
     if (!id) continue;
     const c = porId.get(id) ?? { nome: (l.adset_name ?? "").trim(), campanha: l.campaign_name?.trim() || null, resultados: 0, investimento: 0, custo: 0 };
-    c.resultados += contaNoTipo(l.objective, l.actions, tipo);
+    c.resultados += contaNoTipo(l.objective, l.actions, tipo, tipoMsg);
     c.investimento += num(l.spend);
     porId.set(id, c);
   }
