@@ -1,10 +1,18 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
+import { cabecalhosDeSeguranca } from "./lib/seguranca/cabecalhos";
 
 const SUPABASE_INTERNAL = process.env.SUPABASE_INTERNAL_URL ?? "http://supabase-kong-1:8000";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Não anuncia "X-Powered-By: Next.js" (auditoria 01/12/2026).
+  poweredByHeader: false,
+  // nosniff, Referrer-Policy (no-referrer nas páginas com token), frame-ancestors e Permissions-Policy.
+  // HSTS fica na Cloudflare. Ver lib/seguranca/cabecalhos.ts.
+  async headers() {
+    return cabecalhosDeSeguranca();
+  },
   // Deploy mais rápido: type-check e lint NÃO rodam no build da VPS (1 vCPU).
   // O type-check roda localmente (repo rápido ~15s) ANTES de cada deploy; lint não é gate.
   typescript: { ignoreBuildErrors: true },
