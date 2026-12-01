@@ -280,8 +280,12 @@ export default function PortalDashboard({ token, clientId, clientName, whatsappP
   // Hoje (05/11/2026): gráfico por hora e comparação com ontem ATÉ A MESMA HORA.
   const porHora = chart?.granularidade === "hora";
   const ultimaHora = porHora && dias.length ? rotuloDia(dias[dias.length - 1]) : null;
+  // Sem comparação (null explícito): "Este mês" no dia 1º, com o dia ainda correndo, ou o período anterior
+  // falhou. Aí a tela não promete "comparado com…" que não mostra (snapshot antigo não tem a chave).
+  const semComparacao = !porHora && chart?.previous_messages === null;
   const datasPeriodo = !per ? undefined
     : porHora ? `Hoje até as ${ultimaHora ?? "0h"}, comparado com ontem até a mesma hora.`
+    : semComparacao ? `${rotuloDia(per.start)} a ${rotuloDia(per.end)}, sem comparação com o período anterior.`
     : `${rotuloDia(per.start)} a ${rotuloDia(per.end)}, comparado com ${rotuloDia(per.previous_start)} a ${rotuloDia(per.previous_end)}.`;
 
   const comoContamos = {
@@ -289,6 +293,7 @@ export default function PortalDashboard({ token, clientId, clientName, whatsappP
   };
 
   const datasCurta = !per ? "" : porHora ? "Hoje, comparado com ontem até a mesma hora"
+    : semComparacao ? `${rotuloDia(per.start)} a ${rotuloDia(per.end)}`
     : `${rotuloDia(per.start)} a ${rotuloDia(per.end)} · comparação ${rotuloDia(per.previous_start)} a ${rotuloDia(per.previous_end)}`;
 
   const mostraPublico = loading || !!demo?.gender || (demo?.age_ranges?.length ?? 0) > 0;

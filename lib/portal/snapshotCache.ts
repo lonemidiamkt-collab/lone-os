@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { buildSnapshot } from "./buildSnapshot";
 import { contaDoCliente } from "./conta";
+import { calcPeriod } from "./periodo";
 import type { PeriodKind, SnapshotData } from "./types";
 import { hojeSP } from "@/lib/clients/pausa";
 
@@ -35,6 +36,25 @@ export function cacheValido(generatedAt: string | null | undefined, agora: numbe
   if (!Number.isFinite(t)) return false;
   const idade = agora - t;
   return idade >= 0 && idade < ttl;
+}
+
+/**
+ * O snapshot guardado é da janela que o período tem AGORA (mesmo início e mesmo fim)? Pura (testada).
+ *
+ * POR QUE (B2, auditoria de 01/12/2026). O cache pegava "o último snapshot daquele tipo de período", de
+ * até 24h, sem olhar as datas. Na madrugada da virada do mês, o snapshot de 30/11 ainda valia: "Este mês"
+ * mostrava novembro e "Mês passado" mostrava outubro. Com início E fim conferidos, nenhum período serve a
+ * janela de ontem — nem "Este mês" (o fim anda todo dia), nem os 7/14 dias. O custo: entre a meia-noite e
+ * o aquecimento das 6h a primeira visita do dia busca na Meta com o cliente esperando.
+ */
+export function snapshotDoPeriodo(
+  guardado: Pick<SnapshotData, "period"> | null | undefined,
+  periodKind: PeriodKind,
+  now: Date,
+): boolean {
+  if (!guardado?.period) return false;
+  const esperado = calcPeriod(periodKind, now);
+  return guardado.period.start === esperado.start && guardado.period.end === esperado.end;
 }
 
 export type DecisaoCache = "fresco" | "do-dia" | "buscar";
@@ -78,7 +98,8 @@ export function deveGravar(
 ): boolean {
   if (novo.ads_status === "indisponivel") return false;
   if (snapshotCompleto(novo)) return true;
-  if (!guardado || guardado.period?.start !== novo.period?.start) return true;
+  // "Mesmo período" = mesma janela (início e fim), a regra de snapshotDoPeriodo.
+  if (!guardado || guardado.period?.start !== novo.period?.start || guardado.period?.end !== novo.period?.end) return true;
   if (!snapshotCompleto(guardado)) return true;
   return !cacheValido(geradoEm, agora, STALE_MAX_MS);
 }
@@ -136,9 +157,12 @@ export async function obterSnapshot(clientId: string, periodKind: PeriodKind, no
     .limit(1)
     .maybeSingle();
 
-  const geradoEm = (cached?.generated_at as string | undefined) ?? null;
-  const guardado = (cached?.data as SnapshotData | undefined) ?? null;
-  const decisao = cached ? decidirCache(geradoEm, now.getTime(), snapshotCompleto(guardado)) : "buscar";
+  // Guardado de outra janela (ex.: novembro, lido em 01/12) é como não ter cache: não é entregue nem
+  // vira a reserva de quando a Meta não responde (ver snapshotDoPeriodo).
+  const doPeriodo = !!cached && snapshotDoPeriodo(cached.data as SnapshotData | undefined, periodKind, now);
+  const geradoEm = doPeriodo ? ((cached?.generated_at as string | undefined) ?? null) : null;
+  const guardado = doPeriodo ? ((cached?.data as SnapshotData | undefined) ?? null) : null;
+  const decisao = guardado ? decidirCache(geradoEm, now.getTime(), snapshotCompleto(guardado)) : "buscar";
 
   // 04/11/2026 (JJ e Casa das Telhas): o painel aberto ANTES de a conta ser ligada ficava guardado como
   // "sem conta" e valia 24h — o cliente via R$ 0 com a campanha rodando. "Sem conta" guardado só vale

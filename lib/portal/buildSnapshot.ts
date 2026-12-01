@@ -15,7 +15,11 @@ import { fetchAccountReach } from "@/lib/meta/insights-server";
 import { hojeSP } from "@/lib/clients/pausa";
 import { montarAnunciosAtivos } from "./anunciosAtivos";
 import { contaDoCliente } from "./conta";
+import { calcPeriod, periodoEmAndamento, somaDias, diasNoIntervalo } from "./periodo";
 import type { PeriodKind, SnapshotData, CreativeItem, DemographicRow, AdsStatus, ActiveAdsList } from "./types";
+
+// calcPeriod mora em ./periodo; segue exportado daqui para quem já importa deste arquivo.
+export { calcPeriod };
 
 const THUMBNAIL_BUCKET = "meta-thumbnails";
 
@@ -54,79 +58,6 @@ async function cacheMetaThumbnail(
   }
 }
 
-// ── Datas do período ──────────────────────────────────────────────────────
-// Tudo em "YYYY-MM-DD" de São Paulo: o container roda em UTC, e a conta com setDate/setMonth no
-// relógio local fazia "ontem" e "começo do mês" pularem um dia à noite.
-function somaDias(ymd: string, n: number): string {
-  const d = new Date(`${ymd}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-function inicioDoMes(ymd: string, offset = 0): string {
-  const [y, m] = ymd.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1 + offset, 1, 12)).toISOString().slice(0, 10);
-}
-
-function fimDoMes(ymd: string, offset = 0): string {
-  const [y, m] = ymd.split("-").map(Number);
-  return new Date(Date.UTC(y, m + offset, 0, 12)).toISOString().slice(0, 10);
-}
-
-function diasNoIntervalo(inicio: string, fim: string): number {
-  return Math.round((Date.parse(`${fim}T12:00:00Z`) - Date.parse(`${inicio}T12:00:00Z`)) / 86_400_000) + 1;
-}
-
-const LABELS: Record<PeriodKind, string> = {
-  today: "Hoje",
-  last_week: "Últimos 7 dias",
-  last_2_weeks: "Últimas 2 semanas",
-  this_month: "Este mês",
-  last_month: "Mês passado",
-};
-
-/** Janela do período e a janela de comparação, no calendário de São Paulo. Pura (testada). */
-export function calcPeriod(kind: PeriodKind, now: Date) {
-  const hoje = hojeSP(now);
-  const ontem = somaDias(hoje, -1);
-
-  let start: string, end: string, prevStart: string, prevEnd: string;
-
-  if (kind === "today") {
-    // Hoje (até agora) × ontem — a comparação "até a mesma hora" é feita no buildSnapshot, por hora.
-    start = hoje; end = hoje;
-    prevStart = ontem; prevEnd = ontem;
-  } else if (kind === "last_week" || kind === "last_2_weeks") {
-    const dias = kind === "last_week" ? 7 : 14;
-    end = ontem;
-    start = somaDias(ontem, -(dias - 1));
-    prevEnd = somaDias(start, -1);
-    prevStart = somaDias(prevEnd, -(dias - 1));
-  } else if (kind === "this_month") {
-    start = inicioDoMes(hoje);
-    // Dia 1º: "ontem" é do mês passado — a janela vira só hoje, nunca início depois do fim.
-    end = ontem < start ? hoje : ontem;
-    // Compara com os MESMOS dias do mês passado (1º a N), que é o que "que o mês passado" promete.
-    prevStart = inicioDoMes(hoje, -1);
-    const fimMesPassado = fimDoMes(hoje, -1);
-    const candidato = somaDias(prevStart, diasNoIntervalo(start, end) - 1);
-    prevEnd = candidato < fimMesPassado ? candidato : fimMesPassado;
-  } else {
-    start = inicioDoMes(hoje, -1);
-    end = fimDoMes(hoje, -1);
-    prevStart = inicioDoMes(hoje, -2);
-    prevEnd = fimDoMes(hoje, -2);
-  }
-
-  return {
-    start,
-    end,
-    label: LABELS[kind],
-    previous_start: prevStart,
-    previous_end: prevEnd,
-  };
-}
-
 // ── Resultado do anúncio pelo objetivo (Leva 7A, N4) ──────────────────────
 // O portal contava tudo como CONVERSA. Conta de formulário (lead) ou de venda no site aparecia com
 // "0 conversas" — o cliente via o anúncio "sem resultado" enquanto o Gerenciador mostrava leads. Aqui só
@@ -153,6 +84,25 @@ export function tipoResultadoDoPeriodo(atual: readonly LinhaComAcoes[], anterior
   const r = resultadoSemObjetivo(somarAcoes(atual));
   if (r.valor > 0) return r.tipo;
   return resultadoSemObjetivo(somarAcoes(anterior)).tipo;
+}
+
+/**
+ * Alcance (pessoas ÚNICAS) de um período. Pura (testada).
+ * Só a leitura da Meta para a janela inteira deduplica. Somar o alcance de cada dia conta a mesma pessoa
+ * uma vez por dia em que ela viu o anúncio ("35 mil" no lugar de "10 mil", e uma variação falsa) — o
+ * PDF mensal já não soma (lib/reports/relatorioClienteDados.ts). Leitura falhou → null: a tela mostra
+ * "—", nunca um número inventado nem zero.
+ * Única exceção: `linhasDoDia` (a leitura diária, que deu certo) sem nenhum dia com alcance. A conta não
+ * veiculou e zero é a verdade — a Meta devolve vazio nesse caso, e o leitor do alcance devolve null.
+ * `linhasDoDia` null = não há leitura diária em que confiar (falhou, ou é o "Hoje", por hora, sem alcance).
+ */
+export function alcanceDoPeriodo(
+  dedup: number | null,
+  linhasDoDia: readonly { reach?: string | null }[] | null,
+): number | null {
+  if (dedup != null) return dedup;
+  if (linhasDoDia && linhasDoDia.every((l) => !((parseFloat(l.reach ?? "") || 0) > 0))) return 0;
+  return null;
 }
 
 function delta(current: number, previous: number): { delta_pct: number | null; direction: "up" | "down" | "neutral" } {
@@ -293,6 +243,13 @@ export async function buildSnapshot(params: {
   // de ontem diria todo dia "caiu 70%".
   const ehHoje = params.periodKind === "today";
   const ateHora = ehHoje ? horaSP(now) : 23;
+  // Período por dia que ainda inclui HOJE (o dia corre): só "Este mês" no dia 1º. Comparado com o dia
+  // 1º inteiro do mês passado, dava "−80%" para todo cliente (B4, auditoria de 01/12/2026). Sem base
+  // justa, a variação não aparece — a mesma regra de quando o período anterior falha. Do dia 2 em diante
+  // a janela vai até ontem (dias fechados) e a comparação volta.
+  const semComparacao = periodoEmAndamento(params.periodKind, period, now);
+  const variacao: typeof delta = (atual, anterior) =>
+    semComparacao ? { delta_pct: null, direction: "neutral" } : delta(atual, anterior);
   const [currentInsights, prevInsights, adInsights, demographics, curReachR, prevReachR, activeAdsR] = await Promise.allSettled([
     ehHoje
       ? getHourlyInsights(metaAccountId, metaToken, period.start).then((l) => porHora(l, period.start, ateHora))
@@ -366,14 +323,15 @@ export async function buildSnapshot(params: {
 
   const curMessages = cur.reduce((acc, r) => acc + contarResultado(r.actions), 0);
   const curSpend    = sumNum(cur, "spend");
-  // Alcance: usa o dedup da conta; só cai na soma diária (super-conta) se a API falhar. Hoje não tem
-  // soma de reserva (por hora a Meta manda zero): falhou, fica sem número — nunca um zero falso.
-  const curReach: number | null = ehHoje ? curReachDedup : (curReachDedup ?? sumNum(cur, "reach"));
+  // Alcance: só o deduplicado da conta. Falhou → sem número (null), nunca a soma dos dias (B1 da
+  // auditoria de 01/12/2026) — ver alcanceDoPeriodo. No "Hoje" as linhas são por hora, sem alcance.
+  const curReach = alcanceDoPeriodo(curReachDedup, ehHoje ? null : cur);
   const curCpa: number | null  = curMessages > 0 ? curSpend / curMessages : null;
 
   const prevMessages = prev.reduce((acc, r) => acc + contarAnterior(r.actions), 0);
   const prevSpend    = sumNum(prev, "spend");
-  const prevReach    = prevReachDedup ?? sumNum(prev, "reach");
+  // Anterior sem alcance confiável → null, e a variação do alcance some (não vira "−71%").
+  const prevReach    = ehHoje ? null : alcanceDoPeriodo(prevReachDedup, prevInsights.status === "fulfilled" ? prev : null);
   const prevCpa: number | null = prevMessages > 0 ? prevSpend / prevMessages : null;
 
   // ── Chart (série diária) ──────────────────────────────────────────────────
@@ -391,7 +349,7 @@ export async function buildSnapshot(params: {
     const linha = prevPorDataIso.get(par);
     return linha ? valor(linha) : 0;
   });
-  const temAnterior = prevInsights.status === "fulfilled";
+  const temAnterior = prevInsights.status === "fulfilled" && !semComparacao;
   const previous_messages = temAnterior ? alinharAnterior((r) => contarAnterior(r.actions)) : null;
   const previous_series = temAnterior
     ? {
@@ -494,12 +452,12 @@ export async function buildSnapshot(params: {
     result_kind: tipoResultado,
     period: { kind: params.periodKind, ...period },
     kpis: {
-      messages: { value: curMessages, ...delta(curMessages, prevMessages) },
-      spend:    { value: Math.round(curSpend * 100) / 100, ...delta(curSpend, prevSpend) },
+      messages: { value: curMessages, ...variacao(curMessages, prevMessages) },
+      spend:    { value: Math.round(curSpend * 100) / 100, ...variacao(curSpend, prevSpend) },
       cpa: curCpa !== null
-        ? { value: Math.round(curCpa * 100) / 100, ...delta(curCpa, prevCpa ?? 0) }
+        ? { value: Math.round(curCpa * 100) / 100, ...variacao(curCpa, prevCpa ?? 0) }
         : { value: null, delta_pct: null, direction: "neutral" as const },
-      reach:    curReach != null ? { value: curReach, ...delta(curReach, ehHoje ? 0 : prevReach) } : { value: null, delta_pct: null, direction: "neutral" as const },
+      reach:    curReach != null ? { value: curReach, ...variacao(curReach, prevReach ?? 0) } : { value: null, delta_pct: null, direction: "neutral" as const },
     },
     chart: {
       granularidade: ehHoje ? "hora" : "dia",
