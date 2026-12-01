@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import {
   User, FileText, Shield, Upload, Camera, Check, Loader2,
   Eye, EyeOff, AlertTriangle, Building2, ChevronRight, MapPin, RefreshCw,
-  Facebook, Instagram, Search, X, type LucideIcon,
+  Facebook, Instagram, Search, X, MessageCircle, type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { chamar } from "@/lib/api/chamar";
@@ -18,6 +18,7 @@ import { lerAcessos, faltaNoAcesso, type FaltaNoAcesso, type StatusAcesso, type 
 import { enviarComNovaTentativa, motivoDoArquivoQueNaoSubiu, valeTentarDeNovo } from "@/lib/onboarding/upload";
 import { falhaDeAbertura, fraseDoErroDoEnvio, esperaDoRascunho, deveSalvarAoSair, type FalhaDeAbertura } from "@/lib/onboarding/pagina";
 import { separarNumeroDaRua } from "@/lib/empresa/endereco";
+import { linkWhatsapp } from "@/lib/portal/contato";
 
 // ─── Types ──────────────────────────────────────────────────
 interface SubmissionData {
@@ -654,7 +655,7 @@ export default function ExternalOnboardingPage() {
     setLoading(true);
     setFalhaAbrir(null);
     setError("");
-    chamar<Record<string, unknown> & { error?: string; submission?: SubmissionData }>(`/api/onboarding?token=${encodeURIComponent(token)}`)
+    chamar<Record<string, unknown> & { error?: string }>(`/api/onboarding?token=${encodeURIComponent(token)}`)
       .then((r) => {
         const data = r.data;
         if (!r.ok || !data) {
@@ -664,17 +665,8 @@ export default function ExternalOnboardingPage() {
           setError(falha === "invalido" ? "Este link de cadastro não existe ou expirou. Peça um novo à equipe da Lone Mídia."
             : r.status === 0 ? "Sem conexão com a internet agora." : "O sistema não respondeu agora.");
         } else if (data.error === "already_submitted") {
+          // Cadastro já enviado: a rota devolve só o status, sem os dados (01/12/2026).
           setSubmitted(true);
-          if (data.submission) {
-            // Guarda o envio: "Preciso corrigir algo" reabre o formulário com os dados e os documentos.
-            setSubmission(data.submission);
-            restaurar(data.submission);
-            setSubmittedData({
-              contactName: (data.submission.contact_name as string) || "",
-              nomeFantasia: (data.submission.nome_fantasia as string) || "",
-              cnpj: (data.submission.cnpj as string) || "",
-            });
-          }
         } else if (data.error) {
           setError(data.error);
         } else {
@@ -912,10 +904,13 @@ export default function ExternalOnboardingPage() {
             <li>3. Kickoff e início das operações</li>
           </ul>
         </div>
-        <button onClick={() => { setSubmitted(false); setError(""); setStep("dados"); }}
-          className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1.5 mx-auto">
-          <RefreshCw size={12} /> Preciso corrigir algo
-        </button>
+        {/* 01/12/2026 (auditoria de segurança): o link enviado não reabre mais o formulário — ele seguia
+            aceitando reescrita e devolvia CPF e endereço a quem tivesse a URL. Corrigir passa pela
+            equipe, que manda um link novo já preenchido (lib/onboarding/link.ts). */}
+        <a href={linkWhatsapp()} target="_blank" rel="noopener noreferrer"
+          className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center justify-center gap-1.5 mx-auto">
+          <MessageCircle size={12} /> Precisa corrigir algo? Fale com a equipe pelo WhatsApp
+        </a>
       </div>
     </div>
   );

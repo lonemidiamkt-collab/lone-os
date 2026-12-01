@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { formatoDoArquivo, type Formato } from "@/lib/upload/imagem";
 import { limiteDoDocumento } from "@/lib/onboarding/etapas";
 import { valorAposUpload } from "@/lib/onboarding/docs";
+import { linkAceitaEscrita, recusaDeEscrita } from "@/lib/onboarding/link";
 import { LIMITE_UPLOAD, ESPERA_SUGERIDA_S } from "@/lib/onboarding/upload";
 import { criarLimite, ipDe } from "@/lib/portal/limite";
 import { createClient } from "@supabase/supabase-js";
@@ -65,11 +66,16 @@ export async function POST(req: NextRequest) {
     }
     const { data: sub } = await supabase
       .from("client_onboarding_submissions")
-      .select("client_id")
+      .select("client_id, status, submitted_at")
       .eq("token", token)
       .maybeSingle();
     if (!sub || sub.client_id !== clientId) {
       return NextResponse.json({ error: "Token inválido para este cliente." }, { status: 401 });
+    }
+    // Cadastro já enviado não recebe arquivo pelo link (01/12/2026, lib/onboarding/link.ts).
+    if (!linkAceitaEscrita(sub)) {
+      const r = recusaDeEscrita(sub);
+      return NextResponse.json(r.corpo, { status: r.status });
     }
     // Só conta depois de validar: token inventado não ocupa lugar no limite.
     if (LIMITE_TOKEN.estourou(token)) return muitosEnvios();

@@ -12,9 +12,12 @@
 
 export type FalhaDeAbertura = "invalido" | "indisponivel";
 
-/** O GET do cadastro falhou: link que não existe (404/400) ou sistema fora do ar (o resto). */
+/**
+ * O GET do cadastro falhou: link que não existe (404/400) ou expirado (410, passado o prazo depois do
+ * envio — lib/onboarding/link.ts) ou sistema fora do ar (o resto).
+ */
 export function falhaDeAbertura(status: number): FalhaDeAbertura {
-  return status === 404 || status === 400 ? "invalido" : "indisponivel";
+  return status === 404 || status === 400 || status === 410 ? "invalido" : "indisponivel";
 }
 
 /**

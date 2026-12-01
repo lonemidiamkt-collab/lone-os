@@ -1,6 +1,7 @@
 "use server";
 
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { equipeDaAcao } from "@/lib/auth/sessao-da-acao";
 
 export interface MetaHealthData {
   status: "green" | "yellow" | "red";
@@ -16,7 +17,12 @@ export interface MetaHealthData {
   checked_at: string;
 }
 
-export async function getMetaHealth(): Promise<MetaHealthData> {
+/**
+ * Saúde da integração com a Meta (token, último sync). Só para a EQUIPE logada (01/12/2026): antes
+ * respondia a qualquer um que chamasse a action. Sem sessão de equipe devolve null.
+ */
+export async function getMetaHealth(accessToken: string | null): Promise<MetaHealthData | null> {
+  if (!(await equipeDaAcao(accessToken))) return null;
   const { data: settings } = await supabaseAdmin
     .from("agency_settings")
     .select("key, value")

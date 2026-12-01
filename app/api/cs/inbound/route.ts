@@ -2,7 +2,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { randomBytes, timingSafeEqual } from "crypto";
+import { randomBytes } from "crypto";
+import { conferirSegredoInbound, avisarSegredoNaUrl } from "@/lib/cs/segredo-inbound";
+import { autorParaLog, jidParaLog, textoParaLog } from "@/lib/cs/log-seguro";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isOpenAIConfigured } from "@/lib/ai/openai";
 import { parseUpsert, isTrivial, isLoneTeam, ehNomeEquipeLone, type EvolutionUpsert } from "@/lib/cs/ingest";
@@ -136,13 +138,11 @@ const CLIENT_COLS =
   "id, name, nome_fantasia, nicho, campaign_briefing, fixed_briefing, assigned_social, assigned_designer, assigned_traffic, agente_ativo";
 
 function authorized(req: NextRequest): boolean {
-  const secret = process.env.CS_INBOUND_SECRET;
-  if (!secret) return false;
-  // Query string aceita por compatibilidade (o webhook da Evolution está configurado com
-  // ?secret=) — migrar pro header x-cs-secret e aí remover o fallback. Comparação constant-time.
-  const got = req.headers.get("x-cs-secret") || req.nextUrl.searchParams.get("secret") || "";
-  const a = Buffer.from(got), b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
+  // Header x-cs-secret, comparado em tempo constante (lib/cs/segredo-inbound.ts). A URL (?secret=) ainda
+  // é aceita porque a Evolution manda assim — TODO(seguranca): RETIRAR o fallback depois da troca.
+  const c = conferirSegredoInbound(req.headers, req.nextUrl.searchParams, process.env.CS_INBOUND_SECRET);
+  if (c.ok && c.via === "url") avisarSegredoNaUrl();
+  return c.ok;
 }
 
 const splitEnv = (v?: string) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -487,7 +487,7 @@ async function checarSatisfacao(
     }).then(() => {}, () => {});
 
     if (porta.veto) {
-      console.log(`[CS/inbound] termômetro VETADO (${porta.veto}) sobre=${s.sobre} risco=${s.risco} — "${mensagem.slice(0, 70)}"`);
+      console.log(`[CS/inbound] termômetro VETADO (${porta.veto}) sobre=${s.sobre} risco=${s.risco} — (${textoParaLog(mensagem)})`);
     }
 
     // Sinal grave sobe o nível de atenção do cliente (só ESCALA, nunca abaixa sozinho — quem melhora
@@ -777,7 +777,7 @@ async function responderPapo(p: {
     }
     if (calarPromessa) {
       pushHist(p.groupJid, "Você (Lone)", "(calei: tarefa avisada não foi marcada)");
-      console.log(`[CS/inbound] calei a promessa de marcar tarefa (${p.podeAgir ? "sem tarefa que bata" : "sem autoridade"}): "${p.texto.slice(0, 40)}"`);
+      console.log(`[CS/inbound] calei a promessa de marcar tarefa (${p.podeAgir ? "sem tarefa que bata" : "sem autoridade"}): (${textoParaLog(p.texto)})`);
       return;
     }
     // "ANOTEI" SEM TER ANOTADO NÃO SAI (30/11/2026). Caso real (25/11): "Reunião do [cliente] dia 25 às
@@ -803,7 +803,7 @@ async function responderPapo(p: {
     if (!deveFalar(p.sinais, veredicto)) {
       const motivo = veredicto.ignorar ? "não era pra Lone" : "era só recibo";
       pushHist(p.groupJid, "Você (Lone)", `(calei: ${motivo})`);
-      console.log(`[CS/inbound] calei (${motivo}): "${p.texto.slice(0, 40)}"`);
+      console.log(`[CS/inbound] calei (${motivo}): (${textoParaLog(p.texto)})`);
       return;
     }
     const enviada = await csSendGroupText(p.groupJid, resp, p.quotedMsgId || undefined);
@@ -825,7 +825,7 @@ async function responderPapo(p: {
         console.log(`[CS/inbound] regra (${alvo.nome}) → ${r.tipo}: ${ensino.regra.slice(0, 60)}`);
       }
     }
-    console.log(`[CS/inbound] conversa (debounced) com ${p.authorName || "equipe"}: "${p.texto.slice(0, 50)}"`);
+    console.log(`[CS/inbound] conversa (debounced) com ${p.authorName ? autorParaLog(p.authorName, null) : "equipe"}: (${textoParaLog(p.texto)})`);
   } catch (e) {
     console.error("[CS/inbound] responderPapo erro:", e);
   }
@@ -1153,7 +1153,7 @@ async function processarInbound(req: NextRequest) {
   // A releitura da fila de não lidas recebe "não classificou" e a mensagem continua na fila.
   const portao = await loninhoPodeLer();
   if (!portao.ler) {
-    console.log(`[CS/inbound] ${portao.motivo} — ignorada (grupo=${msg.groupJid})`);
+    console.log(`[CS/inbound] ${portao.motivo} — ignorada (grupo=${jidParaLog(msg.groupJid)})`);
     anotar(portao.motivo);
     return req.headers.get("x-cs-releitura") === "1"
       ? NextResponse.json({ ok: true, classified: false, reason: portao.motivo })
@@ -1226,7 +1226,8 @@ async function processarInbound(req: NextRequest) {
   // grupo, autor, se é imagem/áudio. Sem isso, mensagem descartada (allowlist/equipe) sumia sem
   // rastro e a gente ficava adivinhando se o webhook entregou.
   const naAllow = pilotGroupAllowlist();
-  console.log(`[CS/inbound] recv grupo=${msg.groupJid}${naAllow.length && !naAllow.includes(msg.groupJid) ? "(fora-allowlist)" : ""} autor="${msg.authorName || msg.authorJid}"${msg.isImage ? " [img]" : ""}${msg.isAudio ? " [audio]" : ""} texto="${msg.text.slice(0, 60)}"`);
+  // 01/12/2026 (auditoria): sem o texto da mensagem e com o telefone mascarado (lib/cs/log-seguro.ts).
+  console.log(`[CS/inbound] recv grupo=${jidParaLog(msg.groupJid)}${naAllow.length && !naAllow.includes(msg.groupJid) ? "(fora-allowlist)" : ""} autor="${autorParaLog(msg.authorName, msg.authorJid)}"${msg.isImage ? " [img]" : ""}${msg.isAudio ? " [audio]" : ""} texto=${textoParaLog(msg.text)}`);
 
   // ─── Onboarding em andamento neste grupo? A mensagem do cliente é uma RESPOSTA do onboarding. ───
   // Vem ANTES da allowlist: o grupo do cliente novo pode ainda não estar na allowlist.
@@ -1320,7 +1321,7 @@ async function processarInbound(req: NextRequest) {
   if (autoridade.autor) definirAtor(autoridade.autor.nome, autoridade.autor.papel);
   const podeAgirC = grupoNosso && autoridade.ok;
   if (grupoNosso && !autoridade.ok && msg.text) {
-    console.log(`[CS/inbound] remetente sem autoridade para ação (${msg.authorName || msg.authorJid}) — só leitura`);
+    console.log(`[CS/inbound] remetente sem autoridade para ação (${autorParaLog(msg.authorName, msg.authorJid)}) — só leitura`);
   }
   // 25/10/2026 (onda 5): comando de AÇÃO pedido por quem não tem autoridade recebe uma frase com o porquê
   // (lib/cs/autoridade-comandos.ts) e nada é feito. Antes férias, onboarding, mover card, ajustar pedido,
@@ -1328,7 +1329,7 @@ async function processarInbound(req: NextRequest) {
   const recusarSemAutoridade = async (acao: AcaoDoTime, resposta: Record<string, unknown>) => {
     await csSendGroupText(msg.groupJid, textoSemAutoridade(acao, { naoConferi: autoridade.naoConferi }), msg.messageId,
       { origem: "sem-autoridade", destino: "interno" });
-    console.log(`[CS/inbound] ${acao} recusado: ${msg.authorName || msg.authorJid} sem autoridade${autoridade.naoConferi ? " (lista da equipe não carregou)" : ""}`);
+    console.log(`[CS/inbound] ${acao} recusado: ${autorParaLog(msg.authorName, msg.authorJid)} sem autoridade${autoridade.naoConferi ? " (lista da equipe não carregou)" : ""}`);
     return NextResponse.json({ ok: true, ...resposta, autoridade: autoridade.naoConferi ? "nao_conferida" : "sem_autoridade" });
   };
 
@@ -1350,7 +1351,7 @@ async function processarInbound(req: NextRequest) {
     const ouvido = await ouvirAudio(payload.data ?? {}, ctxAud);
     if (!ouvido.ok) {
       const motivo = rotuloMotivoAudio(ouvido.motivo, ouvido.detalhe);
-      console.warn(`[CS/inbound] 🎤 áudio não ouvido (${msg.authorName || msg.authorJid} em ${msg.groupJid}): ${motivo} — ${ouvido.detalhe}`);
+      console.warn(`[CS/inbound] 🎤 áudio não ouvido (${autorParaLog(msg.authorName, msg.authorJid)} em ${jidParaLog(msg.groupJid)}): ${motivo} — ${ouvido.detalhe}`);
       // Releitura: continua na fila, a rotina tenta de novo na próxima rodada.
       // `soEsta`: mídia que não baixa é problema DESTA mensagem — a rotina segue para as outras em vez de parar.
       if (releitura) return NextResponse.json({ ok: true, classified: false, reason: `áudio: ${motivo}`, soEsta: ouvido.motivo === "midia" });
@@ -1381,7 +1382,7 @@ async function processarInbound(req: NextRequest) {
     }
     msg.text = ouvido.texto;
     if (!msg.text) return NextResponse.json({ ok: true, skip: "áudio sem fala" });
-    console.log(`[CS/inbound] 🎤 áudio transcrito (${msg.authorName || "?"}): "${msg.text.slice(0, 80)}"`);
+    console.log(`[CS/inbound] 🎤 áudio transcrito (${autorParaLog(msg.authorName, null)}): (${textoParaLog(msg.text)})`);
     // Releitura que ouviu: a fila passa a guardar o texto (se a classificação falhar, não paga o Whisper de novo).
     if (releitura) {
       const textoOuvido = msg.text;
@@ -3254,7 +3255,7 @@ async function processarInbound(req: NextRequest) {
           (d.msg_id_sugestao as string) || undefined);
         if (r.ok && r.id) await supabaseAdmin.from("cs_demandas").update({ msg_id_sugestao: r.id }).eq("id", d.id);
       }
-      console.log(`[CS/inbound] enriqueci demanda interna ${d.codigo} com follow-up ("${msg.text.slice(0, 40)}")`);
+      console.log(`[CS/inbound] enriqueci demanda interna ${d.codigo} com follow-up (${textoParaLog(msg.text)})`);
       return NextResponse.json({ ok: true, enriquecida: d.codigo as string });
     }
   }
@@ -3352,7 +3353,7 @@ async function processarInbound(req: NextRequest) {
         msg.text = msg.text
           ? `${msg.text}\n[Imagem que o cliente enviou: ${v.descricao}]`
           : `[Imagem que o cliente enviou: ${v.descricao}]`;
-        console.log(`[CS/inbound] 🖼️ imagem descrita (${msg.authorName || "?"}): "${v.descricao.slice(0, 80)}"`);
+        console.log(`[CS/inbound] 🖼️ imagem descrita (${autorParaLog(msg.authorName, null)}): (${textoParaLog(v.descricao)})`);
       } else if (!msg.text) {
         // Visão não leu a foto. Se o cliente JÁ tem demanda pendente recente (rajada de fotos), não
         // deixa cair: entra como mais um item do card. Fora de rajada, segue trivial (é descartada).
@@ -3392,7 +3393,7 @@ async function processarInbound(req: NextRequest) {
     if (t) clients = [t];
   }
   if (!clients || clients.length === 0) {
-    console.warn("[CS/inbound] grupo sem cliente mapeado:", msg.groupJid);
+    console.warn("[CS/inbound] grupo sem cliente mapeado:", jidParaLog(msg.groupJid));
     return NextResponse.json({ ok: true, skip: "grupo sem cliente" });
   }
 
@@ -3665,7 +3666,7 @@ async function processarInbound(req: NextRequest) {
           (pendente.msg_id_sugestao as string) || undefined);
         if (r.ok && r.id) await supabaseAdmin.from("cs_demandas").update({ msg_id_sugestao: r.id }).eq("id", pendente.id);
       }
-      console.log(`[CS/inbound] coalesce${reclassificou ? "+reclass" : ""} → demanda ${pendente.codigo} (+"${msg.text.slice(0, 40)}")`);
+      console.log(`[CS/inbound] coalesce${reclassificou ? "+reclass" : ""} → demanda ${pendente.codigo} (+${textoParaLog(msg.text)})`);
       return NextResponse.json({ ok: true, coalesced: pendente.codigo as string, reclassificada: reclassificou });
     }
     console.log(`[CS/inbound] rajada com assunto novo → não coalesce, segue como demanda própria`);
@@ -4097,7 +4098,7 @@ async function processarInbound(req: NextRequest) {
           clientId: c.id as string, groupJid: msg.groupJid, messageId: msg.messageId,
           texto: msg.text, autor: msg.authorName ?? undefined,
         });
-        if (id) console.log(`[CS/requests] pendência aberta (${clienteNome}): ${msg.text.slice(0, 60)}`);
+        if (id) console.log(`[CS/requests] pendência aberta (${clienteNome}): ${textoParaLog(msg.text)}`);
       } catch (err) { console.error("[CS/requests] abrir falhou:", String(err)); }
     })();
   }
@@ -4336,7 +4337,7 @@ async function processarInbound(req: NextRequest) {
     }
   }
 
-  console.log(`[CS/inbound] ${clienteNome} "${msg.text.slice(0, 60)}" → ${sugeridas.join(", ") || "nenhuma demanda"}${aprovacaoDetectada ? " (+aprovação)" : ""}`);
+  console.log(`[CS/inbound] ${clienteNome} (${textoParaLog(msg.text)}) → ${sugeridas.join(", ") || "nenhuma demanda"}${aprovacaoDetectada ? " (+aprovação)" : ""}`);
   return NextResponse.json({ ok: true, classified: true, cliente: clienteNome, sugeridas, multiCliente, aprovacao: aprovacaoDetectada });
   } catch (e) {
     // Falha no meio do processamento (ex.: IA 500, DB): LIBERA o claim pra o retry do Evolution poder
