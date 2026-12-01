@@ -28,10 +28,10 @@ describe("gastoDiario — falha ≠ zero", () => {
     expect(gastoDiario(undefined)).toBeNull();
   });
   it("Meta respondeu sem gasto → média 0, não null", () => {
-    expect(gastoDiario([0, 0, 0, 0, 0, 0, 0])).toEqual({ last3: [], avg: 0 });
+    expect(gastoDiario([0, 0, 0, 0, 0, 0, 0])).toEqual({ last3: [0, 0, 0], avg: 0 });
   });
-  it("média dos 3 últimos dias com gasto", () => {
-    expect(gastoDiario([5, 0, 10, 20, 0, 30, 0])).toEqual({ last3: [10, 20, 30], avg: 20 });
+  it("média dos 3 últimos dias do calendário, dia zerado conta como 0 (auditoria B3, 01/12/2026)", () => {
+    expect(gastoDiario([5, 0, 10, 20, 0, 30, 0])).toEqual({ last3: [0, 30, 0], avg: 10 });
   });
 });
 

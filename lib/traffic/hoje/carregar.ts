@@ -19,9 +19,10 @@ import {
 import { carregarVistos } from "./vistos";
 import { carregarReferencias, type ReferenciasCarregadas } from "@/lib/traffic/referencia-nicho-server";
 import { faltaNoBanco } from "@/lib/trafego/anuncios-server";
+import { comGastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
 
 const COLS_CLIENTE = "id, name, nome_fantasia, logo, doc_logo, active, churned_at, draft_status, paused_at, paused_until, service_type, assigned_traffic, meta_ad_account_id";
-const COLS_CONTA = "id, client_id, meta_account_id, account_status, sync_error, last_balance, is_prepaid, monthly_budget, current_month_spend, last_3d_avg_spend, last_synced_at";
+const COLS_CONTA = "id, client_id, meta_account_id, account_status, sync_error, last_balance, is_prepaid, monthly_budget, current_month_spend, current_month_spend_mes, last_3d_avg_spend, last_synced_at";
 
 type Resultado<T> = { data: T[] | null; error: { message: string } | null };
 
@@ -127,7 +128,8 @@ export async function carregarHoje(email: string, agora = new Date()): Promise<R
   const linhas = montarLinhas({
     agora, ontem,
     clientes: clientesRes.data ?? [],
-    contas, configs, anomalias, metricas, diagnostico,
+    // Gasto do mês de OUTRO mês não conta (auditoria B10): vira "sem leitura".
+    contas: comGastoDoMesValido(contas, agora), configs, anomalias, metricas, diagnostico,
     vistos: vistos.mapa,
     ajustes: {
       warningPct: numero(ajuste.get("traffic_alert_warning_pct"), AJUSTES_PADRAO.warningPct),

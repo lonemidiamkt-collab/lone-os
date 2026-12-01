@@ -13,13 +13,17 @@
 //    aba funciona, só não sobrevive a um restart.
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { fetchCampaignInsights, fetchAccountDemographics, TokenExpiredError } from "@/lib/meta/insights-server";
+import { fetchCampaignInsights, fetchAccountDemographics, fetchAccountTotals, TokenExpiredError } from "@/lib/meta/insights-server";
 import {
   argumentosMeta, chavePeriodo, estadoDoToken, mensagemConexao, ERRO_TOKEN,
   type EstadoConexao, type Periodo,
 } from "@/lib/trafego/anuncios";
 
 const TABELA = "meta_campaign_cache";
+const COLUNAS_BASE = "client_id, period, meta_ad_account_id, campaigns, demographics, synced_at, attempted_at, error";
+// account_totals vem da migração 20261201120000. Antes dela a coluna não existe: lê/grava sem ela
+// (os totais da conta ficam "indisponíveis") em vez de cair na memória e perder o cache inteiro.
+const COLUNAS = `${COLUNAS_BASE}, account_totals`;
 export const MAX_SIMULTANEAS = 4;
 
 export interface LinhaCache {
@@ -28,6 +32,12 @@ export interface LinhaCache {
   meta_ad_account_id: string | null;
   campaigns: unknown[];
   demographics: unknown | null;
+  /**
+   * Totais da CONTA no período (gasto, impressões, alcance deduplicado, cliques), lidos junto com as
+   * campanhas (auditoria B5/B6, 01/12/2026). null = a leitura falhou ou é anterior à migração
+   * 20261201120000 — a tela mostra o alcance como indisponível, nunca a soma das campanhas.
+   */
+  account_totals?: unknown | null;
   synced_at: string | null;
   attempted_at: string | null;
   error: string | null;
@@ -85,11 +95,9 @@ export async function lerConexao(): Promise<ConexaoMeta & { token: string | null
 /** Linhas guardadas do período para esses clientes. `persistente` = veio do banco (migração aplicada). */
 export async function lerCache(clientIds: string[], period: string): Promise<{ linhas: LinhaCache[]; persistente: boolean }> {
   if (clientIds.length === 0) return { linhas: [], persistente: true };
-  const { data, error } = await supabaseAdmin
-    .from(TABELA)
-    .select("client_id, period, meta_ad_account_id, campaigns, demographics, synced_at, attempted_at, error")
-    .eq("period", period)
-    .in("client_id", clientIds);
+  const ler = (cols: string) => supabaseAdmin.from(TABELA).select(cols).eq("period", period).in("client_id", clientIds);
+  let { data, error } = await ler(COLUNAS);
+  if (error && faltaNoBanco(error)) ({ data, error } = await ler(COLUNAS_BASE));
   if (error) {
     if (!faltaNoBanco(error)) throw new Error(error.message);
     const mem = proc().memoria;
@@ -98,7 +106,7 @@ export async function lerCache(clientIds: string[], period: string): Promise<{ l
       persistente: false,
     };
   }
-  return { linhas: (data ?? []) as LinhaCache[], persistente: true };
+  return { linhas: (data ?? []) as unknown as LinhaCache[], persistente: true };
 }
 
 async function lerLinha(clientId: string, period: string): Promise<LinhaCache | null> {
@@ -116,13 +124,20 @@ async function gravar(parcial: Partial<LinhaCache> & { client_id: string; period
     campaigns: [], demographics: null, synced_at: null, attempted_at: null, error: null,
   };
 
-  const { data, error } = await supabaseAdmin.from(TABELA)
-    .upsert(parcial, { onConflict: "client_id,period" })
-    .select("client_id, period, meta_ad_account_id, campaigns, demographics, synced_at, attempted_at, error")
+  const upsert = (linha: Partial<LinhaCache>, cols: string) => supabaseAdmin.from(TABELA)
+    .upsert(linha, { onConflict: "client_id,period" })
+    .select(cols)
     .maybeSingle();
+  let { data, error } = await upsert(parcial, COLUNAS);
+  if (error && faltaNoBanco(error)) {
+    // Sem a coluna account_totals: grava o resto (os totais da conta ficam indisponíveis nesta leitura).
+    const { account_totals: _semColuna, ...semTotais } = parcial;
+    void _semColuna;
+    ({ data, error } = await upsert(semTotais, COLUNAS_BASE));
+  }
   if (!error && data) {
     mem.delete(chave); // o banco é a verdade; memória só serve enquanto a tabela não existe
-    return data as LinhaCache;
+    return data as unknown as LinhaCache;
   }
   if (error && !faltaNoBanco(error)) console.error(`[anuncios] gravar ${chave}:`, error.message);
   const linha = { ...base, ...parcial } as LinhaCache;
@@ -168,13 +183,16 @@ async function executar(clientId: string, periodo: Periodo): Promise<ResultadoSy
   const agora = new Date().toISOString();
   const { dias, de, ate } = argumentosMeta(periodo);
   try {
-    const [campanhas, demografia] = await Promise.all([
+    const [campanhas, demografia, totais] = await Promise.all([
       fetchCampaignInsights(conexao.token, conta, dias, de, ate),
       fetchAccountDemographics(conexao.token, conta, dias, de, ate).catch(() => null),
+      // Totais da conta (alcance deduplicado e o gasto de TODAS as campanhas, arquivadas inclusive).
+      // Falha → null, gravado junto: o total desta leitura fica "indisponível", não o de uma leitura velha.
+      fetchAccountTotals(conexao.token, conta, dias, de, ate).catch(() => null),
     ]);
     const linha = await gravar({
       client_id: clientId, period, meta_ad_account_id: conta,
-      campaigns: campanhas as unknown[], demographics: demografia,
+      campaigns: campanhas as unknown[], demographics: demografia, account_totals: totais,
       synced_at: agora, attempted_at: agora, error: null,
     });
     return { ok: true, linha };

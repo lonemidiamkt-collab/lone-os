@@ -19,6 +19,7 @@ import type {
 import { DADOS_VAZIOS, DIA_MS } from "./dados";
 import { DIAS_EVENTO } from "./regras";
 import { podeVerComercial } from "@/lib/crm/acesso";
+import { comGastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
 
 const COLS_CLIENTE = "id, name, nome_fantasia, logo, doc_logo, status, active, churned_at, draft_status, paused_at, paused_until, created_at, assigned_social, assigned_traffic, assigned_designer, service_type, current_health_level, current_health_score, last_client_msg_at, agente_ativo, meta_ad_account_id, public_report_enabled, instagram_user, last_post_date";
 const COLS_CARD = "id, client_id, title, status, due_date, social_media, designer_delivered_at, social_confirmed_at, client_approved_at, status_changed_at, column_entered_at, publish_verified_at, alteracao_pendente_em";
@@ -89,7 +90,7 @@ export async function carregarDados(papel: Papel, email: string, agora = new Dat
     ler<TarefaRow>("tarefas", db.from("tasks").select("id, title, client_id, client_name, assigned_to, role, due_date, priority, status")
       .neq("status", "done").not("due_date", "is", null).lt("due_date", hoje).limit(2000) as never),
     f.trafego
-      ? ler<ContaRow>("contas de anúncio", db.from("ad_accounts").select("id, client_id, meta_account_id, account_status, sync_error, last_balance, is_prepaid, monthly_budget, current_month_spend, last_3d_avg_spend") as never)
+      ? ler<ContaRow>("contas de anúncio", db.from("ad_accounts").select("id, client_id, meta_account_id, account_status, sync_error, last_balance, is_prepaid, monthly_budget, current_month_spend, current_month_spend_mes, last_3d_avg_spend") as never)
       : Promise.resolve([] as ContaRow[]),
     f.trafego
       ? ler<ConfigAlertaRow>("config de alertas", db.from("client_alert_config").select("client_id, verba_minima, alert_verba_baixa, alert_verba_zerada, alert_erro_conta, alert_sem_gasto") as never)
@@ -145,7 +146,8 @@ export async function carregarDados(papel: Papel, email: string, agora = new Dat
     dados: {
       ...DADOS_VAZIOS,
       clientes: clientesRes.data ?? [],
-      cards, demandas, pedidosArte, rejeicoes, tarefas, contas, configAlerta, anomalias, contratos, leads, eventos,
+      // Gasto do mês de OUTRO mês não conta (auditoria B10): vira "sem leitura".
+      cards, demandas, pedidosArte, rejeicoes, tarefas, contas: comGastoDoMesValido(contas, agora), configAlerta, anomalias, contratos, leads, eventos,
       motivosSaude,
       time: membros,
       ajustes: {

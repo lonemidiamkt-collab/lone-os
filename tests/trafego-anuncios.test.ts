@@ -72,7 +72,7 @@ describe("campanhas", () => {
       { id: "2", status: "paused", spend: 50, results: 2, leads: 0, messages: 2, clicks: 5, impressions: 500, hasData: true },
       { id: "3", status: "active", spend: 999, insightsFailed: true },
     ], dono);
-    expect(resumirCampanhas(camps)).toEqual({ spend: 150, results: 7, leads: 5, messages: 2, clicks: 15, impressions: 1500, campanhas: 3, ativas: 2, semDados: 1 });
+    expect(resumirCampanhas(camps)).toEqual({ spend: 150, results: 7, leads: 5, messages: 2, clicks: 15, impressions: 1500, campanhas: 3, ativas: 2, semDados: 1, alcance: null, fonteGasto: "campanhas" });
   });
 });
 
@@ -181,12 +181,13 @@ vi.mock("@/lib/supabase/server", () => ({ supabaseAdmin: { from: (t: string) => 
 
 const meta = vi.hoisted(() => {
   class TokenExpiredError extends Error {}
-  return { TokenExpiredError, campanhas: vi.fn(), demografia: vi.fn() };
+  return { TokenExpiredError, campanhas: vi.fn(), demografia: vi.fn(), totais: vi.fn() };
 });
 vi.mock("@/lib/meta/insights-server", () => ({
   TokenExpiredError: meta.TokenExpiredError,
   fetchCampaignInsights: meta.campanhas,
   fetchAccountDemographics: meta.demografia,
+  fetchAccountTotals: meta.totais,
 }));
 
 import { sincronizarAnuncios, lerCache, lerConexao, emAndamento, MAX_SIMULTANEAS } from "@/lib/trafego/anuncios-server";
@@ -202,6 +203,7 @@ beforeEach(() => {
   banco.upserts = [];
   meta.campanhas.mockReset().mockResolvedValue([{ id: "c1", name: "Campanha", status: "active", spend: 10, hasData: true }]);
   meta.demografia.mockReset().mockResolvedValue(null);
+  meta.totais.mockReset().mockResolvedValue(null);
 });
 
 describe("servidor: leitura e cache", () => {
@@ -214,6 +216,19 @@ describe("servidor: leitura e cache", () => {
     expect(linhas[0]).toMatchObject({ error: null, meta_ad_account_id: "act_123" });
     expect(linhas[0].synced_at).toBeTruthy();
     expect(linhas[0].campaigns).toHaveLength(1);
+  });
+
+  it("guarda os totais da CONTA junto com as campanhas (alcance deduplicado, gasto com arquivadas — auditoria B5/B6)", async () => {
+    meta.totais.mockResolvedValueOnce({ spend: 30, impressions: 900, reach: 700, clicks: 12 });
+    const r = await sincronizarAnuncios("cli-1", P7)!;
+    expect(r.ok).toBe(true);
+    expect(meta.totais).toHaveBeenCalledWith("tok", "act_123", 7, undefined, undefined);
+    const { linhas } = await lerCache(["cli-1"], "7d");
+    expect(linhas[0].account_totals).toEqual({ spend: 30, impressions: 900, reach: 700, clicks: 12 });
+    // Leitura da conta que falha grava null (indisponível) — não fica o total de uma leitura velha.
+    meta.totais.mockRejectedValueOnce(new Error("timeout"));
+    await sincronizarAnuncios("cli-1", P7);
+    expect((await lerCache(["cli-1"], "7d")).linhas[0].account_totals).toBeNull();
   });
 
   it("token recusado pela Meta grava o erro e MANTÉM a última leitura boa", async () => {

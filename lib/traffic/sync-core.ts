@@ -32,6 +32,7 @@ import {
 } from "@/lib/budgets/operational-alerts";
 import { fetchActiveCampaignCount } from "@/lib/meta/insights-server";
 import { toBRTDateStr } from "@/lib/meta/timezone";
+import { mesDoGasto, gastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
 import { sendGroupText } from "@/lib/whatsapp/evolution";
 import { carregarVistos } from "@/lib/traffic/hoje/vistos";
 import { estaVisto } from "@/lib/traffic/hoje/visto";
@@ -111,6 +112,8 @@ type AccountRow = {
   monthly_budget: number | null;
   billing_type_source: string | null;
   current_month_spend: number | null;
+  /** Mês ("AAAA-MM-01", São Paulo) a que current_month_spend se refere — lib/trafego/gasto-do-mes. */
+  current_month_spend_mes: string | null;
   daily_spend_3d: number[] | null;
   last_3d_avg_spend: number | null;
   clients: { id: string; name: string; nome_fantasia: string | null; client_pix_key: string | null } | null;
@@ -161,7 +164,7 @@ export async function runBalanceSync(opts?: {
     .from("ad_accounts")
     .select(`
       id, meta_account_id, account_name, is_prepaid, spend_cap, monthly_budget, billing_type_source,
-      current_month_spend, daily_spend_3d, last_3d_avg_spend,
+      current_month_spend, current_month_spend_mes, daily_spend_3d, last_3d_avg_spend,
       clients!inner ( id, name, nome_fantasia, client_pix_key, paused_at, paused_until )
     `)
     .neq("clients.active", false); // não sincroniza contas de ex-clientes (churned)
@@ -179,6 +182,8 @@ export async function runBalanceSync(opts?: {
   if (accounts.length === 0) return emptyResult({});
 
   const metaIds = accounts.map((a) => a.meta_account_id);
+  // Mês a que o gasto lido agora pertence (calculado ANTES da leitura: na virada, vale o mês pedido).
+  const mesLido = mesDoGasto();
   const [metaData, dailySpendMap, monthlySpendMap] = await Promise.all([
     fetchAccountBalances(token, metaIds),
     fetchBatchDailySpend(token, metaIds),
@@ -249,9 +254,11 @@ export async function runBalanceSync(opts?: {
     const currentSpent = parseFloat(meta.amount_spent) / 100;
     const balanceFromMeta = calculateAvailableBalance(isPrepaid, account.spend_cap, meta);
     const monthlyOk = monthlySpendMap.has(account.meta_account_id);
+    // Leitura do mês falhou: o valor guardado só vale se for DESTE mês (auditoria B10). O de outro mês
+    // vira null — no dia 1º ele fazia a conta parecer com a verba estourada.
     const currentMonthSpend = monthlyOk
       ? (monthlySpendMap.get(account.meta_account_id) as number)
-      : account.current_month_spend;
+      : gastoDoMesValido(account.current_month_spend, account.current_month_spend_mes);
 
     // Saldo "efetivo" — mesma regra da página (enrichAccount): pós-pago com verba
     // contratada usa verba − gasto do mês; demais usam o saldo calculado da Meta.
@@ -313,7 +320,10 @@ export async function runBalanceSync(opts?: {
       last_error_message: null,
       last_synced_at: now,
     };
-    if (monthlyOk) updatePayload.current_month_spend = currentMonthSpend;
+    if (monthlyOk) {
+      updatePayload.current_month_spend = currentMonthSpend;
+      updatePayload.current_month_spend_mes = mesLido;
+    }
     if (dailyOk) {
       updatePayload.daily_spend_3d = last3;
       updatePayload.last_3d_avg_spend = avg3dSpend;

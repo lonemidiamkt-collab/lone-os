@@ -30,7 +30,7 @@ import { exportTrafficReportPdf, exportClientReportPdf, buildTrafficReportData, 
 import { analyzeCampaigns, generateAccountReport } from "@/lib/ai/campaignAnalyzer";
 import type { PortfolioSummary } from "@/lib/ai/campaignAnalyzer";
 import {
-  chavePeriodo, lerPeriodo, diasDoPeriodo, rotuloPeriodo, rotuloAtualizado, conexaoRecusada,
+  chavePeriodo, lerPeriodo, diasDoPeriodo, rotuloPeriodo, rotuloAtualizado, conexaoRecusada, montarPainel,
   ERRO_TOKEN, PRESETS_DIAS, type Periodo, type EstadoConexao,
 } from "@/lib/trafego/anuncios";
 import AvisoConexaoMeta from "./AvisoConexaoMeta";
@@ -144,7 +144,9 @@ export default function AnunciosMeta({
   }, [linked, selectedClient]);
 
   const [expandedCampaign, setExpandedCampaign] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>("active");
+  // "Todas" por padrão (auditoria B6, 01/12/2026): o período inclui campanha pausada hoje que gastou nele, e o
+  // gasto total só bate com a conta olhando tudo.
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [visibleMetrics, setVisibleMetrics] = useState<MetricKey[]>(DEFAULT_VISIBLE_METRICS);
   const [showMetricConfig, setShowMetricConfig] = useState(false);
   const [chartMetrics, setChartMetrics] = useState<string[]>(["spend", "conversions"]);
@@ -182,24 +184,11 @@ export default function AnunciosMeta({
   const filteredCampaigns = campanhas.filter((c) => statusFilter === "all" || c.status === statusFilter);
 
   // ── Agregados (os números da Meta já vêm filtrados pelo período) ──────────
-  const agg = filteredCampaigns.reduce((acc, c) => {
-    if (insightFalhou(c)) return acc;
-    acc.spend += c.spend;
-    acc.impressions += c.impressions;
-    acc.reach += c.reach;
-    acc.clicks += c.clicks;
-    acc.conversions += c.conversions;
-    acc.messages += c.messages ?? 0;
-    acc.leads += c.leads ?? 0;
-    acc.results += c.results ?? 0;
-    return acc;
-  }, { spend: 0, impressions: 0, reach: 0, clicks: 0, conversions: 0, messages: 0, leads: 0, results: 0 });
-
-  const totalSpend = agg.spend;
-  // Média ponderada do ctr/cpc da Meta por campanha (cliques em link, não reações/comentários).
-  const avgCtr = agg.impressions > 0 ? filteredCampaigns.reduce((s, c) => s + c.ctr * c.impressions, 0) / agg.impressions : 0;
-  const avgCpc = agg.clicks > 0 ? filteredCampaigns.reduce((s, c) => s + c.cpc * c.clicks, 0) / agg.clicks : 0;
-  const avgCpm = agg.impressions > 0 ? (totalSpend / agg.impressions) * 1000 : 0;
+  // Auditoria B5/B6 (01/12/2026): com "Todas", gasto/impressões/cliques/alcance são os totais da CONTA (o
+  // alcance deduplicado e o gasto de campanha arquivada ou apagada, que não vem na lista). Alcance nunca é
+  // a soma das campanhas; CTR/CPC com divisor zero viram "—". Regras em lib/trafego/anuncios.ts montarPainel.
+  const totaisConta = detalhe && detalhe.clientId === aberto ? detalhe.totaisConta ?? null : null;
+  const painel = montarPainel(filteredCampaigns, { todas: statusFilter === "all", conta: totaisConta });
 
   // CPA campeão: o conjunto mais barato entre as campanhas filtradas (não a média da carteira).
   const championAdSet = (() => {
@@ -209,14 +198,15 @@ export default function AnunciosMeta({
   })();
   const championAdSetName = championAdSet?.cheapestAdSetName ?? null;
 
-  const metricValues: Record<MetricKey, number> = {
-    spend: totalSpend, impressions: agg.impressions, reach: agg.reach,
-    clicks: agg.clicks, conversions: agg.conversions, messages: agg.messages,
-    leads: agg.leads, ctr: avgCtr, cpc: avgCpc, cpm: avgCpm,
-    costPerConv: agg.conversions > 0 ? totalSpend / agg.conversions : 0,
+  // null = indisponível / divisor zero → "—" no cartão.
+  const metricValues: Record<MetricKey, number | null> = {
+    spend: painel.spend, impressions: painel.impressions, reach: painel.reach,
+    clicks: painel.clicks, conversions: painel.conversions, messages: painel.messages,
+    leads: painel.leads, ctr: painel.ctr, cpc: painel.cpc, cpm: painel.cpm,
+    costPerConv: painel.costPerConv,
     costPerMessage: championAdSet?.cheapestAdSetCostPerMessage ?? 0,
-    costPerLead: agg.leads > 0 ? totalSpend / agg.leads : 0,
-    costPerResult: agg.results > 0 ? totalSpend / agg.results : 0,
+    costPerLead: painel.costPerLead,
+    costPerResult: painel.costPerResult,
   };
 
   const dailyChartData = useMemo((): DailyChartPoint[] => {
@@ -272,6 +262,8 @@ export default function AnunciosMeta({
       const reportData = buildTrafficReportData(
         clienteAberto.name, filteredCampaigns, periodLabel, undefined,
         detalhe?.demografia ?? undefined, undefined, actualPeriodDays,
+        // Alcance só o deduplicado da conta (e só com "Todas"); sem ele o PDF omite o alcance.
+        statusFilter === "all" && totaisConta ? totaisConta.reach : undefined,
       );
       await (tipo === "interno" ? exportTrafficReportPdf(reportData) : exportClientReportPdf(reportData));
     } finally {
@@ -736,7 +728,7 @@ export default function AnunciosMeta({
                   const val = metricValues[m.key];
                   // Termômetro de KPI: custo menor é melhor; CTR maior é melhor.
                   const kpiClass = (() => {
-                    if (val === 0) return "";
+                    if (val == null || val === 0) return "";
                     if (m.key === "costPerLead") return val <= 15 ? "kpi-good" : val <= 40 ? "kpi-warning" : "kpi-danger";
                     if (m.key === "costPerMessage") return val <= 5 ? "kpi-good" : val <= 15 ? "kpi-warning" : "kpi-danger";
                     if (m.key === "costPerConv") return val <= 30 ? "kpi-good" : val <= 80 ? "kpi-warning" : "kpi-danger";
@@ -754,8 +746,18 @@ export default function AnunciosMeta({
                       }`}>
                         <MIcon size={16} className={kpiClass === "kpi-danger" ? "text-destructive" : kpiClass === "kpi-warning" ? "text-lone-warning" : "text-primary"} />
                       </div>
-                      <p className={`text-xl font-semibold tabular-nums ${kpiClass === "kpi-danger" ? "text-destructive" : kpiClass === "kpi-warning" ? "text-lone-warning" : "text-foreground"}`}>{m.format(val)}</p>
+                      <p className={`text-xl font-semibold tabular-nums ${kpiClass === "kpi-danger" ? "text-destructive" : kpiClass === "kpi-warning" ? "text-lone-warning" : "text-foreground"}`}>{val == null ? "—" : m.format(val)}</p>
                       <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{m.label}</p>
+                      {m.key === "reach" && val == null && (
+                        <p className="mt-1 text-[9px] text-muted-foreground" title="O alcance da conta é deduplicado pela Meta; somar o de cada campanha conta a mesma pessoa várias vezes.">
+                          {statusFilter === "all" ? "indisponível: sem leitura da conta" : "só existe para a conta toda ou uma campanha"}
+                        </p>
+                      )}
+                      {m.key === "spend" && painel.foraDaLista != null && painel.foraDaLista >= 0.01 && (
+                        <p className="mt-1 text-[9px] text-muted-foreground" title="Gasto da conta no período que não está em nenhuma campanha listada com leitura: campanha arquivada, apagada ou sem leitura.">
+                          inclui R$ {formatCurrency(painel.foraDaLista)} fora da lista
+                        </p>
+                      )}
                       {kpiClass && (
                         <p className={`mt-1 text-[9px] font-semibold uppercase tracking-wider ${kpiClass === "kpi-good" ? "text-primary" : kpiClass === "kpi-warning" ? "text-lone-warning" : "text-destructive"}`}>
                           {kpiClass === "kpi-good" ? "Saudável" : kpiClass === "kpi-warning" ? "Atenção" : "Crítico"}
@@ -912,7 +914,7 @@ export default function AnunciosMeta({
                               <p className="text-[10px] text-muted-foreground">Conv</p>
                             </div>
                             <div className="text-right">
-                              <p className={`font-semibold tabular-nums ${falhou ? "text-foreground" : camp.ctr >= 2 ? "text-primary" : camp.ctr < 0.5 ? "text-destructive" : "text-foreground"}`}>{falhou ? "—" : `${camp.ctr.toFixed(2)}%`}</p>
+                              <p className={`font-semibold tabular-nums ${falhou ? "text-foreground" : camp.ctr >= 2 ? "text-primary" : camp.ctr < 0.5 ? "text-destructive" : "text-foreground"}`}>{falhou || !(camp.impressions > 0) || !Number.isFinite(camp.ctr) ? "—" : `${camp.ctr.toFixed(2)}%`}</p>
                               <p className="text-[10px] text-muted-foreground">CTR</p>
                             </div>
                             {isExpanded ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
@@ -926,7 +928,7 @@ export default function AnunciosMeta({
                                 {[
                                   { label: "Alcance", value: formatNumber(camp.reach) },
                                   { label: "Cliques", value: formatNumber(camp.clicks) },
-                                  { label: "CPC", value: fmtMetric(camp.cpc, "R$") },
+                                  { label: "CPC", value: camp.clicks > 0 && Number.isFinite(camp.cpc) ? fmtMetric(camp.cpc, "R$") : "—" },
                                   { label: "CPM", value: fmtMetric(camp.cpm, "R$") },
                                   { label: "Leads", value: camp.leads ? String(camp.leads) : "N/A" },
                                   { label: "CPL", value: camp.costPerLead ? fmtMetric(camp.costPerLead, "R$") : "N/A" },
