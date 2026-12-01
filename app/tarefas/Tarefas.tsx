@@ -5,7 +5,8 @@
 // não tem Meu Trabalho. O botão "Nova tarefa" fica no cabeçalho de quem usa (NovaTarefa.tsx).
 
 import { mesmaPessoa } from "@/lib/equipe/pessoa";
-import { useMemo, useState } from "react";
+import { donoDaTarefa, ehPapelGenerico, responsaveisDaTela, tarefaEhDe } from "@/lib/tarefas/dono";
+import { useCallback, useMemo, useState } from "react";
 import {
   Check, Clock, AlertTriangle, Calendar, CheckCircle,
   User, Trash2, CircleDot, Flag, X, Pencil,
@@ -58,13 +59,19 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
   // banco pela data de criação e só mostra 40 — a tarefa antiga concluída por engano podia nem aparecer lá.
   const [recemConcluidas, setRecemConcluidas] = useState<string[]>([]);
 
-  // Quem vê o quê: gestão vê tudo; staff vê o que é DELE (recebeu) ou o que ELE criou.
+  // Quem vê o quê: gestão vê tudo; staff vê o que é DELE (recebeu) ou o que ELE criou. "Dele" é a regra da cobrança
+  // das 9h (lib/tarefas/dono.ts): tarefa no papel ("designer") é do responsável da área no cliente (auditoria B15).
+  const porCliente = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
+  const ehDe = useCallback(
+    (t: Task, pessoa: string) => tarefaEhDe(t, pessoa, (id) => responsaveisDaTela(porCliente.get(id))),
+    [porCliente],
+  );
   const visiveis = useMemo(() => {
-    let arr = tasks.filter((t) => !isGestao ? (mesmaPessoa(t.assignedTo, currentUser) || mesmaPessoa(t.createdBy, currentUser)) : true);
-    if (isGestao && filtroPessoa !== "todos") arr = arr.filter((t) => mesmaPessoa(t.assignedTo, filtroPessoa));
+    let arr = tasks.filter((t) => !isGestao ? (ehDe(t, currentUser) || mesmaPessoa(t.createdBy, currentUser)) : true);
+    if (isGestao && filtroPessoa !== "todos") arr = arr.filter((t) => ehDe(t, filtroPessoa));
     if (filtroArea) arr = arr.filter((t) => t.role === filtroArea.papel);
     return arr;
-  }, [tasks, isGestao, currentUser, filtroPessoa, filtroArea]);
+  }, [tasks, isGestao, currentUser, filtroPessoa, filtroArea, ehDe]);
 
   const h = hoje();
   const abertas = visiveis.filter((t) => t.status !== "done");
@@ -96,7 +103,13 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
     }
   }
 
-  const podeMexer = (t: Task) => isGestao || mesmaPessoa(t.assignedTo, currentUser) || mesmaPessoa(t.createdBy, currentUser);
+  const podeMexer = (t: Task) => isGestao || ehDe(t, currentUser) || mesmaPessoa(t.createdBy, currentUser);
+  // Tarefa no papel mostra quem é o dono de verdade: "Designer → Fulana".
+  const rotuloDono = (t: Task) => {
+    if (!ehPapelGenerico(t.assignedTo)) return t.assignedTo;
+    const dono = t.clientId ? donoDaTarefa(t.assignedTo, responsaveisDaTela(porCliente.get(t.clientId))) : null;
+    return dono ? `${t.assignedTo} → ${dono}` : `${t.assignedTo} (sem dono no cliente)`;
+  };
 
   return (
     <div className="space-y-5">
@@ -143,11 +156,11 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
         <EmptyState icon={<CheckCircle size={20} />} title="Nenhuma tarefa em aberto" subtitle="Crie uma tarefa pro time no botão “Nova tarefa”." />
       ) : (
         <div className="space-y-6">
-          {atrasadas.length > 0 && <Grupo titulo="Atrasadas" cor="text-lone-warning" icone={<AlertTriangle size={14} />} tarefas={atrasadas} {...{ h, marcarFeita, remover, editar: setEditando, podeMexer, isGestao }} />}
-          {venceHoje.length > 0 && <Grupo titulo="Vence hoje" cor="text-primary" icone={<Clock size={14} />} tarefas={venceHoje} {...{ h, marcarFeita, remover, editar: setEditando, podeMexer, isGestao }} />}
-          {proximas.length > 0 && <Grupo titulo="Em aberto" cor="text-muted-foreground" icone={<CircleDot size={14} />} tarefas={proximas} {...{ h, marcarFeita, remover, editar: setEditando, podeMexer, isGestao }} />}
+          {atrasadas.length > 0 && <Grupo titulo="Atrasadas" cor="text-lone-warning" icone={<AlertTriangle size={14} />} tarefas={atrasadas} {...{ h, marcarFeita, remover, editar: setEditando, podeMexer, rotuloDono, isGestao }} />}
+          {venceHoje.length > 0 && <Grupo titulo="Vence hoje" cor="text-primary" icone={<Clock size={14} />} tarefas={venceHoje} {...{ h, marcarFeita, remover, editar: setEditando, podeMexer, rotuloDono, isGestao }} />}
+          {proximas.length > 0 && <Grupo titulo="Em aberto" cor="text-muted-foreground" icone={<CircleDot size={14} />} tarefas={proximas} {...{ h, marcarFeita, remover, editar: setEditando, podeMexer, rotuloDono, isGestao }} />}
           {verConcluidas && concluidas.length > 0 && (
-            <Grupo titulo="Concluídas" cor="text-lone-success" icone={<Check size={14} />} tarefas={concluidas} concluida {...{ h, marcarFeita: reabrir, remover, editar: setEditando, podeMexer, isGestao }} />
+            <Grupo titulo="Concluídas" cor="text-lone-success" icone={<Check size={14} />} tarefas={concluidas} concluida {...{ h, marcarFeita: reabrir, remover, editar: setEditando, podeMexer, rotuloDono, isGestao }} />
           )}
         </div>
       )}
@@ -166,10 +179,11 @@ export default function Tarefas({ area, onLimparArea }: { area?: string | null; 
 }
 
 function Grupo({
-  titulo, cor, icone, tarefas, h, marcarFeita, remover, editar, podeMexer, isGestao, concluida,
+  titulo, cor, icone, tarefas, h, marcarFeita, remover, editar, podeMexer, rotuloDono, isGestao, concluida,
 }: {
   titulo: string; cor: string; icone: React.ReactNode; tarefas: Task[]; h: string;
   marcarFeita: (t: Task) => void; remover: (t: Task) => void; editar: (t: Task) => void; podeMexer: (t: Task) => boolean;
+  rotuloDono: (t: Task) => string;
   isGestao: boolean; concluida?: boolean;
 }) {
   return (
@@ -192,7 +206,7 @@ function Grupo({
             <div className="flex-1 min-w-0">
               <div className={`text-sm font-medium text-foreground ${concluida ? "line-through" : ""}`}>{t.title}</div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1"><User size={11} /> {t.assignedTo}</span>
+                <span className="flex items-center gap-1"><User size={11} /> {rotuloDono(t)}</span>
                 {t.clientName && <span>· {t.clientName}</span>}
                 {t.dueDate && (
                   <span className={`flex items-center gap-1 ${!concluida && t.dueDate < h ? "text-lone-warning font-medium" : ""}`}>

@@ -5,14 +5,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireCron } from "@/lib/api/cron-guard";
 import { csSendGroupText } from "@/lib/cs/notify";
-import { spNow, ymd, addDays } from "@/lib/cs/vigilancia";
+import { spNow, ymd, addDays, isBusinessDay } from "@/lib/cs/vigilancia";
 import { resultadoDosEnvios, type FalhaEnvio } from "@/lib/automacoes/envios";
-import { idsCobrados } from "@/lib/tarefas/cobranca";
+import { idsCobrados, tipoDaCobranca, separarQuemJaRecebeu } from "@/lib/tarefas/cobranca";
 
 // POST /api/system/task-reminders — COBRANÇA de tarefas pelo Lone CS no grupo da Equipe.
-// Regra (pedido do Roberto): véspera às 10h + dia do prazo às 9h; se estourar, cobra 1x/dia até
-// marcarem como feita. Dedup por last_reminded_at (máx 1 cobrança/dia por tarefa). ?preview = não posta.
-// Crons sugeridos: 9h BRT (12h UTC) e 10h BRT (13h UTC) → `0 12 * * *` e `0 13 * * *`.
+// Regra (pedido do Roberto): véspera, dia do prazo e atrasadas; se estourar, cobra 1x/dia até marcarem como feita.
+// ?preview = não posta.
+//
+// Só em DIA ÚTIL (seg a sex, fora feriado nacional, fuso de SP). O crontab chama todo dia (`0 12 * * *` e
+// `0 13 * * *`, 9h e 10h BRT) e a cobrança saía no sábado e no domingo no grupo da equipe (01/12/2026, auditoria B13).
+//
+// No máximo UM PDF por pessoa por dia (01/12/2026, auditoria B14). Antes, véspera só entrava às 10h e o dedup era por
+// tarefa: quem tinha atrasada e véspera recebia um PDF às 9h e outro às 10h. Agora tudo entra a partir das 9h, a
+// rodada das 10h é repescagem de quem não recebeu, e o envio fica registrado por pessoa e dia
+// (lib/tarefas/cobranca-registro.ts).
 
 const primeiroNome = (n: string) => (n || "").trim().split(/\s+/)[0] || n;
 
@@ -25,11 +32,16 @@ export async function POST(req: NextRequest) {
   const hora = now.getHours();
   const hoje = ymd(now);
   const amanha = ymd(addDays(now, 1));
+  const somenteLeitura = previewOnly || req.nextUrl.searchParams.get("baixar") === "1";
+
+  // Fim de semana e feriado: não cobra nem fecha setup. Ensaio e download continuam valendo para conferir.
+  if (!somenteLeitura && !(await isBusinessDay(now))) {
+    return NextResponse.json({ ok: true, skip: "fora de dia útil", dia: hoje });
+  }
 
   // O QUE JÁ SE RESOLVEU SAI ANTES DE VIRAR COBRANÇA (02/10). 43 das 45 tarefas cobradas eram
   // checklist de setup de cliente que já está no ar há meses ("venceu há 51 dias" da bio do Veneza,
   // que posta 8 vezes por mês). Ver lib/cs/setup-fechar.ts. Ensaio e download não gravam nada.
-  const somenteLeitura = previewOnly || req.nextUrl.searchParams.get("baixar") === "1";
   const { fecharSetupResolvido } = await import("@/lib/cs/setup-fechar-server");
   const fechamento = await fecharSetupResolvido({ aplicar: !somenteLeitura });
   const resolvidas = new Set(fechamento.fechadas.map((f) => f.id));
@@ -56,9 +68,8 @@ export async function POST(req: NextRequest) {
   for (const t of tasks ?? []) {
     const due = (t.due_date as string)?.slice(0, 10);
     if (!due || jaLembradaHoje(t.last_reminded_at as string | null)) continue;
-    if (due < hoje && hora >= 9) aCobrar.push({ id: t.id as string, tipo: "atrasada", task: t });
-    else if (due === hoje && hora >= 9) aCobrar.push({ id: t.id as string, tipo: "hoje", task: t });
-    else if (due === amanha && hora >= 10) aCobrar.push({ id: t.id as string, tipo: "vespera", task: t });
+    const tipo = tipoDaCobranca(due, hoje, amanha, hora);
+    if (tipo) aCobrar.push({ id: t.id as string, tipo, task: t });
   }
 
   if (aCobrar.length === 0) {
@@ -77,12 +88,20 @@ export async function POST(req: NextRequest) {
     client_id: it.task.client_id as string | null,
   })));
 
-  const porPessoa = new Map<string, Item[]>();
+  const todasPorPessoa = new Map<string, Item[]>();
   for (const it of aCobrar) {
     // "sem dono" fica explícito: é pendência de cadastro, e escolher um nome faria a cobrança ir
     // para a pessoa errada.
     const p = donos.get(it.id) || "sem dono";
-    (porPessoa.get(p) ?? porPessoa.set(p, []).get(p)!).push(it);
+    (todasPorPessoa.get(p) ?? todasPorPessoa.set(p, []).get(p)!).push(it);
+  }
+
+  // Quem já recebeu a cobrança hoje não recebe outra (B14). As tarefas novas dela ficam sem marca e entram amanhã.
+  const { quemJaRecebeuHoje, reservarEnvio, confirmarEnvio, liberarEnvio } = await import("@/lib/tarefas/cobranca-registro");
+  const registro = ignorarDedup ? { chaves: new Set<string>(), avisos: [] as string[] } : await quemJaRecebeuHoje(hoje);
+  const { aEnviar: porPessoa, jaCobrados } = separarQuemJaRecebeu(todasPorPessoa, registro.chaves);
+  if (porPessoa.size === 0) {
+    return NextResponse.json({ ok: true, cobrar: 0, ja_cobrados_hoje: jaCobrados, avisos_registro: registro.avisos, hora, hoje });
   }
 
   const rotulo = (tipo: Item["tipo"], due: string) =>
@@ -131,6 +150,8 @@ export async function POST(req: NextRequest) {
   if (previewOnly) {
     return NextResponse.json({
       ok: true, cobrar: aCobrar.length, hora,
+      ja_cobrados_hoje: jaCobrados,
+      avisos_registro: registro.avisos,
       pessoas: blocosPdf.map((b) => ({ pessoa: b.pessoa, tarefas: b.tarefas.length, marcado: mencoes.has(b.pessoa) })),
       setup_resolvido: fechamento.fechadas.map((f) => `${f.cliente}: ${f.tarefa} — ${f.motivo}`),
       exemplo_legenda: blocosPdf[0] ? legendaPessoa(blocosPdf[0], mencoes.get(blocosPdf[0].pessoa) ?? "") : "",
@@ -174,6 +195,7 @@ export async function POST(req: NextRequest) {
   const incertos: string[] = [];
   const falhas: FalhaEnvio[] = [];
   const receberam = new Set<string>();
+  const avisosRegistro = [...registro.avisos];
 
   {
     const { htmlToPdf } = await import("@/lib/traffic/renderPdf");
@@ -188,6 +210,14 @@ export async function POST(req: NextRequest) {
     // oposto do que ele pediu antes sobre volume — mas a diferença é que cada uma tem UM
     // destinatário e é curta. O que cansa não é a quantidade de mensagens, é ler o que não é seu.
     for (const b of blocosPdf) {
+      // Reserva ANTES de enviar: rodada repetida ou simultânea que chegue depois bate na reserva e não manda de novo.
+      const reserva = ignorarDedup ? { estado: "sem_registro" as const } : await reservarEnvio(hoje, b.pessoaOriginal, b.tarefas.length);
+      if (reserva.estado === "ja_enviado") { jaCobrados.push(b.pessoaOriginal); continue; }
+      if (reserva.estado === "sem_registro" && "erro" in reserva && reserva.erro) {
+        avisosRegistro.push(`reserva de ${b.pessoa} não gravou (${reserva.erro})`);
+      }
+      const reservado = reserva.estado === "reservado";
+
       const primeiro = b.pessoaOriginal === "sem dono" ? "" : b.pessoa;
       const m = primeiro
         ? await mencionar(b.pessoaOriginal).catch(() => ({ trecho: "", jids: [], notifica: false }))
@@ -208,6 +238,10 @@ export async function POST(req: NextRequest) {
         if (envio.ok) { enviados.push(b.pessoa); receberam.add(b.pessoaOriginal); }
         else if (envio.incerto) { incertos.push(b.pessoa); receberam.add(b.pessoaOriginal); }
         else throw new Error(envio.error ?? "envio falhou");
+        if (reservado) {
+          const e = await confirmarEnvio(hoje, b.pessoaOriginal, envio.ok ? "pdf" : "incerto");
+          if (e) avisosRegistro.push(`registro de ${b.pessoa}: ${e}`);
+        }
       } catch (e) {
         // Cobrança que some porque o render caiu é pior que cobrança feia: manda o texto.
         const motivoPdf = (e instanceof Error ? e.message : String(e)).slice(0, 80);
@@ -216,6 +250,13 @@ export async function POST(req: NextRequest) {
         if (t.ok) { porTexto.push(b.pessoa); receberam.add(b.pessoaOriginal); }
         else if (t.incerto) { incertos.push(b.pessoa); receberam.add(b.pessoaOriginal); }
         else falhas.push({ alvo: b.pessoa, erro: `PDF: ${motivoPdf}; texto: ${(t.error ?? "não saiu").slice(0, 80)}` });
+        if (reservado) {
+          // Recebeu por texto: o registro fica. Não recebeu nada: a reserva sai e a rodada das 10h tenta de novo.
+          const e = receberam.has(b.pessoaOriginal)
+            ? await confirmarEnvio(hoje, b.pessoaOriginal, t.ok ? "texto" : "incerto")
+            : await liberarEnvio(hoje, b.pessoaOriginal);
+          if (e) avisosRegistro.push(`registro de ${b.pessoa}: ${e}`);
+        }
       }
       // Respiro entre documentos: a fila da Evolution engasga com envios colados.
       await new Promise((r) => setTimeout(r, 1500));
@@ -237,6 +278,8 @@ export async function POST(req: NextRequest) {
     pdfs_enviados: enviados,
     por_texto: porTexto,
     incertos,
+    ja_cobrados_hoje: jaCobrados,
+    avisos_registro: avisosRegistro,
     hora,
   });
 }

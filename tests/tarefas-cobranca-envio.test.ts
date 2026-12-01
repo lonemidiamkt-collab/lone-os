@@ -14,13 +14,17 @@ let tarefas: Linha[] = [];
 const marcadas: string[] = [];
 vi.mock("@/lib/supabase/server", () => ({
   supabaseAdmin: {
-    from: () => {
+    from: (tabela: string) => {
       const q: Record<string, unknown> = {};
       let ids: string[] | null = null;
-      for (const m of ["select", "neq", "not", "eq", "order"]) q[m] = () => q;
+      let jaCobradasHoje = false;
+      for (const m of ["select", "neq", "not", "eq", "order", "insert", "delete"]) q[m] = () => q;
       q.update = () => q;
+      q.gte = () => { jaCobradasHoje = true; return q; };
       q.in = (_c: string, v: string[]) => { ids = v; return q; };
       q.then = (ok: (v: unknown) => unknown) => {
+        // Registro de envios por pessoa (B14, 01/12/2026): vazio, aceita a reserva. Este arquivo não cuida dele.
+        if (tabela !== "tasks" || jaCobradasHoje) return Promise.resolve({ data: [], error: null }).then(ok);
         if (ids) { marcadas.push(...ids); return Promise.resolve({ data: null, error: null }).then(ok); }
         return Promise.resolve({ data: tarefas, error: null }).then(ok);
       };
@@ -29,6 +33,7 @@ vi.mock("@/lib/supabase/server", () => ({
   },
 }));
 vi.mock("@/lib/api/cron-guard", () => ({ requireCron: () => null }));
+vi.mock("@/lib/holidays/brasil-api", () => ({ getHolidays: async () => [] }));
 vi.mock("@/lib/cs/setup-fechar-server", () => ({ fecharSetupResolvido: async () => ({ fechadas: [] }) }));
 vi.mock("@/lib/cs/dono-tarefa", () => ({
   resolverDonos: async (ts: { id: string; assigned_to: string | null }[]) => new Map(ts.map((t) => [t.id, t.assigned_to])),

@@ -1,6 +1,7 @@
 "use client";
 
 import { mesmaPessoa } from "@/lib/equipe/pessoa";
+import { tarefaEhDe, responsaveisDaTela } from "@/lib/tarefas/dono";
 import { useMemo, useState, useEffect } from "react";
 import { linkDoCard } from "@/lib/notificacoes/destino";
 import {
@@ -112,13 +113,15 @@ export default function Hoje() {
     return (pOrder[a.priority] ?? 3) - (pOrder[b.priority] ?? 3);
   };
 
-  // Tasks: Admin/Manager = ALL open tasks, Staff = only assigned to me
-  const myTasks = useMemo(() =>
-    tasks
-      .filter((t) => t.status !== "done" && (isAdmin || mesmaPessoa(t.assignedTo, currentUser)))
-      .sort(pSort),
-    [tasks, currentUser, isAdmin]
-  );
+  // Tarefas: gestão vê todas as abertas; o resto vê as SUAS. "Sua" segue a regra da cobrança das 9h
+  // (lib/tarefas/dono.ts): tarefa no papel ("designer") é do responsável daquela área no cliente. Antes só valia o nome
+  // gravado, e a pessoa era cobrada no grupo por uma tarefa que não aparecia aqui (01/12/2026, auditoria B15).
+  const myTasks = useMemo(() => {
+    const porId = new Map(clients.map((c) => [c.id, c]));
+    return tasks
+      .filter((t) => t.status !== "done" && (isAdmin || tarefaEhDe(t, currentUser, (id) => responsaveisDaTela(porId.get(id)))))
+      .sort(pSort);
+  }, [tasks, clients, currentUser, isAdmin]);
 
   // Content cards: Admin/Manager = ALL unpublished, Social = my assigned
   const myCards = useMemo(() =>
