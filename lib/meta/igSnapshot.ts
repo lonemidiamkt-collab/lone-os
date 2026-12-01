@@ -352,6 +352,22 @@ async function descobrirIg(actSemPrefixo: string, token: string): Promise<{ id: 
   return null;
 }
 
+/**
+ * INSTAGRAM DE OUTRO CLIENTE NÃO SE VINCULA SOZINHO (01/12/2026). A conta de anúncio de um cliente
+ * mostrava na Meta o Instagram de outro cliente do mesmo dono — negócios diferentes — e a busca automática
+ * gravou esse perfil. O relatório de novembro saiu com os posts do outro negócio.
+ * Perfil que já é de outro cliente ativo fica de fora: o time vincula o certo na ficha.
+ * Devolve o nome do outro cliente, ou null se o perfil está livre (ou se a leitura falhou — aí não vincula).
+ */
+export async function igDeOutroCliente(igId: string, clientId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.from("clients")
+    .select("id, name, nome_fantasia").eq("ig_business_account_id", igId).neq("id", clientId)
+    .or("active.is.null,active.eq.true").limit(1);
+  if (error) return "(não consegui conferir se o perfil é de outro cliente)";
+  const outro = (data ?? [])[0];
+  return outro ? ((outro.nome_fantasia as string) || (outro.name as string) || "outro cliente") : null;
+}
+
 export async function reconcileIgFromAdAccounts(): Promise<string[]> {
   const token = await getMetaToken();
   if (!token) return [];
@@ -368,7 +384,9 @@ export async function reconcileIgFromAdAccounts(): Promise<string[]> {
     if (!act) continue;
     try {
       const ig = await descobrirIg(act, token);
-      if (ig?.id) {
+      if (ig?.id && (await igDeOutroCliente(ig.id, c.id as string))) {
+        console.warn(`[igSnapshot] ${(c.nome_fantasia as string) || (c.name as string)}: @${ig.username || ig.id} já é de outro cliente, não vinculei`);
+      } else if (ig?.id) {
         await supabaseAdmin.from("clients").update({ ig_business_account_id: ig.id, ig_username_cache: ig.username ?? null }).eq("id", c.id as string);
         mapeados.push(`${(c.nome_fantasia as string) || (c.name as string)} → @${ig.username || ig.id}`);
       }
@@ -725,6 +743,8 @@ export async function vincularIgPelaConta(clientId: string): Promise<{ vinculado
     if (!token) return { vinculado: null, motivo: "token da Meta ausente ou vencido" };
     const ig = await descobrirIg(act, token);
     if (!ig?.id) return { vinculado: null, motivo: "a conta de anúncio não mostra Instagram (nem pela Página)" };
+    const dono = await igDeOutroCliente(ig.id, clientId);
+    if (dono) return { vinculado: null, motivo: `a conta de anúncio mostra @${ig.username || ig.id}, que já é de ${dono} — vincule o Instagram certo na ficha` };
     const { error: e2 } = await supabaseAdmin.from("clients")
       .update({ ig_business_account_id: ig.id, ig_username_cache: ig.username ?? null }).eq("id", clientId);
     if (e2) return { vinculado: null, motivo: e2.message };

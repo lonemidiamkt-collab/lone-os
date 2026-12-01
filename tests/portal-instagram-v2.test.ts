@@ -224,6 +224,18 @@ describe("ligar a conta de anúncio acha o Instagram na hora", () => {
     expect(banco.db.client_ig_snapshots).toHaveLength(0);
   });
 
+  it("Instagram que já é de outro cliente ativo não é vinculado (01/12: um cliente pegou o perfil de outro do mesmo dono)", async () => {
+    banco.db.clients.push({ id: "outro", name: "Barbearia do Mesmo Dono", ig_business_account_id: "ig999", active: true });
+    meta = (url) => {
+      if (url.pathname.endsWith("/act_555/instagram_accounts")) return { corpo: { data: [{ id: "ig999", username: "barbearia" }] } };
+      return undefined;
+    };
+    const r = await ig.vincularIgPelaConta(CLI);
+    expect(r.vinculado).toBeNull();
+    expect(r.motivo).toContain("já é de Barbearia do Mesmo Dono");
+    expect(banco.db.clients[0].ig_business_account_id).toBeNull();
+  });
+
   it("cliente que já tem Instagram não é mexido", async () => {
     banco.db.clients[0].ig_business_account_id = "igOriginal";
     expect((await ig.vincularIgPelaConta(CLI)).motivo).toBe("já tem Instagram cadastrado");
