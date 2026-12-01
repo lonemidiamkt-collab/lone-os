@@ -5,6 +5,8 @@
 
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { donoDaDemanda } from "@/lib/design/dono";
+import { cardsDosPedidos, semCardArquivado } from "@/lib/design/pedido-de-card-arquivado";
+import { cardsArquivadosEntre } from "@/lib/design/pedido-de-card-arquivado-server";
 import { ETAPAS_COMPROMETIDAS, ETAPAS_DE_APROVACAO, ETAPAS_FINAIS, infoEtapa, statusDasEtapas, statusNaEtapa } from "@/lib/conteudo/etapas";
 import { spNow, ymd } from "@/lib/cs/vigilancia";
 import { clientesSemPostNaSemana, semanaAlvo } from "@/lib/cs/lacunas";
@@ -211,7 +213,10 @@ export async function montarSnapshotCS(): Promise<SnapshotCS> {
     if (!porDesignerMap.has(d)) porDesignerMap.set(d, { fila: 0, emProducao: 0, alteracoes: 0, itens: [] });
     return porDesignerMap.get(d)!;
   };
-  for (const d of drRes.data ?? []) {
+  // Pedido de card arquivado não é o que o designer "tem na mão" (01/12/2026): o card foi descartado.
+  const pedidosLidos = (drRes.data ?? []) as Array<Record<string, unknown> & { content_card_id?: string | null }>;
+  const { arquivados: cardsArquivados } = await cardsArquivadosEntre(cardsDosPedidos(pedidosLidos));
+  for (const d of semCardArquivado(pedidosLidos, cardsArquivados)) {
     const dono = donoDaDemanda({ clientId: d.client_id as string, assignedDesigner: d.assigned_designer as string | null }, clientesDesigner) ?? "sem designer";
     const b = bucket(dono);
     if (d.status === "in_progress") b.emProducao++; else b.fila++;

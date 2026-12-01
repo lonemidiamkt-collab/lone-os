@@ -14,6 +14,7 @@ import { entraNaSemana, esfriou, motivosDoCliente, type ClienteSemana } from "@/
 import { DIAS_PRA_ESCALAR } from "@/lib/cs/cobranca-nominal";
 import { clientesSemPostNaSemana, semanaAlvo } from "@/lib/cs/lacunas";
 import { donoDaDemanda } from "@/lib/design/dono";
+import { pedidoEmAberto } from "@/lib/design/pedido-de-card-arquivado";
 import { ETAPAS_COMPROMETIDAS, ETAPAS_DE_APROVACAO, ETAPAS_FINAIS, statusDasEtapas, statusNaEtapa } from "@/lib/conteudo/etapas";
 import { emSetupInicial, onboardingDesatualizado } from "@/lib/clients/operacao";
 import { temSocial, temTrafego } from "@/lib/clients/servico";
@@ -357,7 +358,8 @@ export function regraArteAtrasada(d: Dados, ctx: Contexto): ItemInterno[] {
   const cardPorId = new Map(d.cards.map((k) => [k.id, k]));
   const designers = ctx.vivos.map((c) => ({ id: c.id, assignedDesigner: c.assigned_designer }));
   const atrasados = d.pedidosArte.filter((p) => {
-    if (p.status === "done") return false;
+    // Pedido de card arquivado não está atrasado: o trabalho foi descartado (01/12/2026).
+    if (!pedidoEmAberto(p)) return false;
     const prazo = prazoDoPedido(p, cardPorId);
     return !!prazo && diasEntre(prazo, ctx.hoje) > 0;
   });

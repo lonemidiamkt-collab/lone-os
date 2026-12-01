@@ -70,6 +70,8 @@ export interface PedidoArteRow {
   assigned_designer: string | null;
   deadline: string | null;
   content_card_id: string | null;
+  /** O card do pedido está arquivado (marcado em carregar.ts): o pedido não é mais trabalho aberto. */
+  card_arquivado?: boolean | null;
 }
 
 export interface RejeicaoRow { card_id: string; reviewed_at: string | null }

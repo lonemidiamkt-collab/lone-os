@@ -221,7 +221,7 @@ export async function csSendGroupImage(
   caption?: string,
   fileName = "arte.png",
   opcoes?: { timeoutMs?: number; meta?: CsSendMeta },
-): Promise<{ ok: boolean; error?: string; incerto?: boolean }> {
+): Promise<{ ok: boolean; error?: string; incerto?: boolean; id?: string }> {
   const baseUrl = process.env.EVOLUTION_API_URL?.replace(/\/+$/, "");
   const apiKey = process.env.EVOLUTION_API_KEY_NEW;
   const instance = process.env.EVOLUTION_INSTANCE_NEW;
@@ -247,7 +247,11 @@ export async function csSendGroupImage(
       return { ok: false, error: erro };
     }
     await registrar(true, null);
-    return { ok: true };
+    // O id da mensagem da arte (01/12/2026): quem responde citando a arte aponta para ESTE card —
+    // é o que decide a aprovação num grupo de mais de um cliente (lib/cs/aprovacao-grupo-compartilhado).
+    let id: string | undefined;
+    try { id = (JSON.parse(body) as { key?: { id?: string } })?.key?.id; } catch { /* resposta sem JSON */ }
+    return { ok: true, ...(id ? { id } : {}) };
   } catch (err) {
     const nome = err instanceof Error ? err.name : "";
     const incerto = nome === "TimeoutError" || nome === "AbortError";

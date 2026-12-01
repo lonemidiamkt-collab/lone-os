@@ -6,6 +6,7 @@ import { nivelDaSaude, type NivelSaude } from "@/lib/scores/health";
 import { emSetupInicial, onboardingDesatualizado } from "@/lib/clients/operacao";
 import { temTrafego } from "@/lib/clients/servico";
 import { donoDaDemanda } from "@/lib/design/dono";
+import { pedidoEmAberto } from "@/lib/design/pedido-de-card-arquivado";
 import { spDateStr } from "@/lib/utils";
 import { ETAPAS_DE_APROVACAO, ETAPAS_FINAIS, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import type {
@@ -39,7 +40,7 @@ export function resumoCarteira(d: Dados, ctx: Contexto): ResumoCarteira {
   const emSetup = ctx.vivos.filter((c) => emSetupInicial(comoClient(c)));
   const cards = d.cards.filter((k) => k.client_id && ids.has(k.client_id));
   const conta = (...e: Etapa[]) => cards.filter((k) => statusNaEtapa(k.status, ...e)).length;
-  const pedidos = d.pedidosArte.filter((p) => p.status !== "done" && p.client_id && ids.has(p.client_id));
+  const pedidos = d.pedidosArte.filter((p) => pedidoEmAberto(p) && p.client_id && ids.has(p.client_id));
   return {
     clientes: ctx.vivos.length,
     saude,
@@ -94,7 +95,7 @@ export function resumoDesigner(d: Dados, ctx: Contexto, v: Viewer): ResumoDesign
   const designers = ctx.vivos.map((c) => ({ id: c.id, assignedDesigner: c.assigned_designer }));
   const cardPorId = new Map(d.cards.map((k) => [k.id, k]));
   const meus: PedidoArte[] = d.pedidosArte
-    .filter((p) => p.status !== "done" && p.client_id && ctx.porId.has(p.client_id)
+    .filter((p) => pedidoEmAberto(p) && p.client_id && ctx.porId.has(p.client_id)
       && mesmaPessoa(ctx.canon(donoDaDemanda({ clientId: p.client_id, assignedDesigner: p.assigned_designer }, designers)), v.nome))
     .map((p) => {
       const prazo = prazoDoPedido(p, cardPorId);

@@ -19,6 +19,8 @@ import type {
 import { DADOS_VAZIOS, DIA_MS } from "./dados";
 import { DIAS_EVENTO } from "./regras";
 import { podeVerComercial } from "@/lib/crm/acesso";
+import { cardsDosPedidos, pedidoDeCardArquivado } from "@/lib/design/pedido-de-card-arquivado";
+import { cardsArquivadosEntre } from "@/lib/design/pedido-de-card-arquivado-server";
 
 const COLS_CLIENTE = "id, name, nome_fantasia, logo, doc_logo, status, active, churned_at, draft_status, paused_at, paused_until, created_at, assigned_social, assigned_traffic, assigned_designer, service_type, current_health_level, current_health_score, last_client_msg_at, agente_ativo, meta_ad_account_id, public_report_enabled, instagram_user, last_post_date";
 const COLS_CARD = "id, client_id, title, status, due_date, social_media, designer_delivered_at, social_confirmed_at, client_approved_at, status_changed_at, column_entered_at, publish_verified_at, alteracao_pendente_em";
@@ -121,6 +123,16 @@ export async function carregarDados(papel: Papel, email: string, agora = new Dat
   ]);
 
   if (clientesRes.error) throw new Error(`clients: ${clientesRes.error.message}`);
+
+  // Arquivar o card não fecha o pedido de arte (o enum não tem "cancelado"): o pedido de card
+  // arquivado continuava "atrasado" no Início do designer e no alerta de atraso (01/12/2026).
+  // Marca aqui; as regras (pedidoEmAberto) tiram. Desarquivou, volta. Não li os cards → avisa e
+  // mostra como antes, em vez de esconder pedido vivo.
+  if (pedidosArte.length) {
+    const { arquivados, erro } = await cardsArquivadosEntre(cardsDosPedidos(pedidosArte));
+    if (erro) falhas.push("cards arquivados dos pedidos de arte");
+    for (const p of pedidosArte) p.card_arquivado = pedidoDeCardArquivado(p, arquivados);
+  }
 
   const eu = time.find((m) => (m.email ?? "").toLowerCase() === email.toLowerCase());
   const membros: MembroRow[] = time
