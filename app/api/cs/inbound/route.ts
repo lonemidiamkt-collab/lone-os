@@ -2,7 +2,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { randomBytes, timingSafeEqual } from "crypto";
+import { randomBytes } from "crypto";
+import { conferirSegredoInbound, avisarSegredoNaUrl } from "@/lib/cs/segredo-inbound";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isOpenAIConfigured } from "@/lib/ai/openai";
 import { parseUpsert, isTrivial, isLoneTeam, ehNomeEquipeLone, type EvolutionUpsert } from "@/lib/cs/ingest";
@@ -133,13 +134,11 @@ const CLIENT_COLS =
   "id, name, nome_fantasia, nicho, campaign_briefing, fixed_briefing, assigned_social, assigned_designer, assigned_traffic, agente_ativo";
 
 function authorized(req: NextRequest): boolean {
-  const secret = process.env.CS_INBOUND_SECRET;
-  if (!secret) return false;
-  // Query string aceita por compatibilidade (o webhook da Evolution está configurado com
-  // ?secret=) — migrar pro header x-cs-secret e aí remover o fallback. Comparação constant-time.
-  const got = req.headers.get("x-cs-secret") || req.nextUrl.searchParams.get("secret") || "";
-  const a = Buffer.from(got), b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
+  // Header x-cs-secret, comparado em tempo constante (lib/cs/segredo-inbound.ts). A URL (?secret=) ainda
+  // é aceita porque a Evolution manda assim — TODO(seguranca): RETIRAR o fallback depois da troca.
+  const c = conferirSegredoInbound(req.headers, req.nextUrl.searchParams, process.env.CS_INBOUND_SECRET);
+  if (c.ok && c.via === "url") avisarSegredoNaUrl();
+  return c.ok;
 }
 
 const splitEnv = (v?: string) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
