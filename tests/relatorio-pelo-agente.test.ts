@@ -51,9 +51,10 @@ describe("por qual número sai o relatório", () => {
     expect(src).toMatch(/await gestorResponde\(\)/);
     expect(src).toMatch(/enviarRelatorioPdf\(\{ jid, base64: pdf\.buffer\.toString\("base64"\), fileName, legenda, gestorVivo: gestor\.vivo \}\)/);
     expect(src).not.toMatch(/sendMediaDocument\(/);
-    expect(src).toMatch(/if \(!dryRun && !force && !refazer\) \{\n\s+const reserva = await reservarRodada/);
+    // 01/12/2026: o refazer também reserva a rodada (com permitirNovaRodada), para não correr junto com ela.
+    expect(src).toMatch(/const reservou = !dryRun && !force;\n\s+if \(reservou\) \{\n\s+const reserva = await reservarRodada\(chaveTrava, dateKey, refazer \? \{ permitirNovaRodada: true \} : \{\}\)/);
     // refazer NÃO pula o "já recebeu": só o force pula
-    expect(src).toMatch(/if \(force \|\| !\(await alreadySent\(c\.id, dateKey, "report"\)\)\)/);
+    expect(src).toMatch(/const ja = force \? false : await alreadySent\(c\.id, dateKey, "report"\);/);
     const saude = readFileSync("lib/whatsapp/saude.ts", "utf8");
     expect(saude).toMatch(/export async function gestorResponde[\s\S]*?socketResponde\(gestor\)/);
     expect(saude.match(/export async function gestorResponde[\s\S]*?\n}\n/)?.[0]).not.toMatch(/tentarReconectar/);

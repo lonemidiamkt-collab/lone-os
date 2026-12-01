@@ -100,11 +100,13 @@ function renderCaption(tpl: string, cliente: string, mes: string): string {
   return tpl.replace(/\{cliente\}/g, cliente).replace(/\{Mes\}/g, Mes).replace(/\{mes\}/g, mes);
 }
 /** O GRUPO já recebeu o calendário hoje? Basta um cadastro do grupo ter recebido — ou ter envio
- *  incerto (pode ter chegado; reenviar às cegas é o que manda em dobro). */
-async function grupoJaRecebeu(clientIdsDoGrupo: string[], dateKey: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
+ *  incerto (pode ter chegado; reenviar às cegas é o que manda em dobro). Registro que não dá para
+ *  ler volta `{ erro }` (01/12/2026): antes virava "não recebeu" e o calendário saía de novo. */
+async function grupoJaRecebeu(clientIdsDoGrupo: string[], dateKey: string): Promise<boolean | { erro: string }> {
+  const { data, error } = await supabaseAdmin
     .from("client_group_message_log")
     .select("status, error").in("client_id", clientIdsDoGrupo).eq("date_key", dateKey).eq("kind", "calendar").in("status", ["sent", "failed"]);
+  if (error) return { erro: error.message };
   return (data ?? []).some((l) => bloqueiaReenvio(l as { status: string; error: string | null }));
 }
 /** Grava o desfecho pra CADA loja do grupo: todas receberam (ou não) o mesmo envio — e o sinal de
@@ -226,7 +228,13 @@ export async function POST(req: NextRequest) {
       const g = grupos[i];
       const ids = g.clientes.map((c) => c.id);
       const name = juntarNomes(g.clientes.map(clientDisplayName));
-      if (!force && (await grupoJaRecebeu(ids, dateKey))) continue;
+      const ja = force ? false : await grupoJaRecebeu(ids, dateKey);
+      if (typeof ja === "object") {
+        // Sem saber se já recebeu, não manda: duplicar no grupo do cliente é pior que reenviar depois.
+        failed++; errors.push(`${name}: não consegui conferir se já tinha recebido (${ja.erro}) — não enviei`);
+        continue;
+      }
+      if (ja) continue;
       const res = await enviarCalendario(g.jid, pdf.toString("base64"), fileName, renderCaption(template, name, mesNome));
       if (res.ok) { sent++; await logMsg(ids, dateKey, "sent"); }
       else {

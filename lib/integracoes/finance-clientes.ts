@@ -107,6 +107,25 @@ function esperandoPorCliente(pendentes: LinhaContratoPendente[]): Map<string, { 
   return new Map([...r].map(([k, v]) => [k, { desde: v.desde, falta: v.falta }]));
 }
 
+/**
+ * Se os contratos da D4Sign foram lidos nesta resposta (01/12/2026). Com `lidos: false`, o `contratoEsperando` de
+ * todos os clientes vem null porque NÃO SE SABE — não porque não há contrato esperando. Quem lê (o Financeiro)
+ * mostra `erro` no lugar de "nenhum contrato esperando". Pura.
+ */
+export interface LeituraContratos {
+  lidos: boolean;
+  erro: string | null;
+}
+
+export function contratosDaLeitura(erro: { message?: string } | null | undefined): LeituraContratos {
+  if (!erro) return { lidos: true, erro: null };
+  return {
+    lidos: false,
+    erro: "Não deu para ler a D4Sign agora: os contratos esperando assinatura não vieram nesta leitura. "
+      + "Isso não quer dizer que não há nenhum — tente de novo em alguns minutos.",
+  };
+}
+
 export function montarClientesParaFinance(clientes: LinhaCliente[], saidas: LinhaSaida[], pendentes: LinhaContratoPendente[] = []): ClienteParaFinance[] {
   const esperando = esperandoPorCliente(pendentes);
   const saidaPorCliente = new Map<string, LinhaSaida>();

@@ -25,6 +25,7 @@
 // para `lembretesDevidos`, ele fez o lembrete de 1h da reunião das 10:00 sair às 12:00.
 
 import { componentesSP, TZ } from "@/lib/prospeccao/tempo";
+import { proximaExecucao } from "@/lib/automacoes/cron";
 
 // Os estados. `ofertada` e `aguardando_social` existem por causa da negociação em três vias que o
 // Roberto desenhou: nada entra na agenda de alguém sem essa pessoa ter dito sim.
@@ -422,22 +423,67 @@ export function lembreteRepeteAviso(tipo: TipoLembrete, avisadoEm: string | null
   return agora.getTime() - t.getTime() < MIN_ENTRE_AVISO_E_LEMBRETE_H * 3600_000;
 }
 
+// ── O QUE O CRON CONSEGUE LEMBRAR (01/12/2026) ──────────────────────────
+//
+// A auditoria de 01/12 achou a confirmação prometendo "aviso uma hora antes" para reunião que
+// nunca recebe esse aviso. O cron dos lembretes roda de hora em hora, das 8h às 17h, de segunda a
+// sexta (CRON_LEMBRETES, espelho do crontab do servidor), e a janela da "uma hora" é de 30 a 90
+// minutos antes. Então:
+//   • reunião das 8:00 às 8:30 → a primeira rodada do dia (8:00) já está a menos de 30 minutos;
+//   • reunião depois das 18:30 → a última rodada (17:00) está a mais de 90 minutos;
+//   • reunião no sábado ou no domingo → não há rodada nenhuma no dia.
+// Escolha: a confirmação deixa de prometer o que não vai sair, em vez de mexer na janela do cron.
+// A janela vive no crontab do servidor (fora do código), e abrir o cron às 7h faria a véspera de
+// toda reunião cedo chegar ao grupo do cliente às 7h. Para o lembrete passar a sair nesses
+// horários, o crontab precisaria ganhar rodadas às 7h e às 18h–19h de Brasília.
+//
+// Em vez de repetir a conta em outro lugar, a promessa SIMULA as rodadas do cron entre agora e a
+// reunião com as mesmas regras do envio (`lembretesDevidos` + `lembreteRepeteAviso`). Se a janela
+// ou o crontab mudarem, a promessa acompanha.
+
+/** O crontab dos lembretes de reunião (UTC), igual a ops/crontab-producao.txt e ao registro da Central. */
+export const CRON_LEMBRETES = "0 11-20 * * 1-5";
+
+/** O cron começa com atraso de alguns segundos: a promessa só vale se o lembrete sair até 1 min depois da hora. */
+const ATRASO_MAX_DO_CRON_MS = 60_000;
+
+/** Quais lembretes vão mesmo sair para uma reunião marcada agora (as duas janelas, nas rodadas reais do cron). */
+export function lembretesQueVaoSair(inicioIso: string, agora = new Date(), cron = CRON_LEMBRETES): { vespera: boolean; umaHora: boolean } {
+  const out = { vespera: false, umaHora: false };
+  const inicio = new Date(inicioIso);
+  if (Number.isNaN(inicio.getTime()) || inicio.getTime() <= agora.getTime()) return out;
+  const reuniao = {
+    clientId: "simulacao", cliente: "", responsavel: null, quando: inicio.toISOString(),
+    lembrouVespera: false, lembrouUmaHora: false,
+  };
+  const avisadoEm = agora.toISOString();
+  // A véspera mais distante é a de segunda, lembrada na sexta: até ~76h antes. 4 dias cobrem com folga.
+  let cursor = new Date(Math.max(agora.getTime(), inicio.getTime() - 4 * 86400_000));
+  for (let voltas = 0; voltas < 200; voltas++) {
+    const rodada = proximaExecucao(cron, cursor);
+    if (rodada.getTime() >= inicio.getTime()) break;
+    // Sai na hora cheia E com o atraso do cron: só conta se as duas pontas lembrarem.
+    const sai = (t: Date) => new Set(lembretesDevidos([reuniao], t)
+      .filter((l) => !lembreteRepeteAviso(l.tipo, avisadoEm, t))
+      .map((l) => l.tipo));
+    const naHora = sai(rodada);
+    const atrasado = sai(new Date(rodada.getTime() + ATRASO_MAX_DO_CRON_MS));
+    if (naHora.has("vespera") && atrasado.has("vespera")) out.vespera = true;
+    if (naHora.has("uma_hora") && atrasado.has("uma_hora")) out.umaHora = true;
+    cursor = rodada;
+  }
+  return out;
+}
+
 /**
- * O que a confirmação promete, conforme o que vai mesmo sair (`lembreteRepeteAviso`). Antes ela
- * dizia "aviso na véspera e uma hora antes" para uma reunião de amanhã — e a véspera era hoje.
+ * O que a confirmação promete, conforme o que vai mesmo sair (`lembretesQueVaoSair`). Antes ela
+ * dizia "aviso na véspera e uma hora antes" para uma reunião de amanhã — e a véspera era hoje — e
+ * "uma hora antes" para reunião às 8:00, às 19:00 ou no sábado, que o cron nunca lembra.
  */
 export function textoAvisosPrevistos(inicioIso: string, agora = new Date()): string {
-  const inicio = new Date(inicioIso);
-  const faltamH = (inicio.getTime() - agora.getTime()) / 3600_000;
-  // O dia em que a véspera sai: o dia anterior, ou a sexta para reunião de segunda (o cron não roda
-  // no fim de semana). Só há véspera se esse dia ainda não chegou e for dia útil.
-  const semanaIni = componentesSP(inicio).diaSemana;
-  const vespera = componentesSP(new Date(inicio.getTime() - (semanaIni === 1 ? 3 : 1) * 86400_000));
-  const temVespera = vespera.ymd > componentesSP(agora).ymd && vespera.diaSemana >= 1 && vespera.diaSemana <= 5;
-  // Folga de 1h30 sobre o mínimo: o cron é de hora em hora e a janela da "uma hora" tem 60 min.
-  // Prometer menos do que sai é melhor que prometer o que não sai.
-  const umaHora = faltamH >= MIN_ENTRE_AVISO_E_LEMBRETE_H + 1.5;
-  if (temVespera) return "Aviso na véspera e uma hora antes.";
+  const { vespera, umaHora } = lembretesQueVaoSair(inicioIso, agora);
+  if (vespera && umaHora) return "Aviso na véspera e uma hora antes.";
+  if (vespera) return "Aviso na véspera.";
   return umaHora ? "Aviso uma hora antes." : "";
 }
 

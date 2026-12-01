@@ -14,9 +14,14 @@
 //   ?dryRun=1   → lista quem receberia / quem está sem grupo (não envia)
 //   ?clientId=X → testa 1 cliente (ignora a trava global, p/ validar 1 grupo)
 //   ?force=1    → ignora a idempotência do dia
-//   ?refazer=1  → passa pela trava da rodada do dia, mas RESPEITA quem já recebeu (ou pode ter
+//   ?refazer=1  → roda de novo DEPOIS da rodada do dia, mas RESPEITA quem já recebeu (ou pode ter
 //                 recebido): manda só para quem ficou de fora e confere no fim (30/11/2026 — os 54
-//                 relatórios falharam e o force reenviaria também o que já tinha saído)
+//                 relatórios falharam e o force reenviaria também o que já tinha saído). Enquanto a
+//                 rodada do dia ainda está rodando, o refazer NÃO entra (01/12/2026): as duas leriam
+//                 "ainda não recebeu" juntas e mandariam em dobro.
+//
+// Registro que não dá para ler = não envia (01/12/2026). "Não consegui conferir se já recebeu" virava
+// "não recebeu" e a mensagem saía de novo; agora vira falha nomeada, e o refazer manda depois.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -131,14 +136,24 @@ async function notifyAdminFailure(subject: string, detail: string) {
   } catch (e) { console.error("[client-messages] fallback e-mail falhou:", e); }
 }
 
+/**
+ * O que o registro diz: já recebeu (`true`), ainda não (`false`) ou NÃO SEI (`{ erro }`).
+ * Antes o erro de leitura era ignorado e virava "ainda não" — e a mensagem saía de novo (01/12/2026).
+ */
+type JaRecebeu = boolean | { erro: string };
+
 /** Já foi enviada essa mensagem hoje p/ esse cliente? (idempotência). Envio INCERTO conta como
  *  enviado: pode ter chegado, e reenviar às cegas é o que manda em dobro (21/10/2026). */
-async function alreadySent(clientId: string, dateKey: string, kind: "report" | "support"): Promise<boolean> {
-  const { data } = await supabaseAdmin
+async function alreadySent(clientId: string, dateKey: string, kind: "report" | "support"): Promise<JaRecebeu> {
+  const { data, error } = await supabaseAdmin
     .from("client_group_message_log")
     .select("status, error").eq("client_id", clientId).eq("date_key", dateKey).eq("kind", kind).in("status", ["sent", "failed"]);
+  if (error) return { erro: error.message };
   return (data ?? []).some((l) => bloqueiaReenvio(l as { status: string; error: string | null }));
 }
+
+/** Texto da falha quando o registro não pôde ser lido: nada saiu, e é por isso. */
+const SEM_LER_REGISTRO = (erro: string) => `não consegui conferir se já tinha recebido hoje (${erro}) — não enviei`;
 
 /**
  * O TEXTO de suporte já foi enviado hoje p/ ESTE GRUPO? Idempotência por grupo
@@ -147,19 +162,21 @@ async function alreadySent(clientId: string, dateKey: string, kind: "report" | "
  * é por cliente, checamos todos os clientes mapeados ao grupo. (O relatório de segunda
  * segue por cliente — cada loja tem o seu PDF — então não passa por aqui.)
  */
-async function groupTextAlreadySent(clientIdsInGroup: string[], dateKey: string): Promise<boolean> {
+async function groupTextAlreadySent(clientIdsInGroup: string[], dateKey: string): Promise<JaRecebeu> {
   if (clientIdsInGroup.length === 0) return false;
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("client_group_message_log")
     .select("status, error").in("client_id", clientIdsInGroup).eq("date_key", dateKey).eq("kind", "support").in("status", ["sent", "failed"]);
+  if (error) return { erro: error.message };
   return (data ?? []).some((l) => bloqueiaReenvio(l as { status: string; error: string | null }));
 }
 
-/** Grava o desfecho. Registro que falha fica no console — sem ele, a próxima rodada não sabe que
- *  este cliente já recebeu. */
-async function logMsg(clientId: string, dateKey: string, kind: "report" | "support", status: string, error?: string | null) {
+/** Grava o desfecho. Registro que falha fica no console e volta `false` — sem ele, a próxima rodada
+ *  (e o refazer) não sabe que este cliente já recebeu, então quem chama avisa o time. */
+async function logMsg(clientId: string, dateKey: string, kind: "report" | "support", status: string, error?: string | null): Promise<boolean> {
   const { error: e } = await supabaseAdmin.from("client_group_message_log").insert({ client_id: clientId, date_key: dateKey, kind, status, error: error ?? null });
   if (e) console.error(`[client-messages] não registrou ${kind}/${status} de ${clientId}:`, e.message);
+  return !e;
 }
 
 export async function POST(req: NextRequest) {
@@ -181,10 +198,17 @@ export async function POST(req: NextRequest) {
   // UMA RODADA POR DIA. Dois crons de segunda disparavam junto e os dois mandavam o relatório —
   // 161 envios pra 40 grupos, e o dobro de chamadas na Meta (que estoura a cota e derruba a
   // rodada seguinte). `force=1` continua passando por cima, pra reenvio manual.
+  //
+  // O REFAZER TAMBÉM RESERVA (01/12/2026). Ele passava direto pela trava: rodado enquanto a rodada
+  // do dia ainda enviava, os dois liam "ainda não recebeu" para o mesmo cliente (o registro só é
+  // gravado DEPOIS do envio) e o cliente recebia em dobro. Agora o refazer pega a mesma reserva com
+  // `permitirNovaRodada`: entra quando a rodada do dia já terminou, nunca durante — e de dois
+  // refazer ao mesmo tempo, só um entra. A garantia é a chave primária de routine_runs.
   const { reservarRodada, fecharRodada, rodadaOk } = await import("@/lib/system/trava-rodada");
   const chaveTrava = `client-messages:${kind}`;
-  if (!dryRun && !force && !refazer) {
-    const reserva = await reservarRodada(chaveTrava, dateKey);
+  const reservou = !dryRun && !force;
+  if (reservou) {
+    const reserva = await reservarRodada(chaveTrava, dateKey, refazer ? { permitirNovaRodada: true } : {});
     if (!reserva.conseguiu) {
       // `executado: false` no começo (25/10/2026, auditoria 10.2): o "Rodar agora" e o registro do cron leem
       // isto e mostram "não enviou: …" em vez de "rodou".
@@ -196,6 +220,8 @@ export async function POST(req: NextRequest) {
     // Trava global (a menos que seja teste de 1 cliente)
     if (!onlyClientId && !dryRun && !(await clientMsgsEnabled())) {
       // Trava interna desligada: a Central mostrava "Funcionando" com ela segurando tudo (auditoria 10.2).
+      // Fecha a reserva: aberta, ela seguraria o próximo refazer por 90 min sem nada rodando.
+      if (reservou) await fecharRodada(chaveTrava, dateKey, false, "envio aos clientes desligado");
       return NextResponse.json({
         ok: true, executado: false, motivo: "envio aos clientes desligado (traffic_client_msgs_enabled = false)",
         status: "disabled", message: "traffic_client_msgs_enabled=false",
@@ -228,7 +254,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (withGroup.length === 0) {
-      if (!dryRun && !force && !refazer) await fecharRodada(chaveTrava, dateKey, true, "nenhum cliente com grupo");
+      if (reservou) await fecharRodada(chaveTrava, dateKey, true, "nenhum cliente com grupo");
       return NextResponse.json({ ok: true, status: "skipped", message: "Nenhum cliente com grupo confirmado", withoutGroup });
     }
 
@@ -250,7 +276,11 @@ export async function POST(req: NextRequest) {
     const hojeSP = todayKeyBRT();
 
     let supportSent = 0, supportFail = 0, reportSent = 0, reportFail = 0, viaAgente = 0;
+    // Quem o registro mostrou que já recebeu (o refazer pula): rodada que só achou esses não é falha.
+    let jaTinham = 0;
     const errors: string[] = [];
+    // Saiu, mas o registro não gravou: um refazer mandaria de novo. O time precisa saber.
+    const semRegistro: string[] = [];
     if (deteccaoAncora?.erro) errors.push(`Detecção do Âncora: ${deteccaoAncora.erro}`);
 
     for (let i = 0; i < withGroup.length; i++) {
@@ -263,7 +293,13 @@ export async function POST(req: NextRequest) {
       // Google (18/11/2026): conta do Google Ads também dá relatório de segunda (o PDF traz a folha do Google).
       if (withReport && podeFalarDeAnuncio(c) && (c.meta_ad_account_id || c.google_ads_customer_id)) {
         // Segunda, cliente de tráfego: PDF de 7 dias com a mensagem como legenda.
-        if (force || !(await alreadySent(c.id, dateKey, "report"))) {
+        const ja = force ? false : await alreadySent(c.id, dateKey, "report");
+        if (typeof ja === "object") {
+          reportFail++; errors.push(`${name} (relatório): ${SEM_LER_REGISTRO(ja.erro)}`);
+          await logMsg(c.id, dateKey, "report", "failed", SEM_LER_REGISTRO(ja.erro));
+        } else if (ja) {
+          jaTinham++;
+        } else {
           if (!token && c.meta_ad_account_id) {
             reportFail++; errors.push(`${name} (relatório): token Meta ausente`); await logMsg(c.id, dateKey, "report", "failed", "token ausente");
           } else {
@@ -287,7 +323,10 @@ export async function POST(req: NextRequest) {
                 }
               }
               const res = await enviarRelatorioPdf({ jid, base64: pdf.buffer.toString("base64"), fileName, legenda, gestorVivo: gestor.vivo });
-              if (res.ok) { reportSent++; if (res.via === "agente") viaAgente++; await logMsg(c.id, dateKey, "report", "sent"); }
+              if (res.ok) {
+                reportSent++; if (res.via === "agente") viaAgente++;
+                if (!(await logMsg(c.id, dateKey, "report", "sent"))) semRegistro.push(`${name} (relatório)`);
+              }
               else { reportFail++; errors.push(`${name} (relatório): ${res.error}`); await logMsg(c.id, dateKey, "report", "failed", erroParaLog(res)); }
             }
           }
@@ -295,11 +334,15 @@ export async function POST(req: NextRequest) {
       } else if (withReport) {
         // Segunda, cliente SÓ-SOCIAL (sem Meta): mensagem de início de semana.
         const groupClientIds = jidToClientIds.get(jid) ?? [c.id];
-        if (force || !(await groupTextAlreadySent(groupClientIds, dateKey))) {
+        const ja = force ? false : await groupTextAlreadySent(groupClientIds, dateKey);
+        if (typeof ja === "object") {
+          supportFail++; errors.push(`${name} (início de semana): ${SEM_LER_REGISTRO(ja.erro)}`);
+          await logMsg(c.id, dateKey, "support", "failed", SEM_LER_REGISTRO(ja.erro));
+        } else if (!ja) {
           const res = await enviarSuporte(jid, mondaySocialMessage(), c.id);
-          if (res.ok) { supportSent++; await logMsg(c.id, dateKey, "support", "sent"); }
+          if (res.ok) { supportSent++; if (!(await logMsg(c.id, dateKey, "support", "sent"))) semRegistro.push(`${name} (início de semana)`); }
           else { supportFail++; errors.push(`${name} (início de semana): ${res.error}`); await logMsg(c.id, dateKey, "support", "failed", erroParaLog(res)); }
-        } else { await logMsg(c.id, dateKey, "support", "skipped", "grupo já recebeu o texto hoje (cliente compartilha grupo)"); }
+        } else { jaTinham++; await logMsg(c.id, dateKey, "support", "skipped", "grupo já recebeu o texto hoje (cliente compartilha grupo)"); }
       } else {
         // Quarta/Sexta: texto do dia. Cliente com Meta → mensagem de tráfego;
         // só-social → mensagem social (foco em arte). Dedup por grupo evita o
@@ -330,18 +373,25 @@ export async function POST(req: NextRequest) {
           else if (m.origem === "ia") revisar.push({ cliente: name, texto: m.texto, sinais: m.sinaisUsados });
         }
         const groupClientIds = jidToClientIds.get(jid) ?? [c.id];
-        if (force || !(await groupTextAlreadySent(groupClientIds, dateKey))) {
+        const ja = force ? false : await groupTextAlreadySent(groupClientIds, dateKey);
+        if (typeof ja === "object") {
+          supportFail++; errors.push(`${name} (suporte): ${SEM_LER_REGISTRO(ja.erro)}`);
+          await logMsg(c.id, dateKey, "support", "failed", SEM_LER_REGISTRO(ja.erro));
+        } else if (!ja) {
           const res = await enviarSuporte(jid, text, c.id);
-          if (res.ok) { supportSent++; await logMsg(c.id, dateKey, "support", "sent"); }
+          if (res.ok) { supportSent++; if (!(await logMsg(c.id, dateKey, "support", "sent"))) semRegistro.push(`${name} (suporte)`); }
           else { supportFail++; errors.push(`${name} (suporte): ${res.error}`); await logMsg(c.id, dateKey, "support", "failed", erroParaLog(res)); }
-        } else { await logMsg(c.id, dateKey, "support", "skipped", "grupo já recebeu o texto hoje (cliente compartilha grupo)"); }
+        } else { jaTinham++; await logMsg(c.id, dateKey, "support", "skipped", "grupo já recebeu o texto hoje (cliente compartilha grupo)"); }
       }
 
       if (i < withGroup.length - 1) await sleep(2500);
     }
 
     const totalSent = supportSent + reportSent;
-    if (totalSent === 0 && !onlyClientId) {
+    for (const n of semRegistro) errors.push(`${n}: saiu, mas não consegui registrar — não rode o refazer para ele sem conferir o grupo`);
+    // Refazer que só achou quem já tinha recebido não é "0 enviadas, falhou".
+    const nadaAFazer = totalSent === 0 && supportFail + reportFail === 0 && jaTinham > 0;
+    if (totalSent === 0 && !onlyClientId && !nadaAFazer) {
       await notifyAdminFailure(`Mensagens aos clientes (${kind}) falharam`, errors.join("\n") || "0 enviadas");
     }
 
@@ -427,17 +477,18 @@ export async function POST(req: NextRequest) {
       conferencia = { support: confSup, report: confRel };
     }
 
-    if (!dryRun && !force && !refazer) {
-      await fecharRodada(chaveTrava, dateKey, totalSent > 0,
+    if (reservou) {
+      await fecharRodada(chaveTrava, dateKey, totalSent > 0 || nadaAFazer,
         `suporte ${supportSent}/${supportSent + supportFail} · relatório ${reportSent}/${reportSent + reportFail}`);
     }
 
     // Rodada só é "ok" se nenhum dos dois tipos falhou por inteiro. Em 30/11 o número do gestor
     // caiu: 0 de 54 relatórios saíram, mas 2 textos de suporte saíram — e `totalSent > 0` gravou a
     // rodada como ok no painel de automações (falha mascarada; ver docs/ERRO_RECUPERAVEL.md).
-    const ok = rodadaOk({ supportSent, supportFail, reportSent, reportFail });
+    const ok = rodadaOk({ supportSent, supportFail, reportSent, reportFail }) || nadaAFazer;
     return NextResponse.json({
-      ok, status: ok ? "sent" : totalSent > 0 ? "partial" : "failed", kind,
+      ok, status: nadaAFazer ? "skipped" : ok ? "sent" : totalSent > 0 ? "partial" : "failed", kind, jaTinham,
+      ...(semRegistro.length ? { semRegistro } : {}),
       support: { sent: supportSent, failed: supportFail },
       report: { sent: reportSent, failed: reportFail, viaAgente },
       gestor: withReport && !dryRun ? { vivo: gestor.vivo, erro: gestor.erro ?? null } : undefined,
@@ -449,7 +500,7 @@ export async function POST(req: NextRequest) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[client-messages] erro:", msg);
     // Fecha a reserva mesmo com exceção — senão a rotina fica trancada até o destrave de 90 min.
-    if (!dryRun && !force && !refazer) await fecharRodada(chaveTrava, dateKey, false, msg);
+    if (reservou) await fecharRodada(chaveTrava, dateKey, false, msg);
     await notifyAdminFailure("Mensagens aos clientes — exceção", msg);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }

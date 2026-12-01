@@ -39,8 +39,12 @@ export async function POST(req: NextRequest) {
   try {
     // Idempotência do dia (salvo preview/force)
     if (!preview && !force) {
-      const { data: já } = await supabaseAdmin
+      const { data: já, error: eLe } = await supabaseAdmin
         .from("weekly_report_log").select("id").eq("week_key", dateKey).eq("status", "sent").limit(1);
+      // Registro que não dá para ler não é "ainda não enviei" (01/12/2026): mandaria em dobro.
+      if (eLe) {
+        return NextResponse.json({ ok: false, status: "failed", error: `Não consegui conferir se o relatório do time já saiu hoje (${eLe.message}) — não enviei.` }, { status: 200 });
+      }
       if (já && já.length > 0) {
         return NextResponse.json({ ok: true, status: "skipped", message: "Relatório do time já enviado hoje" });
       }

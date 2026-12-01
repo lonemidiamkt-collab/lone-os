@@ -56,19 +56,30 @@ export async function POST(req: NextRequest) {
   // lembrete no dia 27, quando a janela já fechou.
   const { data: agendadas } = await supabaseAdmin
     .from("meetings")
-    .select("id, client_id, title, start_at, created_at, confirmado_em, responsavel, attendees, link_reuniao, lembrete_vespera_em, lembrete_hora_em, lembrete_cliente_vespera_em, lembrete_cliente_hora_em, clients(name, nome_fantasia, whatsapp_group_jid)")
+    .select("id, client_id, title, start_at, created_at, confirmado_em, responsavel, attendees, link_reuniao, lembrete_vespera_em, lembrete_hora_em, lembrete_cliente_vespera_em, lembrete_cliente_hora_em, clients(name, nome_fantasia, whatsapp_group_jid, agente_ativo)")
     .eq("estado", "agendada")
     .is("deleted_at", null)
     .gte("start_at", instante.toISOString())
     // 4 dias: na sexta, a véspera da reunião de segunda ainda precisa estar na lista.
     .lte("start_at", new Date(instante.getTime() + 4 * 86400_000).toISOString());
 
+  // AGENTE PAUSADO NÃO FALA NO GRUPO DO CLIENTE (01/12/2026). O lembrete ao cliente sai pelo número
+  // do Loninho e ignorava `clients.agente_ativo`: com o agente pausado para um cliente (a cobrança,
+  // o NPS e a conversa já respeitavam), o lembrete ainda aparecia no grupo dele. A equipe continua
+  // sendo lembrada — a reunião existe; o que pausa é o agente falar com o cliente.
+  const grupoLembravel = (c: { whatsapp_group_jid?: string; agente_ativo?: boolean | null } | null) =>
+    c?.whatsapp_group_jid && c.agente_ativo !== false ? c.whatsapp_group_jid : null;
+  const agentePausado = new Set((agendadas ?? [])
+    .filter((m) => (m.clients as unknown as { agente_ativo?: boolean | null } | null)?.agente_ativo === false)
+    .map((m) => m.id as string));
+
   const lembretes = lembretesDevidos(
     (agendadas ?? []).map((m) => {
-      const c = m.clients as unknown as { name?: string; nome_fantasia?: string; whatsapp_group_jid?: string } | null;
+      const c = m.clients as unknown as { name?: string; nome_fantasia?: string; whatsapp_group_jid?: string; agente_ativo?: boolean | null } | null;
       // Só está lembrado quando saiu para TODOS. Se o WhatsApp recusou o do cliente, a próxima
-      // rodada ainda tenta; a da equipe não repete (ver `jaLembrouEquipe`).
-      const semGrupo = !c?.whatsapp_group_jid;
+      // rodada ainda tenta; a da equipe não repete (ver `jaLembrouEquipe`). Agente pausado conta
+      // como "sem grupo": o lado do cliente não sai, então não fica esperando por ele.
+      const semGrupo = !grupoLembravel(c);
       return {
         clientId: m.id as string,   // aqui o id é o da REUNIÃO: é ela que marcamos como lembrada
         cliente: c?.nome_fantasia || c?.name || (m.title as string) || "Cliente",
@@ -84,8 +95,8 @@ export async function POST(req: NextRequest) {
   // Mapa id-da-reunião → grupo do cliente, para lembrar os dois lados.
   const grupoDaReuniao = new Map<string, string | null>(
     (agendadas ?? []).map((m) => {
-      const c = m.clients as unknown as { whatsapp_group_jid?: string } | null;
-      return [m.id as string, c?.whatsapp_group_jid ?? null];
+      const c = m.clients as unknown as { whatsapp_group_jid?: string; agente_ativo?: boolean | null } | null;
+      return [m.id as string, grupoLembravel(c)];
     }),
   );
   // Convidados e link, por reunião: o lembrete precisa marcar quem VAI, não só o responsável, e
@@ -179,6 +190,7 @@ export async function POST(req: NextRequest) {
     // Roberto: "lembra o cliente 1 dia antes e 1h antes no grupo do cliente". É o lembrete que faz
     // a reunião acontecer — sem ele, o compromisso existe só na agenda da agência.
     const grupoCli = grupoDaReuniao.get(l.clientId);
+    if (agentePausado.has(l.clientId)) lembretesEnviados.push(`(dispensado: agente pausado para o cliente) cliente:${l.cliente}/${l.tipo}`);
     const feito = jaLembrouCliente.get(l.clientId);
     const jaMandou = l.tipo === "vespera" ? feito?.vespera : feito?.hora;
     const repete = !!grupoCli && lembreteRepeteAviso(l.tipo, avisoClientePorGrupo.get(grupoCli), instante);
