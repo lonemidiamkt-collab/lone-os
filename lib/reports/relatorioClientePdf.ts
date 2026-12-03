@@ -23,7 +23,7 @@ import { olhoComSimbolo, CSS_SIMBOLOS } from "@/lib/reports/simbolosPlataforma";
 import type { IgSnapshot, IgAudiencia } from "@/lib/meta/igSnapshot";
 import type { RelatorioGoogle } from "@/lib/google/relatorio";
 import { folhasGoogle, CSS_GOOGLE } from "./relatorioGooglePdf";
-import { folhaCrm, CSS_CRM, NOTA_CRM } from "./relatorioCrmPdf";
+import { folhaCrm, CSS_CRM, notaCrm } from "./relatorioCrmPdf";
 import type { RelatorioCrm } from "@/lib/crm-externo/relatorio";
 import { formatarVariacao } from "@/components/ui/painel-comparativo-utils";
 import { formatarBRL } from "@/lib/portal/formatos";
@@ -420,12 +420,12 @@ export function relatorioClienteHtml(o: OpcoesRelatorio): string {
     notas.push(g.nota);
   }
   // CRM depois dos anúncios: o que os anúncios trouxeram → como o time atendeu e quanto vendeu.
-  const crm = folhaCrm(o.crm, o.clienteNome);
+  const crm = folhaCrm(o.crm, o.clienteNome, o.geradoEm);
   if (crm) {
     folhas.push(`${cabecalho(o, titulo)}
       ${crm}
       __RODAPE__`);
-    notas.push(NOTA_CRM);
+    notas.push(notaCrm(o.crm));
   }
   if (ig) {
     const sozinho = !r && !google.length && !crm;

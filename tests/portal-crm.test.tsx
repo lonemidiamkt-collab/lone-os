@@ -43,6 +43,39 @@ describe("aba Atendimento e vendas", () => {
     expect(screen.queryByText("Vendas")).toBeNull();
   });
 
+  it("CRM sem uso (leu certo, nenhum atendimento): estado vazio honesto, sem grade de zeros (01/12/2026)", async () => {
+    const zerado = deAncora({
+      resumo: { receita_janela: 0, vendas_janela: 0, leads_janela: 0, coorte: { leads: 0, convertidos: 0 }, funil_por_etapa: [] },
+      atendimento: { sla: { mediana_secs: null, p90_secs: null, respondidas: 0, faixas: { boa: 0, atencao: 0, estourada: 0 } } },
+      recuperadas: { reversao: { negocios: 0, receita_cents: 0 }, reconquista: { negocios: 0, receita_cents: 0 } },
+    });
+    const semUso = montarRelatorioCrm({ provedor: "ancora", janela, anterior: janelaAnterior(janela), atual: zerado, doAnterior: zerado });
+    api.chamar.mockResolvedValue({ ok: true, status: 200, erro: null, data: { conectado: true, relatorio: semUso, indisponivel: false } });
+    render(<PortalCrm token="t1" />);
+    await waitFor(() => expect(screen.getByText(/Ainda não há atendimento registrado no CRM neste período/)).toBeTruthy());
+    expect(screen.queryByText("Vendas")).toBeNull();
+    expect(screen.queryByText("Leads")).toBeNull();
+    expect(screen.queryByText(/R\$\s?0/)).toBeNull();
+    expect(screen.queryByText(/estão sendo atualizados/)).toBeNull();
+  });
+
+  it("orçamentos: card do período com as datas e a ponte com o funil de hoje (01/12/2026)", async () => {
+    const j = janelaDoRelatorio("2026-11-24", "2026-11-30");
+    const m = deAncora({
+      resumo: { receita_janela: 0, vendas_janela: 0, leads_janela: 6, coorte: { leads: 6, convertidos: 0 }, funil_por_etapa: [{ stage_id: "s1", negocios: 1 }] },
+      atendimento: { sla: { mediana_secs: 60, p90_secs: 120, respondidas: 6, faixas: { boa: 6, atencao: 0, estourada: 0 } } },
+      recuperadas: null,
+      vendas: { periodo: { ciclo_mediana_horas: null, ciclos_contados: 0, perdidos: 0, orcamentos_criados: 0, orcamentos_criados_cents: 0 }, agora: { abertos: 1, pipeline_cents: 79_900 } },
+      etapas: [{ id: "s1", nome: "Proposta", posicao: 1, funil: "f1" }],
+    });
+    const r = montarRelatorioCrm({ provedor: "ancora", janela: j, anterior: null, atual: m, doAnterior: null });
+    api.chamar.mockResolvedValue({ ok: true, status: 200, erro: null, data: { conectado: true, relatorio: r, indisponivel: false } });
+    render(<PortalCrm token="t1" />);
+    expect(await screen.findByText("Orçamentos novos")).toBeTruthy();
+    expect(screen.getByText((t) => t.replace(/\u00a0/g, " ") === "Criados de 24/11 a 30/11 · 1 em aberto hoje · R$ 799,00")).toBeTruthy();
+    expect(screen.getByText(/não só os do período/)).toBeTruthy();
+  });
+
   it("falha de rede: aviso com tentar de novo", async () => {
     api.chamar.mockResolvedValue({ ok: false, status: 0, erro: null, data: null });
     render(<PortalCrm token="t1" />);

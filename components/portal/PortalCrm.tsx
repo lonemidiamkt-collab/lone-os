@@ -5,7 +5,7 @@
 //
 // Os números vêm de /api/portal/[token]/crm, que monta o MESMO bloco do relatório semanal e mensal
 // (lib/crm-externo/relatorio.ts): o cliente vê aqui o que recebeu no PDF. Período que não pôde ser lido mostra
-// "atualizando" — nunca zero.
+// "atualizando" — nunca zero. CRM sem uso (`semUso`: leu certo, nenhum atendimento) mostra o estado vazio, não zeros.
 
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -48,7 +48,8 @@ const paraKpi = (k: KpiCrm): KpiComparativo => ({
   valor: formatarCrm(k.valor, k.formato),
   variacaoPct: k.anterior != null ? k.variacaoPct : null,
   natureza: k.natureza,
-  dica: k.nota ?? undefined,
+  // A nota diz de quando é o número (período); a ponte liga ao funil de hoje quando o período deu zero.
+  dica: [k.nota, k.ponte].filter(Boolean).join(" · ") || undefined,
   icone: ICONE[k.chave],
 });
 
@@ -108,7 +109,7 @@ function Bloco({ r }: { r: RelatorioCrm }) {
           )}
           {temFunil && (
             <Cartao as="section" className="p-4 sm:p-5">
-              <CabecalhoSecao nivel={3} icone={Filter} titulo="Funil agora" descricao="Negócios em aberto em cada etapa, hoje" />
+              <CabecalhoSecao nivel={3} icone={Filter} titulo="Funil agora" descricao="Negócios em aberto em cada etapa hoje — não só os do período" />
               {r.funil?.length ? (
                 <div className="mt-3">
                   <ListaBarras rotulo="Negócios por etapa do funil"
@@ -169,7 +170,11 @@ export default function PortalCrm({ token }: { token: string }) {
       {dados?.indisponivel && !carregando && (
         <Aviso tom="info" role="status">Os números de atendimento e vendas estão sendo atualizados — volte mais tarde.</Aviso>
       )}
-      {dados && !carregando && !dados.indisponivel && (!dados.relatorio || dados.relatorio.semDados) && (
+      {/* CRM sem uso (leu certo e não houve nenhum atendimento): estado vazio honesto, nunca uma grade de zeros. */}
+      {dados && !carregando && !dados.indisponivel && dados.relatorio?.semUso && (
+        <Aviso tom="neutro">Ainda não há atendimento registrado no CRM neste período. Os números aparecem aqui assim que as conversas do WhatsApp começarem a entrar no CRM.</Aviso>
+      )}
+      {dados && !carregando && !dados.indisponivel && !dados.relatorio?.semUso && (!dados.relatorio || dados.relatorio.semDados) && (
         <Aviso tom="neutro">Ainda não há números de atendimento para este período.</Aviso>
       )}
     </div>

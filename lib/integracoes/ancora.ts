@@ -122,6 +122,17 @@ export function mensagemDoGet(caminho: string, parametros: Record<string, string
   return { mensagem: `GET ${url}`, url };
 }
 
+/**
+ * O dia (AAAA-MM-DD, São Paulo) em que o cliente começou a usar o Âncora — o do cadastro pelo link. É o que separa
+ * o uso do CRM do histórico do WhatsApp que o Âncora importa ao conectar (lib/crm-externo/relatorio.ts).
+ * null = ainda não se cadastrou ou a data veio torta. Brasil sem horário de verão desde 2019: -03:00 fixo.
+ */
+export function diaDoCadastro(e: Pick<EstadoDoCliente, "estado" | "cadastrou_em"> | null | undefined): string | null {
+  if (!e || e.estado !== "cadastrou" || !e.cadastrou_em) return null;
+  const t = Date.parse(e.cadastrou_em);
+  return Number.isFinite(t) ? new Date(t - 3 * 3_600_000).toISOString().slice(0, 10) : null;
+}
+
 /** A linha da aba, numa frase — o que a pessoa lê de relance. */
 export function resumoDoEstado(e: EstadoDoCliente | null, agora = Date.now()): { rotulo: string; tom: "neutro" | "andamento" | "ok" | "atencao" } {
   if (!e || e.estado === "sem_convite") return { rotulo: "Sem acesso", tom: "neutro" };
