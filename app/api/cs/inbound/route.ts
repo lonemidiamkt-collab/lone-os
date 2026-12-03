@@ -138,10 +138,10 @@ const CLIENT_COLS =
   "id, name, nome_fantasia, nicho, campaign_briefing, fixed_briefing, assigned_social, assigned_designer, assigned_traffic, agente_ativo";
 
 function authorized(req: NextRequest): boolean {
-  // Header x-cs-secret, comparado em tempo constante (lib/cs/segredo-inbound.ts). A URL (?secret=) ainda
-  // é aceita porque a Evolution manda assim — TODO(seguranca): RETIRAR o fallback depois da troca.
-  const c = conferirSegredoInbound(req.headers, req.nextUrl.searchParams, process.env.CS_INBOUND_SECRET);
-  if (c.ok && c.via === "url") avisarSegredoNaUrl();
+  // Só o header x-cs-secret, comparado em tempo constante (lib/cs/segredo-inbound.ts). A URL (?secret=)
+  // deixou de valer em 03/12/2026; quem ainda mandar assim é recusado e deixa aviso no log.
+  const c = conferirSegredoInbound(req.headers, process.env.CS_INBOUND_SECRET);
+  if (!c.ok && req.nextUrl.searchParams.has("secret")) avisarSegredoNaUrl();
   return c.ok;
 }
 
