@@ -215,6 +215,10 @@ export function vocabulario(j: Janela, anterior: Janela | null): Vocabulario {
       titulo: "Relatório mensal",
     };
   }
+  // Um dia só: "Nos 1 dias do período" saía no plural (01/12/2026).
+  if (j.dias === 1) {
+    return { abertura: `Em ${j.inicio.slice(8, 10)}/${j.inicio.slice(5, 7)}`, referenciaAnterior: "no dia anterior", legendaAtual: "Este dia", legendaAnterior: "Dia anterior", titulo: "Relatório de 1 dia" };
+  }
   return {
     abertura: `Nos ${j.dias} dias do período`,
     referenciaAnterior: `nos ${j.dias} dias anteriores`,

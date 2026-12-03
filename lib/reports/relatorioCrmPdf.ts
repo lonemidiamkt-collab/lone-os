@@ -8,13 +8,19 @@
 // Bloco indisponível NÃO entra (o motivo vai para o time em `avisos`); só o que o CRM respondeu aparece.
 
 import { formatarVariacao } from "@/components/ui/painel-comparativo-utils";
-import { formatarCrm, formatarCentavos, formatarDuracao, type KpiCrm, type RelatorioCrm } from "@/lib/crm-externo/relatorio";
+import { diaMes, formatarCrm, formatarCentavos, formatarDuracao, type KpiCrm, type RelatorioCrm } from "@/lib/crm-externo/relatorio";
 
 const esc = (s: string | null | undefined) =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const inteiro = (v: number) => Math.round(v).toLocaleString("pt-BR");
 
 export const NOTA_CRM = "Números do CRM do cliente, contados pelo próprio CRM. Tempo de resposta e ciclo são medianas (metade foi mais rápida, metade mais lenta). O funil é o retrato do dia em que o relatório foi gerado.";
+
+/** A nota da folha. Período que começa antes do CRM existir avisa de onde vêm os números de antes. */
+export function notaCrm(r: RelatorioCrm | null | undefined): string {
+  if (!r?.inicioCrm) return NOTA_CRM;
+  return `${NOTA_CRM} O CRM começou a ser usado em ${diaMes(r.inicioCrm)}: os números de antes vêm do histórico do WhatsApp importado na conexão.`;
+}
 
 function variacaoHtml(k: KpiCrm, legenda: string): string {
   if (k.valor == null || k.anterior == null || k.variacaoPct == null) return "";
@@ -29,6 +35,7 @@ function faixa(kpis: KpiCrm[], principal: string, legenda: string): string {
       <div class="kpi-valor">${esc(formatarCrm(k.valor, k.formato))}</div>
       <div class="kpi-linha">${variacaoHtml(k, legenda)}</div>
       ${k.nota ? `<div class="kpi-nota">${esc(k.nota)}</div>` : ""}
+      ${k.ponte ? `<div class="kpi-nota">${esc(k.ponte)}</div>` : ""}
     </div>`).join("");
   return `<section class="faixa" style="grid-template-columns: 1.25fr repeat(${Math.max(kpis.length - 1, 1)}, 1fr)">${cel}</section>`;
 }
@@ -38,7 +45,8 @@ function barra(rotulo: string, valor: number, total: number, classe = ""): strin
   return `<div class="idade ${classe}"><span class="crm-rot">${esc(rotulo)}</span><span class="idade-trilho"><span style="width:${p.toFixed(1)}%"></span></span><span class="crm-num">${inteiro(valor)}</span></div>`;
 }
 
-export function folhaCrm(r: RelatorioCrm | null | undefined, clienteNome: string): string | null {
+/** `geradoEm` (AAAA-MM-DD): o dia da foto do funil, escrito no bloco. */
+export function folhaCrm(r: RelatorioCrm | null | undefined, clienteNome: string, geradoEm?: string): string | null {
   if (!r || r.semDados) return null;
   const k = (c: string) => r.kpis.find((x) => x.chave === c);
   const ordem = ["vendas", "leads", "resposta", "faturamento", "orcamentos"];
@@ -59,7 +67,7 @@ export function folhaCrm(r: RelatorioCrm | null | undefined, clienteNome: string
   })() : "";
 
   const outros: [string, string][] = [];
-  const add = (c: string) => { const x = k(c); if (x && !faixaKpis.includes(x)) outros.push([x.rotulo, formatarCrm(x.valor, x.formato)]); };
+  const add = (c: string) => { const x = k(c); if (x && !faixaKpis.includes(x)) outros.push([x.rotulo, `${formatarCrm(x.valor, x.formato)}${x.ponte ? ` (${x.ponte})` : ""}`]); };
   ["faturamento", "orcamentos", "ciclo", "conversao", "resposta_boa", "perdidos"].forEach(add);
   if (r.recuperadas) outros.push(["Vendas recuperadas", `${inteiro(r.recuperadas.negocios)} · ${formatarCentavos(r.recuperadas.valorCentavos)}`]);
   if (r.abertos) outros.push(["Em negociação agora", `${inteiro(r.abertos.quantidade)}${r.abertos.valorCentavos ? ` · ${formatarCentavos(r.abertos.valorCentavos)}` : ""}`]);
@@ -70,7 +78,7 @@ export function folhaCrm(r: RelatorioCrm | null | undefined, clienteNome: string
     const etapas = r.funil.slice(0, 10);
     const maior = Math.max(...etapas.map((e) => e.negocios));
     return `<section class="bloco"><h2>Funil agora</h2>
-      <div class="sub">Negócios em aberto em cada etapa, no dia do relatório${r.funil.length > etapas.length ? ` · ${r.funil.length - etapas.length} etapa(s) menor(es) fora da lista` : ""}</div>
+      <div class="sub">Negócios em aberto em cada etapa hoje${geradoEm && /^\d{4}-\d{2}-\d{2}$/.test(geradoEm) ? ` (${diaMes(geradoEm)}, dia do relatório)` : ", no dia do relatório"} — não só os do período${r.funil.length > etapas.length ? ` · ${r.funil.length - etapas.length} etapa(s) menor(es) fora da lista` : ""}</div>
       <div class="crm-barras crm-funil">${etapas.map((e) => barra(e.etapa, e.negocios, maior)).join("")}</div></section>`;
   })() : "";
 

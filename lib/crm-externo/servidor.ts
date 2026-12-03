@@ -13,9 +13,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { decryptVault } from "@/lib/crypto/vault";
 import { ancoraLigada, lerEstadosNoAncora, lerMetricasNoAncora } from "@/lib/integracoes/ancora-server";
+import { diaDoCadastro, type EstadoDoCliente } from "@/lib/integracoes/ancora";
 import { janelaAnterior, somarDias, type Janela } from "@/lib/reports/relatorioCliente";
 import { deAncora, dosEventos, TIPOS_EVENTO, type EventoCrm, type MetricasCrm, type ProvedorCrm, type TipoEvento } from "./metricas";
-import { montarRelatorioCrm, type RelatorioCrm } from "./relatorio";
+import { montarRelatorioCrm, semAtividade, type RelatorioCrm } from "./relatorio";
 import { lerKommo } from "./kommo-server";
 
 // ── A tabela existe? (o deploy não aplica migração — o mesmo cuidado de lib/google/colunas.ts) ──
@@ -36,7 +37,19 @@ export function _esquecerTabelasCrm() { sabido = null; }
 
 // ── Conexão ──
 
-export interface ConfigCrm { subdominio?: string; funil_id?: number | null; etapa_orcamento_id?: number | null }
+export interface ConfigCrm {
+  subdominio?: string;
+  funil_id?: number | null;
+  etapa_orcamento_id?: number | null;
+  /** Âncora: dia (AAAA-MM-DD, São Paulo) do cadastro do cliente — o começo do uso do CRM. Antes disso, só histórico importado. */
+  inicio?: string;
+}
+
+/** O dia de início guardado na conexão, se for uma data válida. */
+export function inicioDaConfig(config: ConfigCrm | null | undefined): string | null {
+  const d = config?.inicio;
+  return typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+}
 
 interface LinhaConexao {
   id: string;
@@ -229,11 +242,23 @@ export async function lerRelatorioCrm(clientId: string, janela: Janela, o: { ant
   const c = await linhaDaConexao(clientId);
   if (!c || !c.ativa) return null;
   const ant = o.anterior === undefined ? janelaAnterior(janela) : o.anterior;
+  const ehAncora = c.provedor === "ancora";
+  // Âncora: o dia do cadastro separa o uso do CRM do histórico importado. Sem ele guardado, pergunta ao Âncora JUNTO
+  // com as leituras (uma vez: depois fica na conexão). Âncora mudo = segue sem a data, sem quebrar a leitura.
+  let inicio = ehAncora ? inicioDaConfig(c.config) : null;
+  let estadoP: Promise<EstadoDoCliente | null> | null = null;
+  const estado = () => (estadoP ??= estadoNoAncora(c.client_id));
+  const buscandoInicio = ehAncora && !inicio && ancoraLigada() ? estado() : null;
+  // Anterior que começa antes do CRM existir não tem comparação: nem se lê.
+  const lerAnt = () => (ant && !(inicio && ant.inicio < inicio) ? lerComCache(c, ant.inicio, ant.fim, !!o.fresco) : Promise.resolve(null));
   // Kommo limita ~7 chamadas/s por conta: as duas janelas vão uma depois da outra. Os outros, juntas.
-  const lerAnt = () => (ant ? lerComCache(c, ant.inicio, ant.fim, !!o.fresco) : Promise.resolve(null));
   const [atual, anterior] = c.provedor === "kommo"
     ? [await lerComCache(c, janela.inicio, janela.fim, !!o.fresco), await lerAnt()]
     : await Promise.all([lerComCache(c, janela.inicio, janela.fim, !!o.fresco), lerAnt()]);
+  if (buscandoInicio) {
+    const dia = diaDoCadastro(await buscandoInicio);
+    if (dia) { inicio = dia; await gravarInicio(c, dia); }
+  }
   const nome = c.provedor === "ancora" ? "Âncora" : c.provedor === "kommo" ? "Kommo" : "CRM (API aberta)";
   // A ficha mostra a última leitura de verdade e a última falha (o portal com cache não conta como leitura).
   if (!(atual.ok && atual.doCache)) {
@@ -245,11 +270,55 @@ export async function lerRelatorioCrm(clientId: string, janela: Janela, o: { ant
   }
 
   if (!atual.ok) return { relatorio: null, avisos: [`${nome} fora do relatório: ${atual.motivo}`], indisponivel: true };
-  const r = montarRelatorioCrm({ provedor: c.provedor, janela, anterior: ant, atual: atual.metricas, doAnterior: anterior?.ok ? anterior.metricas : null });
+
+  // Anterior que começa antes do início (soube-se a data só agora): fica sem comparação, como se nem tivesse lido.
+  const antValido = !!ant && !(inicio && ant.inicio < inicio);
+  const doAnterior = antValido && anterior?.ok ? anterior.metricas : null;
+  // CRM sem uso não tem folha: não vale a leitura extra.
+  const semUso = semAtividade(atual.metricas) && (!doAnterior || semAtividade(doAnterior));
+  // Vendas só depois da primeira venda: zero venda no período não é "nenhuma venda foi fechada" se o CRM NUNCA
+  // registrou uma. "Nunca" = do início até o fim do período — uma leitura a mais (pelo mesmo cache), só no Âncora
+  // com data de início e só quando o período deu zero. Falha nessa leitura = comportamento de sempre.
+  let nuncaVendeu = false;
+  if (ehAncora && inicio && !semUso && atual.metricas.vendas?.quantidade === 0) {
+    if (inicio >= janela.inicio) nuncaVendeu = true; // o CRM começou dentro do período: o período É o "desde o início"
+    else {
+      const desde = await lerComCache(c, inicio, janela.fim, !!o.fresco);
+      nuncaVendeu = desde.ok && desde.metricas.vendas?.quantidade === 0;
+    }
+  }
+
+  const r = montarRelatorioCrm({ provedor: c.provedor, janela, anterior: ant, atual: atual.metricas,
+    doAnterior, inicio, nuncaVendeu });
   const avisos = [...atual.avisos.map((a) => `${nome}: ${a}`)];
   if (r.faltando.length) avisos.push(`${nome}: sem ${r.faltando.join(", ")} neste relatório (o CRM não respondeu essa parte).`);
-  if (ant && anterior && !anterior.ok) avisos.push(`${nome}: sem comparação com o período anterior (${anterior.motivo}).`);
+  if (antValido && anterior && !anterior.ok) avisos.push(`${nome}: sem comparação com o período anterior (${anterior.motivo}).`);
+  if (r.semUso) {
+    // O WhatsApp desligado é o motivo mais comum. Só pergunta ao Âncora se já perguntou (data de início) ou se é
+    // leitura fresca (relatório, prévia) — visita no portal não vira chamada extra.
+    const e = ehAncora && (estadoP || (o.fresco && ancoraLigada())) ? await estado() : null;
+    avisos.push(e?.empresa && e.empresa.whatsapp_conectado === false
+      ? `${nome} sem atividade no período: o cliente se cadastrou, mas não conectou o WhatsApp ao CRM. A folha de atendimento e vendas ficou fora do relatório.`
+      : `${nome} sem atividade no período — o WhatsApp do cliente está conectado ao CRM? A folha de atendimento e vendas ficou fora do relatório.`);
+  }
   return { relatorio: r, avisos, indisponivel: false };
+}
+
+/** O estado do cliente no Âncora, ou null se não deu para perguntar (nunca lança: a leitura segue sem ele). */
+async function estadoNoAncora(clientId: string): Promise<EstadoDoCliente | null> {
+  try {
+    const r = await lerEstadosNoAncora([clientId]);
+    return r.ok ? r.data.find((e) => e.ref_externa === clientId) ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda o dia de início na conexão. Falha não derruba a leitura: na próxima, pergunta de novo. */
+async function gravarInicio(c: LinhaConexao, dia: string): Promise<void> {
+  try {
+    await supabaseAdmin.from("crm_conexoes").update({ config: { ...(c.config ?? {}), inicio: dia } }).eq("id", c.id);
+  } catch { /* segue sem gravar */ }
 }
 
 // ── Âncora: a conexão nasce sozinha ──
@@ -281,21 +350,33 @@ async function detectar(clientIds?: string[]): Promise<{ criadas: number; erro: 
   if (ja === null) return { criadas: 0, erro: "Não consegui ler as conexões de CRM." };
   const pedidos = new Set(ids);
   // Só ids que perguntamos: uma referência estranha vinda de lá derrubaria o lote inteiro na chave estrangeira.
-  const novas = estados.data.filter((e) => e.estado === "cadastrou" && pedidos.has(e.ref_externa) && !ja.has(e.ref_externa)).map((e) => ({
-    client_id: e.ref_externa, provedor: "ancora", ativa: true, origem: "automatica", criado_por: "detecção automática",
-  }));
+  const cadastrados = estados.data.filter((e) => e.estado === "cadastrou" && pedidos.has(e.ref_externa));
+  // Conexão do Âncora que nasceu antes de guardarmos o dia do cadastro: completa agora (o estado já está em mãos).
+  // Melhor esforço — se não gravar, a leitura pergunta de novo.
+  for (const e of cadastrados) {
+    const atual = ja.get(e.ref_externa);
+    const dia = diaDoCadastro(e);
+    if (!atual || atual.provedor !== "ancora" || !dia || inicioDaConfig(atual.config)) continue;
+    try { await supabaseAdmin.from("crm_conexoes").update({ config: { ...(atual.config ?? {}), inicio: dia } }).eq("id", atual.id); } catch { /* fica para a leitura */ }
+  }
+  const novas = cadastrados.filter((e) => !ja.has(e.ref_externa)).map((e) => {
+    const dia = diaDoCadastro(e);
+    return { client_id: e.ref_externa, provedor: "ancora", ativa: true, origem: "automatica", criado_por: "detecção automática",
+      config: dia ? { inicio: dia } : {} };
+  });
   if (!novas.length) return { criadas: 0, erro: null };
   // ignoreDuplicates: se alguém conectou outro CRM no meio do caminho, o dele vale.
   const { error } = await supabaseAdmin.from("crm_conexoes").upsert(novas, { onConflict: "client_id", ignoreDuplicates: true });
   return error ? { criadas: 0, erro: `Não consegui gravar a conexão do Âncora: ${error.message}` } : { criadas: novas.length, erro: null };
 }
 
-async function clientesComConexao(ids: string[]): Promise<Set<string> | null> {
-  const out = new Set<string>();
+type ConexaoExistente = { id: string; provedor: ProvedorCrm; config: ConfigCrm | null };
+async function clientesComConexao(ids: string[]): Promise<Map<string, ConexaoExistente> | null> {
+  const out = new Map<string, ConexaoExistente>();
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await supabaseAdmin.from("crm_conexoes").select("client_id").in("client_id", ids.slice(i, i + 200));
+    const { data, error } = await supabaseAdmin.from("crm_conexoes").select("id, client_id, provedor, config").in("client_id", ids.slice(i, i + 200));
     if (error) return null;
-    for (const r of data ?? []) out.add((r as { client_id: string }).client_id);
+    for (const r of (data ?? []) as (ConexaoExistente & { client_id: string })[]) out.set(r.client_id, { id: r.id, provedor: r.provedor, config: r.config });
   }
   return out;
 }

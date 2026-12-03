@@ -7,7 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { encryptVault, decryptVault } from "@/lib/crypto/vault";
 import { ancoraLigada, lerEstadosNoAncora } from "@/lib/integracoes/ancora-server";
-import type { EstadoDoCliente } from "@/lib/integracoes/ancora";
+import { diaDoCadastro, type EstadoDoCliente } from "@/lib/integracoes/ancora";
 import { hostDoKommo } from "@/lib/crm-externo/kommo";
 import { lerFunisDoKommo } from "@/lib/crm-externo/kommo-server";
 import {
@@ -107,7 +107,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const a = await estadoNoAncora(id);
       if (a.erro) return falha(502, a.erro);
       if (a.estado?.estado !== "cadastrou") return falha(409, "O cliente ainda não se cadastrou no Âncora. Gere o link de cadastro e envie a ele; a conexão nasce sozinha quando ele terminar.");
-      const { error } = await supabaseAdmin.from("crm_conexoes").insert({ client_id: id, provedor: "ancora", origem: "manual", criado_por: quem });
+      // O dia do cadastro vai junto: separa o uso do CRM do histórico importado (lib/crm-externo/relatorio.ts).
+      const inicio = diaDoCadastro(a.estado);
+      const { error } = await supabaseAdmin.from("crm_conexoes").insert({ client_id: id, provedor: "ancora", origem: "manual", criado_por: quem,
+        ...(inicio ? { config: { inicio } } : {}) });
       if (error) return falha(500, `Não consegui gravar: ${error.message}`);
       break;
     }
