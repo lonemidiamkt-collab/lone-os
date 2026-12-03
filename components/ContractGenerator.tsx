@@ -385,22 +385,27 @@ export default function ContractGenerator({ client, currentUser }: Props) {
     if (ok) handleUploadSigned(c.id, true);
   };
 
-  // Abre o PDF assinado via signed URL (5 min TTL). Cada acesso gera linha em vault_access_log.
-  const handleViewSigned = async (signedPath: string) => {
+  // Abre um PDF do bucket privado `contracts` via signed URL (5 min TTL). Cada acesso gera linha em
+  // vault_access_log. 03/12/2026: o PDF gerado também passa por aqui — o pdf_url gravado aponta para
+  // /storage/v1/object/public/contracts/…, e o bucket é privado: o link direto devolvia o JSON
+  // "Bucket not found" (o navegador baixava "contrato-v1-….json" e o PDF não abria).
+  const handleViewSigned = async (signedPath: string, o: { download?: boolean; rotulo?: string } = {}) => {
+    const rotulo = o.rotulo ?? "o PDF assinado";
+    setDownloadError("");
     try {
       const res = await authedFetch("/api/storage/signed-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: signedPath, download: false }),
+        body: JSON.stringify({ path: signedPath, download: !!o.download }),
       });
-      if (!res.ok) {
-        setDownloadError("Não foi possível abrir o PDF assinado");
+      const data = await res.json().catch(() => ({} as { url?: string; error?: string }));
+      if (!res.ok || !data.url) {
+        setDownloadError(`Não foi possível abrir ${rotulo}${data.error ? `: ${data.error}` : ""}.`);
         return;
       }
-      const data = await res.json();
-      if (data.url) window.open(data.url, "_blank", "noopener,noreferrer");
+      window.open(data.url, "_blank", "noopener,noreferrer");
     } catch {
-      setDownloadError("Falha ao abrir PDF assinado");
+      setDownloadError(`Falha ao abrir ${rotulo}. Confira a conexão e tente de novo.`);
     }
   };
 
@@ -557,8 +562,11 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                 <div className="flex items-center gap-2 flex-wrap">
                   {c.pdfUrl && (
                     <>
-                      <a href={c.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-primary/30 hover:text-primary"><Eye size={11} /> PDF</a>
-                      <a href={c.pdfUrl} download target="_blank" rel="noopener noreferrer" className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-primary/30 hover:text-primary"><Download size={11} /></a>
+                      <button type="button" onClick={() => handleViewSigned(c.pdfUrl!, { rotulo: "o PDF do contrato" })}
+                        className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-primary/30 hover:text-primary"><Eye size={11} /> PDF</button>
+                      <button type="button" onClick={() => handleViewSigned(c.pdfUrl!, { download: true, rotulo: "o PDF do contrato" })}
+                        title="Baixar o PDF" aria-label="Baixar o PDF do contrato"
+                        className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-primary/30 hover:text-primary"><Download size={11} /></button>
                     </>
                   )}
                   <button onClick={() => { setShowAudit(showAudit === c.id ? null : c.id); if (showAudit !== c.id) loadAudit(c.id); }}
