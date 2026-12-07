@@ -6,9 +6,13 @@
 //
 // SVG em linha (o PDF é renderizado sem internet de fora), desenhos simplificados, nas cores de cada marca.
 
-export type Plataforma = "meta" | "google" | "maps" | "instagram";
+import { LOGO_ANCORA_PNG } from "@/lib/reports/logoAncora";
+
+export type Plataforma = "meta" | "google" | "maps" | "instagram" | "ancora";
 
 const SVG: Record<Plataforma, string> = {
+  // Âncora CRM: a arte oficial é PNG (lib/reports/logoAncora.ts), não SVG. 07/12/2026.
+  ancora: `<img src="${LOGO_ANCORA_PNG}" alt="">`,
   // Infinito da Meta.
   meta: `<svg viewBox="0 0 36 24" aria-hidden="true"><path d="M18 12c-2.6-4-5-7-8-7-3.3 0-5.5 3.2-5.5 7s2.2 7 5.5 7c3 0 5.4-3 8-7s5-7 8-7c3.3 0 5.5 3.2 5.5 7s-2.2 7-5.5 7c-3 0-5.4-3-8-7z" fill="none" stroke="#0081FB" stroke-width="3.2" stroke-linecap="round"/></svg>`,
   // "G" do Google, nas quatro cores.
@@ -34,4 +38,5 @@ export const CSS_SIMBOLOS = `
 .simbolo { display: inline-flex; align-items: center; justify-content: center; flex: none; height: 15px; }
 .simbolo svg { height: 15px; width: auto; display: block; }
 .simbolo-meta svg { height: 13px; }
+.simbolo-ancora img { height: 16px; width: 16px; border-radius: 22%; display: block; }
 `;

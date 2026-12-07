@@ -8,6 +8,7 @@
 // Bloco indisponível NÃO entra (o motivo vai para o time em `avisos`); só o que o CRM respondeu aparece.
 
 import { formatarVariacao } from "@/components/ui/painel-comparativo-utils";
+import { olhoComSimbolo } from "@/lib/reports/simbolosPlataforma";
 import { diaMes, formatarCrm, formatarCentavos, formatarDuracao, type KpiCrm, type RelatorioCrm } from "@/lib/crm-externo/relatorio";
 
 const esc = (s: string | null | undefined) =>
@@ -84,7 +85,10 @@ export function folhaCrm(r: RelatorioCrm | null | undefined, clienteNome: string
 
   const meio = resposta || lateral ? `<div class="duas${resposta && lateral ? "" : " duas-uma"}">${resposta}${lateral}</div>` : "";
   return `<section class="abertura">
-      <div class="olho olho-crm">Atendimento e vendas · ${esc(r.rotuloProvedor)} · ${esc(r.janela.rotulo)}</div>
+      ${r.provedor === "ancora"
+        // Âncora: o símbolo na frente do título, como a Meta e o Google nas folhas deles (07/12/2026).
+        ? olhoComSimbolo("ancora", `Atendimento e vendas · ${esc(r.rotuloProvedor)} · ${esc(r.janela.rotulo)}`, "olho-crm")
+        : `<div class="olho olho-crm">Atendimento e vendas · ${esc(r.rotuloProvedor)} · ${esc(r.janela.rotulo)}</div>`}
       <h1>${esc(clienteNome)}</h1>
       <p class="frase">${esc(r.frase)}</p>
       ${antes ? `<p class="frase-sub">${esc(antes)}</p>` : ""}
