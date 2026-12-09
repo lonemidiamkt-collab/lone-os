@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { obterSnapshot } from "@/lib/portal/snapshotCache";
@@ -7,7 +7,7 @@ import { lerIgDoCache, paraOPortal } from "@/lib/meta/igSnapshot";
 import type { SnapshotData } from "@/lib/portal/types";
 import { WHATSAPP_EQUIPE } from "@/lib/portal/contato";
 import PortalDashboard from "@/components/portal/PortalDashboard";
-import { clienteDoLink, lerLinkDoPortal, pareceLinkCortado, type LinhaDeAcesso } from "@/lib/portal/token";
+import { aparelhoDoLog, clienteDoLink, lerLinkDoPortal, motivoDoInvalido, pareceLinkCortado, uuidComSobra, type LinhaDeAcesso } from "@/lib/portal/token";
 import { abaValida, abasDisponiveis, paraPeriodKind, periodoValido } from "@/lib/portal/navegacao";
 import { FUNDO_PORTAL } from "@/lib/portal/manifesto";
 import PortalIndisponivel from "@/components/portal/PortalIndisponivel";
@@ -69,12 +69,19 @@ export default async function PortalPage({
   // Agora a falha de leitura mostra "não consegui abrir agora, tente de novo" (lib/portal/token.ts).
   // As colunas do Google só entram no select depois da migração aplicada (lib/google/colunas.ts): pedir coluna
   // que não existe derrubaria o portal de TODO cliente.
+  // Link inteiro com sobra no fim ("…-1a2b3c4d5e6f." ou com espaço): vai para o link limpo (09/12/2026).
+  const limpo = uuidComSobra(token);
+  if (limpo) redirect(`/portal/${limpo}`);
   const comGoogle = await temColunasGoogle();
   const comAnalytics = comGoogle && (await temColunasAnalytics());
   const lido = await lerLinkDoPortal<LinhaDeAcesso & Record<string, unknown> & { id: string }>(token,
     `id, name, nome_fantasia, whatsapp_team_phone, portal_welcome_message, service_type, meta_ad_account_id, ig_business_account_id, ig_public_username, status, join_date${comGoogle ? ", google_ads_customer_id, google_perfil_local" : ""}${comAnalytics ? ", google_analytics_propriedade" : ""}`);
   if (lido.estado === "indisponivel") return <PortalIndisponivel />;
   if (lido.estado === "invalido") {
+    // Registro de quem NÃO entrou (09/12/2026): antes só o acesso válido ficava gravado, e cada queixa de "link
+    // expirado no celular" virava investigação no log do nginx. Sem o token: só o motivo, o tamanho e o aparelho.
+    const ua = (await headers()).get("user-agent");
+    console.warn(`[portal] link não abriu: motivo=${motivoDoInvalido(token)} tamanho=${(token || "").length} aparelho=${aparelhoDoLog(ua)}`);
     // Link pela metade (o começo do código) não é link morto: pede o link de novo (lib/portal/token.ts).
     if (pareceLinkCortado(token)) return <PortalLinkCortado />;
     notFound();

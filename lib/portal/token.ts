@@ -51,6 +51,32 @@ export function pareceLinkCortado(token: string): boolean {
   return [...t].every((ch, i) => (MOLDE_DO_UUID[i] === "-" ? ch === "-" : /[0-9a-f]/i.test(ch)));
 }
 
+/**
+ * Link INTEIRO com sobra no fim (ponto ou parêntese da frase, espaço, caractere invisível que o WhatsApp ou o
+ * "copiar" trouxe junto): devolve o UUID para a página redirecionar ao link limpo. null = não começa com um UUID
+ * inteiro (cortado ou errado). 09/12/2026.
+ */
+export function uuidComSobra(token: string): string | null {
+  let t = token || "";
+  try { t = decodeURIComponent(t); } catch { /* fica como veio */ }
+  const m = t.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  return m && t.length > m[0].length ? m[0].toLowerCase() : null;
+}
+
+/** Família do aparelho para o log (nunca o user-agent inteiro): "iphone-safari", "iphone-app", "android"… */
+export function aparelhoDoLog(ua: string | null | undefined): string {
+  const u = ua || "";
+  if (/iPhone|iPad/i.test(u)) return /Safari\//.test(u) ? (/CriOS/.test(u) ? "iphone-chrome" : "iphone-safari") : (/WhatsApp/i.test(u) ? "iphone-whatsapp" : "iphone-app");
+  if (/Android/i.test(u)) return /wv\)/.test(u) ? "android-webview" : "android";
+  return u ? "computador" : "desconhecido";
+}
+
+/** Motivo do link que não abriu, para o log (o cliente vê só a tela). */
+export function motivoDoInvalido(token: string): "cortado" | "formato" | "nao_liberado" {
+  if (pareceLinkCortado(token)) return "cortado";
+  return FORMATO_DO_LINK.test(token || "") ? "nao_liberado" : "formato";
+}
+
 /** Frase para o cliente quando a leitura falhou (não é o link). */
 export const FRASE_INDISPONIVEL = "Não consegui abrir seu painel agora. Tente de novo em instantes.";
 

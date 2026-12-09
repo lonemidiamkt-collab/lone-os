@@ -10,7 +10,7 @@
 // O link nasce sozinho quando o cliente vira cliente (lib/portal/link-automatico.ts); aqui é onde o
 // time o usa.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import {
   Ban, Check, ChevronDown, CircleAlert, Copy, ExternalLink, Globe, Link2, Loader2, MessageCircle, RotateCcw, Settings2,
 } from "lucide-react";
@@ -152,6 +152,11 @@ export default function PainelPortal({ client: c, aberto, aoFechar, podeGerir, d
     toast.success("Ajustes do portal salvos.");
   }
 
+  function selecionarTudo(e: SyntheticEvent<HTMLInputElement>) {
+    const el = e.currentTarget;
+    el.setSelectionRange(0, el.value.length);
+  }
+
   async function copiar() {
     if (!url) return;
     try {
@@ -241,11 +246,14 @@ export default function PainelPortal({ client: c, aberto, aoFechar, podeGerir, d
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <label htmlFor={`portal-link-${c.id}`} className="sr-only">Link do portal</label>
-                  <input id={`portal-link-${c.id}`} readOnly value={url} onFocus={(e) => e.currentTarget.select()}
+                  {/* iPhone: select() num campo readOnly não seleciona tudo, e o toque longo pega só até o 1º hífen —
+                      o link do portal saía cortado em 8 caracteres e abria "Link expirado" (07 e 09/12/2026).
+                      setSelectionRange seleciona o link inteiro no toque, no foco e no clique. */}
+                  <input id={`portal-link-${c.id}`} readOnly value={url} onFocus={selecionarTudo} onClick={selecionarTudo}
                     className="h-9 min-w-0 flex-1 truncate rounded-lg border border-input bg-muted px-3 font-mono text-xs text-muted-foreground outline-none focus:ring-1 focus:ring-ring" />
                   <button type="button" onClick={copiar} className={cn(botaoSutil, "shrink-0 px-2.5")} aria-label="Copiar link">
                     {copiado ? <Check size={15} className="text-lone-success" aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                    <span className="hidden sm:inline">{copiado ? "Copiado" : "Copiar"}</span>
+                    <span>{copiado ? "Copiado" : "Copiar"}</span>
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
