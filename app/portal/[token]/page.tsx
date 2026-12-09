@@ -69,7 +69,8 @@ export default async function PortalPage({
   // Agora a falha de leitura mostra "não consegui abrir agora, tente de novo" (lib/portal/token.ts).
   // As colunas do Google só entram no select depois da migração aplicada (lib/google/colunas.ts): pedir coluna
   // que não existe derrubaria o portal de TODO cliente.
-  // Link inteiro com sobra no fim ("…-1a2b3c4d5e6f." ou com espaço): vai para o link limpo (09/12/2026).
+  // Link inteiro com sobra no fim ("…-1a2b3c4d5e6f." ou com espaço) ou sem hífens (o formato que sai desde 09/12/2026,
+  // à prova do detector de telefone do iPhone): vai para o link com hífens, que o resto do portal usa.
   const limpo = uuidComSobra(token);
   if (limpo) redirect(`/portal/${limpo}`);
   const comGoogle = await temColunasGoogle();

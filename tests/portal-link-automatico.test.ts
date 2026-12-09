@@ -134,7 +134,8 @@ describe("garantirLinkDoPortal", () => {
     expect(k1().public_report_token).toBeTruthy();
     expect(k1().public_report_enabled).toBe(true);
     expect(k1()[COLUNA]).toBeTruthy();
-    expect(r.url).toBe(`https://resultados.lonemidia.com/portal/${k1().public_report_token}`);
+    // O link sai sem hífens (09/12/2026, à prova do detector de telefone do iPhone).
+    expect(r.url).toBe(`https://resultados.lonemidia.com/portal/${String(k1().public_report_token).replace(/-/g, "")}`);
     expect(envio.fn).toHaveBeenCalledTimes(1);
     const [jid, texto, , meta] = envio.fn.mock.calls[0];
     expect(jid).toBe(GRUPO_CADASTRO);

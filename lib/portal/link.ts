@@ -8,9 +8,15 @@
 
 export const PORTAL_DOMAIN = process.env.NEXT_PUBLIC_PORTAL_DOMAIN ?? "https://resultados.lonemidia.com";
 
-/** Endereço público do portal para um token. */
+/**
+ * Endereço público do portal para um token. O UUID vai SEM hífens (09/12/2026): com hífens, o WhatsApp do iPhone
+ * via um telefone no meio do código e cortava o link ali (lib/portal/token.ts, uuidComSobra). A página aceita os dois.
+ */
 export function urlDoPortal(token: string, dominio: string = PORTAL_DOMAIN): string {
-  return `${dominio.replace(/\/+$/, "")}/portal/${token}`;
+  const codigo = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)
+    ? token.replace(/-/g, "").toLowerCase()
+    : token;
+  return `${dominio.replace(/\/+$/, "")}/portal/${codigo}`;
 }
 
 export type EstadoPortal = "ativo" | "desativado" | "sem_link";

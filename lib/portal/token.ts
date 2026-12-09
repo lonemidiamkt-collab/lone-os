@@ -46,6 +46,8 @@ const MOLDE_DO_UUID = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
 
 export function pareceLinkCortado(token: string): boolean {
   const t = (token || "").trim();
+  // Link novo, sem hífens (09/12/2026): o começo dele também é link cortado.
+  if (/^[0-9a-f]{4,31}$/i.test(t)) return true;
   if (t.length < 4 || t.length >= MOLDE_DO_UUID.length) return false;
   // Cada caractere no lugar certo do molde: hexadecimal onde vai "x", hífen onde vai "-".
   return [...t].every((ch, i) => (MOLDE_DO_UUID[i] === "-" ? ch === "-" : /[0-9a-f]/i.test(ch)));
@@ -55,12 +57,19 @@ export function pareceLinkCortado(token: string): boolean {
  * Link INTEIRO com sobra no fim (ponto ou parêntese da frase, espaço, caractere invisível que o WhatsApp ou o
  * "copiar" trouxe junto): devolve o UUID para a página redirecionar ao link limpo. null = não começa com um UUID
  * inteiro (cortado ou errado). 09/12/2026.
+ *
+ * LINK SEM HÍFENS (09/12/2026, à tarde). Os cortes no iPhone caíam sempre onde começava um trecho com cara de
+ * telefone ("…-1234-5678…"): o detector de número do WhatsApp no iPhone parte o link ali, e o toque abre só o
+ * pedaço de antes. O link que sai agora é o mesmo código sem os hífens (32 caracteres colados, sem forma de
+ * telefone); ele também vem para cá e vira o UUID com hífens. Os links antigos, com hífens, continuam abrindo.
  */
 export function uuidComSobra(token: string): string | null {
   let t = token || "";
   try { t = decodeURIComponent(t); } catch { /* fica como veio */ }
-  const m = t.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-  return m && t.length > m[0].length ? m[0].toLowerCase() : null;
+  const m = t.match(/^([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})(?![0-9a-f])/i);
+  if (!m) return null;
+  const uuid = m.slice(1, 6).join("-").toLowerCase();
+  return t.length > m[0].length || m[0].length === 32 ? uuid : null;
 }
 
 /** Família do aparelho para o log (nunca o user-agent inteiro): "iphone-safari", "iphone-app", "android"… */

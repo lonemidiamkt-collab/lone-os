@@ -25,7 +25,8 @@ describe("pareceLinkCortado", () => {
   });
 
   it("texto que não é começo de UUID segue como link inválido", () => {
-    for (const t of ["", "abc", "teste", ".env", "wp-login.php", "5b0c6a2e8f1d", "5b0c6a2e--8f1d", "5b0c6a2e-8f1dz"]) {
+    // "5b0c6a2e8f1d" (hexadecimal colado) saiu da lista em 09/12/2026: o link agora vai sem hífens, e o começo dele é corte.
+    for (const t of ["", "abc", "teste", ".env", "wp-login.php", "5b0c6a2e--8f1d", "5b0c6a2e-8f1dz"]) {
       expect(pareceLinkCortado(t)).toBe(false);
     }
   });
