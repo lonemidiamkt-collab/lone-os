@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
       // Sem grupo interno, o lembrete não sai: não marca (sai quando o grupo for configurado).
       if (!jid) { falhas.push({ alvo: `${nome} (${e.titulo})`, erro: SEM_GRUPO_INTERNO }); continue; }
       const envio = await csSendGroupText(jid, `⏰ *Lembrete — ${nome}* (${quando})\n*${e.titulo}* em ${brDate(e.event_date)}${e.assigned_social ? ` · ${e.assigned_social}` : ""}\n${e.descricao ? `_${e.descricao}_\n` : ""}\nBora preparar o conteúdo pra essa data! 🎯`,
-        undefined, { origem: "cs-eventos-lembrete", destino: "interno" });
+        undefined, { origem: "cs-eventos-lembrete", destino: "interno", prioridade: "info" });
       if (!envio.ok && !envio.incerto) {
         // Certo que não saiu: não marca — amanhã a janela ainda pega e o lembrete sai.
         falhas.push({ alvo: `${nome} (${e.titulo})`, erro: envio.error ?? "o WhatsApp recusou" });

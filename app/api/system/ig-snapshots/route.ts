@@ -82,14 +82,14 @@ export async function POST(req: NextRequest) {
     const linhas = mortos.map(([cli, motivo]) => `• *${cli}* — ${motivo}`).join("\n");
     const aviso = await csSendGroupText(internalJid,
       `📉 *Instagram sem dados* — ${mortos.length} cliente(s) não vão ter a parte de Instagram no relatório:\n\n${linhas}\n\n` +
-      `_Geralmente é o @ que mudou ou a conta saiu de Comercial. Vale conferir com o cliente._`);
+      `_Geralmente é o @ que mudou ou a conta saiu de Comercial. Vale conferir com o cliente._`, undefined, { origem: "ig-snapshots", destino: "interno", prioridade: "info" });
     if (!aviso.ok) avisoErro = `o aviso "Instagram sem dados" não saiu no grupo interno (${aviso.error ?? "falhou"})`;
   }
   if (parciais.size && internalJid && !onlyClient && rodadaDoAviso) {
     const linhas = [...parciais.entries()].map(([cli, motivo]) => `• *${cli}* — ${motivo}`).join("\n");
     const aviso = await csSendGroupText(internalJid,
       `🔒 *Instagram com acesso incompleto* — ${parciais.size} cliente(s) com parte dos números faltando no painel:\n\n${linhas}\n\n` +
-      `_Conferir no Business Manager se o perfil está ligado à Página com permissão de insights._`);
+      `_Conferir no Business Manager se o perfil está ligado à Página com permissão de insights._`, undefined, { origem: "ig-snapshots", destino: "interno", prioridade: "info" });
     if (!aviso.ok) avisoErro = avisoErro ?? `o aviso "Instagram com acesso incompleto" não saiu no grupo interno (${aviso.error ?? "falhou"})`;
   }
 

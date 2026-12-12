@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   const falhas: FalhaEnvio[] = [];
   let marcadas = 0;
   if (!dry) {
-    const envio = await csSendGroupText(jid, texto, undefined, { origem: "cliente-sem-resposta", destino: "interno" });
+    const envio = await csSendGroupText(jid, texto, undefined, { origem: "cliente-sem-resposta", destino: "interno", prioridade: "urgente" });
     // Marca só quando o aviso saiu (ou pode ter saído): envio recusado volta na próxima rodada.
     const d = desfechoDoAvisoSemResposta(envio);
     if (d.falha) falhas.push({ alvo: "grupo interno", erro: d.falha });

@@ -108,7 +108,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       `Arquivo: ${arquivo.name} (${Math.round(arquivo.size / 1024)} KB)`,
       observacao ? `\n_"${observacao}"_` : "",
     ].filter(Boolean).join("\n");
-    await csSendGroupText(jid, linhas, undefined, { origem: "portal-upload", destino: "interno" })
+    await csSendGroupText(jid, linhas, undefined, { origem: "portal-upload", destino: "interno", prioridade: "info" })
       .catch(() => { /* aviso é acessório: o arquivo já está guardado e registrado */ });
   }
 

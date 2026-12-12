@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const falhas: FalhaEnvio[] = [];
   if (!dry && !internalJid) falhas.push({ alvo: "grupo interno", erro: SEM_GRUPO_INTERNO });
   if (!dry && internalJid) {
-    const r = await csSendGroupText(internalJid, texto, undefined, { origem: "cs-raio-x", destino: "interno" });
+    const r = await csSendGroupText(internalJid, texto, undefined, { origem: "cs-raio-x", destino: "interno", prioridade: "info" });
     enviado = r.ok;
     if (!r.ok) falhas.push({ alvo: "grupo interno", erro: r.error ?? "o WhatsApp recusou" });
   }

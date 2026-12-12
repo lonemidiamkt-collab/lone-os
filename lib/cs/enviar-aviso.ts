@@ -30,6 +30,8 @@ export interface ResultadoAviso {
   ok: boolean;
   formato: "texto" | "pdf";
   error?: string;
+  /** Ficou para o boletim do time (lib/avisos-time/porta.ts): nada saiu agora. */
+  enfileirado?: boolean;
 }
 
 /** A legenda que acompanha o PDF. Exportada pra o ?dry=1 mostrar exatamente o que sairia. */
@@ -56,6 +58,14 @@ export async function enviarAviso(
   opts: OpcoesAviso,
   meta?: CsSendMeta,
 ): Promise<ResultadoAviso> {
+  // BOLETIM (12/12/2026): informativo/decisão para a equipe ou artes vai para o PDF do boletim,
+  // em vez de sair agora (texto ou PDF próprio). Urgente segue o caminho de sempre.
+  if (meta?.prioridade) {
+    const { talvezEnfileirar } = await import("@/lib/avisos-time/porta");
+    const f = await talvezEnfileirar({ jid, texto, meta, titulo: opts.titulo, mencionados: opts.mencionados });
+    if (f.enfileirado) return { ok: true, formato: "pdf", enfileirado: true };
+  }
+
   const itens = contarItens(texto);
   const formato = opts.forcar ?? escolherFormato({ itens, texto });
 

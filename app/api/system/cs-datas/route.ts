@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
     // Texto ou PDF segue o VOLUME (lib/cs/enviar-aviso.ts). Abaixo do limite nada muda; acima,
     // vira PDF em vez de ser cortado pelo WhatsApp com "Ler mais".
     const { enviarAviso } = await import("@/lib/cs/enviar-aviso");
-    const r = await enviarAviso(internalJid, msg, { titulo: "Datas do mês" }, { origem: "cs-datas", destino: "interno" });
+    const r = await enviarAviso(internalJid, msg, { titulo: "Datas do mês" }, { origem: "cs-datas", destino: "interno", prioridade: "info" });
     postada = r.ok;
     if (!r.ok) { console.error("[cs-datas] post falhou:", r.error); falhas.push({ alvo: "grupo interno", erro: r.error ?? "o WhatsApp recusou" }); }
   }

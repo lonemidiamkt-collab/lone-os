@@ -33,7 +33,7 @@ export async function avisarTimeDoMaterial(clienteId: string, ids: string[]): Pr
     observacao: linhas.find((l) => l.observacao)?.observacao ?? null,
     arquivos: linhas.map((l) => ({ nome: l.file_name, tamanhoBytes: l.size_bytes })),
   });
-  const r = await csSendGroupText(jid, msg, undefined, { origem: "portal-upload", destino: "interno", clientId: clienteId });
+  const r = await csSendGroupText(jid, msg, undefined, { origem: "portal-upload", destino: "interno", clientId: clienteId, prioridade: "info" });
   // Incerto (timeout) conta como enviado: repetir aqui é o que manda a mensagem em dobro.
   if (!r.ok && !r.incerto) return { ok: false, quantos: linhas.length, erro: r.error ?? "falha no WhatsApp" };
   return { ok: true, quantos: linhas.length };

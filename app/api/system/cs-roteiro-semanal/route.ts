@@ -95,7 +95,8 @@ export async function POST(req: NextRequest) {
       // Sem briefing → em vez de pular calado, PEDE o briefing ao social (não inventa roteiro).
       if (!dry && internalJid && res.data?.precisa_briefing) {
         const social = (c.assigned_social as string) || "equipe";
-        await csSendGroupText(internalJid, `⚠️ Não consegui montar o roteiro da semana do *${nome}* — falta briefing. ${social}, dá pra preencher o briefing dele na plataforma? Aí já mando o roteiro pra gravar. 🙏`);
+        await csSendGroupText(internalJid, `⚠️ Não consegui montar o roteiro da semana do *${nome}* — falta briefing. ${social}, dá pra preencher o briefing dele na plataforma? Aí já mando o roteiro pra gravar. 🙏`, undefined,
+          { origem: "cs-roteiro-falta-briefing", destino: "interno", prioridade: "info" });
       }
       detalhe.push({ cliente: nome, ok: false, motivo });
       continue;

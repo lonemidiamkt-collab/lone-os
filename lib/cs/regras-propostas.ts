@@ -91,7 +91,7 @@ export async function proporRegra(p: PedidoDeRegra): Promise<ResultadoProposta> 
     const pergunta =
       `📌 Parece uma regra nova para *${p.clienteNome}*:\n_${texto}_\n\n` +
       `Salvar como regra permanente? Responde *ok ${codigo}* ou *não ${codigo}* — ou responde nesta mensagem.`;
-    const r = await csSendGroupText(destino, pergunta, undefined, { origem: "regra-proposta", destino: "interno" })
+    const r = await csSendGroupText(destino, pergunta, undefined, { origem: "regra-proposta", destino: "interno", prioridade: "decisao", codigo, clientId: p.clientId })
       .catch(() => ({ ok: false as const, id: undefined as string | undefined }));
     const msgId = (r as { id?: string }).id;
     if (msgId) await supabaseAdmin.from("cs_client_rules").update({ msg_id_proposta: msgId }).eq("id", data.id as string);
@@ -321,7 +321,7 @@ export async function enviarResumoDePropostas(opts: { dry: boolean }): Promise<{
 
   const destino = grupoDaPergunta();
   if (!destino) return { total: todas.length, listadas: 0, texto, enviado: false, erro: "CS_INTERNAL_GROUP_JID não configurado" };
-  const r = await csSendGroupText(destino, texto, undefined, { origem: "regras-propostas", destino: "interno" });
+  const r = await csSendGroupText(destino, texto, undefined, { origem: "regras-propostas", destino: "interno", prioridade: "decisao" });
   if (!r.ok) return { total: todas.length, listadas: 0, texto, enviado: false, erro: r.error ?? "envio falhou" };
   // Sem o id da mensagem, "ok todas" não acha a lista — mas os códigos continuam valendo.
   if (r.id) await supabaseAdmin.from("cs_client_rules").update({ msg_id_proposta: r.id }).in("id", lista.map((l) => String(l.id)));

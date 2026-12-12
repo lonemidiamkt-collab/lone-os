@@ -156,7 +156,8 @@ export async function POST(req: NextRequest) {
     // O time RESPONDE esta mensagem ("ok c6d4") e o id dela é guardado em
     // cs_demandas.msg_id_sugestao para amarrar a resposta à demanda. PDF não tem esse fio, e
     // trocar interação que funciona por um aviso mais bonito é um mau negócio.
-    const sent = await csSendGroupText(internalJid as string, msg, undefined, { origem: "cs-pauta", destino: "interno" });
+    // 12/12/2026: vai no boletim como DECISÃO, com o código ("ok c6d4" casa pela demanda, sem o fio).
+    const sent = await csSendGroupText(internalJid as string, msg, undefined, { origem: "cs-pauta", destino: "interno", prioridade: "decisao", codigo, clientId: c.id as string });
     if (!sent.ok && !sent.incerto) {
       // Certo que não saiu: apaga a demanda, senão o dedup da semana impede propor de novo.
       const { error: delErr } = await supabaseAdmin.from("cs_demandas").delete().eq("id", dem.id);

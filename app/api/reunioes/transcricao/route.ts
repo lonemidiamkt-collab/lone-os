@@ -156,7 +156,7 @@ export async function POST(req: NextRequest) {
       ? await mencionar(cli.assigned_social as string).catch(() => ({ trecho: "", jids: [] as string[] }))
       : { trecho: "", jids: [] as string[] };
     await csSendGroupText(jid, textoRegistrada(nomeCli, a, m.trecho), undefined,
-      { origem: "cs-reuniao-transcricao", destino: "interno", clientId }, m.jids).catch(() => {});
+      { origem: "cs-reuniao-transcricao", destino: "interno", clientId, prioridade: "info" }, m.jids).catch(() => {});
   }
 
   return NextResponse.json({

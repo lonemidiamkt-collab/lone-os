@@ -254,14 +254,15 @@ export const AGENTES = [
     modelo: MODELO_FORTE, arquivos: ["lib/cs/reuniao-transcricao.ts", "app/api/reunioes/transcricao/route.ts"],
   },
   {
-    id: "mensagem-quarta-sexta", nome: "Mensagem de quarta e sexta",
-    faz: "Escreve a mensagem de meio e fim de semana no grupo do cliente a partir do que aconteceu na conta; antes, confere se o cliente já falou da arte.",
+    // id mantido (é a chave gravada); a quarta saiu da agenda em 12/12/2026 — só a sexta roda.
+    id: "mensagem-quarta-sexta", nome: "Mensagem de sexta",
+    faz: "Escreve a mensagem de fim de semana no grupo do cliente a partir do que aconteceu na conta; antes, confere se o cliente já falou da arte.",
     area: "Atendimento", dono: "Sócios", alcance: "cliente",
-    gatilhos: [{ tipo: "cron", automacao: "client-messages-wed" }, { tipo: "cron", automacao: "client-messages-fri" }],
+    gatilhos: [{ tipo: "cron", automacao: "client-messages-fri" }],
     interruptores: [
       { tipo: "agency_settings", chave: "cs_msg_ia_enabled", modo: "modo-ia",
         significado: "Desligada: vai o texto fixo de sempre. Em revisão: o texto da IA vai para o grupo do time ler. Ligada: vai para o cliente." },
-      { tipo: "automacao", job: "client-messages-wed" }, { tipo: "automacao", job: "client-messages-fri" },
+      { tipo: "automacao", job: "client-messages-fri" },
     ],
     origens: ["cs:mensagem-cliente", "cs:leu-a-arte"],
     modelo: MODELO_RAPIDO, arquivos: ["lib/cs/mensagem-cliente.ts", "lib/cs/leu-a-arte.ts", "app/api/system/client-messages/route.ts"],

@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
   }
   if (avisos.length) {
     await csSendGroupText(jid, `📌 *Postagem de ${diaTrava.slice(8, 10)}/${diaTrava.slice(5, 7)}* — ${r.postaram.length} de ${r.postaram.length + r.faltaram.length} postaram.\n\n${avisos.join("\n")}`,
-      undefined, { origem: "cs-conferir-postagem", destino: "interno" });
+      undefined, { origem: "cs-conferir-postagem", destino: "interno", prioridade: "info" });
   }
 
   await fecharRodada("cs-conferir-postagem", diaTrava, env.ok,

@@ -37,6 +37,13 @@ export interface CsSendMeta {
    * cs_outbound.idem_key antes. Só o consumidor da fila usa por enquanto.
    */
   idem?: string;
+  /**
+   * Grupos da equipe e de artes (lib/avisos-time/porta.ts, 12/12/2026): "urgente" sai na hora em texto
+   * (com teto por dia); "decisao" e "info" vão para o boletim em PDF. Sem prioridade sai como sempre.
+   */
+  prioridade?: "urgente" | "decisao" | "info";
+  /** Código da demanda/regra (cs_demandas.codigo): no boletim, o time responde "ok <código>". */
+  codigo?: string;
 }
 
 export async function csSendGroupText(
@@ -51,7 +58,7 @@ export async function csSendGroupText(
    * só vê se estiver lendo o grupo — que é justamente o que a menção existiria para evitar.
    */
   mencionados?: string[],
-): Promise<{ ok: boolean; error?: string; id?: string; incerto?: boolean }> {
+): Promise<{ ok: boolean; error?: string; id?: string; incerto?: boolean; enfileirado?: boolean }> {
   const baseUrl = process.env.EVOLUTION_API_URL?.replace(/\/+$/, "");
   const apiKey = process.env.EVOLUTION_API_KEY_NEW;
   const instance = process.env.EVOLUTION_INSTANCE_NEW;
@@ -66,6 +73,16 @@ export async function csSendGroupText(
       console.log(`[porta-voz] calei ${meta.origem ?? "?"}: ${v.motivo}`);
       await registrarSaida(jid, text, false, `porta-voz: ${v.motivo}`, meta);
       return { ok: true, error: v.motivo };
+    }
+  }
+
+  // BOLETIM (12/12/2026): aviso informativo ou de decisão para a equipe/artes espera o próximo PDF.
+  if (meta?.prioridade) {
+    const { talvezEnfileirar } = await import("@/lib/avisos-time/porta");
+    const f = await talvezEnfileirar({ jid, texto: text, meta, mencionados, respostaCitada: !!quotedMsgId });
+    if (f.enfileirado) {
+      await registrarSaida(jid, text, false, `boletim: ${f.motivo}`, meta);
+      return { ok: true, enfileirado: true };
     }
   }
 
@@ -133,6 +150,8 @@ async function registrarSaida(
       texto: texto.slice(0, 8000),
       assinatura: assinaturaMensagem(texto),
       fatos: meta?.fatos?.length ? meta.fatos : null,
+      // Só quando declarada: assim, antes da migration 20261212150000, o insert das outras rotinas não quebra.
+      ...(meta?.prioridade ? { prioridade: meta.prioridade } : {}),
       enviado, erro,
       dia: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }),
     });

@@ -1,4 +1,4 @@
-// lib/traffic/support-message.ts — mensagens enviadas nos grupos dos clientes (seg/qua/sex).
+// lib/traffic/support-message.ts — mensagens enviadas nos grupos dos clientes (segunda e sexta; a quarta saiu em 12/12/2026).
 //
 // TOM: gente de agência escrevendo no WhatsApp, não marca falando com público. O Roberto leu a
 // versão anterior e disse que estava "muito chat gpt" — e estava: toda mensagem terminava em
@@ -12,7 +12,9 @@
 //   · nada de motivacional — o cliente quer saber se está tudo certo e o que precisa mandar;
 //   · varia o começo (nem toda mensagem abre com "Bom dia").
 //
-// 5 variações por tipo, sorteadas a cada envio, pra não repetir texto no mesmo grupo.
+// Variações por tipo, sorteadas evitando o que o grupo recebeu por último (escolherFrase).
+// 12/12/2026: a quarta saiu da agenda (Roberto: menos mensagem para o cliente, mais variação). Segunda
+// e sexta ganharam mais textos e formatos — algumas sem saudação, algumas de uma linha.
 
 export type ClientMsgKind = "monday" | "wed" | "fri";
 
@@ -28,8 +30,15 @@ const pick = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
  * Se TODAS as opções já foram usadas recentemente, sorteia normal: repetir é melhor que não mandar.
  */
 export function escolherFrase(pool: string[], recentes: string[] = []): string {
-  const usadas = new Set(recentes.map((t) => t.trim()));
-  const livres = pool.filter((f) => !usadas.has(f.trim()));
+  const usadas = recentes.map((t) => t.trim()).filter(Boolean);
+  // A legenda do relatório fica gravada como "[documento] arquivo.pdf — <120 primeiros caracteres>":
+  // conta como usada a frase cujo começo aparece em alguma mensagem recente.
+  const jaUsada = (f: string) => {
+    const frase = f.trim();
+    const comeco = frase.slice(0, 60);
+    return usadas.some((u) => u === frase || u.includes(comeco));
+  };
+  const livres = pool.filter((f) => !jaUsada(f));
   return pick(livres.length ? livres : pool);
 }
 
@@ -43,6 +52,13 @@ const MONDAY_REPORT: string[] = [
   "Bom dia. Relatório da semana aí. Que a semana seja de bênção e de bons resultados pra vocês. Me fala se surgir alguma dúvida.",
   "Oi, gente. Segue o resumo da semana. Uma semana abençoada e com as vendas em alta pra vocês. Estou por aqui se precisar.",
   "Bom dia! Relatório da última semana pra vocês acompanharem. Que Deus abençoe a semana e que venha muita venda. Qualquer coisa é só falar.",
+  "Relatório dos últimos 7 dias aqui embaixo. Que a semana venha abençoada e com o caixa girando bem.",
+  "Semana nova, relatório da anterior no PDF. Que seja uma semana abençoada e de muita venda pra vocês.",
+  "Oi, pessoal. Os números da semana passada estão no PDF. Desejo uma semana abençoada, com movimento bom na loja. Se algum número ficar estranho, me chama.",
+  "Bom dia, gente. Segue o relatório. Que Deus abençoe essa semana e traga cliente novo pra vocês.",
+  "Começando a semana com o relatório dos últimos 7 dias. Que seja abençoada e cheia de venda. Dúvida em algum número, é só perguntar aqui.",
+  "Oi! Relatório da semana no PDF. Uma semana abençoada e de bons negócios pra vocês.",
+  "Bom dia. Aqui está o resumo dos últimos 7 dias. Que essa semana seja abençoada e com muita procura. Estou por aqui pra explicar qualquer número.",
 ];
 
 /** Reenvio: relatório corrigido após instabilidade da Meta (mensagem específica, sem variação). */
@@ -58,6 +74,13 @@ const MONDAY_SOCIAL: string[] = [
   "Bom dia. Uma semana abençoada e de bons negócios pra vocês. Tem novidade pra essa semana? Me passa que eu já coloco na fila.",
   "Oi, gente. Que a semana seja de bênção e de vendas boas. Tem alguma data ou promoção que vocês queiram divulgar?",
   "Bom dia! Que Deus abençoe a semana de vocês e traga muita venda. Me conta se tem algo pra postar que eu já preparo.",
+  "Que a semana seja abençoada e de muita venda. Chegou produto novo ou tem promoção? Manda foto que eu monto o post.",
+  "Semana começando — que venha abençoada pra vocês. Se tiver alguma novidade pra mostrar, me passa aqui.",
+  "Oi, pessoal. Uma semana abençoada e de casa cheia pra vocês. Tem algo que queiram destacar nos posts dessa semana?",
+  "Bom dia, gente. Que Deus abençoe a semana e traga cliente novo. Se tiver foto do dia a dia da loja, manda que rende post bom.",
+  "Desejo uma semana abençoada e de boas vendas. Alguma data ou promoção pra essa semana? Me fala que eu já coloco na fila.",
+  "Oi! Que a semana seja de bênção e de movimento bom. Se quiserem divulgar algo, é só mandar aqui.",
+  "Bom dia. Uma semana abençoada pra vocês. Tem novidade, serviço ou produto que queiram mostrar? Me manda que eu preparo.",
 ];
 
 // ── QUARTA — tráfego: meio de semana, disponibilidade (NÃO pergunta resultado) ──
@@ -121,6 +144,10 @@ const FRI_TRAFFIC: string[] = [
   "Bom dia. Deixo tudo rodando pro fim de semana. Qualquer ajuste, me fala.",
   "E aí, pessoal? Semana fechada de nosso lado, anúncios no ar. Bom fim de semana.",
   "Semana encerrada com os anúncios no ar. Segunda cedo eu mando o resumo de como foi.",
+  "Oi, pessoal. Anúncios seguem ativos no fim de semana e eu sigo acompanhando. Bom descanso.",
+  "Tudo rodando por aqui pro fim de semana. Se chegar algum contato diferente pelos anúncios, me conta.",
+  "Bom dia. Fechamos a semana com as campanhas ativas. Segunda chega o relatório com os números.",
+  "Fim de semana com os anúncios no ar. Precisando de mim, é só chamar aqui no grupo.",
 ];
 
 // ── SEXTA — só-social: fechamento de semana, foco em arte ──
@@ -137,17 +164,21 @@ const FRI_SOCIAL: string[] = [
   "Bom dia. Se tiver foto ou promoção pro fim de semana, aproveito e já preparo.",
   "E aí, pessoal? Algo pra divulgar antes do fim de semana?",
   "Oi. Deixo algum post programado pro sábado? Me diz o que quer divulgar.",
+  "Fechando a semana por aqui. Se tiver foto boa do movimento de hoje, manda que vira post na semana que vem.",
+  "Bom dia. Se o horário do fim de semana for diferente, me avisa que eu publico um story com ele.",
+  "Oi, pessoal. Semana que vem tem alguma novidade? Se me mandar até segunda, já entra na fila.",
+  "Sexta por aqui. Se lembrar de algo pra divulgar na próxima semana, deixa anotado aqui no grupo.",
 ];
 
-/** Segunda: legenda do relatório de 7 dias (tráfego). Uma das 5 variações. */
+/** Segunda: legenda do relatório de 7 dias (tráfego). Evita o que o grupo recebeu por último. */
 export function mondayReportMessage(recentes: string[] = []): string { return escolherFrase(MONDAY_REPORT, recentes); }
-/** Segunda: clientes só-social (sem relatório). Uma das 5 variações. */
+/** Segunda: clientes só-social (sem relatório). Evita o que o grupo recebeu por último. */
 export function mondaySocialMessage(recentes: string[] = []): string { return escolherFrase(MONDAY_SOCIAL, recentes); }
-/** Suporte (tráfego) qua/sex. Uma das 5 variações do dia. */
+/** Suporte (tráfego) de sexta (e quarta, só em envio à mão). Evita repetir. */
 export function supportMessageFor(kind: ClientMsgKind, recentes: string[] = []): string {
   return escolherFrase(kind === "fri" ? FRI_TRAFFIC : WED_TRAFFIC, recentes);
 }
-/** Só-social qua/sex. Uma das 5 variações do dia. */
+/** Só-social de sexta (e quarta, só em envio à mão). Evita repetir. */
 export function socialMessageFor(kind: ClientMsgKind, recentes: string[] = []): string {
   return escolherFrase(kind === "fri" ? FRI_SOCIAL : WED_SOCIAL, recentes);
 }

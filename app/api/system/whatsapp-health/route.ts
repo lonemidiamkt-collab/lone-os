@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     // gestor, e vice-versa. csSendGroupText usa o do agente; se ele estiver morto, não adianta.
     const agenteVivo = diags.find((d) => d.instancia === process.env.EVOLUTION_INSTANCE_NEW)?.vivo;
     if (agenteVivo) {
-      const r = await csSendGroupText(jid, texto, undefined, { origem: "whatsapp-health", destino: "interno" });
+      const r = await csSendGroupText(jid, texto, undefined, { origem: "whatsapp-health", destino: "interno", prioridade: "urgente" });
       avisado = r.ok;
     } else {
       const { sendGroupText } = await import("@/lib/whatsapp/evolution");

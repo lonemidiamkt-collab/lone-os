@@ -310,7 +310,7 @@ export async function POST(req: NextRequest) {
               // Saiu, mas sem um bloco do Google (leitura falhou/atrasada): não é falha do envio, mas o time vê.
               for (const a of pdf.avisos ?? []) errors.push(`${name} (relatório enviado sem parte do Google ou do CRM): ${a}`);
               const fileName = `relatorio-${slug(name)}-${dateKey}.pdf`;
-              let legenda = resend ? RESEND_REPORT_MESSAGE : mondayReportMessage();
+              let legenda = resend ? RESEND_REPORT_MESSAGE : mondayReportMessage(await recentesDoGrupo(jid));
               if (placarModo !== "off" && pdf.anuncios) {
                 const placar = montarPlacar({
                   relatorio: pdf.anuncios, clienteId: c.id, hoje: hojeSP,
@@ -339,7 +339,7 @@ export async function POST(req: NextRequest) {
           supportFail++; errors.push(`${name} (início de semana): ${SEM_LER_REGISTRO(ja.erro)}`);
           await logMsg(c.id, dateKey, "support", "failed", SEM_LER_REGISTRO(ja.erro));
         } else if (!ja) {
-          const res = await enviarSuporte(jid, mondaySocialMessage(), c.id);
+          const res = await enviarSuporte(jid, mondaySocialMessage(await recentesDoGrupo(jid)), c.id);
           if (res.ok) { supportSent++; if (!(await logMsg(c.id, dateKey, "support", "sent"))) semRegistro.push(`${name} (início de semana)`); }
           else { supportFail++; errors.push(`${name} (início de semana): ${res.error}`); await logMsg(c.id, dateKey, "support", "failed", erroParaLog(res)); }
         } else { jaTinham++; await logMsg(c.id, dateKey, "support", "skipped", "grupo já recebeu o texto hoje (cliente compartilha grupo)"); }
@@ -409,7 +409,7 @@ export async function POST(req: NextRequest) {
             withoutGroup.map((n) => `• ${n}`).join("\n"),
             "",
             "É só cadastrar o grupo em /clients que eles entram na próxima rodada.",
-          ].join("\n"), undefined, { origem: "clientes-sem-grupo", destino: "interno" });
+          ].join("\n"), undefined, { origem: "clientes-sem-grupo", destino: "interno", prioridade: "info" });
         }
       } catch (err) {
         console.error("[client-messages] falhou o aviso de sem-grupo:", String(err));
@@ -431,7 +431,7 @@ export async function POST(req: NextRequest) {
         }
         if (revisar.length > 6) l.push(`_…e mais ${revisar.length - 6} no painel._`, "");
         l.push("Se estiver bom, me avisa que eu libero pro cliente.");
-        await csSendGroupText(jidInterno, l.join("\n"), undefined, { origem: "revisao-mensagem", destino: "interno" });
+        await csSendGroupText(jidInterno, l.join("\n"), undefined, { origem: "revisao-mensagem", destino: "interno", prioridade: "info" });
       }
     }
 
@@ -446,7 +446,7 @@ export async function POST(req: NextRequest) {
             ...placarAlertas.map((a) => `• *${a.cliente}* — ${a.motivo}`),
             "",
             "_Esses foram com a legenda de sempre. Mandem no grupo deles o número, a causa e o que já foi feito._",
-          ].join("\n"), undefined, { origem: "placar-alertas", destino: "interno" });
+          ].join("\n"), undefined, { origem: "placar-alertas", destino: "interno", prioridade: "info" });
         }
         for (let k = 0; k < placarRevisar.length; k += 8) {
           const lote = placarRevisar.slice(k, k + 8);
@@ -456,7 +456,7 @@ export async function POST(req: NextRequest) {
             "",
             ...lote.flatMap((r) => [`*${r.cliente}*`, r.texto, ""]),
             k + 8 >= placarRevisar.length ? "Se estiver bom, é só avisar que eu ligo para os clientes." : "",
-          ].join("\n").trim(), undefined, { origem: "placar-revisao", destino: "interno" });
+          ].join("\n").trim(), undefined, { origem: "placar-revisao", destino: "interno", prioridade: "info" });
         }
       }
     }
@@ -506,3 +506,12 @@ export async function POST(req: NextRequest) {
   }
 }
 
+
+/** As últimas mensagens que saíram para o grupo (texto ou legenda de documento), para a frase de
+ *  segunda não repetir a das semanas anteriores. Leitura que falha devolve vazio: sorteia normal. */
+async function recentesDoGrupo(jid: string): Promise<string[]> {
+  const { data } = await supabaseAdmin.from("cs_outbound")
+    .select("texto").eq("group_jid", jid).eq("enviado", true)
+    .order("created_at", { ascending: false }).limit(12);
+  return (data ?? []).map((u) => (u.texto as string) || "");
+}

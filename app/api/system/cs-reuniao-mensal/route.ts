@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
       falhas.push({ alvo: `lembrete da equipe (${l.cliente})`, erro: SEM_GRUPO_INTERNO });
     } else if (!dry && internalJid) {
       const r = await csSendGroupText(internalJid, comLink, undefined,
-        { origem: "cs-reuniao-lembrete", destino: "interno" }, m.jids);
+        { origem: "cs-reuniao-lembrete", destino: "interno", prioridade: "urgente" }, m.jids);
       if (!r.ok) falhas.push({ alvo: `lembrete da equipe (${l.cliente})`, erro: r.error ?? "o WhatsApp recusou" });
       if (r.ok) {
         // Marca ANTES de qualquer outra coisa dar errado: repetir o lembrete é pior que perdê-lo.
@@ -362,7 +362,7 @@ export async function POST(req: NextRequest) {
       const texto = textoPassarProSocial(c.cliente, acao.motivo, m.trecho);
       if (dry) { acoes.push(`(dry) passar ${c.cliente}`); continue; }
       const r = await csSendGroupText(internalJid, texto, undefined,
-        { origem: "cs-reuniao-entrega", destino: "interno" }, m.jids);
+        { origem: "cs-reuniao-entrega", destino: "interno", prioridade: "info" }, m.jids);
       if (!r.ok) falhas.push({ alvo: `entrega ao social (${c.cliente})`, erro: r.error ?? "o WhatsApp recusou" });
       if (r.ok) {
         const id = idReuniao.get(c.clientId);
@@ -383,7 +383,7 @@ export async function POST(req: NextRequest) {
       const texto = textoCobrarSocial(c.cliente, prop ? extenso(prop) : "o horário pedido", acao.diasEsperando, m.trecho);
       if (dry) { acoes.push(`(dry) cobrar social ${c.cliente}`); continue; }
       const r = await csSendGroupText(internalJid, texto, undefined,
-        { origem: "cs-reuniao-cobra-social", destino: "interno" }, m.jids);
+        { origem: "cs-reuniao-cobra-social", destino: "interno", prioridade: "info" }, m.jids);
       if (!r.ok) falhas.push({ alvo: `cobrança ao social (${c.cliente})`, erro: r.error ?? "o WhatsApp recusou" });
       if (r.ok) {
         // Reinicia o relógio: senão a mesma cobrança sairia todo dia até alguém responder.
@@ -405,7 +405,7 @@ export async function POST(req: NextRequest) {
       falhas.push({ alvo: `cobrança de ${c.pessoa}`, erro: SEM_GRUPO_INTERNO });
     } else if (!dry && internalJid) {
       const r = await csSendGroupText(internalJid, texto, undefined,
-        { origem: "cs-reuniao-cobranca", destino: "interno" }, m.jids);
+        { origem: "cs-reuniao-cobranca", destino: "interno", prioridade: "info" }, m.jids);
       if (r.ok) postadas.push(c.pessoa);
       else falhas.push({ alvo: `cobrança de ${c.pessoa}`, erro: r.error ?? "o WhatsApp recusou" });
       await new Promise((r2) => setTimeout(r2, 1200));

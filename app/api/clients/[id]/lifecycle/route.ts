@@ -82,7 +82,7 @@ export async function POST(
         ? `⏸️ *${nome} pausado${ate}* por ${quem}\nMotivo: ${d.reason.trim()}\n\nEnquanto durar: sem relatório, sem mensagem no grupo, sem alerta de verba e sem painel de resultados. O cliente CONTINUA na carteira de vocês.`
         : `▶️ *${nome} voltou a operar* — ${quem} tirou a pausa. Relatórios, mensagens e alertas voltam ao normal.`;
       const jid = process.env.CS_TEAM_GROUP_JID;
-      if (jid) await csSendGroupText(jid, texto, undefined, { origem: "cliente:pausa", destino: "interno" });
+      if (jid) await csSendGroupText(jid, texto, undefined, { origem: "cliente:pausa", destino: "interno", prioridade: "urgente" });
     } catch { /* aviso é secundário — a pausa já está gravada */ }
     return NextResponse.json({ ok: true, client: cli });
   }
@@ -173,7 +173,7 @@ export async function POST(
       // resolver.
       const jid = process.env.CS_CADASTRO_GROUP_JID || process.env.CS_INTERNAL_GROUP_JID || null;
       if (jid) {
-        await csSendGroupText(jid, texto, undefined, { origem: "churn-aviso", destino: "interno" })
+        await csSendGroupText(jid, texto, undefined, { origem: "churn-aviso", destino: "interno", prioridade: "urgente" })
           .catch((e) => console.error("[lifecycle] aviso de churn:", e));
       }
 
@@ -198,7 +198,7 @@ export async function POST(
       const nome = antes?.nome_fantasia || antes?.name || "Cliente";
       const jid = process.env.CS_CADASTRO_GROUP_JID || process.env.CS_INTERNAL_GROUP_JID || null;
       if (jid) {
-        await csSendGroupText(jid, textoArquivamentoDesfeito({ cliente: nome, porQuem: quem }), undefined, { origem: "churn-desfeito", destino: "interno" })
+        await csSendGroupText(jid, textoArquivamentoDesfeito({ cliente: nome, porQuem: quem }), undefined, { origem: "churn-desfeito", destino: "interno", prioridade: "info" })
           .catch((e) => console.error("[lifecycle] aviso de arquivamento desfeito:", e));
       }
       await registrarHistorico({ clientId: id, tipo: "status", ator: quem, descricao: "Arquivamento desfeito — o cliente continua ativo" });

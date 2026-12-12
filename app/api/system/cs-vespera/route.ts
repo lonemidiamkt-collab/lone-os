@@ -186,12 +186,12 @@ export async function POST(req: NextRequest) {
         // Véspera que some porque o render caiu é pior que véspera comprida: cai pro texto.
         console.error("[cs-vespera] PDF falhou, mandando como texto:", String(e));
         formatoUsado = "texto";
-        const r = await csSendGroupText(internalJid, msg, undefined, { origem: "cs-vespera", destino: "interno" });
+        const r = await csSendGroupText(internalJid, msg, undefined, { origem: "cs-vespera", destino: "interno", prioridade: "info" });
         postada = r.ok;
         if (!r.ok) falhas.push({ alvo: "grupo interno", erro: r.error ?? "o WhatsApp recusou" });
       }
     } else {
-      const r = await csSendGroupText(internalJid, msg, undefined, { origem: "cs-vespera", destino: "interno" });
+      const r = await csSendGroupText(internalJid, msg, undefined, { origem: "cs-vespera", destino: "interno", prioridade: "info" });
       postada = r.ok;
       if (!r.ok) { console.error("[cs-vespera] post falhou:", r.error); falhas.push({ alvo: "grupo interno", erro: r.error ?? "o WhatsApp recusou" }); }
     }

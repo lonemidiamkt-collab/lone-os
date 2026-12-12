@@ -5,7 +5,7 @@
 > Não edite à mão: rode `npx tsx scripts/gerar-agenda-cron.ts`. O teste `tests/agenda-cron-doc.test.ts`
 > quebra quando este arquivo fica para trás do retrato.
 
-**Linhas no crontab:** 89 · **Rotinas:** 87 · **Rotinas que usam IA:** 16
+**Linhas no crontab:** 89 · **Rotinas:** 87 · **Rotinas que usam IA:** 15
 
 - O servidor roda em UTC puro. Horário de Brasília = UTC − 3h (sem horário de verão).
 - Ligar, desligar, pausar, rodar agora e ver o histórico: Central de Automações (`/automations`).
@@ -19,8 +19,7 @@
 | Quando (Brasília) | Crontab (UTC) | Rotina | O que o servidor chama | Agente de IA |
 |---|---|---|---|---|
 | segunda, 8h | `0 11 * * 1` | Relatório de segunda aos clientes · **fala com cliente** | `client-messages.sh monday` | — |
-| quarta, 8h | `0 11 * * 3` | Mensagem de suporte de quarta · **fala com cliente** | `client-messages.sh wed` | Mensagem de quarta e sexta |
-| sexta, 8h | `0 11 * * 5` | Mensagem de suporte de sexta · **fala com cliente** | `client-messages.sh fri` | Mensagem de quarta e sexta |
+| sexta, 8h | `0 11 * * 5` | Mensagem de suporte de sexta · **fala com cliente** | `client-messages.sh fri` | Mensagem de sexta |
 | dia 1º de cada mês, 8h | `0 11 1 * *` | Relatório do mês fechado · **fala com cliente** | `relatorio-mensal.sh` | — |
 | seg a sex, de hora em hora das 8h às 17h | `0 11-20 * * 1-5` | Reunião mensal com o cliente · **fala com cliente** | `POST /api/system/cs-reuniao-mensal` | — |
 | seg a sex, de hora em hora das 9h15 às 17h15 | `15 12-20 * * 1-5` | NPS depois da reunião · **fala com cliente** | `POST /api/system/cs-nps` | — |
@@ -34,6 +33,7 @@
 | todo dia, 5h | `0 8 * * *` | Follow-up de clientes parados | `GET /api/system/followup` | — |
 | dia 20 de cada mês, 6h | `0 9 20 * *` | Feriados do próximo mês | `POST /api/system/holiday-alert` | — |
 | seg a sex, a cada 15 min das 8h às 17h45 | `*/15 11-20 * * 1-5` | Cliente sem resposta | `POST /api/system/cs-sem-resposta` | — |
+| seg a sex, 8h, 11h, 14h e 17h | `0 11,14,17,20 * * 1-5` | Boletim do time (PDF) | `POST /api/system/boletim-time` | — |
 | seg a sex, 8h | `0 11 * * 1-5` | Resumo da manhã | `POST /api/system/cs-manha` | — |
 | segunda, 8h30 | `30 11 * * 1` | Radar de datas comemorativas | `POST /api/system/cs-datas` | Datas comemorativas |
 | todo dia, 9h | `0 12 * * *` | Datas e promoções dos clientes | `POST /api/system/cs-eventos` | — |

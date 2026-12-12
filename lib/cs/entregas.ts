@@ -135,12 +135,12 @@ export async function conferirEAvisar(
   try {
     const conf = await conferirEntrega(kind, dateKey, elegiveis);
     const texto = textoConferencia({ ...conf, elegiveis: elegiveis.length });
-    if (texto && jid) await csSendGroupText(jid, texto);
+    if (texto && jid) await csSendGroupText(jid, texto, undefined, { origem: "conferencia-entrega", destino: "interno", prioridade: "info" });
     return conf;
   } catch (e) {
     // Conferência nunca derruba a entrega — mas a quebra aparece como "não conferi", não como silêncio (24/10/2026).
     const conf: ConferenciaEntrega = { kind, dateKey, entregues: 0, falharam: [], semRegistro: [], erro: e instanceof Error ? e.message : String(e) };
-    if (jid) await csSendGroupText(jid, textoConferencia({ ...conf, elegiveis: elegiveis.length })).catch(() => {});
+    if (jid) await csSendGroupText(jid, textoConferencia({ ...conf, elegiveis: elegiveis.length }), undefined, { origem: "conferencia-entrega", destino: "interno", prioridade: "info" }).catch(() => {});
     return conf;
   }
 }

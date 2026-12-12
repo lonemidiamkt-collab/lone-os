@@ -664,7 +664,7 @@ export async function POST(req: NextRequest) {
               client_id: clientId,
             });
           };
-          void csSendGroupText(jid, msg, undefined, { origem: "contrato-oferta-aviso", destino: "interno", clientId: clientId })
+          void csSendGroupText(jid, msg, undefined, { origem: "contrato-oferta-aviso", destino: "interno", clientId: clientId, prioridade: "info" })
             .then((env) => (env.ok || env.incerto ? undefined : sinoSeFalhar(env.error ?? "o WhatsApp recusou")))
             .catch((e) => sinoSeFalhar(e instanceof Error ? e.message : "erro"));
           // Registra DE QUEM é a oferta. Sem isso, responder "1797, dia 10" não tem cliente:
@@ -755,7 +755,7 @@ export async function POST(req: NextRequest) {
         ].filter(Boolean).join(" · ");
         if (jid && timeAtivo) {
           await csSendGroupText(jid, `✅ *${clientName}* ativado e escalado!\n${timeAtivo} — bora começar o setup deste cliente. 🚀`,
-            undefined, { origem: "onboarding-ativado", destino: "interno" });
+            undefined, { origem: "onboarding-ativado", destino: "interno", prioridade: "urgente" });
         }
       } catch (e) {
         console.error("[onboarding setup] aviso ao time falhou:", e);

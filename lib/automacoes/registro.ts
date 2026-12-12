@@ -95,13 +95,8 @@ export const AUTOMACOES: Automacao[] = [
     maxSilencioHoras: 8 * 24, suportaEnsaio: true, enviaParaCliente: true, controlavel: true,
     endpoint: "client-messages?kind=monday", metodo: "POST", ensaio: "dryRun=1", comando: "client-messages.sh monday",
   },
-  {
-    id: "client-messages-wed", nome: "Mensagem de suporte de quarta",
-    descricao: "Mensagem de meio de semana no grupo de cada cliente, escrita pelo agente com o que está acontecendo na conta.",
-    familia: "Clientes (WhatsApp)", destino: "grupos dos clientes", cron: "0 11 * * 3", agendaBRT: "quarta, 8h",
-    maxSilencioHoras: 8 * 24, suportaEnsaio: true, enviaParaCliente: true, controlavel: true,
-    endpoint: "client-messages?kind=wed", metodo: "POST", ensaio: "dryRun=1", comando: "client-messages.sh wed",
-  },
+  // A mensagem de quarta saiu da agenda em 12/12/2026 (Roberto: menos mensagem para o cliente, mais
+  // variação). A rota ainda aceita ?kind=wed para um envio à mão.
   {
     id: "client-messages-fri", nome: "Mensagem de suporte de sexta",
     descricao: "Mensagem de fechamento da semana no grupo de cada cliente.",
@@ -188,6 +183,14 @@ export const AUTOMACOES: Automacao[] = [
   ep("cs-saude", {
     nome: "Postagem no Instagram por pessoa", descricao: "Quem está sem postar (lido no Instagram, nunca no quadro) e o que falta no cadastro do Instagram, um PDF por responsável. Risco de cliente não é daqui: sai só no aviso de segunda das 9h30, pela nota de saúde.",
     familia: "CS / time", destino: "grupo do time", cron: "0 14 * * 1", agendaBRT: "segunda, 11h", maxSilencioHoras: 8 * 24, ensaio: "dry=1",
+  }),
+  // 12/12/2026 (Roberto): aviso informativo e pedido de decisão não saem mais soltos nos grupos da equipe
+  // e de artes — vão para a fila (lib/avisos-time/porta.ts) e saem juntos neste PDF.
+  ep("boletim-time", {
+    nome: "Boletim do time (PDF)",
+    descricao: "Junta num PDF por grupo o que ficou na fila desde o último boletim: primeiro os pedidos que pedem decisão, com o código para responder \"ok a1b2\", depois os avisos. Só sai quando há algo na fila. Urgente não espera: sai na hora em texto, com teto por dia. Liga com agency_settings.avisos_time_modo = boletim (nasce desligado); qualquer outro valor volta ao texto de sempre.",
+    familia: "CS / time", destino: "grupo do time", cron: "0 11,14,17,20 * * 1-5",
+    agendaBRT: "seg a sex, 8h, 11h, 14h e 17h", maxSilencioHoras: 4 * 24, ensaio: "dry=1",
   }),
   ep("cs-sem-resposta", {
     nome: "Cliente sem resposta", descricao: "Avisa o time quando um cliente perguntou no grupo e ninguém respondeu dentro do prazo.",

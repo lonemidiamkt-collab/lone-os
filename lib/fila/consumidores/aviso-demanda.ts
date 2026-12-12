@@ -100,7 +100,7 @@ export async function consumirContentCardCreated(jobs: PgBoss.Job<PayloadCardCri
 
       const destino = process.env.CS_INTERNAL_GROUP_JID;
       if (!destino) throw new Error("CS_INTERNAL_GROUP_JID ausente");
-      const r = await csSendGroupText(destino, dec.texto, undefined, { origem: "fila:aviso-demanda", destino: "interno", clientId: card?.client_id ?? null, idem: dec.idem });
+      const r = await csSendGroupText(destino, dec.texto, undefined, { origem: "fila:aviso-demanda", destino: "interno", prioridade: "info", clientId: card?.client_id ?? null, idem: dec.idem });
       if (!r.ok) throw new Error(`envio falhou: ${r.error ?? "?"}`); // retry com backoff; idem evita duplicar
       return { acao: "avisar", cardId: d.id };
     });

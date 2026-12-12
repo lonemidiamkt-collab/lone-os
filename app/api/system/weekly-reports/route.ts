@@ -448,7 +448,7 @@ export async function POST(req: NextRequest) {
           partes.push(`⚠️ *Relatório saiu, mas não consegui registrar* — ${semRegistro.map((n) => `*${n}*`).join(", ")}.\n`
             + `_Se rodar de novo agora, ${semRegistro.length === 1 ? "ele recebe" : "eles recebem"} duas vezes. Confira o registro antes._`);
         }
-        await csSendGroupText(jid, partes.join("\n\n"), undefined, { origem: "weekly-reports-incerto", destino: "interno" });
+        await csSendGroupText(jid, partes.join("\n\n"), undefined, { origem: "weekly-reports-incerto", destino: "interno", prioridade: "info" });
       }
     }
 
@@ -458,7 +458,7 @@ export async function POST(req: NextRequest) {
         await csSendGroupText(jid,
           `ℹ️ *Relatório ${escopoLabel} saiu sem parte do Google ou do CRM (${parciais.length})*\n\n${parciais.slice(0, 8).map((p) => `• ${p}`).join("\n")}`
           + `\n\n_Confira a conta do Google na ficha do cliente (Admin › Google). Depois de corrigir, reenvie só para ele com ?clientId=._`,
-          undefined, { origem: "weekly-reports-google", destino: "interno" });
+          undefined, { origem: "weekly-reports-google", destino: "interno", prioridade: "info" });
       }
     }
 

@@ -4330,7 +4330,12 @@ async function processarInbound(req: NextRequest) {
         : ajusteLinkado
         ? `✏️ *AJUSTE NA ARTE — ${clienteNomeItem}*\n👤 ${responsavel}\n📌 Arte: *${ajusteLinkado.title}*\n\n📩 O cliente pediu:\n*${it.resumo}*\n\n${a3d ? `📋 ${a3d.briefing.trim()}` : `📋 _"${msg.text}"_`}\n\n👉 *ok* (aplico o ajuste nessa arte — volta pra produção) · *não* · *ajustar*`
         : `🆕 *NOVO PEDIDO — ${clienteNomeItem}*\n👤 ${responsavel}\n\n📩 O cliente pediu:\n*${it.resumo}*\n\n${a3d ? `📋 ${a3d.briefing.trim()}\n_${a3d.formato_sugerido} · prazo ${a3d.prazo_sugerido}_` : `📋 _"${msg.text}"_`}${notaAjuste}\n\n${acao}`) + respostaSugerida;
-      const r = await csSendGroupText(destJid, txt);
+      // 12/12/2026 (Roberto): pedido de cliente vai no boletim em PDF com o código ("ok a1b2").
+      // Reclamação é urgente: sai na hora, em texto, enquanto o teto do dia deixar.
+      const r = await csSendGroupText(destJid, txt, undefined, {
+        origem: "cs-pedido-cliente", destino: "interno", clientId: (cItem.id as string) ?? undefined,
+        prioridade: ehReclamacao ? "urgente" : "decisao", codigo,
+      });
       // Guarda o id da msg postada → o "reply" da equipe casa com esta demanda (sem código).
       if (r.ok && r.id) await supabaseAdmin.from("cs_demandas").update({ msg_id_sugestao: r.id }).eq("id", novaDem.id);
       else if (!r.ok) console.error("[CS/inbound] post sugestão falhou:", r.error);

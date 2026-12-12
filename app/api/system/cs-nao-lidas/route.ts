@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   if (jid && grupos.length) {
     const erroMostrar = ultimoErro ?? pendentes.find((m) => m.erro)?.erro ?? null;
     const r = await csSendGroupText(jid, textoAvisoNaoLidas(grupos, erroMostrar, agora), undefined,
-      { origem: "cs-nao-lidas", destino: "interno" });
+      { origem: "cs-nao-lidas", destino: "interno", prioridade: "urgente" });
     if (r.ok) {
       await marcarAvisadas(grupos.flatMap((g) => g.mensagens.map((m) => m.message_id)));
       gruposAvisados = grupos.length;
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
   }
   if (jid && desistencias.length) {
     const r = await csSendGroupText(jid, textoDesistencia(desistencias, agora), undefined,
-      { origem: "cs-nao-lidas-desistiu", destino: "interno" });
+      { origem: "cs-nao-lidas-desistiu", destino: "interno", prioridade: "urgente" });
     if (r.ok) await marcarAvisadas(desistencias.map((m) => m.message_id));
     else avisoFalhou = r.error ?? "aviso não saiu";
   }

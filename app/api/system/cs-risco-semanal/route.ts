@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     resumo: (rotulo) => resumoRiscoSemanal(lista, rotulo),
     // Sem `fatos`: a mensagem tem mais que esfriando, e o portão cala a mensagem INTEIRA quando todos
     // os fatos declarados já foram ditos — o risco da semana não pode sumir por carona.
-    meta: { origem: "cs-risco-semanal", destino: "interno" },
+    meta: { origem: "cs-risco-semanal", destino: "interno", prioridade: "info" },
   });
 
   console.log(`[cs-risco-semanal] dia=${ymd(now)} risco=${n.risco} atencao=${n.atencao} esfriando=${n.esfriando} formato=${r.formato} enviado=${r.enviado} dry=${dry}`);

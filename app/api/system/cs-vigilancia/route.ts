@@ -334,7 +334,7 @@ export async function POST(req: NextRequest) {
         ].filter(Boolean).join("\n");
 
     const r = await csSendGroupText(internalJid, corpo, undefined,
-      { origem: "cs-vigilancia", destino: "interno" }, m.jids);
+      { origem: "cs-vigilancia", destino: "interno", prioridade: "info" }, m.jids);
     if (r.ok) postadas++; else console.error("[cs-vigilancia] digest por pessoa falhou:", r.error);
   }
 
@@ -364,7 +364,7 @@ export async function POST(req: NextRequest) {
         // Declara o "sem pauta hoje" de cada um. Esta mensagem é NOMINAL e roda antes do
         // cs-postagem das 8h30 — então ela ganha, e o disparo pro grupo inteiro cala.
         const r = await csSendGroupText(internalJid, msgDigest, undefined, {
-          origem: "cs-vigilancia", destino: "interno",
+          origem: "cs-vigilancia", destino: "interno", prioridade: "info",
           fatos: nomes.map((n) => fatoSemPauta(n, hoje)),
         });
         if (r.ok) postadas++; else console.error("[cs-vigilancia] digest pauta falhou:", r.error);
