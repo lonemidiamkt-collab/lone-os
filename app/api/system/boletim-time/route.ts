@@ -3,7 +3,8 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireCron } from "@/lib/api/cron-guard";
-import { montarBoletim, type ItemFila } from "@/lib/avisos-time/boletim";
+import { montarBoletim, legendaComMencoes, type ItemFila, type NomesDaEquipe } from "@/lib/avisos-time/boletim";
+import { normalizarNumero } from "@/lib/cs/mencao";
 import { resultadoDosEnvios, type FalhaEnvio } from "@/lib/automacoes/envios";
 
 // POST /api/system/boletim-time — o boletim em PDF dos grupos da equipe e de artes (12/12/2026).
@@ -45,17 +46,18 @@ export async function POST(req: NextRequest) {
   for (const i of fila) porGrupo.set(i.grupo_jid, [...(porGrupo.get(i.grupo_jid) ?? []), i]);
 
   const agora = new Date();
+  const nomes = await nomesDaEquipe();
   const falhas: FalhaEnvio[] = [];
   const saida: { grupo: string; titulo: string; decisoes: number; avisos: number; texto?: string; enviado: boolean }[] = [];
   const { enviarAviso } = await import("@/lib/cs/enviar-aviso");
 
   for (const [jid, itens] of porGrupo) {
-    const b = montarBoletim(itens, agora);
+    const b = montarBoletim(itens, agora, nomes);
     if (dry) { saida.push({ grupo: jid, titulo: b.titulo, decisoes: b.decisoes, avisos: b.avisos, texto: b.texto, enviado: false }); continue; }
 
     // Sem `prioridade` no meta: o boletim em si nunca volta para a fila.
     const r = await enviarAviso(jid, b.texto, {
-      titulo: b.titulo, arquivo: "Boletim do time", resumo: b.resumo, mencionados: b.mencionados, forcar: "pdf",
+      titulo: b.titulo, arquivo: "Boletim do time", resumo: legendaComMencoes(b.resumo, b.mencionados), mencionados: b.mencionados, forcar: "pdf",
     }, { origem: "boletim-time", destino: "interno" });
 
     if (!r.ok) {
@@ -91,5 +93,19 @@ async function codigosJaResolvidos(codigos: string[]): Promise<Set<string>> {
   for (const d of dem.data ?? []) (d.status === "pendente" ? abertos : out).add(String(d.codigo));
   for (const r of reg.data ?? []) (r.estado === "proposta" ? abertos : out).add(String(r.codigo));
   for (const c of abertos) out.delete(c);
+  return out;
+}
+
+/** Número → primeiro nome, para o PDF trocar "@5522…" pelo nome (lib/cs/mencao.ts). Falha = mapa vazio:
+ *  o PDF escreve "equipe" no lugar do número, e a menção de verdade segue na legenda. */
+async function nomesDaEquipe(): Promise<NomesDaEquipe> {
+  const { supabaseAdmin } = await import("@/lib/supabase/server");
+  const { data } = await supabaseAdmin.from("team_members").select("name, whatsapp_phone").not("whatsapp_phone", "is", null);
+  const out: NomesDaEquipe = new Map();
+  for (const m of data ?? []) {
+    const n = normalizarNumero(m.whatsapp_phone as string);
+    const nome = String(m.name ?? "").trim().split(/\s+/)[0];
+    if (n && nome) out.set(n, nome);
+  }
   return out;
 }

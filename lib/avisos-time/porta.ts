@@ -63,10 +63,37 @@ export function decidirCanal(p: {
   return { canal: "fila", prioridadeNaFila: p.prioridade, motivo: p.prioridade };
 }
 
-/** Primeira linha útil do texto, sem emoji e asterisco — vira o título do item no boletim. */
-export function tituloDoTexto(texto: string): string {
-  const linha = (texto ?? "").split("\n").map((l) => l.trim()).find((l) => /[\p{L}\p{N}]/u.test(l)) ?? "Aviso";
-  return linha.replace(/[*_~]/g, "").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 120) || "Aviso";
+/** Título do item quando o aviso não abre com um cabeçalho em negrito. */
+const ROTULO_ORIGEM: Record<string, string> = {
+  "cs-vigilancia": "Cobrança do dia",
+  "cs-pauta": "Pauta da semana",
+  "regra-proposta": "Regra nova para salvar?",
+  "regras-propostas": "Regras propostas da semana",
+  "fila:aviso-demanda": "Nova demanda",
+  "portal-upload": "Material enviado pelo cliente",
+  "cs-eventos-lembrete": "Lembrete de evento",
+  "cs-roteiro-falta-briefing": "Roteiro sem briefing",
+  "conferencia-entrega": "Conferência de entrega",
+};
+
+const CABECALHO = /^([\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D\s]*)\*([^*]+)\*\s*$/u;
+
+/** A primeira linha com texto é um cabeçalho (inteira em negrito, com ou sem emoji)? Devolve o texto dele. */
+export function cabecalhoDe(texto: string): string | null {
+  const linha = (texto ?? "").split("\n").map((l) => l.trim()).find((l) => /[\p{L}\p{N}]/u.test(l));
+  const m = linha?.match(CABECALHO);
+  return m ? m[2].trim().slice(0, 160) : null;
+}
+
+/**
+ * Título do item no boletim: o cabeçalho do aviso, quando ele tem; senão o nome da rotina que o mandou.
+ * Nunca um pedaço do corpo — um título cortado no meio da frase escondia o resto do texto.
+ */
+export function tituloDoTexto(texto: string, origem?: string): string {
+  const linha = (texto ?? "").split("\n").map((l) => l.trim()).find((l) => /[\p{L}\p{N}]/u.test(l)) ?? "";
+  // "⚠️ *6 clientes ficaram sem a mensagem* — falta o grupo": o trecho em negrito do começo é o assunto.
+  const abertura = linha.match(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D\s]*\*([^*]{4,})\*/u)?.[1]?.trim();
+  return cabecalhoDe(texto) ?? (origem && ROTULO_ORIGEM[origem]) ?? abertura?.slice(0, 160) ?? "Aviso";
 }
 
 async function lerAjustes(): Promise<{ modo: Modo; teto: number }> {
@@ -114,7 +141,7 @@ export async function talvezEnfileirar(p: {
     const { error } = await supabaseAdmin.from("avisos_time_fila").insert({
       grupo_jid: p.jid,
       prioridade: d.prioridadeNaFila,
-      titulo: (p.titulo ?? tituloDoTexto(p.texto)).slice(0, 160),
+      titulo: (p.titulo ?? tituloDoTexto(p.texto, p.meta?.origem)).slice(0, 160),
       texto: p.texto.slice(0, 8000),
       codigo: p.meta?.codigo ?? null,
       client_id: p.meta?.clientId ?? null,

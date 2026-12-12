@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { decidirCanal, ehGrupoDoTime, gruposDoTime, tituloDoTexto } from "@/lib/avisos-time/porta";
-import { montarBoletim, semLinhaDeAcao, tituloDoBoletim, type ItemFila } from "@/lib/avisos-time/boletim";
+import { montarBoletim, legendaComMencoes, semLinhaDeAcao, semTituloRepetido, trocarMencoes, tituloDoBoletim, type ItemFila } from "@/lib/avisos-time/boletim";
 
 const base = { grupoDoTime: true, respostaCitada: false, modo: "boletim" as const, urgentesHoje: 0, teto: 8 };
 
@@ -33,8 +33,11 @@ describe("porta dos avisos do time", () => {
     expect(ehGrupoDoTime("", env)).toBe(false);
   });
 
-  it("o título do item é a primeira linha com texto, sem emoji e marcação", () => {
+  it("o título do item é o cabeçalho em negrito; sem cabeçalho, o nome da rotina", () => {
     expect(tituloDoTexto("\n🆕 *NOVO PEDIDO — Ótica Sol*\n👤 Ana")).toBe("NOVO PEDIDO — Ótica Sol");
+    expect(tituloDoTexto("@5522981701631, 2 coisas esperando você", "cs-vigilancia")).toBe("Cobrança do dia");
+    expect(tituloDoTexto("Oi Thiago! Hoje é dia de postagem", "rotina-sem-nome")).toBe("Aviso");
+    expect(tituloDoTexto("⚠️ *6 clientes ficaram sem a mensagem* — falta o grupo:\n• Boali")).toBe("6 clientes ficaram sem a mensagem");
     expect(tituloDoTexto("")).toBe("Aviso");
   });
 });
@@ -73,5 +76,41 @@ describe("boletim do time", () => {
 
   it("tirar a linha de ação não mexe em mais nada", () => {
     expect(semLinhaDeAcao("a\n\n👉 responde\n\nb")).toBe("a\n\nb");
+  });
+
+  it("a linha 'Responde nesta mensagem' da pauta também sai (no PDF não há mensagem para responder)", () => {
+    expect(semLinhaDeAcao("pauta\nResponde *nesta mensagem*: *ok* · *não*")).toBe("pauta");
+  });
+
+  it("linha comum nunca sai, mesmo que comece igual ao título", () => {
+    expect(semTituloRepetido("Oi Thiago! post hoje e mais 8. Consegue cardar?", "Aviso")).toBe("Oi Thiago! post hoje e mais 8. Consegue cardar?");
+  });
+
+  it("o título não aparece repetido logo abaixo dele", () => {
+    const t = "🆕 *NOVO PEDIDO — Ótica Sol*\n👤 Ana";
+    expect(semTituloRepetido(t, "NOVO PEDIDO — Ótica Sol")).toBe("👤 Ana");
+    expect(semTituloRepetido(t, "Outro título")).toBe(t);
+  });
+
+  it("menção vira o nome no PDF e continua notificando pela legenda", () => {
+    const nomes = new Map([["5522981701631", "Thiago"]]);
+    expect(trocarMencoes("@5522981701631, 2 coisas esperando você", nomes)).toBe("*Thiago*, 2 coisas esperando você");
+    expect(trocarMencoes("@5511999999999 olha", nomes)).toBe("*equipe* olha");
+    const b = montarBoletim([item({ titulo: "Cobrança do dia", texto: "@5522981701631, 2 coisas\n• Madereira" })], agora, nomes);
+    expect(b.texto).not.toContain("@5522");
+    expect(b.texto).toContain("*Thiago*, 2 coisas");
+    expect(b.mencionados).toEqual(["5522981701631@s.whatsapp.net"]);
+    expect(legendaComMencoes("1 aviso", b.mencionados)).toBe("1 aviso\n@5522981701631");
+  });
+
+  it("complemento do mesmo pedido entra junto dele, como atualização", () => {
+    const b = montarBoletim([
+      item({ prioridade: "decisao", codigo: "981a", titulo: "NOVO PEDIDO — Madereira", texto: "🆕 *NOVO PEDIDO — Madereira*\nRetirar promoção", created_at: "2026-12-14T12:03:00Z" }),
+      item({ prioridade: "decisao", codigo: "981a", titulo: "COMPLEMENTO — Madereira", texto: "🔁 *COMPLEMENTO — Madereira*\nAgora: só telhas\n\n👉 Vale o mesmo: *ok*", created_at: "2026-12-14T12:10:00Z" }),
+    ], agora);
+    expect(b.decisoes).toBe(1);
+    expect(b.texto).toContain("Atualizado às 09:10");
+    expect(b.texto).toContain("Agora: só telhas");
+    expect(b.texto).not.toContain("Vale o mesmo");
   });
 });

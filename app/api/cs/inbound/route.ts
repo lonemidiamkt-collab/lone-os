@@ -3252,7 +3252,8 @@ async function processarInbound(req: NextRequest) {
       if (mudou || briefingNovo.length > ((d.briefing as string) || "").length + 20) {
         const r = await csSendGroupText(msg.groupJid,
           `🔁 *COMPLEMENTO — ${d.cliente_nome}*\n\n📩 Completei o pedido com o que você mandou agora:\n*${resumoNovo}*\n\n👉 Vale o mesmo: *ok* · *não* · *ajustar*`,
-          (d.msg_id_sugestao as string) || undefined);
+          (d.msg_id_sugestao as string) || undefined,
+          { origem: "cs-pedido-complemento", destino: "interno", prioridade: "decisao", codigo: d.codigo as string });
         if (r.ok && r.id) await supabaseAdmin.from("cs_demandas").update({ msg_id_sugestao: r.id }).eq("id", d.id);
       }
       console.log(`[CS/inbound] enriqueci demanda interna ${d.codigo} com follow-up (${textoParaLog(msg.text)})`);
@@ -3663,7 +3664,9 @@ async function processarInbound(req: NextRequest) {
       if (reclassificou && jidInt && mudouMaterial) {
         const r = await csSendGroupText(jidInt,
           `🔁 *COMPLEMENTO — ${clienteNome}*\n\n📩 O cliente completou o pedido — agora é:\n*${updates.resumo as string}*${updates.urgencia === "alta" ? " · ⚡ urgência alta" : ""}\n\n👉 Vale o mesmo: *ok* · *não* · *ajustar*`,
-          (pendente.msg_id_sugestao as string) || undefined);
+          (pendente.msg_id_sugestao as string) || undefined,
+          // Pedido que foi para o boletim (sem mensagem para citar): o complemento entra junto dele no PDF.
+          { origem: "cs-pedido-complemento", destino: "interno", prioridade: "decisao", codigo: pendente.codigo as string });
         if (r.ok && r.id) await supabaseAdmin.from("cs_demandas").update({ msg_id_sugestao: r.id }).eq("id", pendente.id);
       }
       console.log(`[CS/inbound] coalesce${reclassificou ? "+reclass" : ""} → demanda ${pendente.codigo} (+${textoParaLog(msg.text)})`);
