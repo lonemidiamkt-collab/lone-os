@@ -83,7 +83,7 @@ describe("chatJson guarda a amostra só com o interruptor ligado", () => {
 describe("comparação", () => {
   it("o pedido vai no contrato do candidato (modelo de raciocínio: sem temperature, max_completion_tokens)", () => {
     const corpo = { model: "gpt-4o-mini", messages: [{ role: "user", content: "x" }], max_tokens: 500, temperature: 0.2, response_format: { type: "json_schema" } };
-    expect(corpoParaCandidato(corpo, "gpt-6-luna")).toEqual({ model: "gpt-6-luna", messages: corpo.messages, response_format: corpo.response_format, max_completion_tokens: 500 });
+    expect(corpoParaCandidato(corpo, "gpt-6-luna")).toEqual({ model: "gpt-6-luna", messages: corpo.messages, response_format: corpo.response_format, max_completion_tokens: 500, reasoning_effort: "none" });
     expect(corpoParaCandidato({ ...corpo, max_tokens: undefined, max_completion_tokens: 900 }, "gpt-4o")).toMatchObject({ model: "gpt-4o", max_tokens: 900, temperature: 0.2 });
   });
 

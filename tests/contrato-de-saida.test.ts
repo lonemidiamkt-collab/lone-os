@@ -25,9 +25,14 @@ describe("contrato de parâmetros de saída", () => {
   it("família 4o: max_tokens + temperature; famílias de raciocínio: só max_completion_tokens", () => {
     expect(limiteDeSaida("gpt-4o-mini", 900)).toEqual({ max_tokens: 900, temperature: 0 });
     expect(limiteDeSaida("gpt-4o", 600, 0.3)).toEqual({ max_tokens: 600, temperature: 0.3 });
-    for (const m of ["gpt-6-luna", "gpt-6.1-terra", "gpt-5.4-mini", "o4-mini", " GPT-6-luna "]) {
+    for (const m of ["gpt-5.4-mini", "o4-mini"]) {
       expect(usaContratoNovo(m), m).toBe(true);
       expect(limiteDeSaida(m, 500, 0.7), m).toEqual({ max_completion_tokens: 500 });
+    }
+    // Família 6 (12/12/2026): sem raciocínio, para o teto não acabar antes da resposta.
+    for (const m of ["gpt-6-luna", "gpt-6.1-terra", " GPT-6-luna "]) {
+      expect(usaContratoNovo(m), m).toBe(true);
+      expect(limiteDeSaida(m, 500, 0.7), m).toEqual({ max_completion_tokens: 500, reasoning_effort: "none" });
     }
   });
 

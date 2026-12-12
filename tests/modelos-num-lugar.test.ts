@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { DESLIGAMENTO_NA_API, MODELO_FORTE, MODELO_IMAGEM, MODELO_RAPIDO, MODELO_TRANSCRICAO, MODELO_VOZ } from "@/lib/ai/modelos";
+import { DESLIGAMENTO_NA_API, MODELO_FORTE, MODELO_IMAGEM, MODELO_RAPIDO, MODELO_TRANSCRICAO, MODELO_VOZ, limiteDeSaida } from "@/lib/ai/modelos";
+import { precoDe } from "@/lib/obs/preco-llm";
 
 const PERMITIDOS = new Set(["lib/ai/modelos.ts", "lib/obs/preco-llm.ts", "lib/obs/llm.ts"]);
 const NOME = /["'`](gpt-4o-mini-tts|gpt-4o-mini|gpt-4o|whisper-1|gpt-image-[\w.-]+|gpt-realtime-[\w.-]+)["'`]/;
@@ -32,11 +33,21 @@ describe("modelo da OpenAI num lugar só", () => {
     expect(fora).toEqual([]);
   });
 
-  it("esta leva não trocou nenhum modelo (valores de antes) e sabe quando cada um sai", () => {
-    expect([MODELO_RAPIDO, MODELO_FORTE, MODELO_VOZ, MODELO_TRANSCRICAO]).toEqual(["gpt-4o-mini", "gpt-4o", "gpt-4o-mini-tts", "whisper-1"]);
-    expect(DESLIGAMENTO_NA_API[MODELO_RAPIDO]).toBe("2027-01-14");
-    expect(DESLIGAMENTO_NA_API[MODELO_VOZ]).toBe("2027-01-06");
-    expect(DESLIGAMENTO_NA_API[MODELO_TRANSCRICAO]).toBe("2027-02-26");
+  it("a troca de 12/12/2026: nenhum modelo em uso tem desligamento marcado antes de abril/2027", () => {
+    expect([MODELO_RAPIDO, MODELO_FORTE, MODELO_VOZ, MODELO_TRANSCRICAO]).toEqual(["gpt-6-luna", "gpt-6.1-terra", "gpt-realtime-2.1-mini", "gpt-transcribe"]);
+    for (const m of [MODELO_RAPIDO, MODELO_FORTE, MODELO_VOZ, MODELO_TRANSCRICAO]) expect(DESLIGAMENTO_NA_API[m]).toBeUndefined();
+    expect(DESLIGAMENTO_NA_API["gpt-4o-mini"]).toBe("2027-01-14");
+  });
+
+  it("família 6 vai sem raciocínio: o teto curto não acaba antes da resposta", () => {
+    expect(limiteDeSaida(MODELO_RAPIDO, 60)).toEqual({ max_completion_tokens: 60, reasoning_effort: "none" });
+    expect(limiteDeSaida(MODELO_FORTE, 500, 0.4)).toEqual({ max_completion_tokens: 500, reasoning_effort: "none" });
+    expect(limiteDeSaida("gpt-5.4-mini", 300)).toEqual({ max_completion_tokens: 300 });
+    expect(limiteDeSaida("gpt-4o-mini", 300, 0.5)).toEqual({ max_tokens: 300, temperature: 0.5 });
+  });
+
+  it("todo modelo em uso tem preço na tabela (senão o custo some do painel)", () => {
+    for (const m of [MODELO_RAPIDO, MODELO_FORTE, MODELO_VOZ, MODELO_IMAGEM]) expect(precoDe(m)).not.toBeNull();
   });
 
   it("imagem: gpt-image-1 saiu da API em 23/10/2026 — a arte usa o substituto indicado pela OpenAI", () => {

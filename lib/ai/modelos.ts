@@ -6,10 +6,15 @@
 // estava escrito arquivo a arquivo (~140 vezes em ~55 arquivos): trocar seria caçar string e esquecer
 // alguma, e o agente esquecido pararia de responder no dia do desligamento.
 //
-// ESTA LEVA NÃO TROCA MODELO: os valores abaixo são exatamente os de antes. A troca vem depois, por
-// tipo, comparando a saída do atual × o novo num conjunto de mensagens reais (JSON estruturado e tool
-// calls mudam entre famílias). tests/modelos-num-lugar.test.ts quebra se alguém voltar a escrever o
-// nome do modelo fora daqui.
+// A TROCA (12/12/2026, branch ia/troca-modelos-openai). Substitutos lidos em 12/12 na página de
+// desligamentos e na página de cada modelo: gpt-4o e gpt-4o-mini → gpt-6-luna (indicado pela OpenAI);
+// gpt-4o-mini-tts → gpt-realtime-2.1-mini; whisper-1 → gpt-transcribe. Para o FORTE ficou o
+// gpt-6.1-terra, um degrau acima do luna: é ele que escreve para cliente e lê arte, e ainda custa menos
+// que o gpt-4o (US$ 1/5 contra 2,50/10 por 1M). A família 6 é de raciocínio; com `reasoning_effort:
+// "none"` (ver limiteDeSaida) ela responde sem gastar o teto de saída pensando — os tetos curtos do
+// código (30, 60, 120 tokens) continuam valendo. Conferir com o comparador (lib/ai/comparar.ts) antes
+// do deploy. tests/modelos-num-lugar.test.ts quebra se alguém voltar a escrever o nome do modelo fora
+// daqui.
 //
 // FORA DESTE ARQUIVO, DE PROPÓSITO: as tabelas de preço (lib/obs/preco-llm.ts, CUSTO_FIXO em
 // lib/obs/llm.ts) — elas precisam conhecer o nome de todo modelo, inclusive os antigos.
@@ -17,17 +22,22 @@
 // troca precisa olhar o que está salvo, não só este arquivo.
 
 /** Tarefas curtas e baratas: classificar, extrair, decidir sim/não, resumo curto. */
-export const MODELO_RAPIDO = "gpt-4o-mini";
+export const MODELO_RAPIDO = "gpt-6-luna";
 /** Texto que vai para pessoa (cliente ou time), visão (ler arte/print), raciocínio mais longo. */
-export const MODELO_FORTE = "gpt-4o";
-/** Voz dos avisos em áudio. */
-export const MODELO_VOZ = "gpt-4o-mini-tts";
-/** Substituto indicado do MODELO_VOZ (sai em 06/01/2027). Só funciona na API em tempo real (WebSocket):
- *  lib/avisos/voz-tempo-real.ts. Para trocar: ouvir a amostra (POST /api/avisos/audio com amostra) e
- *  passar MODELO_VOZ para este valor. */
+export const MODELO_FORTE = "gpt-6.1-terra";
+/** Substituto indicado do gpt-4o-mini-tts (que sai em 06/01/2027). Só funciona na API em tempo real
+ *  (WebSocket): lib/avisos/voz-tempo-real.ts. A voz "nova", escolhida em 05/10, não existe lá: vale a
+ *  VOZ_TEMPO_REAL_PADRAO ("marin") até alguém gravar outra em agency_settings.voz_avisos. Se a leitura
+ *  não bater com a frase, o painel cai na voz do navegador, como já acontecia quando a OpenAI falhava. */
 export const MODELO_VOZ_TEMPO_REAL = "gpt-realtime-2.1-mini";
-/** Transcrição de áudio (WhatsApp, reunião). */
-export const MODELO_TRANSCRICAO = "whisper-1";
+/** Voz dos avisos em áudio. */
+export const MODELO_VOZ = MODELO_VOZ_TEMPO_REAL;
+/** Transcrição de áudio (WhatsApp, reunião). Arquivo inteiro, não ao vivo (gpt-live-transcribe é o ao vivo). */
+export const MODELO_TRANSCRICAO = "gpt-transcribe";
+/** Reserva da transcrição enquanto existir (sai em 26/02/2027): se o gpt-transcribe recusar o áudio
+ *  (formato, parâmetro), lib/cs/transcribe.ts tenta de novo aqui em vez de deixar o áudio sem leitura.
+ *  Depois de 26/02 vira null e a falha aparece como falha, na fila de não lidas. */
+export const MODELO_TRANSCRICAO_RESERVA: string | null = new Date() < new Date("2027-02-26T00:00:00-03:00") ? "whisper-1" : null;
 
 /** Arte por IA (edição com referência + logo). gpt-image-1 saiu da API em 23/10/2026; a OpenAI indica
  *  gpt-image-2.5-sunburst ("edição com precisão") ou -flare ("o mais rápido"). Sunburst porque a arte
@@ -46,14 +56,29 @@ export function usaContratoNovo(modelo: string): boolean {
   return /^(gpt-5|gpt-6|o[34])/.test(String(modelo ?? "").trim().toLowerCase());
 }
 
-export function limiteDeSaida(modelo: string, maxTokens: number, temperature = 0): { max_tokens: number; temperature: number } | { max_completion_tokens: number } {
-  return usaContratoNovo(modelo) ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens, temperature };
+/** Família que aceita `reasoning_effort: "none"` (página do gpt-6-luna e do gpt-6.1-terra, 12/12/2026). */
+export function aceitaSemRaciocinio(modelo: string): boolean {
+  return /^gpt-6/.test(String(modelo ?? "").trim().toLowerCase());
+}
+
+/**
+ * O limite de saída no contrato de cada modelo. Na família 6 vai junto `reasoning_effort: "none"`: o
+ * teto conta os tokens de raciocínio, e um teto de 60 acabaria antes da resposta ("resposta vazia").
+ * Sem raciocínio o modelo responde como os de antes, e a tarefa que precisar pensar pede isso de
+ * propósito, por parâmetro — nunca por padrão.
+ */
+export function limiteDeSaida(
+  modelo: string, maxTokens: number, temperature = 0,
+): { max_tokens: number; temperature: number } | { max_completion_tokens: number; reasoning_effort?: "none" } {
+  if (!usaContratoNovo(modelo)) return { max_tokens: maxTokens, temperature };
+  return aceitaSemRaciocinio(modelo) ? { max_completion_tokens: maxTokens, reasoning_effort: "none" } : { max_completion_tokens: maxTokens };
 }
 
 /** Quando cada modelo em uso sai da API (data do aviso da OpenAI). Mostrado na Central de Agentes. */
 export const DESLIGAMENTO_NA_API: Readonly<Record<string, string>> = {
-  [MODELO_RAPIDO]: "2027-01-14",
-  [MODELO_FORTE]: "2027-01-14",
-  [MODELO_VOZ]: "2027-01-06",
-  [MODELO_TRANSCRICAO]: "2027-02-26",
+  "gpt-4o-mini": "2027-01-14",
+  "gpt-4o": "2027-01-14",
+  "gpt-4o-mini-tts": "2027-01-06",
+  "whisper-1": "2027-02-26",
+  "gpt-5.4-nano": "2027-04-01", // radar-inteligencia (app/api/system/radar-inteligencia/route.ts)
 };
