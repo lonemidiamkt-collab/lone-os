@@ -147,7 +147,7 @@ export function escolherParaResumo<T extends ItemRevisao>(itens: T[], max = MAX_
 }
 
 /** A mensagem do resumo, por cliente. Pura. */
-export function textoResumoRevisao(itens: ItemRevisao[], restantes: number): string {
+export function textoResumoRevisao(itens: ItemRevisao[], restantes: number, noBoletim = false): string {
   const porCliente = new Map<string, ItemRevisao[]>();
   for (const i of itens) porCliente.set(i.clientId, [...(porCliente.get(i.clientId) ?? []), i]);
   const blocos: string[] = [];
@@ -179,7 +179,10 @@ export function textoResumoRevisao(itens: ItemRevisao[], restantes: number): str
     "",
     blocos.join("\n\n"),
     "",
-    "Para desligar: *ok a1b2 c3d4*. Para manter: *não a1b2*. Respondendo esta mensagem com *ok todas*, desliga as 📅 e ✂️ — briga ⚔️ você escolhe pelo código.",
+    // No boletim em PDF não há mensagem para citar: "ok todas" não acharia a lista, então só os códigos.
+    noBoletim
+      ? "Para desligar, mande no grupo os códigos: *ok a1b2 c3d4* (vários de uma vez). Para manter: *não a1b2*. Na briga ⚔️ você escolhe qual sai pelo código."
+      : "Para desligar: *ok a1b2 c3d4*. Para manter: *não a1b2*. Respondendo esta mensagem com *ok todas*, desliga as 📅 e ✂️ — briga ⚔️ você escolhe pelo código.",
     `Sem resposta em ${DIAS_VALIDADE_REVISAO} dias, fica tudo como está.`,
     restantes > 0 ? `_Mais ${restantes} ficaram para o próximo resumo._` : "",
   ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== "")).join("\n").trim();
@@ -504,14 +507,22 @@ export async function enviarResumoRevisao(opts: { dry: boolean }): Promise<{ tex
   });
   if (!itens.length) return { texto: null, listadas: 0, enviado: false };
   const { lista, restantes } = escolherParaResumo(itens);
-  const texto = textoResumoRevisao(lista, restantes);
+  // Com o boletim ligado o resumo vai para o PDF (lib/avisos-time/porta.ts). Leitura que falha = texto, como a porta.
+  const { data: modo } = await supabaseAdmin.from("agency_settings").select("value").eq("key", "avisos_time_modo").maybeSingle();
+  const noBoletim = String((modo as { value?: unknown } | null)?.value ?? "").trim() === "boletim";
+  const texto = textoResumoRevisao(lista, restantes, noBoletim);
   if (opts.dry) return { texto, listadas: lista.length, enviado: false };
 
   const destino = process.env.CS_INTERNAL_GROUP_JID || null; // SEMPRE o grupo interno, nunca o do cliente
   if (!destino) return { texto, listadas: 0, enviado: false, erro: "CS_INTERNAL_GROUP_JID não configurado" };
   const r = await csSendGroupText(destino, texto, undefined, { origem: "regras-revisao", destino: "interno", prioridade: "decisao" });
   if (!r.ok) return { texto, listadas: 0, enviado: false, erro: r.error ?? "envio falhou" };
-  // Sem o id da mensagem, "ok todas" não acha a lista — mas os códigos continuam valendo.
-  if (r.id) await supabaseAdmin.from("cs_regras_revisao").update({ msg_id: r.id }).in("id", lista.map((l) => l.id));
+  // Sem o id da mensagem, "ok todas" não acha a lista — mas os códigos continuam valendo. Na fila do boletim
+  // não há id: marca assim mesmo como anunciada, senão o próximo resumo repetiria as mesmas regras.
+  const marca = r.id ?? (r.enfileirado ? `boletim:${new Date().toISOString()}` : null);
+  if (marca) {
+    const { error: e2 } = await supabaseAdmin.from("cs_regras_revisao").update({ msg_id: marca }).in("id", lista.map((l) => l.id));
+    if (e2) return { texto, listadas: lista.length, enviado: true, erro: `enviado, mas não marquei como anunciadas: ${e2.message}` };
+  }
   return { texto, listadas: lista.length, enviado: true };
 }

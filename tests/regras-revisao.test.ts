@@ -204,6 +204,22 @@ describe("decidir no banco", () => {
     expect(banco.t.cs_regras_revisao[0].msg_id).toBe("msg-resumo");
     vi.unstubAllEnvs();
   });
+
+  it("com o boletim ligado: só códigos no texto, marca como anunciada e não repete no próximo resumo", async () => {
+    vi.stubEnv("CS_INTERNAL_GROUP_JID", "interno@g.us");
+    banco.t.agency_settings = [{ key: "avisos_time_modo", value: "boletim" }];
+    const { csSendGroupText } = await import("@/lib/cs/notify");
+    vi.mocked(csSendGroupText).mockImplementationOnce(async (jid: string, texto: string) => { enviados.push({ jid, texto }); return { ok: true, enfileirado: true }; });
+    const r = await enviarResumoRevisao({ dry: false });
+    expect(r.enviado).toBe(true);
+    expect(enviados[0].texto).not.toMatch(/ok todas/);
+    expect(enviados[0].texto).toMatch(/ok a1b2 c3d4/);
+    expect(String(banco.t.cs_regras_revisao[0].msg_id)).toMatch(/^boletim:/);
+    const de_novo = await enviarResumoRevisao({ dry: false });
+    expect(de_novo.listadas).toBe(0);
+    expect(enviados).toHaveLength(1);
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("varredura", () => {
