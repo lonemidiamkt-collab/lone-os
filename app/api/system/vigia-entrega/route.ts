@@ -5,7 +5,6 @@ export const maxDuration = 300;
 import { NextRequest, NextResponse } from "next/server";
 import { requireCron } from "@/lib/api/cron-guard";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { csSendGroupText } from "@/lib/cs/notify";
 import { mencionar } from "@/lib/cs/mencao";
 import { podeReceber, hojeSP } from "@/lib/clients/pausa";
 import { temTrafego } from "@/lib/clients/servico";
@@ -127,7 +126,9 @@ export async function POST(req: NextRequest) {
 
   const jid = process.env.CS_TRAFFIC_GROUP_JID || "";
   if (!jid) return NextResponse.json({ error: "CS_TRAFFIC_GROUP_JID não configurado", ...resumo }, { status: 500 });
-  const r = await csSendGroupText(jid, texto!, undefined, { origem: "vigia-entrega", destino: "interno" }, mencoes.flatMap((m) => m.jids));
+  // Em PDF, não em texto (Roberto, 14/12/2026). Se o PDF falhar, enviarAviso manda o texto: aviso não some.
+  const { avisoDoTrafegoEmPdf } = await import("@/lib/traffic/saldo-em-pdf");
+  const r = await avisoDoTrafegoEmPdf(jid, texto!, "vigia-entrega", mencoes.flatMap((m) => m.jids));
   if (!r.ok) return NextResponse.json({ error: r.error, ...resumo }, { status: 500 });
 
   // Só marca depois de o envio confirmar — o alerta-queda da manhã seguinte não repete.

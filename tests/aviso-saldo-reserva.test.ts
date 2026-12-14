@@ -45,6 +45,10 @@ vi.mock("@/lib/supabase/server", () => ({
 let envio: { ok: boolean; error?: string; incerto?: boolean } = { ok: true };
 const enviados: string[] = [];
 vi.mock("@/lib/whatsapp/evolution", () => ({ sendGroupText: async (_g: string, t: string) => { enviados.push(t); return envio; } }));
+// Desde 14/12/2026 os urgentes saem num PDF só (lib/traffic/saldo-em-pdf.ts): um envio por rodada.
+vi.mock("@/lib/traffic/saldo-em-pdf", () => ({
+  enviarUrgentesEmPdf: async (_g: string, itens: { cliente: string }[]) => { enviados.push(itens.map((i) => i.cliente).join(", ")); return envio; },
+}));
 vi.mock("@/lib/api/cron-guard", () => ({ requireCron: () => null }));
 vi.mock("@/lib/traffic/sync-core", () => ({
   getAlertSettings: async () => ({ enabled: true, groupJid: "trafego@g.us", warningPct: 18, criticalPct: 10, mode: "digest" }),

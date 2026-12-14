@@ -205,7 +205,12 @@ export async function POST(req: NextRequest) {
           date_key: dateKey, status: r.ok ? "sent" : "failed", severity_counts: counts,
           message: "[pdf] 1 documento", error: r.ok ? null : (r.error ?? "envio falhou"),
         });
-        if (r.ok) return NextResponse.json({ ok: true, status: "sent", mode: "pdf", counts, sent: 1 });
+        if (r.ok) {
+          // O PDF já mostrou as contas no vermelho: o sync de saldo logo depois não manda outro com as mesmas.
+          const { marcarAlertasComoAvisados } = await import("@/lib/traffic/sync-core");
+          const marcadas = await marcarAlertasComoAvisados(sync.accounts, settings, new Date().toISOString()).catch(() => 0);
+          return NextResponse.json({ ok: true, status: "sent", mode: "pdf", counts, sent: 1, marcadas });
+        }
         // PDF falhou no envio: cai pro texto em vez de ficar em silêncio — saldo zerado é urgente.
         console.error("[budget-digest] PDF falhou, caindo pro texto:", r.error);
       } else {

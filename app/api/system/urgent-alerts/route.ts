@@ -17,11 +17,9 @@ import { reservarAviso, devolverReserva } from "@/lib/traffic/aviso-reserva";
 import { requireCron } from "@/lib/api/cron-guard";
 import { runBalanceSync, getAlertSettings } from "@/lib/traffic/sync-core";
 import { type OpAlertType } from "@/lib/budgets/operational-alerts";
-import { sendGroupText } from "@/lib/whatsapp/evolution";
 
 // Conjunto confirmado pelo CEO: cartão/conta, verba zerada, anúncios parados.
 const URGENT_TYPES: OpAlertType[] = ["erro_conta", "verba_zerada", "campanha_parada"];
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function todayKeyBRT(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -73,11 +71,12 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Envia 1 msg por conta urgente, com dedup por (conta, dia). A linha do log é a RESERVA, gravada antes
-  // de enviar (auditoria 9.8): duas rodadas juntas não mandam em dobro, e insert que falhava depois do
-  // envio não faz mais o aviso repetir. force=1 usa uma chave própria (reenvio consciente, mas registrado).
+  // UM PDF com todas as contas (Roberto, 14/12/2026: "tudo em PDF organizado"), com dedup por (conta, dia).
+  // A linha do log é a RESERVA, gravada antes de enviar (auditoria 9.8): duas rodadas juntas não mandam em
+  // dobro. force=1 usa uma chave própria (reenvio consciente, mas registrado).
   let sent = 0, skipped = 0, failed = 0, incertos = 0;
   const erros: string[] = [];
+  const reservados: { cycleKey: string; cliente: string; motivos: string[] }[] = [];
   for (const { account, reasons } of urgent) {
     const cycleKey = `urgent|${account.metaAccountId}|${dateKey}${force ? `|forcado|${Date.now()}` : ""}`;
     const reserva = await reservarAviso({
@@ -89,11 +88,21 @@ export async function POST(req: NextRequest) {
     });
     if (reserva === "ja-avisado") { skipped++; continue; }
     if (reserva === "erro") { failed++; erros.push(`${account.clientName}: não consegui registrar o aviso (não enviei para não repetir)`); continue; }
-    const res = await sendGroupText(settings.groupJid, buildMessage(account.clientName, reasons));
-    if (res.ok) sent++;
-    else if (res.incerto) { incertos++; erros.push(`${account.clientName}: ${res.error ?? "sem resposta"} — pode ter saído, não reenviei`); }
-    else { failed++; erros.push(`${account.clientName}: ${res.error ?? "falhou"}`); await devolverReserva(cycleKey); }
-    await sleep(1200);
+    reservados.push({ cycleKey, cliente: account.clientName, motivos: reasons });
+  }
+  if (reservados.length) {
+    const { enviarUrgentesEmPdf } = await import("@/lib/traffic/saldo-em-pdf");
+    const res = await enviarUrgentesEmPdf(settings.groupJid, reservados.map((r) => ({ cliente: r.cliente, motivos: r.motivos })));
+    if (res.ok) sent = reservados.length;
+    else if (res.incerto) {
+      // Pode ter saído: a reserva fica (repetir às cegas é o que manda em dobro).
+      incertos += reservados.length;
+      erros.push(`PDF com ${reservados.length} contas: ${res.error ?? "sem resposta"} — pode ter saído, não reenviei`);
+    } else {
+      failed += reservados.length;
+      erros.push(`PDF com ${reservados.length} contas: ${res.error ?? "falhou"}`);
+      for (const r of reservados) await devolverReserva(r.cycleKey);
+    }
   }
 
   // ok só quando tudo o que devia sair saiu (já avisado hoje não é falha).

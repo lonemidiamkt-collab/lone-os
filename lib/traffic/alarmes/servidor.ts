@@ -12,7 +12,6 @@
 // dia). Sem gravar, não manda — senão a rodada seguinte repetiria. Leitura da Meta que falha nunca vira "zero".
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { csSendGroupText } from "@/lib/cs/notify";
 import { mencionar } from "@/lib/cs/mencao";
 import { hojeSP } from "@/lib/clients/pausa";
 import { getMetaToken } from "@/lib/traffic/sync-core";
@@ -145,7 +144,9 @@ export async function rodarAlarmes(opts: { dry: boolean; agora?: Date }): Promis
     const gravadas = new Set(lote.inseridos.map((i) => i.metaAccountId));
     const { texto, gestores } = montar(gravadas);
     if (!texto) return false;
-    const env = await csSendGroupText(jid, texto, undefined, { origem, destino: "interno" }, jidsDe(gestores));
+    // Em PDF, não em texto (Roberto, 14/12/2026). Se o PDF falhar, sai o texto: aviso não some.
+    const { avisoDoTrafegoEmPdf } = await import("@/lib/traffic/saldo-em-pdf");
+    const env = await avisoDoTrafegoEmPdf(jid, texto, origem, jidsDe(gestores));
     if (!env.ok) r.erros.push(`${origem}: ${env.error ?? "envio falhou"}${env.incerto ? " (pode ter saído)" : ""}`);
     return env.ok;
   };

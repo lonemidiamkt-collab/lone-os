@@ -440,23 +440,33 @@ export async function POST(req: NextRequest) {
     if (placarModo !== "off" && !onlyClientId && (placarAlertas.length || placarRevisar.length)) {
       const jidTrafego = process.env.CS_TRAFFIC_GROUP_JID || process.env.CS_INTERNAL_GROUP_JID;
       if (jidTrafego) {
+        // Em PDF, nunca em texto (Roberto, 14/12/2026: "tudo em PDF organizado" no grupo do tráfego e da equipe).
+        // Sem `prioridade`: sai agora, porque "explicar ao cliente ainda hoje" não pode esperar o boletim.
+        const { enviarAviso } = await import("@/lib/cs/enviar-aviso");
         if (placarAlertas.length) {
-          await csSendGroupText(jidTrafego, [
-            `📉 *Placar de hoje — explicar ao cliente ainda hoje* (${placarAlertas.length})`,
+          await enviarAviso(jidTrafego, [
             ...placarAlertas.map((a) => `• *${a.cliente}* — ${a.motivo}`),
             "",
             "_Esses foram com a legenda de sempre. Mandem no grupo deles o número, a causa e o que já foi feito._",
-          ].join("\n"), undefined, { origem: "placar-alertas", destino: "interno", prioridade: "info" });
+          ].join("\n"), {
+            titulo: "Placar de hoje — explicar ao cliente ainda hoje",
+            arquivo: "Placar de hoje",
+            resumo: `${placarAlertas.length} ${placarAlertas.length === 1 ? "cliente caiu" : "clientes caíram"} na semana: ${placarAlertas.slice(0, 3).map((a) => a.cliente).join(", ")}${placarAlertas.length > 3 ? ` e mais ${placarAlertas.length - 3}` : ""}.`,
+            forcar: "pdf",
+          }, { origem: "placar-alertas", destino: "interno" });
         }
-        for (let k = 0; k < placarRevisar.length; k += 8) {
-          const lote = placarRevisar.slice(k, k + 8);
-          await csSendGroupText(jidTrafego, [
-            `📝 *Placar da semana — revisão* ${k === 0 ? "" : `(continuação)`}`,
+        if (placarRevisar.length) {
+          await enviarAviso(jidTrafego, [
             "_Isto NÃO foi para o cliente: ele recebeu a legenda de sempre._",
             "",
-            ...lote.flatMap((r) => [`*${r.cliente}*`, r.texto, ""]),
-            k + 8 >= placarRevisar.length ? "Se estiver bom, é só avisar que eu ligo para os clientes." : "",
-          ].join("\n").trim(), undefined, { origem: "placar-revisao", destino: "interno", prioridade: "info" });
+            ...placarRevisar.flatMap((r) => [`*${r.cliente}*`, r.texto, ""]),
+            "Se estiver bom, é só avisar que eu ligo para os clientes.",
+          ].join("\n").trim(), {
+            titulo: "Placar da semana — revisão",
+            arquivo: "Placar da semana - revisao",
+            resumo: `${placarRevisar.length} textos para revisar. Nada disso foi para o cliente.`,
+            forcar: "pdf",
+          }, { origem: "placar-revisao", destino: "interno" });
         }
       }
     }

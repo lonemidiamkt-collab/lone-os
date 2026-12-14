@@ -33,7 +33,6 @@ import {
 import { fetchActiveCampaignCount } from "@/lib/meta/insights-server";
 import { toBRTDateStr } from "@/lib/meta/timezone";
 import { mesDoGasto, gastoDoMesValido } from "@/lib/trafego/gasto-do-mes";
-import { sendGroupText } from "@/lib/whatsapp/evolution";
 import { carregarVistos } from "@/lib/traffic/hoje/vistos";
 import { estaVisto } from "@/lib/traffic/hoje/visto";
 
@@ -416,12 +415,12 @@ async function dispatchRealtimeAlerts(
 ): Promise<number> {
   const pendentes = await alertasPendentes(snapshots, settings, now);
   if (!pendentes.length || !settings.groupJid) return 0;
-  let sent = 0;
 
+  // RESERVA ANTES DE ENVIAR (auditoria 9.8, 25/10/2026): cron das 2h + "Sincronizar" + "Adicionar conta"
+  // liam "ainda não avisado" juntos e mandavam em dobro; e o insert depois do envio, sem conferir o erro,
+  // fazia o aviso repetir a cada 2 h quando falhava. Ver lib/traffic/aviso-reserva.ts.
+  const reservados: AlertaSaldo[] = [];
   for (const a of pendentes) {
-    // RESERVA ANTES DE ENVIAR (auditoria 9.8, 25/10/2026): cron das 2h + "Sincronizar" + "Adicionar conta"
-    // liam "ainda não avisado" juntos e mandavam em dobro; e o insert depois do envio, sem conferir o erro,
-    // fazia o aviso repetir a cada 2 h quando falhava. Ver lib/traffic/aviso-reserva.ts.
     const reserva = await reservarAviso({
       ad_account_id: a.snap.adAccountId as string,
       balance_at_trigger: a.snap.available ?? 0,
@@ -429,16 +428,40 @@ async function dispatchRealtimeAlerts(
       cycle_key: a.cycleKey,
       sent_at: now,
     });
-    if (reserva !== "reservado") continue;
-    const res = await sendGroupText(settings.groupJid, a.texto);
-    if (res.ok) { sent++; continue; }
-    if (res.incerto) {
-      // Pode ter saído: a reserva fica (repetir às cegas é o que manda em dobro).
-      console.warn(`[budget-alert] envio incerto do alerta de ${a.snap.clientName} — não repito hoje:`, res.error);
-      continue;
-    }
-    console.error(`[budget-alert] Falha ao enviar alerta de ${a.snap.clientName}:`, res.error);
-    await devolverReserva(a.cycleKey);
+    if (reserva === "reservado") reservados.push(a);
   }
-  return sent;
+  if (!reservados.length) return 0;
+
+  // UM PDF por rodada, não uma mensagem por conta (Roberto, 14/12/2026). Ver lib/traffic/saldo-em-pdf.ts.
+  const { enviarAlertaDeSaldoEmPdf } = await import("@/lib/traffic/saldo-em-pdf");
+  const res = await enviarAlertaDeSaldoEmPdf(
+    settings.groupJid, reservados.map((a) => a.snap), new Date(now), reservados.map((a) => a.texto).join("\n\n"),
+  );
+  if (res.ok) return reservados.length;
+  if (res.incerto) {
+    // Pode ter saído: a reserva fica (repetir às cegas é o que manda em dobro).
+    console.warn(`[budget-alert] envio incerto do alerta de ${reservados.length} contas — não repito hoje:`, res.error);
+    return 0;
+  }
+  console.error(`[budget-alert] Falha ao enviar alerta de ${reservados.length} contas:`, res.error);
+  for (const a of reservados) await devolverReserva(a.cycleKey);
+  return 0;
+}
+
+/**
+ * O resumo de saldos das 8h (PDF) já mostrou estas contas: registra como avisadas hoje, para o sync
+ * seguinte não mandar um segundo PDF com as mesmas contas minutos depois. Piorar (atenção → crítico)
+ * continua avisando, porque a chave leva a severidade. Falha aqui só custa um aviso repetido.
+ */
+export async function marcarAlertasComoAvisados(snapshots: DigestAccount[], settings: AlertSettings, now: string): Promise<number> {
+  const pendentes = await alertasPendentes(snapshots, settings, now).catch(() => [] as AlertaSaldo[]);
+  let n = 0;
+  for (const a of pendentes) {
+    const r = await reservarAviso({
+      ad_account_id: a.snap.adAccountId as string, balance_at_trigger: a.snap.available ?? 0,
+      channel: "whatsapp_group", cycle_key: a.cycleKey, sent_at: now,
+    });
+    if (r === "reservado") n++;
+  }
+  return n;
 }
