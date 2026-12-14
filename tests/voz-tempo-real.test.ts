@@ -98,3 +98,14 @@ describe("voz pela API em tempo real", () => {
     expect(wavDePcm16(Buffer.alloc(10)).length).toBe(54);
   });
 });
+
+describe("voz escolhida no painel (audio-server)", () => {
+  it("aceita as vozes do modelo em tempo real e recusa as que só existiam no TTS antigo", async () => {
+    const { vozValida, VOZ_PADRAO } = await import("@/lib/avisos/audio-server");
+    expect(VOZ_PADRAO).toBe("marin");
+    expect(vozValida("marin", "gpt-realtime-2.1-mini")).toBe(true);
+    expect(vozValida("cedar", "gpt-realtime-2.1-mini")).toBe(true);
+    expect(vozValida("nova", "gpt-realtime-2.1-mini")).toBe(false);
+    expect(vozValida("nova", "gpt-4o-mini-tts")).toBe(true);
+  });
+});

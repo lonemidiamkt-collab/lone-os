@@ -9,12 +9,18 @@ import { MODELO_VOZ, MODELO_VOZ_TEMPO_REAL } from "@/lib/ai/modelos";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { registrarChamadaLlm } from "@/lib/obs/llm";
-import { falarPorTempoReal } from "@/lib/avisos/voz-tempo-real";
+import { falarPorTempoReal, VOZES_TEMPO_REAL, VOZ_TEMPO_REAL_PADRAO } from "@/lib/avisos/voz-tempo-real";
 
 // O nome do modelo mora em lib/ai/modelos.ts (leva 1-M); reexportado aqui por quem já importava daqui.
 export { MODELO_VOZ };
-export const VOZ_PADRAO = "nova"; // escolhida pelo Roberto em 05/10, depois de ouvir 6 amostras
-const VOZES = new Set(["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"]);
+// "marin": aprovada pelo Roberto em 13/12/2026, na troca para o gpt-realtime-2.1-mini (a "nova", escolhida em
+// 05/10, não existe na API em tempo real). As vozes válidas são as do modelo em uso — senão uma voz gravada em
+// agency_settings.voz_avisos ("cedar", "marin") era ignorada sem aviso.
+export const VOZ_PADRAO = VOZ_TEMPO_REAL_PADRAO;
+const VOZES_TTS_ANTIGO = new Set(["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"]);
+export function vozValida(voz: string, modelo = MODELO_VOZ): boolean {
+  return (vozPorTempoReal(modelo) ? VOZES_TEMPO_REAL : VOZES_TTS_ANTIGO).has(voz);
+}
 // Versão C, a que o Roberto aprovou (05/10) entre amostras A/B/C. Troca sem deploy gravando outro texto
 // em agency_settings.voz_avisos_instrucoes. Mudar o texto muda a chave do cache (gera de novo).
 export const INSTRUCOES_PADRAO =
@@ -29,7 +35,7 @@ async function vozEscolhida(): Promise<{ voz: string; instrucoes: string }> {
   const val = (k: string) => String((data ?? []).find((r) => r.key === k)?.value ?? "").trim();
   const v = val("voz_avisos").toLowerCase();
   const i = val("voz_avisos_instrucoes");
-  return { voz: VOZES.has(v) ? v : VOZ_PADRAO, instrucoes: i.length >= 20 ? i : INSTRUCOES_PADRAO };
+  return { voz: vozValida(v) ? v : VOZ_PADRAO, instrucoes: i.length >= 20 ? i : INSTRUCOES_PADRAO };
 }
 
 /** A API em tempo real (WebSocket) e não o /v1/audio/speech? Os gpt-realtime-* só funcionam lá. */
