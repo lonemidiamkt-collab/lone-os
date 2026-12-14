@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
       }
 
       const briefing = await loadBriefingCombinado(c.id as string).catch(() => "");
-      const regras = await fetchClientCsRules(c.id as string).catch(() => [] as string[]);
+      const regras = await fetchClientCsRules(c.id as string).catch(() => []);
 
       // O que o cliente já publicou, pra não repetir tema.
       const { data: recentes } = await supabaseAdmin.from("content_cards")
@@ -264,7 +264,8 @@ export async function POST(req: NextRequest) {
       const { system, user } = promptPauta({
         cliente: nome, nicho: (c.nicho as string) || t.nicho,
         briefing: typeof briefing === "string" ? briefing : undefined,
-        regras: Array.isArray(regras) ? regras.slice(0, 8).map(String) : undefined,
+        // Era .map(String) sobre objetos: o prompt recebia "[object Object]" no lugar de cada regra (mapa de 13/12/2026).
+        regras: regras.length ? regras.filter((r) => r.escopo !== "roteiro").slice(0, 8).map((r) => r.texto) : undefined,
         cidade: (c.endereco_cidade as string) || undefined,
         jaPublicou,
         tendencia: {
