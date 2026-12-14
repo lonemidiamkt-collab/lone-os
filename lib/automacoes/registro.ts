@@ -186,6 +186,12 @@ export const AUTOMACOES: Automacao[] = [
   }),
   // 12/12/2026 (Roberto): aviso informativo e pedido de decisão não saem mais soltos nos grupos da equipe
   // e de artes — vão para a fila (lib/avisos-time/porta.ts) e saem juntos neste PDF.
+  ep("cerebro-fichas", {
+    nome: "Cérebro do cliente (fichas)",
+    descricao: "Monta a ficha de cada cliente ativo (contrato, proibições, regras, contato, voz, ofertas, visual, estratégia, reuniões e aprendizados) e grava uma versão nova quando algo mudou. Lista os clientes com a ficha sem revisão de pessoa há mais de 60 dias. Não manda mensagem para ninguém.",
+    familia: "Dados e sync", destino: "sistema", cron: "0 9 * * *",
+    agendaBRT: "todo dia, 6h", maxSilencioHoras: 2 * 24, ensaio: "dry=1",
+  }),
   ep("boletim-time", {
     nome: "Boletim do time (PDF)",
     descricao: "Junta num PDF por grupo o que ficou na fila desde o último boletim: primeiro os pedidos que pedem decisão, com o código para responder \"ok a1b2\", depois os avisos. Só sai quando há algo na fila. Urgente não espera: sai na hora em texto, com teto por dia. Liga com agency_settings.avisos_time_modo = boletim (nasce desligado); qualquer outro valor volta ao texto de sempre.",

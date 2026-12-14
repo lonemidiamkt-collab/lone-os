@@ -5,7 +5,7 @@
 > Não edite à mão: rode `npx tsx scripts/gerar-agenda-cron.ts`. O teste `tests/agenda-cron-doc.test.ts`
 > quebra quando este arquivo fica para trás do retrato.
 
-**Linhas no crontab:** 89 · **Rotinas:** 87 · **Rotinas que usam IA:** 15
+**Linhas no crontab:** 90 · **Rotinas:** 88 · **Rotinas que usam IA:** 15
 
 - O servidor roda em UTC puro. Horário de Brasília = UTC − 3h (sem horário de verão).
 - Ligar, desligar, pausar, rodar agora e ver o histórico: Central de Automações (`/automations`).
@@ -111,6 +111,7 @@
 | todo dia, de hora em hora das 0h45 às 6h45 (fora do horário da consulta, por causa do limite da D4Sign) | `45 3-9 * * *` | Arquivo de contratos (D4Sign) | `POST /api/system/contratos-d4sign-arquivo` | — |
 | todo dia, 3h e 12h | `0 6,15 * * *` | Relatórios de Instagram | `POST /api/system/ig-snapshots` | — |
 | domingo, 5h | `0 8 * * 0` | Ramo de cada cliente | `POST /api/system/cs-nichos` | Ramo do cliente |
+| todo dia, 6h | `0 9 * * *` | Cérebro do cliente (fichas) | `POST /api/system/cerebro-fichas` | — |
 | todo dia, 6h | `0 9 * * *` | Renovação de contratos | `POST /api/system/contract-renewal` | — |
 | todo dia, 6h | `0 9 * * *` | Snapshots do portal · só crontab | `generate-snapshots-cron.sh` | — |
 | domingo, 6h | `0 9 * * 0` | Estilo de comunicação | `POST /api/system/cs-estilo` | Estilo de comunicação |
