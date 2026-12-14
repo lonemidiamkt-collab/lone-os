@@ -18,6 +18,8 @@ export interface LegendaInput {
   briefingCard?: string;    // briefing da arte, se houver
   formato?: string;         // Post, Story, Reels, Carrossel…
   arteDescricao?: string;   // o que APARECE na arte (visão) — quando há arte no card. MANDA no assunto.
+  /** Ficha do Cérebro (lib/cerebro/no-prompt.ts), quando o interruptor cerebro_legenda está ligado. */
+  fichaCliente?: string | null;
 }
 
 export interface LegendaOutput {
@@ -78,6 +80,7 @@ export async function gerarLegenda(inp: LegendaInput): Promise<OpenAiResult<Lege
     `Tema/título do card: ${inp.titulo}`,
     inp.briefingCard ? `Briefing da arte: ${inp.briefingCard.slice(0, 800)}` : "",
     inp.formato ? `Formato: ${inp.formato}` : "",
+    inp.fichaCliente ? `\n${inp.fichaCliente}` : "",
     ``,
     `Escreva a legenda pronta pra postar (no JSON), fechando SEMPRE com o contato da ficha.`,
   ].filter(Boolean).join("\n");

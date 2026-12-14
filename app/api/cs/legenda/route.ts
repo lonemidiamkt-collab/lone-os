@@ -8,6 +8,7 @@ import { isOpenAIConfigured } from "@/lib/ai/openai";
 import { fetchClientCsRules } from "@/lib/supabase/queries";
 import { loadBriefingCombinado } from "@/lib/cs/load-briefing";
 import { gerarLegenda } from "@/lib/cs/legenda";
+import { fichaNoPrompt } from "@/lib/cerebro/no-prompt";
 import { describeImage } from "@/lib/cs/vision";
 import { carregarArtesParaIa } from "@/lib/conteudo/artes-para-ia-server";
 import { descricaoDasArtes } from "@/lib/conteudo/artes-para-ia";
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest) {
     clienteNome: (cli?.nome_fantasia as string) || (cli?.name as string) || (card.client_name as string) || "Cliente",
     clienteNicho: (cli?.nicho as string) || (cli?.industry as string) || undefined,
     briefing, regras: rules,
+    fichaCliente: await fichaNoPrompt("social:legenda", card.client_id as string, "conteudo"),
     titulo: (card.title as string) || "post",
     briefingCard: (card.briefing as string) || undefined,
     formato: (card.format as string) || undefined,

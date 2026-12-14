@@ -8,6 +8,7 @@ import { isOpenAIConfigured } from "@/lib/ai/openai";
 import { fetchClientCsRules } from "@/lib/supabase/queries";
 import { loadBriefingCombinado, loadBriefingForClient } from "@/lib/cs/load-briefing";
 import { gerarBriefingDesign, formatBriefingDesign } from "@/lib/cs/briefing-design";
+import { fichaNoPrompt } from "@/lib/cerebro/no-prompt";
 
 // POST /api/cs/briefing-design { cardId } — gera o BRIEFING DA ARTE pro designer a partir do card
 // (não salva; a UI mostra num textarea editável e o social revisa antes de mandar no pedido de
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest) {
     palavrasProibidas: b.palavrasProibidas, publicoAlvo: b.publicoAlvo,
     regras,
     reprovacoesRecentes,
+    fichaCliente: await fichaNoPrompt("design:briefing-arte", card.client_id as string, "arte"),
   });
   if (!r.ok || !r.data) return NextResponse.json({ error: r.error || "falha ao gerar" }, { status: 500 });
   return NextResponse.json({

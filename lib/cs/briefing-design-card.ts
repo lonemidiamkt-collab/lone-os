@@ -17,6 +17,7 @@ import { isOpenAIConfigured } from "@/lib/ai/openai";
 import { fetchClientCsRules } from "@/lib/supabase/queries";
 import { loadBriefingCombinado, loadBriefingForClient } from "@/lib/cs/load-briefing";
 import { gerarBriefingDesign, formatBriefingDesign } from "@/lib/cs/briefing-design";
+import { fichaNoPrompt } from "@/lib/cerebro/no-prompt";
 import { conferirContato } from "@/lib/cs/conferencia-contato";
 
 /**
@@ -81,6 +82,7 @@ export async function briefingDesignDoCard(cardId: string): Promise<string | nul
       tomVoz: b.tomVoz, produtosDestaque: b.produtosDestaque,
       palavrasProibidas: b.palavrasProibidas, publicoAlvo: b.publicoAlvo,
       regras, reprovacoesRecentes,
+      fichaCliente: await fichaNoPrompt("design:briefing-arte", card.client_id as string, "arte"),
     });
     if (!r.ok || !r.data) return contato.texto || null;
 

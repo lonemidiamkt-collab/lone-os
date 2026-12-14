@@ -21,6 +21,7 @@ import { comExecucao } from "@/lib/obs/correlacao";
 import { fetchClientCsRules } from "@/lib/supabase/queries";
 import { loadBriefingCombinado } from "@/lib/cs/load-briefing";
 import { gerarLegenda } from "@/lib/cs/legenda";
+import { fichaNoPrompt } from "@/lib/cerebro/no-prompt";
 import { fichaDoCliente } from "@/lib/cs/guia-legendas";
 import { describeImage } from "@/lib/cs/vision";
 import { blocoDeContato, fecharComContato, limitesDaSemana, MAX_CARDS_POR_LOTE, type RascunhoLegenda } from "@/lib/conteudo/legendas-lote";
@@ -91,6 +92,7 @@ export async function POST(req: NextRequest) {
     for (const [id, e] of lidas.porCard) if (e.artes[0]) arteDoCard.set(id, e.artes[0].url);
 
     const rascunhos: RascunhoLegenda[] = [];
+    const fichaCliente = await fichaNoPrompt("social:legenda", clientId, "conteudo"); // uma vez para a semana toda
     // Um por vez: 12 chamadas em paralelo estouram o limite de taxa da OpenAI e a semana volta pela metade.
     for (const c of doFeed) {
       const base = {
@@ -101,7 +103,7 @@ export async function POST(req: NextRequest) {
       const r = await gerarLegenda({
         clienteNome: cliente,
         clienteNicho: (cli.nicho as string) || (cli.industry as string) || undefined,
-        briefing, regras: regrasTexto,
+        briefing, regras: regrasTexto, fichaCliente,
         titulo: base.titulo || "post",
         briefingCard: (c.briefing as string) || undefined,
         formato: base.formato,
