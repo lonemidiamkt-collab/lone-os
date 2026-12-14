@@ -69,6 +69,7 @@ const ROTULO_ORIGEM: Record<string, string> = {
   "cs-pauta": "Pauta da semana",
   "regra-proposta": "Regra nova para salvar?",
   "regras-propostas": "Regras propostas da semana",
+  "regras-revisao": "Revisão das regras dos clientes",
   "fila:aviso-demanda": "Nova demanda",
   "portal-upload": "Material enviado pelo cliente",
   "cs-eventos-lembrete": "Lembrete de evento",

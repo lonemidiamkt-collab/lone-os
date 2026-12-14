@@ -297,12 +297,16 @@ export const AGENTES = [
   },
   {
     id: "faxina-regras", nome: "Faxina de regras",
-    faz: "Desativa as regras de cliente velhas, repetidas ou que não servem para agir.",
+    faz: "Acha as regras de cliente que estragam a ficha (contradição, data que passou, ajuste de uma peça só) e as velhas ou repetidas, para desligar.",
     area: "Atendimento", dono: "Sócios", alcance: "grava",
-    gatilhos: [{ tipo: "manual", como: "Chamando /api/system/cs-faxina-regras (não tem agenda nem botão)" }],
+    gatilhos: [
+      { tipo: "manual", como: "Chamando /api/system/cs-faxina-regras (não tem agenda nem botão)" },
+      { tipo: "manual", como: "Chamando /api/system/cs-revisao-regras (?dry=1 só relata; ?apply=1 grava as propostas)" },
+    ],
     interruptores: [],
-    origens: ["cs:faxina-regras"],
-    modelo: MODELO_RAPIDO, arquivos: ["app/api/system/cs-faxina-regras/route.ts"],
+    origens: ["cs:faxina-regras", "cs:revisao-regras"],
+    atencao: "A revisão (cs:revisao-regras, 13/12/2026) só propõe: a regra sai com ok <código> de gestor no grupo interno e volta com volta <código>. A IA só confere o que o código deixou em dúvida. A faxina antiga (cs:faxina-regras) ainda desliga direto com ?apply=1.",
+    modelo: MODELO_RAPIDO, arquivos: ["app/api/system/cs-faxina-regras/route.ts", "app/api/system/cs-revisao-regras/route.ts", "lib/cs/regras-limpeza.ts", "lib/cs/regras-revisao.ts"],
   },
   {
     id: "estilo-comunicacao", nome: "Estilo de comunicação",

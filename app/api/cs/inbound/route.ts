@@ -19,6 +19,7 @@ import {
 } from "@/lib/cs/registro-reuniao-time";
 import { ehPalpiteSobreSistema, ehFillerComNome, RESPOSTA_SEM_VISAO_DO_PAINEL } from "@/lib/cs/palpite";
 import { proporRegra, decidirRegra, decidirRegras, parseDecisaoLote, textoDoLote } from "@/lib/cs/regras-propostas";
+import { parseDecisaoRevisao, decidirRevisao, textoDaDecisao } from "@/lib/cs/regras-revisao";
 import { podeAgir, numerosDaEquipe } from "@/lib/cs/autoridade";
 import { textoSemAutoridade, type AcaoDoTime } from "@/lib/cs/autoridade-comandos";
 import { marcarTarefaPeloAviso, lembrarMensagem, ehCitacaoDeTarefa, responderCitacaoDeTarefa, type ResultadoAviso } from "@/lib/tarefas/auto-marcar-server";
@@ -2909,6 +2910,37 @@ async function processarInbound(req: NextRequest) {
         await csSendGroupText(msg.groupJid, listarPendentes(pend));
         return NextResponse.json({ ok: true, decision: "listou_pendentes" });
       }
+    }
+  }
+
+  // ─── Revisão das regras ativas (13/12/2026): "ok a1b2" desliga, "não a1b2" mantém, "volta a1b2" religa ───
+  // Vem antes das regras novas e das demandas: os códigos são únicos entre as três filas, e um código que não
+  // é de revisão devolve "nao_achei" e segue para os leitores de baixo. Leitura que falha também segue (e fica
+  // no log) — a não ser no "volta", que só existe aqui e por isso precisa dizer que não conseguiu.
+  const revisaoRegras = parseDecisaoRevisao(msg.text);
+  if (revisaoRegras && isInternalCmdGroup(msg.groupJid) && podeAgirC) {
+    const r = await decidirRevisao({
+      ...revisaoRegras, quotedMsgId: msg.quotedMsgId,
+      quem: msg.authorName || msg.authorJid || null, papel: autoridade.autor?.papel ?? null,
+    }).catch((e) => ({ tipo: "erro" as const, erro: e instanceof Error ? e.message : String(e) }));
+    if (r.tipo === "sem_autoridade") {
+      await csSendGroupText(msg.groupJid, `Desligar ou religar regra de cliente é com gestor ou admin. Chama o Julio ou o Roberto pra dar o ok. 😉`, msg.quotedMsgId || undefined);
+      return NextResponse.json({ ok: true, revisao: "sem_autoridade" });
+    }
+    if (r.tipo === "decididas") {
+      await csSendGroupText(msg.groupJid, textoDaDecisao(r), msg.quotedMsgId || undefined);
+      return NextResponse.json({ ok: true, revisao: r.acao, quantas: r.itens.length, falhas: r.falhas.length });
+    }
+    if (r.tipo === "erro") {
+      console.error(`[CS/inbound] revisão de regras: ${r.erro}`);
+      if (revisaoRegras.acao === "religar") {
+        await csSendGroupText(msg.groupJid, `Não consegui religar agora (${r.erro.slice(0, 80)}). Nada mudou; tenta de novo em instantes.`, msg.quotedMsgId || undefined);
+        return NextResponse.json({ ok: false, revisao: "erro" });
+      }
+    }
+    if (r.tipo === "nao_achei" && revisaoRegras.acao === "religar") {
+      await csSendGroupText(msg.groupJid, `Não achei regra desligada com ${revisaoRegras.todas ? "esse pedido" : `o código ${revisaoRegras.codigos.join(", ")}`}. O "volta" é um código por vez, o da lista da revisão.`, msg.quotedMsgId || undefined);
+      return NextResponse.json({ ok: true, revisao: "nao_achei" });
     }
   }
 

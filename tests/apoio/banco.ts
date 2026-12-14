@@ -65,6 +65,7 @@ export function criarBanco(b: Banco) {
       in: enc((c: string, v: unknown[]) => { f.push((r) => v.includes(valor(r, c))); }),
       gte: enc((c: string, v: string) => { f.push((r) => String(valor(r, c) ?? "") >= v); }),
       lte: enc((c: string, v: string) => { f.push((r) => String(valor(r, c) ?? "") <= v); }),
+      lt: enc((c: string, v: string) => { f.push((r) => String(valor(r, c) ?? "") < v); }),
       not: enc((c: string, o: string, v: unknown) => { f.push((r) => (o === "is" ? valor(r, c) !== v : !String(v).includes(String(valor(r, c))))); }),
       contains: enc((c: string, v: Linha) => { f.push((r) => { const o = r[c] as Linha | null; return !!o && Object.entries(v).every(([k, x]) => o[k] === x); }); }),
       or: enc(() => {}),
