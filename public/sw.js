@@ -1,36 +1,27 @@
-// Service worker do Lone OS. Não guarda páginas nem números do app — só a tela "sem conexão" do
-// Painel de Resultados do cliente (public/portal-offline.html), para quem abre o aplicativo sem internet.
-const CACHE_NAME = "lone-os-v2";
-const PORTAL_SEM_CONEXAO = "/portal-offline.html";
+// Service worker do Lone OS. Não guarda páginas, números nem arquivos do app e NÃO intercepta nenhuma abertura:
+// toda navegação (o painel do time e o Painel de Resultados do cliente, /portal/*) vai direto do navegador à rede.
+//
+// v3 (11/12/2026). Até a v2 ele buscava a abertura do portal com fetch() e, se esse fetch falhasse por qualquer
+// motivo, mostrava a tela "Sem conexão" (public/portal-offline.html) — e no iPhone ela aparecia COM internet: desde
+// 09/12 o link sem hífens passava por um 307 dentro desse fetch, e o WebKit trata mal redirect dentro do service
+// worker. Agora o navegador abre o link do jeito nativo (redirect incluído) e, sem internet, mostra a tela dele.
+// A versão nova faz os aparelhos trocarem o SW velho e apagarem o cache da v2.
+const VERSAO = "lone-os-v3";
 
 self.addEventListener("install", (event) => {
-  // Guarda a tela "sem conexão". Se não der (rede caiu na hora), instala assim mesmo: sem ela, o cliente
-  // vê a tela de erro do navegador, como antes — nunca um service worker travado.
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.add(new Request(PORTAL_SEM_CONEXAO, { cache: "reload" })))
-      .catch(() => {})
-      .then(() => self.skipWaiting()),
-  );
+  // Nada a guardar: só assume o lugar do SW velho sem esperar as abas fecharem.
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
-  // Purga QUALQUER cache de versões passadas do SW — evita o app servir uma versão velha em cache e
-  // "esconder" features já entregues. Fica só o cache atual (a tela "sem conexão"). Depois assume as abas.
+  // Purga QUALQUER cache de versões passadas do SW (a v2 guardava a tela "sem conexão"). Depois assume as abas.
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSAO).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  // Só a ABERTURA do portal do cliente (/portal/<token>): rede primeiro, sempre. Sem rede, a tela
-  // "sem conexão". Tudo o mais (painel do time, API, arquivos) segue direto para a rede, sem passar aqui.
-  if (req.mode !== "navigate") return;
-  if (!new URL(req.url).pathname.startsWith("/portal/")) return;
-  event.respondWith(
-    fetch(req).catch(async () => (await caches.match(PORTAL_SEM_CONEXAO)) || Response.error()),
-  );
-});
+// Ouvinte vazio de propósito: sem respondWith, o navegador busca tudo sozinho, como se não houvesse SW. Fica só
+// para o app continuar instalável na tela inicial (navegadores mais antigos exigem um ouvinte de "fetch").
+self.addEventListener("fetch", () => {});

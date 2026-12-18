@@ -39,8 +39,9 @@ const FORMATO_DO_LINK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
  * 10 caracteres em 16/11, 8 em 30/11, sempre num iPhone e com o link inteiro na mensagem do grupo — e
  * viam "link expirado ou inválido", como se o painel tivesse morrido. Um começo de UUID (com ou sem os
  * hífens até ali) é link cortado, não link errado: a tela pede o link de novo em vez de dar o painel
- * por perdido. Nunca abre o painel pelo pedaço — o começo do código não identifica o cliente com
- * segurança (8 caracteres viram adivinhação).
+ * por perdido. Desde 11/12/2026 a página ainda tenta abrir o link inteiro pelo pedaço, com travas
+ * (memória do aparelho; ou 8+ caracteres de um único link ativo, com limite de tentativas) — ver
+ * lib/portal/link-cortado.ts.
  */
 const MOLDE_DO_UUID = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
 
@@ -61,7 +62,7 @@ export function pareceLinkCortado(token: string): boolean {
  * LINK SEM HÍFENS (09/12/2026, à tarde). Os cortes no iPhone caíam sempre onde começava um trecho com cara de
  * telefone ("…-1234-5678…"): o detector de número do WhatsApp no iPhone parte o link ali, e o toque abre só o
  * pedaço de antes. O link que sai agora é o mesmo código sem os hífens (32 caracteres colados, sem forma de
- * telefone); ele também vem para cá e vira o UUID com hífens. Os links antigos, com hífens, continuam abrindo.
+ * telefone); desde 11/12 ele abre direto, sem redirect (ver abaixo). Os links antigos, com hífens, continuam abrindo.
  */
 export function uuidComSobra(token: string): string | null {
   let t = token || "";
@@ -69,7 +70,20 @@ export function uuidComSobra(token: string): string | null {
   const m = t.match(/^([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})(?![0-9a-f])/i);
   if (!m) return null;
   const uuid = m.slice(1, 6).join("-").toLowerCase();
-  return t.length > m[0].length || m[0].length === 32 ? uuid : null;
+  // SEM 307 PARA O LINK SEM HÍFENS (11/12/2026). Desde 09/12 os 32 caracteres colados passavam por um redirect para o
+  // formato com hífens — e o service worker (public/sw.js) buscava essa abertura com fetch(), onde o WebKit pode
+  // tratar mal o redirect. O redirect não é preciso para ler o banco: a página e as rotas aceitam os 32 direto
+  // (tokenCanonico). Só a sobra no fim continua indo para o link limpo.
+  return t.length > m[0].length ? uuid : null;
+}
+
+/**
+ * O token no formato do banco: os 32 caracteres colados (link novo) ou o UUID com hífens viram o UUID com hífens em
+ * minúsculo; qualquer outra coisa volta como veio (e a leitura recusa). 11/12/2026.
+ */
+export function tokenCanonico(token: string): string {
+  const m = (token || "").match(/^([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})$/i);
+  return m ? m.slice(1, 6).join("-").toLowerCase() : token;
 }
 
 /** Família do aparelho para o log (nunca o user-agent inteiro): "iphone-safari", "iphone-app", "android"… */
@@ -83,7 +97,7 @@ export function aparelhoDoLog(ua: string | null | undefined): string {
 /** Motivo do link que não abriu, para o log (o cliente vê só a tela). */
 export function motivoDoInvalido(token: string): "cortado" | "formato" | "nao_liberado" {
   if (pareceLinkCortado(token)) return "cortado";
-  return FORMATO_DO_LINK.test(token || "") ? "nao_liberado" : "formato";
+  return FORMATO_DO_LINK.test(tokenCanonico(token || "")) ? "nao_liberado" : "formato";
 }
 
 /** Frase para o cliente quando a leitura falhou (não é o link). */
@@ -114,6 +128,8 @@ export async function lerLinkDoPortal<T extends LinhaDeAcesso = LinhaDeAcesso & 
   token: string,
   colunas = "id",
 ): Promise<LeituraDoLink<T>> {
+  // Link sem hífens (o que sai desde 09/12/2026) lê o mesmo cliente, sem redirect (11/12/2026).
+  token = tokenCanonico(token);
   if (!token || !FORMATO_DO_LINK.test(token)) return { estado: "invalido" };
   try {
     const { data, error } = await supabaseAdmin

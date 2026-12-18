@@ -1,4 +1,4 @@
-// tests/portal-instalar.test.tsx — convite para instalar o Painel de Resultados e a tela "sem conexão"
+// tests/portal-instalar.test.tsx — convite para instalar o Painel de Resultados e o service worker
 // (lib/portal/instalar.ts, components/portal/PortalInstalar, public/sw.js). Leva 4, 19/11/2026.
 
 import { readFileSync } from "node:fs";
@@ -100,52 +100,76 @@ describe("o cartão de instalar", () => {
   });
 });
 
-// ── Service worker: só a abertura do portal ganha a tela "sem conexão" ──
+// ── Service worker: não intercepta nenhuma abertura (11/12/2026) ──
+// Até a v2 ele buscava a abertura do portal com fetch() e mostrava "Sem conexão" quando esse fetch falhava — no
+// iPhone, com internet, por causa do 307 do link sem hífens dentro do SW. Agora o navegador abre tudo sozinho.
 describe("service worker", () => {
-  type Ouvinte = (e: { request: { mode: string; url: string }; respondWith: (r: Promise<unknown>) => void; waitUntil: (p: Promise<unknown>) => void }) => void;
-  function carregar(rede: () => Promise<unknown>) {
+  type Evento = { request: { mode: string; url: string }; respondWith: (r: Promise<unknown>) => void; waitUntil: (p: Promise<unknown>) => void };
+  type Ouvinte = (e: Evento) => void;
+  function carregar(rede: () => Promise<unknown>, onLine = true) {
     const ouvintes: Record<string, Ouvinte> = {};
-    const guardado = { nome: "tela-sem-conexao" };
     const caches = {
-      open: async () => ({ add: async () => {} }),
+      open: vi.fn(async () => ({ add: async () => {} })),
       keys: async () => ["lone-os-v1", "lone-os-v2"],
       delete: vi.fn(async () => true),
-      match: vi.fn(async () => guardado),
+      match: vi.fn(async () => ({ nome: "tela-sem-conexao" })),
     };
-    const self = { addEventListener: (t: string, f: Ouvinte) => { ouvintes[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
+    const self = { addEventListener: (t: string, f: Ouvinte) => { ouvintes[t] = f; }, skipWaiting: vi.fn(async () => {}), clients: { claim: vi.fn(async () => {}) }, navigator: { onLine } };
     vm.runInNewContext(readFileSync(join(process.cwd(), "public/sw.js"), "utf8"), { self, caches, fetch: rede, URL, Request: class { constructor(public url: string) {} }, Response: { error: () => "erro" } });
-    return { ouvintes, caches, guardado };
+    return { ouvintes, caches, self };
   }
-  const pedir = (o: Ouvinte, mode: string, url: string) => {
-    let resposta: Promise<unknown> | undefined;
-    o({ request: { mode, url }, respondWith: (r) => { resposta = r; }, waitUntil: () => {} });
-    return resposta;
+  /** Dispara o "fetch" e diz se o SW respondeu (interceptou). */
+  const interceptou = (o: Ouvinte, mode: string, url: string) => {
+    let respondeu = false;
+    o({ request: { mode, url }, respondWith: () => { respondeu = true; }, waitUntil: () => {} });
+    return respondeu;
   };
 
-  it("abrir o portal sem rede devolve a tela 'sem conexão'", async () => {
-    const { ouvintes, guardado } = carregar(() => Promise.reject(new Error("offline")));
-    await expect(pedir(ouvintes.fetch, "navigate", "https://resultados.lonemidia.com/portal/abc?aba=google")).resolves.toBe(guardado);
+  it("com rede, não intercepta a abertura do portal: link inteiro, sem hífens, cortado ou com aba", () => {
+    const rede = vi.fn(() => Promise.resolve("da-rede"));
+    const { ouvintes, caches } = carregar(rede);
+    for (const url of [
+      "https://resultados.lonemidia.com/portal/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "https://resultados.lonemidia.com/portal/0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d",
+      "https://resultados.lonemidia.com/portal/b6c1fcab",
+      "https://resultados.lonemidia.com/portal/abc?aba=google",
+    ]) expect(interceptou(ouvintes.fetch, "navigate", url)).toBe(false);
+    expect(rede).not.toHaveBeenCalled();
+    expect(caches.match).not.toHaveBeenCalled();
   });
 
-  it("com rede, o portal vem da rede (nunca do cache)", async () => {
-    const { ouvintes, caches } = carregar(() => Promise.resolve("da-rede"));
-    await expect(pedir(ouvintes.fetch, "navigate", "https://resultados.lonemidia.com/portal/abc")).resolves.toBe("da-rede");
+  it("sem rede também não intercepta: nunca mais a tela 'Sem conexão' do SW", () => {
+    const rede = vi.fn(() => Promise.reject(new Error("offline")));
+    const { ouvintes, caches } = carregar(rede, false);
+    expect(interceptou(ouvintes.fetch, "navigate", "https://resultados.lonemidia.com/portal/0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d")).toBe(false);
+    expect(rede).not.toHaveBeenCalled();
     expect(caches.match).not.toHaveBeenCalled();
   });
 
   it("painel do time, API e arquivos não passam pelo service worker", () => {
     const { ouvintes } = carregar(() => Promise.reject(new Error("offline")));
-    expect(pedir(ouvintes.fetch, "navigate", "https://painel.lonemidia.com/clients")).toBeUndefined();
-    expect(pedir(ouvintes.fetch, "cors", "https://resultados.lonemidia.com/api/portal/abc/snapshot")).toBeUndefined();
-    expect(pedir(ouvintes.fetch, "no-cors", "https://resultados.lonemidia.com/portal/abc/manifest.webmanifest")).toBeUndefined();
+    expect(interceptou(ouvintes.fetch, "navigate", "https://painel.lonemidia.com/clients")).toBe(false);
+    expect(interceptou(ouvintes.fetch, "cors", "https://resultados.lonemidia.com/api/portal/abc/snapshot")).toBe(false);
+    expect(interceptou(ouvintes.fetch, "no-cors", "https://resultados.lonemidia.com/portal/abc/manifest.webmanifest")).toBe(false);
   });
 
-  it("ao ativar, apaga os caches de versões antigas e mantém o atual", async () => {
-    const { ouvintes, caches } = carregar(() => Promise.resolve("ok"));
+  it("ao instalar não guarda nada e assume o lugar do SW velho na hora", async () => {
+    const { ouvintes, caches, self } = carregar(() => Promise.resolve("ok"));
+    let espera: Promise<unknown> = Promise.resolve();
+    ouvintes.install({ request: { mode: "", url: "" }, respondWith: () => {}, waitUntil: (p) => { espera = p; } });
+    await espera;
+    expect(self.skipWaiting).toHaveBeenCalled();
+    expect(caches.open).not.toHaveBeenCalled();
+  });
+
+  it("versão nova (v3) e, ao ativar, apaga os caches das versões antigas e assume as abas", async () => {
+    expect(readFileSync(join(process.cwd(), "public/sw.js"), "utf8")).toContain('"lone-os-v3"');
+    const { ouvintes, caches, self } = carregar(() => Promise.resolve("ok"));
     let espera: Promise<unknown> = Promise.resolve();
     ouvintes.activate({ request: { mode: "", url: "" }, respondWith: () => {}, waitUntil: (p) => { espera = p; } });
     await espera;
     expect(caches.delete).toHaveBeenCalledWith("lone-os-v1");
-    expect(caches.delete).not.toHaveBeenCalledWith("lone-os-v2");
+    expect(caches.delete).toHaveBeenCalledWith("lone-os-v2");
+    expect(self.clients.claim).toHaveBeenCalled();
   });
 });

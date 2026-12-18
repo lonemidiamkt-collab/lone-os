@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { obterSnapshot } from "@/lib/portal/snapshotCache";
 import { lerIgDoCache, paraOPortal } from "@/lib/meta/igSnapshot";
 import type { SnapshotData } from "@/lib/portal/types";
 import { WHATSAPP_EQUIPE } from "@/lib/portal/contato";
 import PortalDashboard from "@/components/portal/PortalDashboard";
-import { aparelhoDoLog, clienteDoLink, lerLinkDoPortal, motivoDoInvalido, pareceLinkCortado, uuidComSobra, type LinhaDeAcesso } from "@/lib/portal/token";
+import { aparelhoDoLog, clienteDoLink, lerLinkDoPortal, motivoDoInvalido, pareceLinkCortado, tokenCanonico, uuidComSobra, type LinhaDeAcesso } from "@/lib/portal/token";
 import { abaValida, abasDisponiveis, paraPeriodKind, periodoValido } from "@/lib/portal/navegacao";
 import { FUNDO_PORTAL } from "@/lib/portal/manifesto";
 import PortalIndisponivel from "@/components/portal/PortalIndisponivel";
 import PortalLinkCortado from "@/components/portal/PortalLinkCortado";
+import LembrarAparelho from "@/components/portal/LembrarAparelho";
+import { COOKIE_APARELHO, codigoSemHifen, lerListaDoAparelho } from "@/lib/portal/link-cortado";
+import { resolverLinkCortado } from "@/lib/portal/link-cortado-servidor";
+import { ipDe } from "@/lib/portal/limite";
 import { temColunasGoogle, temColunasAnalytics } from "@/lib/google/colunas";
 import { temGoogleNoRelatorio } from "@/lib/google/relatorio-dados";
 import { clientesComCrm } from "@/lib/crm-externo/servidor";
@@ -69,10 +73,36 @@ export default async function PortalPage({
   // Agora a falha de leitura mostra "não consegui abrir agora, tente de novo" (lib/portal/token.ts).
   // As colunas do Google só entram no select depois da migração aplicada (lib/google/colunas.ts): pedir coluna
   // que não existe derrubaria o portal de TODO cliente.
-  // Link inteiro com sobra no fim ("…-1a2b3c4d5e6f." ou com espaço) ou sem hífens (o formato que sai desde 09/12/2026,
-  // à prova do detector de telefone do iPhone): vai para o link com hífens, que o resto do portal usa.
+  // Link inteiro com sobra no fim ("…-1a2b3c4d5e6f." ou com espaço): vai para o link limpo. O link sem hífens (o formato
+  // que sai desde 09/12/2026) não redireciona mais desde 11/12/2026 — abre direto (tokenCanonico, logo abaixo).
   const limpo = uuidComSobra(token);
   if (limpo) redirect(`/portal/${limpo}`);
+  // LINK CORTADO QUE ABRE (11/12/2026). Os links antigos dos grupos chegam do iPhone só com o começo do código, e o
+  // dono não quer reenviar link. Antes da tela de incompleto, duas tentativas (lib/portal/link-cortado.ts): o
+  // aparelho já abriu um link que começa assim (cookie) ou o pedaço, com 8+ caracteres, é de um único link ativo
+  // (limitado por IP e desligável por PORTAL_ABRIR_POR_PEDACO=off). Achou → 307 para o link inteiro; o redirect
+  // fica FORA de try/catch (o redirect do Next é uma exceção).
+  // De 1 a 3 caracteres só a memória do aparelho pode abrir (a camada B pede 8+); sem ela, segue como link errado.
+  const cortado = pareceLinkCortado(token);
+  if (cortado || /^[0-9a-f]{1,3}$/i.test((token || "").trim())) {
+    const hdrs = await headers();
+    const aparelho = aparelhoDoLog(hdrs.get("user-agent"));
+    const destino = await resolverLinkCortado({
+      pedaco: token,
+      cookie: (await cookies()).get(COOKIE_APARELHO)?.value,
+      ip: ipDe(hdrs),
+      aparelho,
+    }).catch(() => null);
+    // Para o link sem hífens, o mesmo formato do link que sai hoje (abre direto, sem segundo redirect).
+    if (destino) redirect(`/portal/${codigoSemHifen(destino)}`);
+    if (cortado) {
+      console.warn(`[portal] link não abriu: motivo=cortado tamanho=${(token || "").length} aparelho=${aparelho}`);
+      return <PortalLinkCortado />;
+    }
+  }
+  // O link sem hífens abre direto, sem 307 (11/12/2026, lib/portal/token.ts): daqui em diante o portal usa o UUID com
+  // hífens (log de acesso, rotas do painel, memória do aparelho), e o endereço na barra fica como o cliente tocou.
+  const tokenBanco = tokenCanonico(token);
   const comGoogle = await temColunasGoogle();
   const comAnalytics = comGoogle && (await temColunasAnalytics());
   const lido = await lerLinkDoPortal<LinhaDeAcesso & Record<string, unknown> & { id: string }>(token,
@@ -83,8 +113,7 @@ export default async function PortalPage({
     // expirado no celular" virava investigação no log do nginx. Sem o token: só o motivo, o tamanho e o aparelho.
     const ua = (await headers()).get("user-agent");
     console.warn(`[portal] link não abriu: motivo=${motivoDoInvalido(token)} tamanho=${(token || "").length} aparelho=${aparelhoDoLog(ua)}`);
-    // Link pela metade (o começo do código) não é link morto: pede o link de novo (lib/portal/token.ts).
-    if (pareceLinkCortado(token)) return <PortalLinkCortado />;
+    // (O link pela metade já saiu lá em cima, antes de ir ao banco.)
     notFound();
   }
   const client = lido.linha;
@@ -124,7 +153,7 @@ export default async function PortalPage({
 
   await supabaseAdmin.from("public_report_access_log").insert({
     client_id: client.id,
-    token_used: token,
+    token_used: tokenBanco,
     // A coluna se chama ip_prefix. Com o nome errado o insert falhava calado (supabase-js devolve
     // erro, não lança) e o log de acesso do portal ficou VAZIO desde sempre — a gente não sabia se
     // o cliente tinha aberto o link nem quando.
@@ -166,10 +195,15 @@ export default async function PortalPage({
   // Data do rodapé calculada aqui, em SP: `new Date()` no render divergia entre servidor (UTC) e celular.
   const mesRelatorio = new Date().toLocaleDateString("pt-BR", { month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
 
+  // Memória do aparelho (11/12/2026): link inteiro e válido abriu → o painel guarda o código no cookie de /portal
+  // (components/portal/LembrarAparelho.tsx). Se já é o primeiro da lista, não chama de novo.
+  const jaLembrado = lerListaDoAparelho((await cookies()).get(COOKIE_APARELHO)?.value)[0] === codigoSemHifen(tokenBanco);
+
   return (
     <>
+      {!jaLembrado && <LembrarAparelho token={tokenBanco} />}
       <PortalDashboard
-        token={token}
+        token={tokenBanco}
         clientId={client.id as string}
         clientName={(client.nome_fantasia as string) || (client.name as string)}
         whatsappPhone={(client.whatsapp_team_phone as string) || WHATSAPP_EQUIPE}
