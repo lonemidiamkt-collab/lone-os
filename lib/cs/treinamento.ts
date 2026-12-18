@@ -132,8 +132,19 @@ export async function equipeAtual(): Promise<string> {
   }
 }
 
-/** O treinamento inteiro, pronto para entrar no system prompt da conversa com a equipe. */
+/**
+ * O treinamento inteiro, pronto para entrar no system prompt da conversa com a equipe.
+ *
+ * Gavetas de processos (18/12/2026): com o interruptor `processos_loninho` = "on" em agency_settings, os
+ * processos PUBLICADOS em /processos (e os PDFs anexados com texto) entram logo depois do texto fixo de
+ * PROCESSOS, resumidos e com limite (lib/processos/contexto.ts). Desligado (padrão), fica como era.
+ */
 export async function treinamentoBase(): Promise<string> {
-  const equipe = await equipeAtual();
-  return [IDENTIDADE, equipe, PROCESSOS, SISTEMA, CONDUTA].filter(Boolean).join("\n\n");
+  const [equipe, processosPublicados] = await Promise.all([
+    equipeAtual(),
+    import("@/lib/processos/contexto")
+      .then((m) => m.processosNoPromptDoLoninho())
+      .catch(() => null), // sem o bloco o Loninho segue como antes; nunca derruba a conversa
+  ]);
+  return [IDENTIDADE, equipe, PROCESSOS, processosPublicados, SISTEMA, CONDUTA].filter(Boolean).join("\n\n");
 }

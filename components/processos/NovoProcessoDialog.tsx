@@ -13,14 +13,11 @@ import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
 import { Button } from "@/components/ui/button";
 import { Loader2, Sparkles, X, AlertTriangle } from "lucide-react";
+import { GAVETAS } from "@/lib/processos/gavetas";
 
-const AREAS = [
-  { chave: "social", rotulo: "Social" },
-  { chave: "traffic", rotulo: "Tráfego" },
-  { chave: "cs", rotulo: "CS" },
-  { chave: "comercial", rotulo: "Comercial" },
-  { chave: "geral", rotulo: "Geral" },
-];
+// As gavetas (lib/processos/gavetas.ts). A tela passa só as que o papel pode escrever (a rota confere
+// de novo): oferecer gaveta que a rota vai negar é prometer o que não se cumpre.
+const AREAS = GAVETAS.map((g) => ({ chave: g.chave as string, rotulo: g.rotulo }));
 const TIPOS = [
   { chave: "sop", rotulo: "Passo a passo" },
   { chave: "checklist", rotulo: "Checklist" },
@@ -35,9 +32,17 @@ interface Rascunho {
   passos: { seq: number; titulo: string; instrucao: string; papel: string; evidencia?: string }[];
 }
 
-export default function NovoProcessoDialog({ onClose, onCriado }: { onClose: () => void; onCriado: () => void }) {
+export default function NovoProcessoDialog({ onClose, onCriado, areas, areaInicial }: {
+  onClose: () => void; onCriado: () => void;
+  /** Gavetas em que este login pode escrever (vem da rota). Sem a lista, mostra todas. */
+  areas?: string[];
+  /** Gaveta aberta quando a pessoa clicou em "Novo processo". */
+  areaInicial?: string;
+}) {
+  const opcoes = areas?.length ? AREAS.filter((a) => areas.includes(a.chave)) : AREAS;
   const [texto, setTexto] = useState("");
-  const [area, setArea] = useState("social");
+  const [area, setArea] = useState(
+    areaInicial && opcoes.some((a) => a.chave === areaInicial) ? areaInicial : (opcoes[0]?.chave ?? "geral"));
   const [tipo, setTipo] = useState("sop");
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [pendencias, setPendencias] = useState<string[]>([]);
@@ -82,7 +87,7 @@ export default function NovoProcessoDialog({ onClose, onCriado }: { onClose: () 
                   <span className="block text-xs font-medium text-lone-text-secondary mb-1">Área</span>
                   <select value={area} onChange={(e) => setArea(e.target.value)}
                     className="w-full rounded-lg border border-lone-border bg-lone-bg-primary px-3 py-2 text-sm text-lone-text-primary">
-                    {AREAS.map((a) => <option key={a.chave} value={a.chave}>{a.rotulo}</option>)}
+                    {opcoes.map((a) => <option key={a.chave} value={a.chave}>{a.rotulo}</option>)}
                   </select>
                 </label>
                 <label className="flex-1 text-sm">

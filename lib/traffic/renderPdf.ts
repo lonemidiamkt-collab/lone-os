@@ -9,6 +9,15 @@ export interface PdfResult {
   error?: string;
 }
 
+/**
+ * Opcional: rodapé do Chromium em toda página (footerTemplate, com <span class="pageNumber"> e
+ * <span class="totalPages">). Ele ocupa a margem de baixo definida no `@page` do próprio HTML —
+ * quem pede rodapé precisa deixar margem inferior no CSS. Sem opções, o PDF sai como sempre saiu.
+ */
+export interface PdfOpcoes {
+  rodapeHtml?: string;
+}
+
 /** Pausa entre tentativas (ms). Exportado só para os testes zerarem. */
 export const pdfRetry = { esperaMs: 3_000, tentativas: 3 };
 
@@ -19,18 +28,18 @@ export const pdfRetry = { esperaMs: 3_000, tentativas: 3 };
  * de novo (até 3 vezes no total). Tempo esgotado NÃO repete — 60s × 3 estouraria
  * o tempo das rotas que geram vários PDFs em sequência.
  */
-export async function htmlToPdf(html: string): Promise<PdfResult> {
+export async function htmlToPdf(html: string, opcoes?: PdfOpcoes): Promise<PdfResult> {
   let ultimo: PdfResult & { repetir?: boolean } = { ok: false, error: "sem tentativa" };
   for (let i = 0; i < pdfRetry.tentativas; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, pdfRetry.esperaMs * i));
-    ultimo = await umaTentativa(html);
+    ultimo = await umaTentativa(html, opcoes);
     if (ultimo.ok || !ultimo.repetir) break;
   }
   const { repetir: _r, ...resto } = ultimo;
   return resto;
 }
 
-async function umaTentativa(html: string): Promise<PdfResult & { repetir?: boolean }> {
+async function umaTentativa(html: string, opcoes?: PdfOpcoes): Promise<PdfResult & { repetir?: boolean }> {
   const token = process.env.BROWSERLESS_TOKEN ?? "";
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 60_000);
@@ -46,6 +55,9 @@ async function umaTentativa(html: string): Promise<PdfResult & { repetir?: boole
           format: "A4",
           printBackground: true,
           margin: { top: "0", bottom: "0", left: "0", right: "0" },
+          ...(opcoes?.rodapeHtml
+            ? { displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: opcoes.rodapeHtml }
+            : {}),
         },
       }),
       signal: controller.signal,

@@ -20,7 +20,9 @@ import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
 import { PillBadge } from "@/components/lone-ui";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, AlertCircle, Camera, Clock, User, Monitor } from "lucide-react";
+import { ArrowLeft, Loader2, AlertCircle, Camera, Clock, User, Monitor, ExternalLink, Download } from "lucide-react";
+import { abrirPdf } from "@/lib/processos/abrir-pdf";
+import { rotuloDaArea } from "@/lib/processos/gavetas";
 
 interface Passo {
   id: string; seq: number; title: string; instruction: string;
@@ -41,11 +43,10 @@ interface Dados {
   versao: Versao | null;
   passos: Passo[];
   permissoes: { editar: boolean; publicar: boolean; descontinuar: boolean };
+  /** Tem versão publicada? O PDF sai sempre dela. */
+  publicado: boolean;
 }
 
-const ROTULO_AREA: Record<string, string> = {
-  social: "Social", traffic: "Tráfego", cs: "CS", comercial: "Comercial", geral: "Geral",
-};
 const ROTULO_TIPO: Record<string, string> = {
   sop: "Passo a passo", checklist: "Checklist", processo: "Processo",
   playbook: "Playbook", politica: "Política", template: "Modelo",
@@ -88,6 +89,16 @@ export default function ProcessoPage() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [publicando, setPublicando] = useState(false);
+  const [gerando, setGerando] = useState<"ver" | "baixar" | null>(null);
+  const [erroPdf, setErroPdf] = useState<string | null>(null);
+
+  const pdf = async (modo: "ver" | "baixar") => {
+    setErroPdf(null); setGerando(modo);
+    try {
+      const e = await abrirPdf(`/api/processos/${slug}/pdf`, modo, `${d?.processo.code ?? "processo"}.pdf`);
+      if (e) setErroPdf(e);
+    } finally { setGerando(null); }
+  };
 
   const carregar = () => {
     setCarregando(true);
@@ -115,10 +126,11 @@ export default function ProcessoPage() {
     } finally { setPublicando(false); }
   };
 
+  // Volta para a GAVETA do processo (não para a lista de gavetas): é de lá que a pessoa veio.
   const voltar = (
-    <Link href="/processos"
+    <Link href={d ? `/processos?gaveta=${encodeURIComponent(d.processo.area)}` : "/processos"}
       className="inline-flex items-center gap-1 text-lone-caption font-inter text-lone-text-secondary hover:text-lone-text-primary transition-colors mb-5">
-      <ArrowLeft className="w-3.5 h-3.5" aria-hidden /> Processos
+      <ArrowLeft className="w-3.5 h-3.5" aria-hidden /> {d ? rotuloDaArea(d.processo.area) : "Processos"}
     </Link>
   );
 
@@ -152,13 +164,13 @@ export default function ProcessoPage() {
       {voltar}
 
       {/* ── Cabeçalho ─────────────────────────────────────────────────────── */}
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="font-mono text-lone-eyebrow tracking-[1px] text-lone-text-tertiary">{p.code}</span>
             <span className="text-lone-text-disabled" aria-hidden>·</span>
             <span className="text-lone-eyebrow font-inter uppercase tracking-[1.5px] text-lone-text-tertiary">
-              {ROTULO_AREA[p.area] ?? p.area} · {ROTULO_TIPO[p.doc_type] ?? p.doc_type}
+              {rotuloDaArea(p.area)} · {ROTULO_TIPO[p.doc_type] ?? p.doc_type}
             </span>
             {selo && <PillBadge tone={selo.tone}>{selo.rotulo}</PillBadge>}
           </div>
@@ -167,12 +179,32 @@ export default function ProcessoPage() {
             <p className="text-lone-body font-inter text-lone-text-secondary mt-1.5 max-w-2xl">{p.summary}</p>
           )}
         </div>
-        {permissoes.publicar && p.status !== "active" && (
-          <Button onClick={publicar} disabled={publicando} className="gap-2 shrink-0">
-            {publicando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />} Publicar
-          </Button>
-        )}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {/* O PDF é sempre da versão publicada — rascunho não tem PDF. */}
+          {d.publicado && (
+            <>
+              <Button variant="outline" onClick={() => pdf("ver")} disabled={!!gerando} className="gap-2">
+                {gerando === "ver" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <ExternalLink className="w-4 h-4" aria-hidden />} Ver PDF
+              </Button>
+              <Button variant="outline" onClick={() => pdf("baixar")} disabled={!!gerando} className="gap-2">
+                {gerando === "baixar" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Download className="w-4 h-4" aria-hidden />} Baixar
+              </Button>
+            </>
+          )}
+          {permissoes.publicar && p.status !== "active" && (
+            <Button onClick={publicar} disabled={publicando} className="gap-2">
+              {publicando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />} Publicar
+            </Button>
+          )}
+        </div>
       </header>
+
+      {erroPdf && (
+        <div role="alert" className="mt-4 flex items-start gap-3 rounded-[10px] border border-lone-danger-border bg-lone-danger-bg p-[14px]">
+          <AlertCircle className="w-5 h-5 shrink-0 text-lone-danger mt-0.5" aria-hidden />
+          <p className="text-lone-body font-inter text-lone-danger">{erroPdf}</p>
+        </div>
+      )}
 
       {p.status === "draft" && (
         <p className="mt-4 rounded-[10px] border border-lone-warning-border bg-lone-warning-bg px-[14px] py-2.5 text-lone-caption font-inter text-lone-warning">

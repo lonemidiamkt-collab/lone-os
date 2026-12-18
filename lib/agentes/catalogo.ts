@@ -199,9 +199,10 @@ export const AGENTES = [
     id: "conversa-time", nome: "Conversa com o time",
     faz: "Responde, com os dados do sistema, quando alguém chama “Loninho, …” e não é um comando conhecido.",
     area: "Atendimento", dono: "Sócios", alcance: "time",
-    gatilhos: [COMANDO("Loninho, …")], interruptores: [LONINHO],
+    gatilhos: [COMANDO("Loninho, …")], interruptores: [LONINHO, { tipo: "agency_settings", chave: "processos_loninho", modo: "on",
+      significado: "\"on\": o Loninho lê os processos publicados em /processos (menos a gaveta ADM). Outro valor: só o texto fixo do treinamento." }],
     origens: ["cs:conversa"], noLoninho: true,
-    modelo: MODELO_FORTE, arquivos: ["lib/cs/conversa.ts"],
+    modelo: MODELO_FORTE, arquivos: ["lib/cs/conversa.ts", "lib/cs/treinamento.ts", "lib/processos/contexto.ts"],
   },
   {
     id: "ferias-ausencia", nome: "Férias e ausência",

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, type Papel } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { pode } from "@/lib/processos/permissoes";
+import { pode, podeVerGaveta } from "@/lib/processos/permissoes";
 import type { AreaProcesso } from "@/lib/processos/redator";
 
 const TODOS: Papel[] = ["admin", "manager", "traffic", "social", "designer", "comercial"];
@@ -56,12 +56,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
 
   const { slug } = await ctx.params;
   const r = await carregar(slug);
-  if (!r) return NextResponse.json({ error: "Processo não encontrado." }, { status: 404 });
+  // Gaveta que o papel não vê responde igual a processo inexistente: nem confirma que existe.
+  if (!r || !podeVerGaveta(gate.papel, r.processo.area as string)) {
+    return NextResponse.json({ error: "Processo não encontrado." }, { status: 404 });
+  }
 
   const area = r.processo.area as AreaProcesso;
   return NextResponse.json({
     ...r,
     papel: gate.papel,
+    // O PDF sai sempre da versão PUBLICADA; sem ela, a tela não oferece "Ver PDF".
+    publicado: r.processo.status === "active" && !!r.processo.active_version_id,
     // A tela usa isto pra não oferecer botão que a rota vai negar.
     permissoes: {
       editar: pode(gate.papel, "editar_rascunho", area),
@@ -77,7 +82,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ slug: str
 
   const { slug } = await ctx.params;
   const r = await carregar(slug);
-  if (!r || !r.versao) return NextResponse.json({ error: "Processo não encontrado." }, { status: 404 });
+  if (!r || !r.versao || !podeVerGaveta(gate.papel, r.processo.area as string)) {
+    return NextResponse.json({ error: "Processo não encontrado." }, { status: 404 });
+  }
 
   const area = r.processo.area as AreaProcesso;
   const body = await req.json().catch(() => ({}));
@@ -92,19 +99,24 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ slug: str
     if (acao === "publicar") {
       if (r.processo.status === "active") return NextResponse.json({ error: "Este processo já está ativo." }, { status: 400 });
       if (!r.passos.length) return NextResponse.json({ error: "Processo sem passo nenhum não pode ir pro ar." }, { status: 422 });
-      await supabaseAdmin.from("process_versions")
+      const { error: eV } = await supabaseAdmin.from("process_versions")
         .update({ status: "active", approved_at: new Date().toISOString(), approved_by: autor })
         .eq("id", r.versao.id);
-      await supabaseAdmin.from("processes")
+      if (eV) return NextResponse.json({ error: `Não consegui publicar: ${eV.message}` }, { status: 500 });
+      const { error: eP } = await supabaseAdmin.from("processes")
         .update({ status: "active", active_version_id: r.versao.id }).eq("id", r.processo.id);
+      if (eP) return NextResponse.json({ error: `Não consegui publicar: ${eP.message}` }, { status: 500 });
     } else {
-      await supabaseAdmin.from("processes").update({ status: "deprecated" }).eq("id", r.processo.id);
+      // O enum process_status é draft|active|archived desde a 084: "deprecated" não existe mais e o
+      // update falhava calado. Descontinuar = arquivar.
+      const { error } = await supabaseAdmin.from("processes").update({ status: "archived" }).eq("id", r.processo.id);
+      if (error) return NextResponse.json({ error: `Não consegui descontinuar: ${error.message}` }, { status: 500 });
     }
     await supabaseAdmin.from("audit_log").insert({
       table_name: "processes", operation: acao, record_id: r.processo.id,
       user_role: gate.papel, user_name: autor, new_data: { code: r.processo.code, title: r.processo.title },
     }).then(() => {}, () => {});
-    return NextResponse.json({ ok: true, status: acao === "publicar" ? "active" : "deprecated" });
+    return NextResponse.json({ ok: true, status: acao === "publicar" ? "active" : "archived" });
   }
 
   // ── Editar rascunho ────────────────────────────────────────────────────────

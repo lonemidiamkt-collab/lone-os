@@ -15,7 +15,9 @@
 import { MODELO_RAPIDO } from "@/lib/ai/modelos";
 import { chatJson, type OpenAiResult } from "@/lib/ai/openai";
 
-export type AreaProcesso = "social" | "traffic" | "cs" | "comercial" | "geral";
+// A lista de áreas (gavetas) mora em ./gavetas.ts; aqui só se reexporta o tipo para quem já importava daqui.
+import type { AreaProcesso } from "./gavetas";
+export type { AreaProcesso };
 export type TipoDoc = "processo" | "playbook" | "sop" | "checklist" | "politica" | "template";
 
 export interface PassoRascunho {
@@ -160,8 +162,8 @@ export interface EntradaRedator {
 }
 
 const ROTULO_AREA: Record<AreaProcesso, string> = {
-  social: "Social Media", traffic: "Tráfego Pago", cs: "Customer Success",
-  comercial: "Comercial", geral: "Geral / toda a agência",
+  social: "Social Media", design: "Design", traffic: "Tráfego Pago", cs: "Customer Success",
+  comercial: "Comercial", adm: "Administrativo / Financeiro", geral: "Geral / toda a agência",
 };
 
 export async function redigirProcesso(inp: EntradaRedator): Promise<OpenAiResult<ProcessoRascunho>> {
