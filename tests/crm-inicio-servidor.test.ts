@@ -70,7 +70,7 @@ const janelasLidas = () => ancora.lerMetricasNoAncora.mock.calls.map(([, de, ate
 
 function estadoAncora(o: { cadastrou_em?: string | null; whatsapp?: boolean } = {}) {
   return {
-    ref_externa: CLIENTE, estado: "cadastrou", link: null, expira_em: null, gerado_em: null,
+    ref_externa: CLIENTE, estado: "cadastrou" as const, link: null, expira_em: null, gerado_em: null,
     cadastrou_em: o.cadastrou_em === undefined ? "2026-11-24T15:00:00.000Z" : o.cadastrou_em, plano: "base", parceria: false,
     empresa: { nome: "Empresa Inventada", assinatura: null, whatsapp_conectado: o.whatsapp ?? true, acesso_da_agencia: true },
   };
@@ -177,13 +177,48 @@ describe("B. data de início do CRM", () => {
       { ...estadoAncora({ cadastrou_em: "2026-11-02T13:00:00.000Z" }), ref_externa: "cliente-inventado-2" },
     ] });
     const d = await detectarAncora([CLIENTE, "cliente-inventado-2"]);
-    expect(d).toEqual({ criadas: 1, erro: null });
+    expect(d).toEqual({ criadas: 1, esperandoWhatsapp: 0, reativadas: 0, ligados: [CLIENTE], erro: null });
     const nova = banco.ops.find((o) => o.tabela === "crm_conexoes" && o.op === "upsert")!;
     expect(nova.dados).toEqual([expect.objectContaining({ client_id: CLIENTE, provedor: "ancora", config: { inicio: "2026-11-24" } })]);
     const completa = gravacoesDeInicio();
     expect(completa).toHaveLength(1);
     expect(completa[0].dados).toEqual({ config: { inicio: "2026-11-02" } });
     expect(completa[0].filtros).toEqual([["id", "conexao-antiga"]]);
+  });
+});
+
+describe("B2. sincronia do Âncora (dez/2026)", () => {
+  it("pausada esperando o WhatsApp volta quando ele conecta — só se continuar pausada — e sem WhatsApp nasce pausada", async () => {
+    banco.existentes = [{ id: "conexao-pausada", client_id: "cliente-inventado-2", provedor: "ancora", ativa: false,
+      config: { inicio: "2026-11-02", pausa: "sem_whatsapp" } }];
+    const estados = [
+      estadoAncora({ whatsapp: false }),
+      { ...estadoAncora({ cadastrou_em: "2026-11-02T13:00:00.000Z", whatsapp: true }), ref_externa: "cliente-inventado-2" },
+    ];
+    // Estados já em mãos (aba Âncora, ficha): não pergunta de novo ao Âncora.
+    const d = await detectarAncora([CLIENTE, "cliente-inventado-2"], { estados });
+    expect(ancora.lerEstadosNoAncora).not.toHaveBeenCalled();
+    expect(d).toMatchObject({ criadas: 1, esperandoWhatsapp: 1, reativadas: 1, ligados: ["cliente-inventado-2"], erro: null });
+    const volta = banco.ops.find((o) => o.tabela === "crm_conexoes" && o.op === "update")!;
+    expect(volta.filtros).toEqual([["id", "conexao-pausada"], ["ativa", false]]);
+    expect((volta.dados as { ativa: boolean; config: Record<string, unknown> }).ativa).toBe(true);
+    expect((volta.dados as { config: Record<string, unknown> }).config).not.toHaveProperty("pausa");
+    const nova = banco.ops.find((o) => o.tabela === "crm_conexoes" && o.op === "upsert")!;
+    expect(nova.dados).toEqual([expect.objectContaining({ client_id: CLIENTE, ativa: false, config: { inicio: "2026-11-24", pausa: "sem_whatsapp" } })]);
+  });
+
+  it("dry: só conta, não grava nada", async () => {
+    banco.existentes = [];
+    const d = await detectarAncora([CLIENTE], { estados: [estadoAncora()], dry: true });
+    expect(d).toMatchObject({ criadas: 1, ligados: [CLIENTE], erro: null });
+    expect(banco.ops.filter((o) => o.tabela === "crm_conexoes" && o.op !== "select")).toEqual([]);
+  });
+
+  it("Âncora fora do ar: volta erro, nunca 'nada a ligar'", async () => {
+    ancora.lerEstadosNoAncora.mockResolvedValue({ ok: false, motivo: "rede", status: 0, mensagem: "Não consegui falar com o Âncora agora." });
+    const d = await detectarAncora([CLIENTE]);
+    expect(d.erro).toMatch(/Âncora: Não consegui falar/);
+    expect(d.criadas).toBe(0);
   });
 });
 

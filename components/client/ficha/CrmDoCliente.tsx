@@ -22,12 +22,13 @@ import { GerarLinkAncora, TOM_ANCORA, assinaturaAncora, diaAncora } from "@/comp
 import { ROTULO_PROVEDOR, type ProvedorCrm } from "@/lib/crm-externo/metricas";
 import { formatarCrm, type RelatorioCrm } from "@/lib/crm-externo/relatorio";
 import type { KommoFunil } from "@/lib/crm-externo/kommo";
+import { explicarPausaAncora, type MotivoPausa } from "@/lib/crm-externo/ancora-sincronia";
 
 interface Conexao {
   id: string;
   provedor: ProvedorCrm;
   ativa: boolean;
-  config: { subdominio?: string; funil_id?: number | null; etapa_orcamento_id?: number | null };
+  config: { subdominio?: string; funil_id?: number | null; etapa_orcamento_id?: number | null; inicio?: string; pausa?: MotivoPausa };
   tokenPrefixo: string | null;
   origem: "manual" | "automatica";
   criadoEm: string;
@@ -35,7 +36,7 @@ interface Conexao {
   ultimaLeituraEm: string | null;
   ultimoErro: string | null;
 }
-interface Resposta { conexao: Conexao | null; ancora: { ligada: boolean; estado: EstadoDoCliente | null; erro: string | null }; podeAlterar: boolean }
+interface Resposta { conexao: Conexao | null; ancora: { ligada: boolean; estado: EstadoDoCliente | null; erro: string | null; sincronia?: string | null }; podeAlterar: boolean }
 interface Previa { relatorio: RelatorioCrm | null; avisos: string[]; indisponivel: boolean }
 
 const quando = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -79,6 +80,12 @@ function AcessoAncora({ clientId, a, podeAlterar, onMudou }: { clientId: string;
             : e?.estado === "vencido" ? `O link de ${diaAncora(e.gerado_em)} venceu sem cadastro` : "Ainda não tem acesso ao Âncora"}
         </span>
       </div>
+      {(!e || e.estado === "sem_convite") && (
+        <p className="text-lone-caption text-muted-foreground">
+          O Lone OS só reconhece a conta do Âncora criada pelo link de cadastro gerado aqui. Se o cliente já usa o Âncora com
+          uma conta aberta por fora, ela não aparece nesta ficha nem no relatório: gere o link e peça o cadastro por ele.
+        </p>
+      )}
       {e?.estado === "link_gerado" && e.link && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="min-w-0 flex-1 select-all break-all rounded-md bg-muted px-2 py-1.5 font-mono text-lone-caption text-muted-foreground">{e.link}</p>
@@ -259,6 +266,9 @@ export default function CrmDoCliente({ clientId }: { clientId: string }) {
   const c = dados.conexao;
   const pode = dados.podeAlterar;
   const ancoraCadastrou = dados.ancora.estado?.estado === "cadastrou";
+  const whatsappAncora = ancoraCadastrou ? dados.ancora.estado?.empresa?.whatsapp_conectado ?? null : null;
+  const esperandoWhatsapp = !!c && c.provedor === "ancora" && !c.ativa && c.config.pausa === "sem_whatsapp";
+  const pausaAncora = c && c.provedor === "ancora" && !c.ativa ? explicarPausaAncora(c.config, whatsappAncora) : null;
 
   const formKommo = kommo && (
 
@@ -300,11 +310,19 @@ export default function CrmDoCliente({ clientId }: { clientId: string }) {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-lone-body font-medium text-foreground">{ROTULO_PROVEDOR[c.provedor]}</span>
-              <span className={cn("rounded-full border px-2 py-0.5 text-lone-caption font-medium", c.ativa ? TOM_ANCORA.ok : TOM_ANCORA.neutro)}>{c.ativa ? "Entrando no relatório" : "Pausado"}</span>
+              <span className={cn("rounded-full border px-2 py-0.5 text-lone-caption font-medium", c.ativa ? TOM_ANCORA.ok : esperandoWhatsapp ? TOM_ANCORA.atencao : TOM_ANCORA.neutro)}>
+                {c.ativa ? "Entrando no relatório" : esperandoWhatsapp ? "Esperando o WhatsApp" : "Pausado"}
+              </span>
               <span className="text-lone-caption text-muted-foreground">
                 {c.origem === "automatica" ? "conectado sozinho (cadastro no Âncora)" : `conectado por ${c.criadoPor ?? "—"}`} · última leitura {quando(c.ultimaLeituraEm)}
               </span>
             </div>
+            {pausaAncora && <p className="text-lone-caption text-muted-foreground">{pausaAncora}</p>}
+            {dados.ancora.sincronia && (
+              <p className="flex items-start gap-1.5 rounded-lg border border-lone-warning-border bg-lone-warning-bg p-2.5 text-lone-caption text-lone-warning">
+                <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden /> Não consegui atualizar a conexão com o Âncora: {dados.ancora.sincronia}
+              </p>
+            )}
             {c.ultimoErro && (
               <p className="flex items-start gap-1.5 rounded-lg border border-lone-warning-border bg-lone-warning-bg p-2.5 text-lone-caption text-lone-warning">
                 <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden /> Última leitura falhou: {c.ultimoErro}
@@ -345,7 +363,7 @@ export default function CrmDoCliente({ clientId }: { clientId: string }) {
                   const aviso = c.provedor === "api_aberta"
                     ? "Desconectar? Os eventos já recebidos deste cliente são apagados e o token para de funcionar."
                     : c.provedor === "ancora" && ancoraCadastrou
-                      ? "Desconectar o Âncora? Como o cliente tem cadastro lá, a conexão volta sozinha na próxima detecção. Para tirar do relatório, use Pausar."
+                      ? "Desconectar o Âncora? Como o cliente tem cadastro lá, a conexão volta sozinha em até 15 minutos. Para tirar do relatório, use Pausar."
                       : "Desconectar? O próximo relatório sai sem Atendimento e vendas.";
                   if (!window.confirm(aviso)) return;
                   if (await acao("desconectar")) { setPrevia(null); toast.success("CRM desconectado."); }
@@ -359,6 +377,11 @@ export default function CrmDoCliente({ clientId }: { clientId: string }) {
               Nenhum CRM conectado. Conectado, o relatório semanal e o mensal ganham a folha &quot;Atendimento e vendas&quot; (leads, tempo de resposta,
               vendas, orçamentos, ciclo e funil) e o portal do cliente ganha a mesma aba.
             </p>
+            {dados.ancora.sincronia && (
+              <p className="flex items-start gap-1.5 rounded-lg border border-lone-warning-border bg-lone-warning-bg p-2.5 text-lone-caption text-lone-warning">
+                <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden /> O cliente já se cadastrou no Âncora, mas não consegui ligar o CRM: {dados.ancora.sincronia}
+              </p>
+            )}
             {pode && (
               <div className="flex flex-wrap gap-2">
                 {ancoraCadastrou && <Button size="sm" disabled={!!ocupado} onClick={() => void acao("conectar_ancora")}><Anchor /> Conectar o Âncora</Button>}

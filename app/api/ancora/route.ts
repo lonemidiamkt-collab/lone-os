@@ -7,6 +7,7 @@ import { requireRole, GESTAO } from "@/lib/api/require-role";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { COLUNAS_DO_CLIENTE, nomeDoCliente, type ClienteParaAncora, type EstadoDoCliente } from "@/lib/integracoes/ancora";
 import { ancoraLigada, lerEstadosNoAncora } from "@/lib/integracoes/ancora-server";
+import { detectarAncora } from "@/lib/crm-externo/servidor";
 
 // GET /api/ancora — a aba Âncora: os clientes ativos e o estado de cada um no Âncora CRM, lido agora.
 // Só gestão (admin e gestor — decisão do Roberto, 12/11/2026). Nunca devolve segredo.
@@ -25,14 +26,20 @@ export async function GET(req: NextRequest) {
   const ligada = ancoraLigada();
   const estados = new Map<string, EstadoDoCliente>();
   let erro: string | null = null;
+  let sincronia: string | null = null;
   if (ligada && clientes.length) {
     const r = await lerEstadosNoAncora(clientes.map((c) => c.id));
     if (r.ok) for (const e of r.data) estados.set(e.ref_externa, e);
     else erro = r.mensagem;
+    // Com os estados em mãos, quem se cadastrou já ganha a conexão de CRM (a mesma sincronia do cron de 15 min).
+    if (r.ok) {
+      const d = await detectarAncora(clientes.map((c) => c.id), { estados: r.data });
+      sincronia = d.erro;
+    }
   }
 
   return NextResponse.json({
-    ancora: { ligada, erro, lidoEm: ligada && !erro ? new Date().toISOString() : null },
+    ancora: { ligada, erro, sincronia, lidoEm: ligada && !erro ? new Date().toISOString() : null },
     clientes: clientes.map((c) => ({
       id: c.id,
       nome: nomeDoCliente(c) || "Sem nome",

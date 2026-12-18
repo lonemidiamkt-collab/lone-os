@@ -16,7 +16,8 @@ const RAIZ = path.resolve(__dirname, "..");
 const EM_TRANSICAO: { saindo: string[]; entrando: string[] } = {
   saindo: [],
   // 18/11/2026: rotina nova do Google. Sai daqui quando o crontab do VPS ganhar a linha e o retrato for regenerado.
-  entrando: ["google-sync"],
+  // 18/12/2026: sincronia do Âncora a cada 15 min (o cliente conectava numa quinta e só aparecia na segunda).
+  entrando: ["google-sync", "crm-ancora-sincronia"],
 };
 
 interface LinhaCron { cron: string; chave: string; metodo?: string; bruta: string }

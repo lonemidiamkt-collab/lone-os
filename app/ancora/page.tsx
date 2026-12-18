@@ -21,7 +21,7 @@ import { resumoDoEstado, type EstadoDoCliente } from "@/lib/integracoes/ancora";
 import { GerarLinkAncora, TOM_ANCORA, assinaturaAncora, diaAncora } from "@/components/ancora/AcessoAncora";
 
 interface Linha { id: string; nome: string; temEmail: boolean; estado: EstadoDoCliente | null }
-interface Resposta { ancora: { ligada: boolean; erro: string | null; lidoEm: string | null }; clientes: Linha[] }
+interface Resposta { ancora: { ligada: boolean; erro: string | null; sincronia?: string | null; lidoEm: string | null }; clientes: Linha[] }
 
 function LinhaDoCliente({ c, aberto, onAbrir, onFechar, onMudou }: {
   c: Linha; aberto: boolean; onAbrir: () => void; onFechar: () => void; onMudou: () => void;
@@ -159,6 +159,12 @@ export default function AncoraPage() {
           <p className="rounded-lg border border-lone-warning-border bg-lone-warning-bg p-3 text-lone-body text-lone-warning">
             Não consegui perguntar ao Âncora agora ({a.erro}) A lista abaixo está sem o estado — isso não quer dizer
             que os clientes estão sem acesso. <button onClick={() => void carregar()} className="underline">Tentar de novo</button>
+          </p>
+        )}
+        {a?.sincronia && (
+          <p className="rounded-lg border border-lone-warning-border bg-lone-warning-bg p-3 text-lone-body text-lone-warning">
+            O estado está certo, mas não consegui ligar o CRM de quem já se cadastrou ({a.sincronia}). Esses clientes ainda não
+            aparecem no relatório nem no portal. <button onClick={() => void carregar()} className="underline">Tentar de novo</button>
           </p>
         )}
         {!dados && !erro && <p className="text-lone-body text-muted-foreground">Lendo os clientes e o estado no Âncora…</p>}

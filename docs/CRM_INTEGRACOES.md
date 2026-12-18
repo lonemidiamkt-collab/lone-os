@@ -37,10 +37,16 @@ Qualquer CRM → POST /api/crm-externo/eventos ┘   (uma língua só)        �
 
 1. Na ficha, use **Liberar Âncora (gerar link de cadastro)**: escolha o plano e os dias de teste (ou parceria) e envie o link ao cliente. É o mesmo formulário da aba Âncora.
 2. Quando o cliente termina o cadastro, **a conexão nasce sozinha**. A detecção roda:
+   - a cada 15 minutos (`POST /api/system/crm-ancora-sincronia`, rotina "Âncora ligado ao cliente");
    - antes de cada relatório (semanal e mensal);
-   - quando a ficha abre a aba Integrações.
+   - quando a aba Âncora abre e quando a ficha abre a aba Integrações.
 
-   Isso vale também para quem se cadastrou depois, sem ninguém clicar.
+   Isso vale também para quem se cadastrou depois, sem ninguém clicar. O vínculo é o link de cadastro gerado no
+   Lone OS (leva o id do cliente): conta criada direto no Âncora, sem esse link, não tem como ser ligada.
+
+   Sem WhatsApp conectado no Âncora, a conexão nasce **pausada** com o motivo "esperando o WhatsApp" (fora do
+   relatório e do portal) e volta sozinha quando ele conecta; o início do uso do CRM passa a ser esse dia. Pausa
+   feita pelo time (botão Pausar) nunca é desfeita pela detecção. Regras em `lib/crm-externo/ancora-sincronia.ts`.
 3. O que o Âncora entrega (`GET /api/parceiro/metricas`, assinado):
 
    | Métrica | Como é contada |
@@ -63,7 +69,7 @@ Qualquer CRM → POST /api/crm-externo/eventos ┘   (uma língua só)        �
 
 Enquanto o Âncora não publicar, o Lone OS lê a forma antiga: ciclo, perdidos, orçamentos e funil ficam como "não oferece" e o restante aparece normalmente.
 
-Para tirar um cliente do Âncora do relatório, use **Pausar**. Desconectar não adianta: a detecção cria a conexão de novo.
+Para tirar um cliente do Âncora do relatório, use **Pausar**. Desconectar não adianta: a detecção cria a conexão de novo em até 15 minutos.
 
 ### Kommo
 

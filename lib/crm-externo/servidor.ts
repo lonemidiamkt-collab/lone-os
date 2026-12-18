@@ -18,6 +18,8 @@ import { janelaAnterior, somarDias, type Janela } from "@/lib/reports/relatorioC
 import { deAncora, dosEventos, TIPOS_EVENTO, type EventoCrm, type MetricasCrm, type ProvedorCrm, type TipoEvento } from "./metricas";
 import { montarRelatorioCrm, semAtividade, type RelatorioCrm } from "./relatorio";
 import { lerKommo } from "./kommo-server";
+import { inicioDaConfig, planejarSincronia, type ConexaoExistente, type ConfigCrm } from "./ancora-sincronia";
+import { hojeSP } from "@/lib/clients/pausa";
 
 // ── A tabela existe? (o deploy não aplica migração — o mesmo cuidado de lib/google/colunas.ts) ──
 
@@ -37,19 +39,9 @@ export function _esquecerTabelasCrm() { sabido = null; }
 
 // ── Conexão ──
 
-export interface ConfigCrm {
-  subdominio?: string;
-  funil_id?: number | null;
-  etapa_orcamento_id?: number | null;
-  /** Âncora: dia (AAAA-MM-DD, São Paulo) do cadastro do cliente — o começo do uso do CRM. Antes disso, só histórico importado. */
-  inicio?: string;
-}
-
-/** O dia de início guardado na conexão, se for uma data válida. */
-export function inicioDaConfig(config: ConfigCrm | null | undefined): string | null {
-  const d = config?.inicio;
-  return typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
-}
+// A config e o dia de início moram no módulo puro da sincronia (testável sem banco); daqui saem como sempre saíram.
+export { inicioDaConfig, motivoDaPausa } from "./ancora-sincronia";
+export type { ConfigCrm, MotivoPausa } from "./ancora-sincronia";
 
 interface LinhaConexao {
   id: string;
@@ -323,60 +315,92 @@ async function gravarInicio(c: LinhaConexao, dia: string): Promise<void> {
 
 // ── Âncora: a conexão nasce sozinha ──
 
+export interface ResultadoSincronia {
+  /** conexões novas (inclui as que nasceram pausadas esperando o WhatsApp) */
+  criadas: number;
+  /** das novas, quantas nasceram pausadas porque o WhatsApp ainda não está conectado no Âncora */
+  esperandoWhatsapp: number;
+  /** pausadas por falta de WhatsApp que voltaram porque ele conectou */
+  reativadas: number;
+  /** ids dos clientes que ganharam ou voltaram a ter a aba (para o registro da rotina; sem nome nem dado do cliente) */
+  ligados: string[];
+  erro: string | null;
+}
+const VAZIO: ResultadoSincronia = { criadas: 0, esperandoWhatsapp: 0, reativadas: 0, ligados: [], erro: null };
+
 /**
  * Cliente que se cadastrou no Âncora pelo link do Lone OS ganha a conexão sem ninguém precisar clicar — inclusive
- * quem se cadastrou depois. Não mexe em cliente que já tem outro CRM, nem em conexão pausada.
- * Roda antes do relatório (semanal e mensal) e quando a ficha abre a aba Integrações.
+ * quem se cadastrou depois — e a conexão pausada por falta de WhatsApp volta quando ele conecta (lib/crm-externo/
+ * ancora-sincronia.ts decide). Não mexe em cliente que já tem outro CRM, nem em pausa feita por gente.
+ * Roda no cron curto (/api/system/crm-ancora-sincronia), antes do relatório (semanal e mensal), quando a aba Âncora
+ * abre e quando a ficha abre a aba Integrações. `estados` = o que o Âncora já respondeu (poupa a segunda pergunta);
+ * `dry` = só conta, não grava. Nunca lança: falha volta em `erro`.
  */
-export async function detectarAncora(clientIds?: string[]): Promise<{ criadas: number; erro: string | null }> {
+export async function detectarAncora(
+  clientIds?: string[], o: { estados?: EstadoDoCliente[]; dry?: boolean } = {},
+): Promise<ResultadoSincronia> {
   try {
-    return await detectar(clientIds);
+    return await detectar(clientIds, o);
   } catch (e) {
-    return { criadas: 0, erro: e instanceof Error ? e.message : "Falha na detecção do Âncora." };
+    return { ...VAZIO, erro: e instanceof Error ? e.message : "Falha na detecção do Âncora." };
   }
 }
 
-async function detectar(clientIds?: string[]): Promise<{ criadas: number; erro: string | null }> {
-  if (!ancoraLigada() || !(await temTabelasCrm())) return { criadas: 0, erro: null };
+async function detectar(clientIds: string[] | undefined, o: { estados?: EstadoDoCliente[]; dry?: boolean }): Promise<ResultadoSincronia> {
+  if (!ancoraLigada() || !(await temTabelasCrm())) return { ...VAZIO };
   let ids = clientIds;
   if (!ids) {
     const { data, error } = await supabaseAdmin.from("clients").select("id").eq("active", true).limit(1000);
-    if (error) return { criadas: 0, erro: `Não consegui ler os clientes: ${error.message}` };
+    if (error) return { ...VAZIO, erro: `Não consegui ler os clientes: ${error.message}` };
     ids = (data ?? []).map((r) => (r as { id: string }).id);
   }
-  if (!ids.length) return { criadas: 0, erro: null };
-  const [estados, ja] = await Promise.all([lerEstadosNoAncora(ids), clientesComConexao(ids)]);
-  if (!estados.ok) return { criadas: 0, erro: `Âncora: ${estados.mensagem}` };
-  if (ja === null) return { criadas: 0, erro: "Não consegui ler as conexões de CRM." };
-  const pedidos = new Set(ids);
-  // Só ids que perguntamos: uma referência estranha vinda de lá derrubaria o lote inteiro na chave estrangeira.
-  const cadastrados = estados.data.filter((e) => e.estado === "cadastrou" && pedidos.has(e.ref_externa));
-  // Conexão do Âncora que nasceu antes de guardarmos o dia do cadastro: completa agora (o estado já está em mãos).
-  // Melhor esforço — se não gravar, a leitura pergunta de novo.
-  for (const e of cadastrados) {
-    const atual = ja.get(e.ref_externa);
-    const dia = diaDoCadastro(e);
-    if (!atual || atual.provedor !== "ancora" || !dia || inicioDaConfig(atual.config)) continue;
-    try { await supabaseAdmin.from("crm_conexoes").update({ config: { ...(atual.config ?? {}), inicio: dia } }).eq("id", atual.id); } catch { /* fica para a leitura */ }
+  if (!ids.length) return { ...VAZIO };
+  const [estados, ja] = await Promise.all([
+    o.estados ? Promise.resolve({ ok: true as const, data: o.estados }) : lerEstadosNoAncora(ids),
+    clientesComConexao(ids),
+  ]);
+  if (!estados.ok) return { ...VAZIO, erro: `Âncora: ${estados.mensagem}` };
+  if (ja === null) return { ...VAZIO, erro: "Não consegui ler as conexões de CRM." };
+
+  const plano = planejarSincronia(estados.data, new Set(ids), ja, hojeSP());
+  const ativasNovas = plano.novas.filter((n) => n.ativa).map((n) => n.client_id);
+  const esperando = plano.novas.length - ativasNovas.length;
+  const reativar = plano.mudancas.filter((m) => m.motivo === "whatsapp");
+  if (o.dry) {
+    return { criadas: plano.novas.length, esperandoWhatsapp: esperando, reativadas: reativar.length,
+      ligados: [...ativasNovas, ...reativar.map((m) => m.client_id)], erro: null };
   }
-  const novas = cadastrados.filter((e) => !ja.has(e.ref_externa)).map((e) => {
-    const dia = diaDoCadastro(e);
-    return { client_id: e.ref_externa, provedor: "ancora", ativa: true, origem: "automatica", criado_por: "detecção automática",
-      config: dia ? { inicio: dia } : {} };
-  });
-  if (!novas.length) return { criadas: 0, erro: null };
-  // ignoreDuplicates: se alguém conectou outro CRM no meio do caminho, o dele vale.
-  const { error } = await supabaseAdmin.from("crm_conexoes").upsert(novas, { onConflict: "client_id", ignoreDuplicates: true });
-  return error ? { criadas: 0, erro: `Não consegui gravar a conexão do Âncora: ${error.message}` } : { criadas: novas.length, erro: null };
+
+  const r: ResultadoSincronia = { ...VAZIO, ligados: [] };
+  const erros: string[] = [];
+  for (const m of plano.mudancas) {
+    // Volta a valer só se continua pausada (alguém pode ter mexido na ficha no meio do caminho).
+    let q = supabaseAdmin.from("crm_conexoes").update(m.dados).eq("id", m.id);
+    if (m.motivo === "whatsapp") q = q.eq("ativa", false);
+    const { error } = await q;
+    // Completar o dia do cadastro é melhor esforço: se não gravar, a leitura pergunta de novo.
+    if (m.motivo !== "whatsapp") continue;
+    if (error) erros.push(`Não consegui retomar a conexão do Âncora: ${error.message}`);
+    else { r.reativadas++; r.ligados.push(m.client_id); }
+  }
+  if (plano.novas.length) {
+    // ignoreDuplicates: se alguém conectou outro CRM no meio do caminho, o dele vale.
+    const { error } = await supabaseAdmin.from("crm_conexoes").upsert(plano.novas, { onConflict: "client_id", ignoreDuplicates: true });
+    if (error) erros.push(`Não consegui gravar a conexão do Âncora: ${error.message}`);
+    else { r.criadas = plano.novas.length; r.esperandoWhatsapp = esperando; r.ligados.push(...ativasNovas); }
+  }
+  r.erro = erros.length ? erros.join(" · ") : null;
+  return r;
 }
 
-type ConexaoExistente = { id: string; provedor: ProvedorCrm; config: ConfigCrm | null };
 async function clientesComConexao(ids: string[]): Promise<Map<string, ConexaoExistente> | null> {
   const out = new Map<string, ConexaoExistente>();
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await supabaseAdmin.from("crm_conexoes").select("id, client_id, provedor, config").in("client_id", ids.slice(i, i + 200));
+    const { data, error } = await supabaseAdmin.from("crm_conexoes").select("id, client_id, provedor, ativa, config").in("client_id", ids.slice(i, i + 200));
     if (error) return null;
-    for (const r of (data ?? []) as (ConexaoExistente & { client_id: string })[]) out.set(r.client_id, { id: r.id, provedor: r.provedor, config: r.config });
+    for (const r of (data ?? []) as (ConexaoExistente & { client_id: string })[]) {
+      out.set(r.client_id, { id: r.id, provedor: r.provedor, ativa: r.ativa, config: r.config });
+    }
   }
   return out;
 }

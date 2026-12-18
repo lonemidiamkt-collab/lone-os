@@ -404,6 +404,10 @@ export const AUTOMACOES: Automacao[] = [
   }),
 
   // ── Dados e sync ────────────────────────────────────────────────────────────────────────────
+  ep("crm-ancora-sincronia", {
+    nome: "Âncora ligado ao cliente", descricao: "Cliente que se cadastrou no Âncora pelo link do Lone OS ganha a conexão de CRM (relatório e aba Atendimento e vendas no portal) sem esperar a segunda. Sem WhatsApp conectado lá, a conexão nasce pausada e volta sozinha quando ele conecta. Pausa feita pelo time não é desfeita.",
+    familia: "Dados e sync", destino: "sistema", cron: "*/15 * * * *", agendaBRT: "a cada 15 min", maxSilencioHoras: 3, ensaio: "dry=1",
+  }),
   ep("historico-cliente", {
     nome: "Histórico operacional", descricao: "Varre o banco e registra no histórico de cada cliente os fatos da operação (post publicado, entrega, etc.).",
     familia: "Dados e sync", destino: "sistema", cron: "0 * * * *", agendaBRT: "de hora em hora", maxSilencioHoras: 3, ensaio: "dry=1",

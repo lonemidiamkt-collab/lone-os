@@ -107,6 +107,7 @@
 
 | Quando (Brasília) | Crontab (UTC) | Rotina | O que o servidor chama | Agente de IA |
 |---|---|---|---|---|
+| a cada 15 min | `*/15 * * * *` | Âncora ligado ao cliente | `POST /api/system/crm-ancora-sincronia` | — |
 | de hora em hora | `0 * * * *` | Histórico operacional | `POST /api/system/historico-cliente` | — |
 | todo dia, de hora em hora das 0h45 às 6h45 (fora do horário da consulta, por causa do limite da D4Sign) | `45 3-9 * * *` | Arquivo de contratos (D4Sign) | `POST /api/system/contratos-d4sign-arquivo` | — |
 | todo dia, 3h e 12h | `0 6,15 * * *` | Relatórios de Instagram | `POST /api/system/ig-snapshots` | — |

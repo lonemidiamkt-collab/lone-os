@@ -13,12 +13,13 @@ import { lerFunisDoKommo } from "@/lib/crm-externo/kommo-server";
 import {
   conexaoPublica, detectarAncora, janelaDaPrevia, lerRelatorioCrm, linhaDaConexao, novoToken, temTabelasCrm,
 } from "@/lib/crm-externo/servidor";
+import { semPausa } from "@/lib/crm-externo/ancora-sincronia";
 import { janelaDoRelatorio } from "@/lib/reports/relatorioCliente";
 import { hojeSP } from "@/lib/clients/pausa";
 
 // /api/clients/[id]/crm — o CRM do cliente na ficha (aba Integrações). docs/CRM_INTEGRACOES.md
 //   GET → a conexão (sem segredo), o estado do cliente no Âncora e se a integração do Âncora está ligada.
-//         Se o cliente já se cadastrou no Âncora e não tem CRM, a conexão nasce aqui (a mesma detecção do relatório).
+//         Se o cliente já se cadastrou no Âncora e não tem CRM, a conexão nasce aqui (a mesma detecção do cron de 15 min).
 //   POST { acao: "previa" }                                → o bloco dos últimos 30 dias, lido agora no CRM
 //   POST { acao: "conectar_ancora" }                       → só com o cadastro feito no Âncora
 //   POST { acao: "conectar_kommo", subdominio, token }     → testa o token (lê os funis) ANTES de gravar
@@ -53,10 +54,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!c) return falha(404, "Cliente não encontrado.");
 
   const ancora = await estadoNoAncora(id);
-  let detectou: string | null = null;
+  // Cadastrou: a conexão nasce (ou volta, se esperava o WhatsApp) agora, com o estado já em mãos. Falha aqui é da
+  // gravação, não da pergunta: vai num campo à parte para a tela não dizer "não consegui perguntar ao Âncora".
+  let sincronia: string | null = null;
   if (ancora.estado?.estado === "cadastrou") {
-    const d = await detectarAncora([id]);
-    if (d.erro) detectou = d.erro;
+    const d = await detectarAncora([id], { estados: [ancora.estado] });
+    if (d.erro) sincronia = d.erro;
   }
   try {
     const linha = await linhaDaConexao(id);
@@ -65,7 +68,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const estado = ancora.estado && !gestao ? { ...ancora.estado, link: null } : ancora.estado;
     return NextResponse.json({
       conexao: linha ? conexaoPublica(linha) : null,
-      ancora: { ligada: ancoraLigada(), estado, erro: ancora.erro ?? detectou },
+      ancora: { ligada: ancoraLigada(), estado, erro: ancora.erro, sincronia },
       podeAlterar: gestao,
     });
   } catch (e) {
@@ -178,7 +181,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     case "pausar":
     case "retomar": {
       if (!atual) return falha(409, "Nenhum CRM conectado.");
-      const { error } = await supabaseAdmin.from("crm_conexoes").update({ ativa: acao === "retomar", atualizado_em: agora }).eq("id", atual.id);
+      // Pausa feita por gente leva o motivo "manual": a sincronia do Âncora nunca desfaz (lib/crm-externo/ancora-sincronia.ts).
+      const config = acao === "pausar" ? { ...(atual.config ?? {}), pausa: "manual" as const } : semPausa(atual.config);
+      const { error } = await supabaseAdmin.from("crm_conexoes").update({ ativa: acao === "retomar", config, atualizado_em: agora }).eq("id", atual.id);
       if (error) return falha(500, `Não consegui gravar: ${error.message}`);
       break;
     }
