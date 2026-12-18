@@ -5,7 +5,7 @@ import AppShell from "@/components/AppShell";
 import CascoComercial from "@/components/CascoComercial";
 import { useCascoComercial } from "@/lib/navegacao/use-casco";
 
-const PUBLIC_ROUTES = ["/onboarding", "/portal", "/ficha"];
+const PUBLIC_ROUTES = ["/onboarding", "/portal", "/ficha", "/nova-senha"];
 
 export default function ConditionalAppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
