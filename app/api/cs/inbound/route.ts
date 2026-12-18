@@ -26,6 +26,7 @@ import { marcarTarefaPeloAviso, lembrarMensagem, ehCitacaoDeTarefa, responderCit
 import { respostaPrometeMarcar, textoNaoAchei, textoSemPermissao } from "@/lib/tarefas/auto-marcar";
 import { comExecucao, definirAtor, anotar } from "@/lib/obs/correlacao";
 import { loninhoPodeLer } from "@/lib/agentes/loninho-server";
+import { clienteAtivoDoGrupo, textoDoOuvinte } from "@/lib/cs/ouvinte";
 import { ehDm, tratarDmProspeccao } from "@/lib/prospeccao/inbound";
 import { ehGrupoVendas, tratarGrupoVendas } from "@/lib/crm/assistente-server";
 import { ehPedidoPrioridades, formatarTop } from "@/lib/priority/comando";
@@ -1199,6 +1200,17 @@ async function processarInbound(req: NextRequest) {
     }
   }
 
+  // ─── MODO OUVINTE (18/12/2026, decisão do dono): grupo de cliente ATIVO fora da allowlist do piloto
+  // é lido para contexto e nada mais (lib/cs/ouvinte.ts). Aqui só se descobre o cliente — o mapa
+  // grupo → cliente fica 60 s em cache — para o corpus gravar o cliente certo; quem sai cedo é o
+  // portão da allowlist, mais abaixo. Grupo da allowlist e grupo nosso nem consultam: nada muda neles.
+  const foraDaAllowlist = (() => {
+    const allowCedo = pilotGroupAllowlist();
+    const nosso = isInternalCmdGroup(msg.groupJid) || isTeamGroup(msg.groupJid) || isCadastroGroup(msg.groupJid);
+    return !nosso && allowCedo.length > 0 && !allowCedo.includes(msg.groupJid);
+  })();
+  const clienteOuvinte = foraDaAllowlist && !releitura ? await clienteAtivoDoGrupo(msg.groupJid) : null;
+
   // ─── Corpus de estilo (passo 1 do aprendizado de estilo do CS) ───
   // Guarda uma amostra das mensagens de texto dos grupos pra depois a IA aprender o TOM de cada
   // grupo/cliente e do time da Lone. Fire-and-forget (não bloqueia o webhook). RLS ligado: só o
@@ -1218,9 +1230,13 @@ async function processarInbound(req: NextRequest) {
       author_jid: msg.authorJid ?? null,
       author_name: msg.authorName ?? null,
       text: texto.slice(0, 2000),
+      // Ouvinte: o cliente ativo vai explícito (o trigger corpus_resolve_client pegaria o mais antigo
+      // do grupo, mesmo inativo). Nos demais grupos o insert segue como sempre foi.
+      ...(clienteOuvinte ? { client_id: clienteOuvinte } : {}),
     }).then(() => {}, () => {});
   };
-  gravarNoCorpus(msg.text);
+  // Ouvinte guarda áudio e imagem só como marcador ("[áudio]", "[imagem]"): sem transcrever nem descrever.
+  gravarNoCorpus(clienteOuvinte ? textoDoOuvinte(msg) : msg.text);
 
   try {
   // Diagnóstico (fase de piloto): toda mensagem REALMENTE recebida do webhook fica visível no log —
@@ -1313,6 +1329,13 @@ async function processarInbound(req: NextRequest) {
   const allow = pilotGroupAllowlist();
   const grupoNosso = isInternalCmdGroup(msg.groupJid) || isTeamGroup(msg.groupJid) || isCadastroGroup(msg.groupJid);
   if (!grupoNosso && allow.length > 0 && !allow.includes(msg.groupJid)) {
+    // Ouvinte: a mensagem já está no corpus (gravarNoCorpus acima, com o cliente). Sai sem responder,
+    // sem card, sem IA, sem comando — nada do que vem abaixo roda (tests/cs-ouvinte.test.ts).
+    if (clienteOuvinte) {
+      console.log(`[CS/inbound] ouvinte grupo=${jidParaLog(msg.groupJid)} cliente=${clienteOuvinte}`);
+      anotar("ouvinte: só contexto");
+      return NextResponse.json({ ok: true, skip: "ouvinte: só contexto" });
+    }
     return NextResponse.json({ ok: true, skip: "fora da allowlist do piloto" });
   }
   // AUTORIDADE PELO REMETENTE (Fase 0A). Até aqui, estar no grupo interno bastava para executar
