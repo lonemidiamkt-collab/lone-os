@@ -9,7 +9,7 @@
 //
 // Quem anexa/troca/remove: gestão ou o setor da gaveta (lib/processos/permissoes.ts, ação "anexar").
 // Quem vê: quem vê a gaveta (ADM só gestão). Tudo conferido AQUI, não só na tela.
-// Sem a migration 20261218120000_processos_gavetas.sql, responde dizendo isso (a tela não cai).
+// Sem a migration 20261218130000_processos_gavetas.sql, responde dizendo isso (a tela não cai).
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

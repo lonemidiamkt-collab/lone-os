@@ -9,7 +9,7 @@
 // Puro de propósito (sem banco): a tela, as rotas, o PDF e o contexto dos agentes leem daqui o nome,
 // a ordem e o prefixo do código. QUEM VÊ cada gaveta está em ./permissoes.ts.
 //
-// `design` e `adm` vieram com a migration 20261218120000_processos_gavetas.sql. Antes dela aplicada,
+// `design` e `adm` vieram com a migration 20261218130000_processos_gavetas.sql. Antes dela aplicada,
 // as duas gavetas aparecem vazias e criar processo nelas devolve um aviso claro (rota), não erro cru.
 
 export type AreaProcesso = "social" | "design" | "traffic" | "cs" | "comercial" | "adm" | "geral";
