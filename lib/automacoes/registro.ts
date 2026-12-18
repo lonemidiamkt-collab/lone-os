@@ -424,6 +424,12 @@ export const AUTOMACOES: Automacao[] = [
     nome: "Números do Google (Ads e Perfil da Empresa)", descricao: "Lê o Google Ads e o Perfil da Empresa (ligações, rotas, visitas ao site) de cada cliente vinculado e grava dia a dia para os relatórios e a aba Google do portal.",
     familia: "Dados e sync", destino: "sistema", cron: "0 10 * * *", agendaBRT: "todo dia, 7h", maxSilencioHoras: 26, ensaio: "dry=1",
   }),
+  // 18/12/2026: descoberta de integrações por cliente (lib/integracoes/). Antes do google-sync das 7h: liga sozinho só o
+  // casamento forte, único e livre (com registro e "desfazer" em Sistema › Integrações › Por cliente); o resto é sugestão.
+  ep("integracoes-descoberta", {
+    nome: "Procura de integrações dos clientes", descricao: "Olha o que a Lone já acessa (contas de anúncio e Instagram da Meta, Google Ads, Perfil da Empresa, Analytics, grupos do WhatsApp) e liga em cada cliente o que é certo; o que é dúvida vira sugestão na tela Integrações › Por cliente.",
+    familia: "Dados e sync", destino: "sistema", cron: "50 9 * * *", agendaBRT: "todo dia, 6h50", maxSilencioHoras: 26, ensaio: "dry=1",
+  }),
   ep("sync-posts", {
     nome: "Postagens do mês + No ar", descricao: "Recalcula posts do mês e último post de cada cliente a partir do Instagram real, e fecha como \"No ar\" o card planejado que casou com um post real (mesmo cliente, ±1 dia, mesmo formato primeiro).",
     familia: "Dados e sync", destino: "sistema", cron: "30 9 * * *", agendaBRT: "todo dia, 6h30", maxSilencioHoras: 26, ensaio: "dry=1",

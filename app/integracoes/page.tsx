@@ -7,6 +7,10 @@
 // Um cartão por aplicativo: o que depende dele, o estado (testado na hora, nunca suposto) e onde se resolve.
 // O Google se conecta aqui mesmo; a Meta tem tela própria (Conexão Meta); o resto se resolve fora ou no servidor.
 // Rotinas agendadas ficam na Central de Automações; os agentes de IA, na Central de Agentes.
+//
+// 18/12/2026 — segunda vista, "Por cliente" (?ver=clientes): cada cliente ativo × cada integração dele (Meta, Instagram,
+// Google Ads, Perfil, Analytics, WhatsApp, Âncora, Site), com a procura automática e as sugestões
+// (components/integracoes/IntegracoesPorCliente.tsx). Mesma tela, sem menu novo.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -16,6 +20,7 @@ import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import ConexaoGoogle from "@/components/integracoes/ConexaoGoogle";
 import ConexaoGoogleMarketing from "@/components/integracoes/ConexaoGoogleMarketing";
+import IntegracoesPorCliente from "@/components/integracoes/IntegracoesPorCliente";
 import { useRole } from "@/lib/context/RoleContext";
 import { chamar } from "@/lib/api/chamar";
 import { cn } from "@/lib/utils";
@@ -79,6 +84,18 @@ export default function IntegracoesPage() {
   const [dados, setDados] = useState<Resposta | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [ver, setVer] = useState<"aplicativos" | "clientes">("aplicativos");
+
+  // A vista vem do endereço (?ver=clientes) para o link poder ser mandado e o voltar do navegador funcionar.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("ver") === "clientes") setVer("clientes");
+  }, []);
+  const trocarVista = (v: "aplicativos" | "clientes") => {
+    setVer(v);
+    const url = new URL(window.location.href);
+    if (v === "clientes") url.searchParams.set("ver", "clientes"); else url.searchParams.delete("ver");
+    window.history.replaceState(null, "", url.toString());
+  };
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -87,7 +104,7 @@ export default function IntegracoesPage() {
     if (!r.ok || !r.data) { setErro(r.erro ?? "Não consegui conferir as integrações."); return; }
     setErro(null); setDados(r.data);
   }, []);
-  useEffect(() => { if (gestao) void carregar(); }, [gestao, carregar]);
+  useEffect(() => { if (gestao && ver === "aplicativos" && !dados) void carregar(); }, [gestao, carregar, ver, dados]);
 
   // Volta do consentimento do Google (/api/auth/google/callback → ?google=ok|erro). Lido do endereço e limpo,
   // para o aviso não repetir ao recarregar.
@@ -101,7 +118,8 @@ export default function IntegracoesPage() {
       const m = q.get("motivo") ?? "";
       toast.error(`O ${nome} não conectou: ${MOTIVO_GOOGLE[m] ?? (m || "erro desconhecido")}.`);
     }
-    window.history.replaceState(null, "", window.location.pathname);
+    q.delete("google"); q.delete("google_marketing"); q.delete("email"); q.delete("motivo");
+    window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q.toString()}` : ""}`);
   }, []);
 
   if (!hydrated) return null;
@@ -124,7 +142,18 @@ export default function IntegracoesPage() {
   return (
     <div className="flex-1 min-w-0 overflow-auto">
       <Header title="Integrações" />
-      <div className="mx-auto max-w-[1200px] space-y-6 p-4 animate-fade-in sm:p-6">
+      <div className="mx-auto max-w-[1400px] space-y-6 p-4 animate-fade-in sm:p-6">
+        <div role="tablist" aria-label="Vista" className="inline-flex rounded-lg border border-border bg-card p-1">
+          {([["aplicativos", "Aplicativos da Lone"], ["clientes", "Por cliente"]] as const).map(([id, rotulo]) => (
+            <button key={id} role="tab" aria-selected={ver === id} onClick={() => trocarVista(id)}
+              className={cn("rounded-md px-3 py-1.5 text-lone-body font-medium transition-colors",
+                ver === id ? "bg-lone-brand-bg-soft text-primary" : "text-muted-foreground hover:text-foreground")}>
+              {rotulo}
+            </button>
+          ))}
+        </div>
+
+        {ver === "clientes" ? <IntegracoesPorCliente /> : (<>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-prose text-lone-body text-muted-foreground">
             Os aplicativos que o Lone OS usa, conferidos agora: o que depende de cada um e onde se resolve. As rotinas
@@ -162,6 +191,7 @@ export default function IntegracoesPage() {
             </div>
           </div>
         ))}
+        </>)}
       </div>
     </div>
   );

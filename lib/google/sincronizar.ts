@@ -300,6 +300,27 @@ export interface ResultadoDeteccao {
  */
 export async function detectarVinculos(): Promise<ResultadoDeteccao> {
   const out: ResultadoDeteccao = { vinculados: [], sugestoes: 0, erros: [] };
+  // 18/12/2026: com a migração 20261218120000 aplicada, a procura do Google é a MESMA descoberta de todas as
+  // integrações (lib/integracoes/descoberta-server.ts): mesma regra de casamento, e toda ligação automática fica
+  // registrada com "desfazer". Sem a migração, segue o caminho antigo abaixo (sem registro).
+  try {
+    const { temTabelasIntegracao } = await import("@/lib/integracoes/vinculos-server");
+    if (await temTabelasIntegracao()) {
+      const { descobrir } = await import("@/lib/integracoes/descoberta-server");
+      const r = await descobrir({ tipos: ["google_ads", "perfil", "analytics"], quem: "sistema (rotina do Google)" });
+      const TIPO = { google_ads: "ads", perfil: "perfil", analytics: "analytics" } as const;
+      for (const l of r.ligados) {
+        if (l.erro || !(l.tipo in TIPO)) continue;
+        out.vinculados.push({ clientId: l.clientId, cliente: l.cliente, tipo: TIPO[l.tipo as keyof typeof TIPO], nome: l.nome, motivo: l.motivo });
+      }
+      out.sugestoes = Object.values(r.porTipo).reduce((n, t) => n + (t?.sugestoes ?? 0), 0);
+      out.erros.push(...r.erros);
+      return out;
+    }
+  } catch (e) {
+    out.erros.push(`descoberta: ${e instanceof Error ? e.message : String(e)}`);
+    return out;
+  }
   const { estadoMarketing } = await import("./marketing-auth");
   const { listarContasAds } = await import("./ads-api");
   const { listarPerfis } = await import("./perfil-api");
