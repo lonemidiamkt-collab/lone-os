@@ -16,88 +16,87 @@
   /* .tema-escuro aplica a paleta escura a um trecho da tela (ex.: a barra lateral grafite no tema claro). */
   html.dark, .tema-escuro {
     /* ═══════════════════════════════════════════════════════════
-       LONE OS — Sober Premium / Executive Clean (DARK, grafite)
-       Inspired by Vercel, Stripe, Linear. Set/2026: saiu do navy quase-preto (#060814)
-       pro grafite — o painel lia "escuro demais"; o azul Lone ficou só nos destaques.
-       Zero glow. Zero neon. Authority through restraint.
+       LONE OS — AZUL-MARINHO (tema escuro). Dez/2026: novo visual azul-marinho #14213D + creme #F4EDE0.
+       Marinho nas superfícies, creme na tinta e nos botões (primary = creme, texto do botão = marinho).
+       A barra lateral e o login usam .tema-escuro, então ficam marinho também no tema claro.
        ═══════════════════════════════════════════════════════════ */
     /* Faz os controles NATIVOS (dropdown de <select>, date picker, scrollbar) renderizarem
        em dark — senão o <option> fica texto escuro em fundo escuro (nomes "sumiam" no select). */
     color-scheme: dark;
-    --background: #111318;
-    --foreground: #eef0f6;
+    --background: #14213d;
+    --foreground: #eef1f7;
 
-    --card: #181b22;
-    --card-solid: #181b22;
-    --card-foreground: #eef0f6;
-    --popover: #1d2029;
-    --popover-foreground: #eef0f6;
+    --card: #1b2b50;
+    --card-solid: #1b2b50;
+    --card-foreground: #eef1f7;
+    --popover: #21335c;
+    --popover-foreground: #eef1f7;
 
-    --primary: #2b3cff;
-    --primary-foreground: #ffffff;
+    --primary: #f4ede0;
+    --primary-foreground: #14213d;
 
-    --secondary: #1d2029;
-    --secondary-foreground: #c5c9d3;
+    --secondary: #18274a;
+    --secondary-foreground: #c5ccdb;
 
-    --muted: #1d2029;
-    --muted-foreground: #9ca3b4;
+    --muted: #18274a;
+    --muted-foreground: #97a3bc;
 
-    --accent: #252936;
-    --accent-foreground: #eef0f6;
+    --accent: #243863;
+    --accent-foreground: #eef1f7;
 
-    --destructive: #ef4444;
+    --destructive: #e5484d;
     --destructive-foreground: #ffffff;
 
-    --border: #272b36;
-    --border-glow: rgba(90, 104, 255, 0.18);
-    --input: #272b36;
-    --ring: #2b3cff;
+    --border: rgba(238, 241, 247, 0.10);
+    --border-glow: rgba(238, 241, 247, 0.20);
+    --input: rgba(238, 241, 247, 0.09);
+    --ring: #9db7ff;
     --radius: 0.75rem;
 
     /* Canais RGB p/ opacidade (bg-primary/15 etc.) — companheiros dos hex acima */
-    --background-rgb: 17 19 24;
-    --foreground-rgb: 238 240 246;
-    --card-rgb: 24 27 34;
-    --primary-rgb: 43 60 255;
-    --secondary-rgb: 29 32 41;
-    --muted-rgb: 29 32 41;
-    --destructive-rgb: 239 68 68;
-    --muted-foreground-rgb: 156 163 180;
-    --accent-rgb: 37 41 54;
+    --background-rgb: 20 33 61;
+    --foreground-rgb: 238 241 247;
+    --card-rgb: 27 43 80;
+    --primary-rgb: 244 237 224;
+    --secondary-rgb: 24 39 74;
+    --muted-rgb: 24 39 74;
+    --destructive-rgb: 229 72 77;
+    --muted-foreground-rgb: 151 163 188;
+    --accent-rgb: 36 56 99;
     /* Borda: canais + alfa próprio (no claro a borda é preto translúcido). */
-    --border-rgb: 39 43 54;
-    --border-alpha: 1;
+    --border-rgb: 238 241 247;
+    --border-alpha: 0.10;
 
     /* Charts */
-    --chart-1: #2b3cff;
-    --chart-2: #5a68ff;
-    --chart-3: #06b6d4;
-    --chart-4: #8b5cf6;
-    --chart-5: #26d07c;
-    --chart-1-rgb: 43 60 255;
-    --chart-2-rgb: 90 104 255;
-    --chart-3-rgb: 6 182 212;
-    --chart-4-rgb: 139 92 246;
-    --chart-5-rgb: 38 208 124;
+    --chart-1: #9db7ff;
+    --chart-2: #2b7fff;
+    --chart-3: #00b8db;
+    --chart-4: #8e51ff;
+    --chart-5: #00bc7d;
+    --chart-1-rgb: 157 183 255;
+    --chart-2-rgb: 43 127 255;
+    --chart-3-rgb: 0 184 219;
+    --chart-4-rgb: 142 81 255;
+    --chart-5-rgb: 0 188 125;
 
     /* Sidebar */
-    --sidebar: #0e1014;
-    --sidebar-foreground: #9ca3b4;
-    --sidebar-primary: #2b3cff;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #1d2029;
-    --sidebar-accent-foreground: #eef0f6;
-    --sidebar-border: #23262f;
-    --sidebar-ring: #2b3cff;
+    --sidebar: #101b33;
+    --sidebar-foreground: #c5ccdb;
+    --sidebar-primary: #f4ede0;
+    --sidebar-primary-foreground: #14213d;
+    --sidebar-accent: #1b2b50;
+    --sidebar-accent-foreground: #eef1f7;
+    --sidebar-border: rgba(238, 241, 247, 0.07);
+    --sidebar-ring: #9db7ff;
 
     /* LED system */
-    --led-healthy: #2b3cff;
-    --led-attention: #f59e0b;
-    --led-critical: #ef4444;
+    --led-healthy: #59d38c;
+    --led-attention: #f5ae39;
+    --led-critical: #ff6364;
 
     /* Glow — minimal */
-    --glow-primary: rgba(43, 60, 255, 0.06);
-    --glow-primary-strong: rgba(43, 60, 255, 0.1);
+    --glow-primary: rgba(244, 237, 224, 0.04);
+    --glow-primary-strong: rgba(244, 237, 224, 0.08);
 
     /* ── Design System v2 — tokens lone-* ──────────────────────
        Prefixo lone- garante coexistência com tokens existentes.
@@ -105,46 +104,46 @@
        ─────────────────────────────────────────────────────────── */
 
     /* Fundos */
-    --lone-bg-primary:  #181b22;
-    --lone-bg-card:     #1d2029;
-    --lone-bg-elevated: #242833;
+    --lone-bg-primary: #14213D;
+    --lone-bg-card: #1B2B50;
+    --lone-bg-elevated: #21335C;
 
     /* Bordas */
-    --lone-border-default: #272b36;
-    --lone-border-strong:  #363b49;
+    --lone-border-default: rgba(238, 241, 247, 0.10);
+    --lone-border-strong: rgba(238, 241, 247, 0.20);
 
     /* Texto */
-    --lone-text-primary:   #FFFFFF;
-    --lone-text-secondary: #9EA1AB;
-    --lone-text-tertiary:  #878B97;
-    --lone-text-disabled:  #6B6E78;
+    --lone-text-primary: #EEF1F7;
+    --lone-text-secondary: #C5CCDB;
+    --lone-text-tertiary: #97A3BC;
+    --lone-text-disabled: #6E7B98;
 
     /* Marca */
-    --lone-brand-primary:  #2B3CFF;
-    --lone-brand-soft:     #8DA4FF;
-    --lone-brand-bg-soft:  rgba(43, 60, 255, 0.20);
+    --lone-brand-primary: #F4EDE0;
+    --lone-brand-soft: #9DB7FF;
+    --lone-brand-bg-soft: rgba(157, 183, 255, 0.14);
 
     /* Semântico */
-    --lone-danger:  #F87171;
-    --lone-warning: #FBB13C;
-    --lone-success: #4ADE80;
-    --lone-info:    #8DA4FF;
+    --lone-danger: #F2817C;
+    --lone-warning: #F0B55A;
+    --lone-success: #6FD3A0;
+    --lone-info: #9DB7FF;
 
     /* Semântico com opacidade — para fundos de badge/banner */
-    --lone-danger-bg:  rgba(248, 113, 113, 0.10);
-    --lone-warning-bg: rgba(251, 177, 60,  0.10);
-    --lone-success-bg: rgba(74,  222, 128, 0.10);
-    --lone-info-bg:    rgba(141, 164, 255, 0.10);
+    --lone-danger-bg: rgba(242, 129, 124, 0.09);
+    --lone-warning-bg: rgba(240, 181, 90, 0.09);
+    --lone-success-bg: rgba(111, 211, 160, 0.09);
+    --lone-info-bg: rgba(157, 183, 255, 0.09);
 
-    --lone-danger-border:  rgba(248, 113, 113, 0.25);
-    --lone-warning-border: rgba(251, 177, 60,  0.25);
-    --lone-success-border: rgba(74,  222, 128, 0.25);
-    --lone-info-border:    rgba(141, 164, 255, 0.25);
+    --lone-danger-border: rgba(242, 129, 124, 0.28);
+    --lone-warning-border: rgba(240, 181, 90, 0.28);
+    --lone-success-border: rgba(111, 211, 160, 0.28);
+    --lone-info-border: rgba(157, 183, 255, 0.28);
 
-    --lone-danger-icon-bg:  rgba(248, 113, 113, 0.15);
-    --lone-warning-icon-bg: rgba(251, 177, 60,  0.15);
-    --lone-success-icon-bg: rgba(74,  222, 128, 0.15);
-    --lone-info-icon-bg:    rgba(141, 164, 255, 0.15);
+    --lone-danger-icon-bg: rgba(242, 129, 124, 0.15);
+    --lone-warning-icon-bg: rgba(240, 181, 90, 0.15);
+    --lone-success-icon-bg: rgba(111, 211, 160, 0.15);
+    --lone-info-icon-bg: rgba(157, 183, 255, 0.15);
 
     /* Nível "alto": entre atenção e perigo (risco de churn, severidade, jornada). */
     --lone-high:        #fb923c;
@@ -153,7 +152,7 @@
 
     /* Véu atrás de modal/drawer; "strong" = lightbox de imagem. overlay-foreground = texto
        sobre foto/véu, branco nos dois temas. */
-    --overlay:            rgba(6, 7, 10, 0.7);
+    --overlay: rgba(10, 16, 32, 0.7);
     --overlay-strong:     rgba(0, 0, 0, 0.9);
     --overlay-foreground: #ffffff;
 
@@ -161,112 +160,113 @@
     --whatsapp: #25d366;
   }
 
-  /* ─── Light theme = base / :root (next-themes injeta .dark no html) ─── */
+  /* ─── CREME (tema claro) = base / :root (next-themes injeta .dark no html) ───
+     Fundo claro, tinta azul-marinho; botão marinho com texto creme. ─── */
   :root {
     color-scheme: light;
     /* Sem isto, rounded-lg/md/sm (que usam var(--radius)) ficavam quadrados no tema claro. */
     --radius: 0.75rem;
-    --background: #f4f5f8;
-    --foreground: #18181b;
+    --background: #f3f5fa;
+    --foreground: #14213d;
     --card: #ffffff;
     --card-solid: #ffffff;
 
     /* Canais RGB p/ opacidade — companheiros dos hex acima */
-    --background-rgb: 244 245 248;
-    --foreground-rgb: 24 24 27;
+    --background-rgb: 243 245 250;
+    --foreground-rgb: 20 33 61;
     --card-rgb: 255 255 255;
-    --primary-rgb: 43 60 255;
-    --secondary-rgb: 238 240 244;
-    --muted-rgb: 238 240 244;
-    --destructive-rgb: 239 68 68;
-    --muted-foreground-rgb: 95 101 116;
-    --accent-rgb: 233 235 240;
-    --border-rgb: 0 0 0;
-    --border-alpha: 0.08; /* = rgba(0, 0, 0, 0.08) do --border */
-    --card-foreground: #18181b;
+    --primary-rgb: 20 33 61;
+    --secondary-rgb: 233 237 245;
+    --muted-rgb: 233 237 245;
+    --destructive-rgb: 200 56 47;
+    --muted-foreground-rgb: 91 103 128;
+    --accent-rgb: 225 231 241;
+    --border-rgb: 20 33 61;
+    --border-alpha: 0.13; /* = rgba(0, 0, 0, 0.08) do --border */
+    --card-foreground: #14213d;
     --popover: #ffffff;
-    --popover-foreground: #18181b;
-    --primary: #2b3cff;
-    --primary-foreground: #ffffff;
-    --secondary: #eef0f4;
-    --secondary-foreground: #52525b;
-    --muted: #eef0f4;
-    --muted-foreground: #5f6574;
-    --accent: #e9ebf0;
-    --accent-foreground: #18181b;
-    --destructive: #ef4444;
+    --popover-foreground: #14213d;
+    --primary: #14213d;
+    --primary-foreground: #f4ede0;
+    --secondary: #e9edf5;
+    --secondary-foreground: #3a4663;
+    --muted: #e9edf5;
+    --muted-foreground: #5b6780;
+    --accent: #e1e7f1;
+    --accent-foreground: #14213d;
+    --destructive: #c8382f;
     --destructive-foreground: #ffffff;
-    --border: rgba(0, 0, 0, 0.08);
-    --border-glow: rgba(0, 0, 0, 0.12);
-    --input: rgba(0, 0, 0, 0.06);
-    --ring: #2b3cff;
-    --sidebar: #ffffff;
-    --sidebar-foreground: #52525b;
-    --sidebar-primary: #2b3cff;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #eef0f4;
-    --sidebar-accent-foreground: #18181b;
-    --sidebar-border: rgba(0, 0, 0, 0.06);
-    --sidebar-ring: #2b3cff;
-    --led-healthy: #2b3cff;
-    --led-attention: #f59e0b;
-    --led-critical: #ef4444;
-    --glow-primary: rgba(43, 60, 255, 0.04);
-    --glow-primary-strong: rgba(43, 60, 255, 0.08);
+    --border: rgba(20, 33, 61, 0.13);
+    --border-glow: rgba(20, 33, 61, 0.24);
+    --input: rgba(20, 33, 61, 0.10);
+    --ring: #1e44b8;
+    --sidebar: #14213d;
+    --sidebar-foreground: #c8c4bc;
+    --sidebar-primary: #f4ede0;
+    --sidebar-primary-foreground: #14213d;
+    --sidebar-accent: #1a2a4b;
+    --sidebar-accent-foreground: #f4ede0;
+    --sidebar-border: rgba(244, 237, 224, 0.08);
+    --sidebar-ring: #9db7ff;
+    --led-healthy: #1c985a;
+    --led-attention: #e38f00;
+    --led-critical: #c8382f;
+    --glow-primary: rgba(20, 33, 61, 0.04);
+    --glow-primary-strong: rgba(20, 33, 61, 0.08);
 
     /* ── Design System v2 — tokens lone-* (variantes LIGHT) ──── */
-    --lone-bg-primary:  #fafafa;
-    --lone-bg-card:     #ffffff;
-    --lone-bg-elevated: #f4f4f5;
+    --lone-bg-primary: #F3F5FA;
+    --lone-bg-card: #FFFFFF;
+    --lone-bg-elevated: #FFFFFF;
 
-    --lone-border-default: rgba(0, 0, 0, 0.08);
-    --lone-border-strong:  rgba(0, 0, 0, 0.15);
+    --lone-border-default: rgba(20, 33, 61, 0.13);
+    --lone-border-strong: rgba(20, 33, 61, 0.24);
 
-    --lone-text-primary:   #18181b;
-    --lone-text-secondary: #52525b;
-    --lone-text-tertiary:  #6b7180;
-    --lone-text-disabled:  #a1a1aa;
+    --lone-text-primary: #14213D;
+    --lone-text-secondary: #3A4663;
+    --lone-text-tertiary: #5B6780;
+    --lone-text-disabled: #9A9FAB;
 
-    --lone-brand-primary:  #2B3CFF;
-    --lone-brand-soft:     #4f63ff;
-    --lone-brand-bg-soft:  rgba(43, 60, 255, 0.10);
+    --lone-brand-primary: #14213D;
+    --lone-brand-soft: #1E44B8;
+    --lone-brand-bg-soft: rgba(30, 68, 184, 0.10);
 
-    --lone-danger:  #dc2626;
-    --lone-warning: #d97706;
-    --lone-success: #16a34a;
-    --lone-info:    #2B3CFF;
+    --lone-danger: #C8382F;
+    --lone-warning: #A9640A;
+    --lone-success: #1F7A4D;
+    --lone-info: #1E44B8;
 
-    --lone-danger-bg:  rgba(220, 38, 38, 0.08);
-    --lone-warning-bg: rgba(217, 119, 6, 0.08);
-    --lone-success-bg: rgba(22, 163, 74, 0.08);
-    --lone-info-bg:    rgba(43, 60, 255, 0.08);
+    --lone-danger-bg: rgba(200, 56, 47, 0.08);
+    --lone-warning-bg: rgba(169, 100, 10, 0.09);
+    --lone-success-bg: rgba(31, 122, 77, 0.09);
+    --lone-info-bg: rgba(30, 68, 184, 0.07);
 
-    --lone-danger-border:  rgba(220, 38, 38, 0.25);
-    --lone-warning-border: rgba(217, 119, 6, 0.25);
-    --lone-success-border: rgba(22, 163, 74, 0.25);
-    --lone-info-border:    rgba(43, 60, 255, 0.25);
+    --lone-danger-border: rgba(200, 56, 47, 0.28);
+    --lone-warning-border: rgba(169, 100, 10, 0.28);
+    --lone-success-border: rgba(31, 122, 77, 0.28);
+    --lone-info-border: rgba(30, 68, 184, 0.25);
 
-    --lone-danger-icon-bg:  rgba(220, 38, 38, 0.12);
-    --lone-warning-icon-bg: rgba(217, 119, 6, 0.12);
-    --lone-success-icon-bg: rgba(22, 163, 74, 0.12);
-    --lone-info-icon-bg:    rgba(43, 60, 255, 0.12);
+    --lone-danger-icon-bg: rgba(200, 56, 47, 0.12);
+    --lone-warning-icon-bg: rgba(169, 100, 10, 0.13);
+    --lone-success-icon-bg: rgba(31, 122, 77, 0.13);
+    --lone-info-icon-bg: rgba(30, 68, 184, 0.11);
 
     --lone-high:        #ea580c;
     --lone-high-bg:     rgba(234, 88, 12, 0.08);
     --lone-high-border: rgba(234, 88, 12, 0.25);
 
-    --chart-1: #2b3cff;
-    --chart-2: #5a68ff;
-    --chart-3: #0891b2;
-    --chart-4: #7c3aed;
-    --chart-5: #16a34a;
-    --chart-1-rgb: 43 60 255;
-    --chart-2-rgb: 90 104 255;
-    --chart-3-rgb: 8 145 178;
-    --chart-4-rgb: 124 58 237;
-    --chart-5-rgb: 22 163 74;
+    --chart-1: #1e44b8;
+    --chart-2: #2b7fff;
+    --chart-3: #00b8db;
+    --chart-4: #8e51ff;
+    --chart-5: #00bc7d;
+    --chart-1-rgb: 30 68 184;
+    --chart-2-rgb: 43 127 255;
+    --chart-3-rgb: 0 184 219;
+    --chart-4-rgb: 142 81 255;
+    --chart-5-rgb: 0 188 125;
 
-    --overlay:            rgba(24, 24, 27, 0.45);
+    --overlay: rgba(20, 33, 61, 0.45);
     --overlay-strong:     rgba(9, 9, 11, 0.88);
     --overlay-foreground: #ffffff;
 
@@ -276,13 +276,13 @@
   * {
     border-color: var(--border);
     scrollbar-width: thin;
-    scrollbar-color: rgba(255,255,255,0.06) transparent;
+    scrollbar-color: rgba(238, 241, 247, 0.12) transparent;
   }
-  .light * { scrollbar-color: #d4d4d8 #fafafa; }
+  html:not(.dark) * { scrollbar-color: rgba(20, 33, 61, 0.2) transparent; }
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: var(--font-montserrat), "Montserrat", ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -0.011em;
   }
 
@@ -292,6 +292,15 @@
      tá bem estranho". Claro: fundo cinza-azulado e cartão branco com borda visível (como o Âncora).
      Escuro: azul-marinho com contraste de verdade — fundo, cartão e borda que se separam. */
   html.casco-comercial {
+    /* Dez/2026: o painel virou azul-marinho + creme; o comercial segue com a paleta própria (azul Lone). */
+    --foreground: #18181b;
+    --foreground-rgb: 24 24 27;
+    --card-foreground: #18181b;
+    --popover-foreground: #18181b;
+    --primary: #2b3cff;
+    --primary-rgb: 43 60 255;
+    --primary-foreground: #ffffff;
+    --ring: #2b3cff;
     --background: #eef0f5;
     --background-rgb: 238 240 245;
     --border: #dde0e8;
@@ -336,6 +345,7 @@
     /* Botão cheio: branco sobre #3f57f0 dá 5,5:1 (o #4b64ff dava 4,6, no limite). */
     --primary: #3f57f0;
     --primary-rgb: 63 87 240;
+    --primary-foreground: #ffffff;
     --ring: #4b64ff;
     --chart-2: #a7b1ff;
     --chart-2-rgb: 167 177 255;
@@ -369,6 +379,7 @@
     --muted-foreground-rgb: 91 106 133;
     --primary: #3751ec;
     --primary-rgb: 55 81 236;
+    --primary-foreground: #ffffff;
     --ring: #3751ec;
   }
   .dark .casco-portal,
@@ -397,6 +408,7 @@
     --muted-foreground-rgb: 154 166 188;
     --primary: #3f57f0;
     --primary-rgb: 63 87 240;
+    --primary-foreground: #ffffff;
     --ring: #4b64ff;
   }
 
@@ -426,8 +438,8 @@
      senão o fundo volta a puxar pro navy. */
   html.dark body {
     background-image:
-      radial-gradient(1100px 620px at 82% -8%, rgb(var(--primary-rgb) / 0.08), transparent 58%),
-      radial-gradient(820px 560px at -6% 6%, rgb(var(--primary-rgb) / 0.05), transparent 55%);
+      radial-gradient(1100px 620px at 82% -8%, rgb(157 183 255 / 0.07), transparent 58%),
+      radial-gradient(820px 560px at -6% 6%, rgb(157 183 255 / 0.04), transparent 55%);
     background-attachment: fixed;
     background-repeat: no-repeat;
   }

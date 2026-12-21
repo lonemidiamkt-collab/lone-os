@@ -129,11 +129,11 @@ const config: Config = {
         "3xl": "1.5rem",
       },
       fontFamily: {
-        // UI/corpo = Montserrat (pedido do Roberto: fonte da marca no sistema todo).
-        sans: ["var(--font-montserrat)", "Montserrat", "ui-sans-serif", "system-ui", "sans-serif"],
+        // UI/corpo = DM Sans (novo visual azul-marinho + creme, dez/2026). Montserrat segue em font-brand.
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         brand: ["var(--font-montserrat)", "Montserrat", "ui-sans-serif", "sans-serif"],
-        // `font-inter` também aponta pro Montserrat (telas antigas usam essa classe).
-        inter:      ["var(--font-montserrat)", "Montserrat", "ui-sans-serif", "sans-serif"],
+        // `font-inter` acompanha a fonte da interface (telas antigas usam essa classe).
+        inter:      ["var(--font-sans)", "ui-sans-serif", "sans-serif"],
         mono:       ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],
         jetbrains:  ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],
       },

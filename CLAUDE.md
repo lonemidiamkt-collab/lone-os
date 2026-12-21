@@ -21,7 +21,8 @@
 
 ## Brand
 - **Company**: Lone Midia
-- **Primary Color (LM Blue)**: #0d4af5
+- **Paleta do painel (dez/2026)**: azul-marinho #14213D + creme #F4EDE0 (tokens em app/globals.css); fonte DM Sans
+- **Azul Lone (marca, portal e comercial)**: #2b3cff
 - **No financial data in system** (no MRR/ARR/LTV by CEO request)
 
 ## Regra de produto: erro recuperável

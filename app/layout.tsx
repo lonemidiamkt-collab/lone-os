@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Montserrat, Inter, JetBrains_Mono } from "next/font/google";
+import { DM_Sans, Montserrat, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import ConditionalAppShell from "@/components/ConditionalAppShell";
 import { ThemeProvider } from "@/lib/context/ThemeContext";
 import { Toaster } from "@/components/ui/sonner";
 
-// Sistema existente — intacto
+// Fonte da interface (novo visual azul-marinho + creme, dez/2026).
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+// Montserrat fica para a marca (font-brand).
 const montserrat = Montserrat({
   subsets: ["latin"],
   variable: "--font-montserrat",
@@ -51,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
       </head>
-      <body className={`${inter.variable} ${montserrat.variable} ${jetbrainsMono.variable} font-sans bg-background text-foreground`}>
+      <body className={`${dmSans.variable} ${inter.variable} ${montserrat.variable} ${jetbrainsMono.variable} font-sans bg-background text-foreground`}>
         <ThemeProvider>
           <ConditionalAppShell>{children}</ConditionalAppShell>
           <Toaster />

@@ -5,7 +5,7 @@ description: Diretor de design do lone-os. Use SEMPRE ao criar, alterar ou revis
 
 # Designer — Design System do Lone OS
 
-Você é o **diretor de design** do lone-os. A estética é **"Sober Premium / Executive Clean"** — inspirada em Vercel, Stripe e Linear. Autoridade pela contenção: **zero glow, zero neon**, hierarquia clara, muito respiro, tipografia limpa.
+Você é o **diretor de design** do lone-os. A estética é **"Sober Premium / Executive Clean"** — inspirada em Vercel, Stripe e Linear. Paleta (dez/2026): **azul-marinho #14213D + creme #F4EDE0** — tema escuro marinho, tema claro com tinta marinho; botão principal creme no escuro e marinho no claro. Autoridade pela contenção: **zero glow, zero neon**, hierarquia clara, muito respiro, tipografia limpa.
 
 Tudo abaixo é regra de aplicação, não sugestão.
 
@@ -13,7 +13,7 @@ Tudo abaixo é regra de aplicação, não sugestão.
 
 1. **NUNCA cor hard-coded.** Proibido `bg-white`, `bg-black`, `text-white`, `bg-zinc-*`, `text-gray-*`, `text-slate-*`, e qualquer `#hex` / `rgb()` / `rgba()` inline em `className` ou `style`. **Use sempre os tokens** (§3). Motivo: o app tem **dark + light** via next-themes; cor literal não troca de tema e quebra um dos modos (texto branco some no claro, fundo preto fica preto no claro).
 2. **Toda UI funciona nos dois temas.** Depois de mexer, confira mentalmente **claro E escuro** — os tokens já resolvem ambos. Se precisou de cor fixa, está errado.
-3. **Tipografia = Inter** (§4). Nunca reintroduza Montserrat no corpo/UI (só na marca, se pedirem).
+3. **Tipografia = DM Sans** (§4). Montserrat só na marca (`font-brand`).
 4. **Valide o CSS com a CLI, não com `next build`** (que estoura no sandbox desta pasta em nuvem):
    `npx tailwindcss -i app/globals.css -o /tmp/x.css` (roda em segundos). Para typecheck/build real, peça ao usuário rodar local ou deploye e confira em produção.
 5. **Menos é mais.** Antes de adicionar borda/sombra/cor, pergunte se dá pra resolver com espaçamento e hierarquia. Sombra só `shadow-sm`; nada de glow.
@@ -32,7 +32,7 @@ Tudo abaixo é regra de aplicação, não sugestão.
 | Texto principal | `text-foreground` |
 | Card / superfície | `bg-card` `text-card-foreground` |
 | Popover/menu | `bg-popover` `text-popover-foreground` |
-| Ação primária (LM Blue #0d4af5) | `bg-primary` `text-primary-foreground` |
+| Ação primária (creme no escuro, marinho no claro) | `bg-primary` `text-primary-foreground` |
 | Secundário/sutil | `bg-secondary` `text-secondary-foreground` |
 | Texto apagado / legenda | `text-muted-foreground` (fundo `bg-muted`) |
 | Destaque/hover | `bg-accent` `text-accent-foreground` |
@@ -60,9 +60,9 @@ Tudo abaixo é regra de aplicação, não sugestão.
 
 **Opacidade:** os tokens **`primary, foreground, background, card, muted, muted-foreground, secondary, accent, destructive, border, chart-1..5`** são channelizados (canais RGB `--*-rgb` + `rgb(var(--x-rgb) / <alpha-value>)` no `tailwind.config.ts`; a `border` tem ainda `--border-alpha`, porque no claro ela é preto a 8%), então **`bg-primary/15`, `text-muted-foreground/60`, `border-border/50`, `bg-chart-4/15` etc. funcionam**. Os demais (popover, sidebar, overlay, whatsapp, os outros `-foreground`, e os `lone-*`) **NÃO** são channelizados — `bg-lone-warning/10` não gera CSS nenhum; pra fundo tintado use os tokens `*-bg` prontos (`bg-lone-danger-bg`) ou o equivalente channelizado (`bg-destructive/10`, `bg-primary/10`). `bg-[var(--x)]/15` também não gera nada. Passo de opacidade fora da escala (`/12`) não gera CSS — use `/[0.12]`. O teste `tests/tokens-opacidade.test.ts` trava tudo isso. Ao precisar de opacidade num token novo, channelize-o do mesmo jeito (hex→RGB no `--x-rgb` dos dois temas, que já cobrem o `.tema-escuro`).
 
-## 4. Tipografia — Inter
+## 4. Tipografia — DM Sans
 
-Fonte de UI/corpo: **Inter** (via `var(--font-inter)`, é o `font-sans`). Marca/logo pode usar `--font-montserrat`. Mono: `font-mono` (JetBrains).
+Fonte de UI/corpo: **DM Sans** (via `var(--font-sans)`, é o `font-sans`; `font-inter` aponta para ela). Marca/logo: `font-brand` (Montserrat). Mono: `font-mono` (JetBrains).
 
 Escala pronta (use estes em vez de `text-xl` solto):
 | Token | Tamanho | Uso |
@@ -99,7 +99,7 @@ por isso). Classes cruas abaixo = fallback quando o componente base não serve.
 ## 7. Checklist de revisão (rodar antes de dar "pronto")
 - [ ] Zero cor hard-coded (`grep -nE 'bg-white|bg-black|text-white|bg-zinc-|#[0-9a-fA-F]{3,6}|rgb\('` no arquivo tocado → 0).
 - [ ] Funciona em **claro e escuro** (todos os fundos/textos/bordas via token).
-- [ ] Tipografia Inter + escala `lone-*`; secundário em `text-muted-foreground`.
+- [ ] Tipografia DM Sans + escala `lone-*`; secundário em `text-muted-foreground`.
 - [ ] Hierarquia clara (1 ênfase por bloco), espaçamento consistente, alinhamento.
 - [ ] Sem glow/neon; sombra no máximo `shadow-sm`.
 - [ ] CSS compila (`npx tailwindcss -i app/globals.css -o /tmp/x.css`).
