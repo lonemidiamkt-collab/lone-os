@@ -28,21 +28,21 @@ import { MarkdownEditor, MarkdownView, htmlToMarkdown } from "@/components/Markd
 
 
 const STATUS_OPTIONS: { value: ContentCard["status"]; label: string; color: string }[] = [
-  { value: "ideas", label: "Ideias", color: "bg-zinc-500" },
-  { value: "script", label: "Roteiro", color: "bg-zinc-500" },
-  { value: "in_production", label: "Em Produção", color: "bg-primary" },
-  { value: "approval", label: "Aprovação", color: "bg-zinc-500" },
-  { value: "client_approval", label: "Aprovação Cliente", color: "bg-zinc-500" },
-  { value: "scheduled", label: "Agendado", color: "bg-zinc-500" },
-  { value: "published", label: "Publicado", color: "bg-primary" },
+  { value: "ideas", label: "Ideias", color: "bg-muted-foreground" },
+  { value: "script", label: "Roteiro", color: "bg-muted-foreground" },
+  { value: "in_production", label: "Em Produção", color: "bg-brand" },
+  { value: "approval", label: "Aprovação", color: "bg-lone-warning" },
+  { value: "client_approval", label: "Aprovação Cliente", color: "bg-lone-warning" },
+  { value: "scheduled", label: "Agendado", color: "bg-primary" },
+  { value: "published", label: "Publicado", color: "bg-lone-success" },
 ];
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: "text-[#0d4af5]",
-  manager: "text-[#0d4af5]",
-  traffic: "text-[#0d4af5]",
-  social: "text-[#0d4af5]",
-  designer: "text-[#3b6ff5]",
+  admin: "text-brand",
+  manager: "text-brand",
+  traffic: "text-brand",
+  social: "text-brand",
+  designer: "text-brand",
 };
 
 function timeAgo(iso: string): string {
@@ -65,7 +65,7 @@ function DrivePreviewFallback({ clientId, label }: { clientId: string; label: st
           href={client.driveLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[10px] text-[#0d4af5] hover:underline flex items-center gap-1"
+          className="text-[10px] text-brand hover:underline flex items-center gap-1"
         >
           <ExternalLink size={9} /> Acesse via Google Drive
         </a>
@@ -214,7 +214,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
               </Badge>
             </div>
             <DialogTitle className="text-lg leading-tight">{card.title}</DialogTitle>
-            <p className="text-sm text-primary mt-0.5">{card.clientName}</p>
+            <p className="text-sm text-brand mt-0.5">{card.clientName}</p>
           </div>
         </DialogHeader>
 
@@ -266,12 +266,12 @@ export default function ContentCardModal({ card, onClose }: Props) {
               </Button>
               {/* Toast inline — sucesso ou erro */}
               {uploadOk && (
-                <div className="flex items-center gap-1.5 text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-md px-2 py-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-md px-2 py-1.5">
                   <CheckCircle size={11} /> Arte salva — visível para todos da equipe
                 </div>
               )}
               {uploadError && (
-                <div className="flex items-start gap-1.5 text-[10px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-2 py-1.5">
+                <div className="flex items-start gap-1.5 text-[10px] text-red-700 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-2 py-1.5">
                   <XCircle size={11} className="shrink-0 mt-0.5" />
                   <span className="leading-relaxed">{uploadError}</span>
                 </div>
@@ -306,7 +306,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                     onClick={() => setStatus(opt.value)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                       status === opt.value
-                        ? "bg-primary/20 text-primary border border-primary/30"
+                        ? "bg-brand/20 text-brand border border-brand/30"
                         : "bg-muted text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -342,7 +342,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                   <button
                     type="button"
                     onClick={() => setEditingBriefing(true)}
-                    className="text-[11px] px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors"
+                    className="text-[11px] px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground hover:text-foreground hover:border-brand/30 transition-colors"
                   >
                     Editar
                   </button>
@@ -363,7 +363,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                     <button
                       type="button"
                       onClick={handleSaveBriefing}
-                      className="text-xs px-3 py-1.5 rounded-md bg-[#0d4af5] hover:bg-[#1a56ff] text-white font-medium transition-colors"
+                      className="text-xs px-3 py-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors"
                     >
                       Salvar
                     </button>
@@ -379,7 +379,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
               ) : briefing ? (
                 <div
                   onClick={() => setEditingBriefing(true)}
-                  className="bg-muted border border-border rounded-lg px-4 py-3 cursor-text hover:border-primary/30 transition-colors"
+                  className="bg-muted border border-border rounded-lg px-4 py-3 cursor-text hover:border-brand/30 transition-colors"
                   title="Clique pra editar"
                 >
                   <MarkdownView source={briefing} />
@@ -388,7 +388,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                 <button
                   type="button"
                   onClick={() => setEditingBriefing(true)}
-                  className="w-full text-left bg-muted border border-dashed border-border rounded-lg px-4 py-3 text-sm text-muted-foreground hover:border-primary/30 hover:text-foreground transition-colors"
+                  className="w-full text-left bg-muted border border-dashed border-border rounded-lg px-4 py-3 text-sm text-muted-foreground hover:border-brand/30 hover:text-foreground transition-colors"
                 >
                   + Adicionar briefing / descrição
                 </button>
@@ -440,7 +440,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
           <div className="w-80 border-l border-border flex flex-col shrink-0 bg-background/40">
             <div className="px-5 py-4 border-b border-border shrink-0">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <MessageSquare size={14} className="text-primary" />
+                <MessageSquare size={14} className="text-brand" />
                 Comentários e atividade
               </h3>
               <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -480,8 +480,8 @@ export default function ContentCardModal({ card, onClose }: Props) {
               ) : (
                 comments.map((cmt) => (
                   <div key={cmt.id} className="flex gap-2.5">
-                    <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <span className={`text-[10px] font-bold ${ROLE_COLORS[cmt.role] ?? "text-primary"}`}>
+                    <div className="w-7 h-7 rounded-full bg-brand/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <span className={`text-[10px] font-bold ${ROLE_COLORS[cmt.role] ?? "text-brand"}`}>
                         {cmt.author.split(" ").map((w) => w[0]).join("").slice(0, 2)}
                       </span>
                     </div>
@@ -505,7 +505,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
           <div className="px-6 py-4 border-t border-border space-y-3">
             <div className="flex items-center gap-2 mb-1">
               <span className="text-xs font-semibold text-foreground">Ação de Aprovação</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20 font-medium">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-medium">
                 {card.status === "approval" ? "Aprovação Interna" : "Aprovação Cliente"}
               </span>
             </div>
@@ -516,7 +516,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                 href={card.imageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0d4af5]/[0.04] border border-[#0d4af5]/20 hover:border-[#0d4af5]/40 transition-all text-xs text-[#0d4af5]"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-brand/[0.04] border border-brand/20 hover:border-brand/40 transition-all text-xs text-brand"
               >
                 <ExternalLink size={12} /> Abrir arte no Drive
               </a>
@@ -526,13 +526,13 @@ export default function ContentCardModal({ card, onClose }: Props) {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => { approveContent(card.id, currentUser); onClose(); }}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0d4af5] text-white text-xs font-medium hover:bg-[#0d4af5]/80 transition-all shadow-[0_0_15px_rgba(10,52,245,0.3)] hover:shadow-[0_0_25px_rgba(10,52,245,0.5)]"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-all"
                 >
                   <CheckCircle size={14} /> Aprovar Arte
                 </button>
                 <button
                   onClick={() => setShowRejectInput(true)}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/40 transition-all"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/10 text-red-700 dark:text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/40 transition-all"
                 >
                   <XCircle size={14} /> Solicitar Alteração
                 </button>
@@ -562,7 +562,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                   <button
                     onClick={() => { if (rejectReason.trim()) { rejectContent(card.id, currentUser, rejectReason.trim()); onClose(); } }}
                     disabled={!rejectReason.trim()}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all disabled:opacity-30"
+                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-red-500/10 text-red-700 dark:text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all disabled:opacity-30"
                   >
                     <XCircle size={12} /> Enviar Rejeição
                   </button>
@@ -578,13 +578,13 @@ export default function ContentCardModal({ card, onClose }: Props) {
           return cl?.driveLink ? (
             <div className="px-6 py-3 border-t border-border">
               <a href={cl.driveLink} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-[#0d4af5]/[0.06] border border-[#0d4af5]/[0.15] hover:bg-[#0d4af5]/[0.12] hover:border-[#0d4af5]/[0.3] transition-all group">
-                <div className="w-9 h-9 rounded-lg bg-[#0d4af5]/15 flex items-center justify-center shrink-0 group-hover:bg-[#0d4af5]/25 transition-all">
-                  <ExternalLink size={16} className="text-[#0d4af5]" />
+                className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-brand/[0.06] border border-brand/[0.15] hover:bg-brand/[0.12] hover:border-brand/[0.3] transition-all group">
+                <div className="w-9 h-9 rounded-lg bg-brand/15 flex items-center justify-center shrink-0 group-hover:bg-brand/25 transition-all">
+                  <ExternalLink size={16} className="text-brand" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-[#0d4af5]">Abrir Drive — {cl.name}</p>
-                  <p className="text-[10px] text-muted-foreground">Acesse logos, fotos e arquivos em alta resolucao</p>
+                  <p className="text-sm font-medium text-brand">Abrir Drive — {cl.name}</p>
+                  <p className="text-[10px] text-muted-foreground">Acesse logos, fotos e arquivos em alta resolução</p>
                 </div>
               </a>
             </div>
@@ -596,7 +596,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
           {role !== "designer" && !card.designRequestId && !card.designerDeliveredAt && (
             <Button
               variant="outline"
-              className="mr-auto flex items-center gap-2 text-[#8b5cf6] border-[#8b5cf6]/30 hover:bg-[#8b5cf6]/10"
+              className="mr-auto flex items-center gap-2 text-brand border-brand/30 hover:bg-brand/10"
               onClick={() => {
                 addDesignRequest({
                   title: `Arte: ${card.title}`,
@@ -619,19 +619,19 @@ export default function ContentCardModal({ card, onClose }: Props) {
           )}
           {/* Designer sees "Enviar Arte" instead */}
           {role === "designer" && !card.designerDeliveredAt && (
-            <span className="mr-auto text-xs text-[#0d4af5] flex items-center gap-1.5">
-              <Upload size={12} /> Use o botao "Enviar Arte" no kanban
+            <span className="mr-auto text-xs text-brand flex items-center gap-1.5">
+              <Upload size={12} /> Use o botão "Enviar Arte" no kanban
             </span>
           )}
           {role !== "designer" && card.designRequestId && !card.designerDeliveredAt && (
-            <span className="mr-auto text-xs text-amber-400 flex items-center gap-1.5">
+            <span className="mr-auto text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
               <Palette size={12} /> Aguardando design...
             </span>
           )}
           {card.designerDeliveredAt && !card.socialConfirmedAt && role !== "designer" && (
             <Button
               variant="outline"
-              className="mr-auto flex items-center gap-2 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+              className="mr-auto flex items-center gap-2 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
               onClick={() => {
                 updateContentCard(card.id, { socialConfirmedAt: new Date().toISOString(), socialConfirmedBy: currentUser });
               }}
@@ -645,10 +645,10 @@ export default function ContentCardModal({ card, onClose }: Props) {
           </Button>
           <Button
             onClick={handleSave}
-            className={`flex items-center gap-2 ${saved ? "bg-[#0d4af5] hover:bg-[#0d4af5]" : ""}`}
+            className={`flex items-center gap-2 ${saved ? "bg-primary hover:bg-primary" : ""}`}
           >
             <Save size={14} />
-            {saved ? "Salvo!" : "Salvar alteracoes"}
+            {saved ? "Salvo!" : "Salvar alterações"}
           </Button>
         </DialogFooter>
       </DialogContent>

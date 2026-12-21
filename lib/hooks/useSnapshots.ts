@@ -164,7 +164,7 @@ function generateFeedback(deltas: Delta[], currentSnapshot: Snapshot, previousSn
   const prevPeriod = previousSnapshot?.period ?? "anterior";
   const pctBatidas = deltas.length > 0 ? Math.round((positives.length / deltas.length) * 100) : 0;
 
-  const summary = `Desempenho ${period}: ${pctBatidas}% das metricas em evolucao positiva${
+  const summary = `Desempenho ${period}: ${pctBatidas}% das métricas em evolução positiva${
     criticals.length > 0 ? `. ${criticals.length} indicador(es) critico(s) detectado(s).` : "."
   }`;
 
@@ -179,7 +179,7 @@ function generateFeedback(deltas: Delta[], currentSnapshot: Snapshot, previousSn
   );
 
   // Suggestion
-  let suggestion = "Operacao estavel. Manter ritmo atual.";
+  let suggestion = "Operação estável. Manter ritmo atual.";
   if (criticals.length > 0) {
     const worst = criticals[0];
     if (worst.metric === "slaCompliance") {
@@ -189,12 +189,12 @@ function generateFeedback(deltas: Delta[], currentSnapshot: Snapshot, previousSn
     } else if (worst.metric === "churnRate") {
       suggestion = `Risco de churn subiu ${Math.abs(worst.delta).toFixed(0)}%. Acionar CS para contato proativo com clientes at_risk.`;
     } else if (worst.metric === "postsPublished") {
-      suggestion = `Producao de conteudo caiu ${Math.abs(worst.delta).toFixed(0)}%. Verificar gargalo no pipeline Social → Design → Publicacao.`;
+      suggestion = `Produção de conteúdo caiu ${Math.abs(worst.delta).toFixed(0)}%. Verificar gargalo no pipeline Social → Design → Publicação.`;
     } else {
-      suggestion = `Atencao em ${worst.label}: queda de ${Math.abs(worst.delta).toFixed(0)}%. Investigar causa raiz.`;
+      suggestion = `Atenção em ${worst.label}: queda de ${Math.abs(worst.delta).toFixed(0)}%. Investigar causa raiz.`;
     }
   } else if (negatives.length > 0) {
-    suggestion = `Pontos de atencao: ${negatives.map((d) => d.label).join(", ")}. Monitorar na proxima semana.`;
+    suggestion = `Pontos de atenção: ${negatives.map((d) => d.label).join(", ")}. Monitorar na próxima semana.`;
   } else if (positives.length >= 4) {
     suggestion = "Excelente performance! Considerar expandir metas para o proximo trimestre.";
   }
@@ -344,7 +344,7 @@ export function useSnapshots() {
     const curr = currentSnapshot;
 
     return [
-      calcDelta("healthScore", "Health Score Medio", curr.avgHealthScore, prev.avgHealthScore, "pts"),
+      calcDelta("healthScore", "Health Score Médio", curr.avgHealthScore, prev.avgHealthScore, "pts"),
       calcDelta("churnRate", "Taxa de Churn", curr.churnRate, prev.churnRate, "%", true),
       calcDelta("postsPublished", "Posts Publicados", curr.postsPublished, prev.postsPublished, "posts"),
       calcDelta("slaCompliance", "SLA Compliance", curr.slaCompliancePct, prev.slaCompliancePct, "%"),

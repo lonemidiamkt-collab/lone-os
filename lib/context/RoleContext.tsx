@@ -17,13 +17,13 @@ export interface UserProfile {
 // Hardcoded profiles for the login dropdown (emails match seed.sql)
 export const USER_PROFILES: UserProfile[] = [
   // Socios ADM (Full Access)
-  { id: "roberto",  name: "Roberto Lino",    role: "admin",    initials: "RL", color: "text-[#0d4af5]", email: "lonemidiamkt@gmail.com" },
-  { id: "lucas",    name: "Lucas Bueno",     role: "admin",    initials: "LB", color: "text-[#0d4af5]", email: "lucas@lonemidia.com" },
+  { id: "roberto",  name: "Roberto Lino",    role: "admin",    initials: "RL", color: "text-brand", email: "lonemidiamkt@gmail.com" },
+  { id: "lucas",    name: "Lucas Bueno",     role: "admin",    initials: "LB", color: "text-brand", email: "lucas@lonemidia.com" },
   // Gestao e Operacao
-  { id: "julio",    name: "Julio",           role: "manager",  initials: "JL", color: "text-[#0d4af5]", email: "julio@lonemidia.com" },
-  { id: "carlos",   name: "Carlos Augusto",  role: "social",   initials: "CA", color: "text-[#3b6ff5]", email: "carlos@lonemidia.com" },
-  { id: "pedro",    name: "Pedro Henrique",  role: "social",   initials: "PH", color: "text-[#3b6ff5]", email: "pedro@lonemidia.com" },
-  { id: "rodrigo",  name: "Rodrigo",         role: "designer", initials: "RD", color: "text-[#3b6ff5]", email: "rodrigo@lonemidia.com" },
+  { id: "julio",    name: "Julio",           role: "manager",  initials: "JL", color: "text-brand", email: "julio@lonemidia.com" },
+  { id: "carlos",   name: "Carlos Augusto",  role: "social",   initials: "CA", color: "text-brand", email: "carlos@lonemidia.com" },
+  { id: "pedro",    name: "Pedro Henrique",  role: "social",   initials: "PH", color: "text-brand", email: "pedro@lonemidia.com" },
+  { id: "rodrigo",  name: "Rodrigo",         role: "designer", initials: "RD", color: "text-brand", email: "rodrigo@lonemidia.com" },
 ];
 
 const ROLE_LABELS: Record<Role, string> = {

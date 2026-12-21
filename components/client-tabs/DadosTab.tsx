@@ -6,7 +6,7 @@ import { authedFetch } from "@/lib/supabase/authed-fetch";
 import {
   Building2, Shield, FileText, Eye, EyeOff, Download, Upload,
   Pencil, Check, Loader2, AlertTriangle, Send, ExternalLink,
-  Link as LinkIcon, Clock, CheckCircle, Mail, Settings,
+  Link as LinkIcon, Clock, CheckCircle, Mail, Settings, MessageCircle,
 } from "lucide-react";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 
@@ -264,33 +264,33 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           {client.docLogo ? (
             <img src={client.docLogo} alt="Logo" className="w-12 h-12 rounded-xl object-contain border border-border bg-card" />
           ) : (
-            <div className="w-12 h-12 rounded-xl bg-[#0d4af5]/15 border border-[#0d4af5]/20 flex items-center justify-center">
-              <span className="text-lg font-bold text-[#0d4af5]">{companyInitial}</span>
+            <div className="w-12 h-12 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center">
+              <span className="text-lg font-bold text-brand">{companyInitial}</span>
             </div>
           )}
           <div>
             <p className="text-sm font-medium text-foreground">{companyName}</p>
-            <p className="text-[10px] text-muted-foreground">QG de Informacoes</p>
+            <p className="text-[10px] text-muted-foreground">QG de Informações</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && (
             <button onClick={generateOnboardingLink} disabled={generatingLink}
-              className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-amber-500/30 hover:text-amber-400">
+              className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-amber-500/30 hover:text-lone-warning">
               {generatingLink ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-              Link de Correcao
+              Link de Correção
             </button>
           )}
           {isAdmin && editing ? (
             <>
               <button onClick={() => { setForm(initForm()); setEditing(false); }} className="btn-ghost text-xs border border-border">Cancelar</button>
               <button onClick={handleSave} disabled={saving}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-xs font-medium transition-colors disabled:opacity-50">
-                {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Salvar Alteracoes
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50">
+                {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Salvar Alterações
               </button>
             </>
           ) : isAdmin ? (
-            <button onClick={() => setEditing(true)} className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-primary/30 hover:text-primary">
+            <button onClick={() => setEditing(true)} className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-brand/30 hover:text-brand">
               <Pencil size={12} /> Editar Dados
             </button>
           ) : null}
@@ -300,7 +300,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {/* Link de Correção gerado */}
       {onboardingLink && (
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.03] p-4 space-y-2">
-          <p className="text-xs font-medium text-amber-400 flex items-center gap-1.5">
+          <p className="text-xs font-medium text-lone-warning flex items-center gap-1.5">
             <LinkIcon size={12} /> Link de Preenchimento Gerado
           </p>
           <div className="flex items-center gap-2">
@@ -312,14 +312,14 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
             />
             <button
               onClick={() => copyToClip(onboardingLink)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-medium hover:bg-amber-500/25 transition-colors border border-amber-500/20 whitespace-nowrap"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/15 text-lone-warning text-xs font-medium hover:bg-amber-500/25 transition-colors border border-amber-500/20 whitespace-nowrap"
             >
               <LinkIcon size={11} /> Copiar
             </button>
             <a
               href={`https://wa.me/?text=${encodeURIComponent("Olá! Segue o link para preencher/corrigir seus dados: " + onboardingLink)}`}
               target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20 whitespace-nowrap"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/15 text-lone-success text-xs font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20 whitespace-nowrap"
             >
               Enviar WA
             </a>
@@ -330,19 +330,19 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {/* Pendencies */}
       {missing.length > 0 && (
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.03] p-4">
-          <p className="text-xs font-medium text-amber-400 flex items-center gap-1.5 mb-2">
-            <AlertTriangle size={12} /> {missing.length} {missing.length === 1 ? "pendencia" : "pendencias"}
+          <p className="text-xs font-medium text-lone-warning flex items-center gap-1.5 mb-2">
+            <AlertTriangle size={12} /> {missing.length} {missing.length === 1 ? "pendência" : "pendências"}
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {missing.map((m) => <span key={m} className="text-[10px] px-2 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/15">{m}</span>)}
+            {missing.map((m) => <span key={m} className="text-[10px] px-2 py-1 rounded-lg bg-amber-500/10 text-lone-warning border border-amber-500/15">{m}</span>)}
           </div>
         </div>
       )}
 
       {/* BLOCO 0: Identidade Visual — em destaque, visivel a todos (team precisa do logo) */}
-      <div className="rounded-xl border border-[#0d4af5]/20 bg-gradient-to-br from-[#0d4af5]/[0.04] to-transparent p-5">
+      <div className="rounded-xl border border-brand/20 bg-gradient-to-br from-brand/[0.04] to-transparent p-5">
         <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5 mb-4">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0d4af5]" /> Identidade Visual
+          <span className="w-1.5 h-1.5 rounded-full bg-brand" /> Identidade Visual
         </p>
         <div className="flex items-center gap-5">
           <div className="shrink-0">
@@ -352,31 +352,31 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               </div>
             ) : (
               <div className="w-28 h-28 rounded-2xl border-2 border-dashed border-amber-500/30 bg-amber-500/[0.02] flex flex-col items-center justify-center gap-1.5">
-                <AlertTriangle size={18} className="text-amber-400" />
-                <span className="text-[10px] text-amber-400 text-center px-2">Logo pendente</span>
+                <AlertTriangle size={18} className="text-lone-warning" />
+                <span className="text-[10px] text-lone-warning text-center px-2">Logo pendente</span>
               </div>
             )}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-base font-semibold text-foreground truncate">{companyName}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              {client.docLogo ? "Disponivel para equipe social e design" : "Solicite ao cliente via link de correcao"}
+              {client.docLogo ? "Disponível para equipe social e design" : "Solicite ao cliente via link de correção"}
             </p>
             <div className="flex items-center gap-2 mt-3 flex-wrap">
               {client.docLogo && (
                 <>
                   <button onClick={() => window.open(client.docLogo!, "_blank", "noopener,noreferrer")}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5] text-white text-xs font-medium hover:bg-[#0d4af5]/80 transition-colors">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors">
                     <Download size={11} /> Baixar Logo
                   </button>
                   <a href={client.docLogo} target="_blank" rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-border hover:border-[#0d4af5]/30 transition-colors">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-border hover:border-brand/30 transition-colors">
                     <Eye size={11} /> Visualizar
                   </a>
                 </>
               )}
               {!client.docLogo && isAdmin && (
-                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-dashed border-border hover:border-[#0d4af5]/30 transition-colors cursor-pointer">
+                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-dashed border-border hover:border-brand/30 transition-colors cursor-pointer">
                   {uploading === "logo" ? <Loader2 size={11} className="animate-spin" /> : <Upload size={11} />}
                   {uploading === "logo" ? "Enviando..." : "Enviar Logo"}
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => {
@@ -393,15 +393,15 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       <div className="rounded-xl border border-border bg-card p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-            !latestContract ? "bg-zinc-500/10" : latestContract.status === "active" ? "bg-emerald-500/15" : latestContract.status === "expired" ? "bg-red-500/10" : "bg-zinc-500/10"
+            !latestContract ? "bg-muted" : latestContract.status === "active" ? "bg-emerald-500/15" : latestContract.status === "expired" ? "bg-red-500/10" : "bg-muted"
           }`}>
             {!latestContract ? <FileText size={18} className="text-muted-foreground" /> :
-             latestContract.status === "active" ? <CheckCircle size={18} className="text-emerald-500" /> :
-             latestContract.status === "expired" ? <Clock size={18} className="text-red-400" /> :
+             latestContract.status === "active" ? <CheckCircle size={18} className="text-lone-success" /> :
+             latestContract.status === "expired" ? <Clock size={18} className="text-lone-danger" /> :
              <FileText size={18} className="text-muted-foreground" />}
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Status Juridico</p>
+            <p className="text-xs text-muted-foreground">Status Jurídico</p>
             <p className="text-sm font-medium text-foreground">
               {!latestContract ? "Nenhum contrato" :
                latestContract.status === "active" ? `Contrato Ativo (V${latestContract.version})` :
@@ -411,7 +411,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           </div>
         </div>
         <button onClick={() => onNavigateTab("contratos")}
-          className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-[#0d4af5]/30 hover:text-[#0d4af5]">
+          className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-brand/30 hover:text-brand">
           <FileText size={11} /> {latestContract ? "Ver Contratos" : "Gerar Contrato"}
         </button>
       </div>
@@ -420,14 +420,14 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {form.phone && (
         <div className="rounded-xl border border-border bg-card p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center"><span className="text-lg">📱</span></div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center"><MessageCircle size={17} className="text-lone-success" /></div>
             <div>
               <p className="text-xs text-muted-foreground">WhatsApp do Cliente</p>
               <p className="text-sm font-medium text-foreground">{form.phone}</p>
             </div>
           </div>
           <a href={`https://wa.me/55${form.phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20">
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/15 text-lone-success text-xs font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20">
             <ExternalLink size={11} /> Abrir Conversa
           </a>
         </div>
@@ -436,13 +436,13 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {/* BLOCO 1: Identificacao */}
       <div className="rounded-xl border border-border bg-card p-5 space-y-4">
         <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-          <Building2 size={11} className="text-[#0d4af5]" /> Identificacao Corporativa
+          <Building2 size={11} className="text-brand" /> Identificação Corporativa
         </p>
         <div className="grid grid-cols-2 gap-x-6 gap-y-3">
           {([
-            { key: "nomeFantasia", label: "Nome Fantasia" }, { key: "razaoSocial", label: "Razao Social" },
+            { key: "nomeFantasia", label: "Nome Fantasia" }, { key: "razaoSocial", label: "Razão Social" },
             { key: "cnpj", label: "CNPJ" }, { key: "nicho", label: "Ramo / Nicho" },
-            { key: "contactName", label: "Responsavel" }, { key: "cpfCnpj", label: "CPF" },
+            { key: "contactName", label: "Responsável" }, { key: "cpfCnpj", label: "CPF" },
             { key: "phone", label: "WhatsApp" }, { key: "emailCorporativo", label: "E-mail" },
             { key: "enderecoCep", label: "CEP" }, { key: "enderecoRua", label: "Rua / Logradouro" },
             { key: "enderecoNumero", label: "Número" }, { key: "enderecoBairro", label: "Bairro" },
@@ -452,9 +452,9 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
               {editing ? (
                 <input value={form[key] || ""} onChange={(e) => setForm((p) => ({ ...p, [key]: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50 transition-colors" />
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50 transition-colors" />
               ) : (
-                <p className="text-sm text-foreground">{form[key] || <span className="text-muted-foreground italic">Nao informado</span>}</p>
+                <p className="text-sm text-foreground">{form[key] || <span className="text-muted-foreground italic">Não informado</span>}</p>
               )}
             </div>
           ))}
@@ -465,7 +465,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {role !== "designer" && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-            <Shield size={11} className="text-[#0d4af5]" /> Cofre de Acessos
+            <Shield size={11} className="text-brand" /> Cofre de Acessos
             {!isAdmin && <span className="text-[10px] text-muted-foreground normal-case font-normal ml-2">Mostrando apenas plataformas do seu departamento</span>}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -475,15 +475,15 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               return (
                 <div key={loginKey} className={`rounded-xl border p-4 space-y-3 ${hasLogin ? "border-border bg-surface" : "border-amber-500/20 bg-amber-500/[0.02]"}`}>
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-medium text-foreground flex items-center gap-1.5"><span>{icon}</span> {platform}</p>
+                    <p className="text-xs font-medium text-foreground flex items-center gap-1.5">{platform}</p>
                     <div className="flex items-center gap-1.5">
                       {hasLogin && (
                         <a href={testUrl} target="_blank" rel="noopener noreferrer"
-                          className="text-[10px] px-2 py-0.5 rounded bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 hover:bg-[#0d4af5]/20 transition-colors flex items-center gap-1">
+                          className="text-[10px] px-2 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 hover:bg-brand/20 transition-colors flex items-center gap-1">
                           <ExternalLink size={8} /> Testar
                         </a>
                       )}
-                      {!hasLogin && <span className="text-[10px] text-amber-400 flex items-center gap-1"><AlertTriangle size={10} /> Pendente</span>}
+                      {!hasLogin && <span className="text-[10px] text-lone-warning flex items-center gap-1"><AlertTriangle size={10} /> Pendente</span>}
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -491,23 +491,23 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                       <p className="text-[10px] text-muted-foreground uppercase">Login</p>
                       {editing ? (
                         <input value={form[loginKey] || ""} onChange={(e) => setForm((p) => ({ ...p, [loginKey]: e.target.value }))}
-                          className="w-full bg-card border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50" placeholder="Login / Email" />
+                          className="w-full bg-card border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50" placeholder="Login / Email" />
                       ) : (
                         <div className="flex items-center gap-2">
-                          <p className="text-sm text-foreground flex-1">{form[loginKey] || <span className="text-muted-foreground italic">Nao informado</span>}</p>
-                          {hasLogin && <button type="button" onClick={() => copyToClip(form[loginKey])} className="text-muted-foreground hover:text-[#0d4af5] transition-colors" title="Copiar"><LinkIcon size={11} /></button>}
+                          <p className="text-sm text-foreground flex-1">{form[loginKey] || <span className="text-muted-foreground italic">Não informado</span>}</p>
+                          {hasLogin && <button type="button" onClick={() => copyToClip(form[loginKey])} className="text-muted-foreground hover:text-brand transition-colors" title="Copiar"><LinkIcon size={11} /></button>}
                         </div>
                       )}
                     </div>
                     <div className="space-y-1">
                       <p className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
-                        Senha <Shield size={9} className="text-[#0d4af5]" />
+                        Senha <Shield size={9} className="text-brand" />
                       </p>
                       {editing ? (
                         <div className="relative">
                           <input type={showPw[pwKey] ? "text" : "password"} value={form[pwKey] || ""}
                             onChange={(e) => setForm((p) => ({ ...p, [pwKey]: e.target.value }))}
-                            className="w-full bg-card border border-border rounded-lg px-3 py-2 pr-9 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                            className="w-full bg-card border border-border rounded-lg px-3 py-2 pr-9 text-sm text-foreground outline-none focus:border-brand/50"
                             placeholder="Deixe em branco pra manter a senha atual" />
                           <button type="button" onClick={() => setShowPw((p) => ({ ...p, [pwKey]: !p[pwKey] }))} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                             {showPw[pwKey] ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -520,7 +520,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                               showPw[pwKey] ? form[pwKey] : "••••••••"
                             ) : (
                               <span className="text-muted-foreground italic font-sans text-[11px]">
-                                {revealingPw === pwKey ? "Descriptografando..." : "🔒 Armazenada (clique pra revelar)"}
+                                {revealingPw === pwKey ? "Descriptografando..." : "Armazenada (clique pra revelar)"}
                               </span>
                             )}
                           </p>
@@ -529,11 +529,11 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                               <button type="button" onClick={() => setShowPw((p) => ({ ...p, [pwKey]: !p[pwKey] }))} className="text-muted-foreground hover:text-foreground transition-colors">
                                 {showPw[pwKey] ? <EyeOff size={12} /> : <Eye size={12} />}
                               </button>
-                              <button type="button" onClick={() => copyToClip(form[pwKey])} className="text-muted-foreground hover:text-[#0d4af5] transition-colors" title="Copiar"><LinkIcon size={11} /></button>
+                              <button type="button" onClick={() => copyToClip(form[pwKey])} className="text-muted-foreground hover:text-brand transition-colors" title="Copiar"><LinkIcon size={11} /></button>
                             </>
                           ) : (
                             <button type="button" onClick={() => revealPassword(pwKey)} disabled={revealingPw === pwKey}
-                              className="text-muted-foreground hover:text-[#0d4af5] transition-colors disabled:opacity-50" title="Revelar senha">
+                              className="text-muted-foreground hover:text-brand transition-colors disabled:opacity-50" title="Revelar senha">
                               <Eye size={12} />
                             </button>
                           )}
@@ -554,7 +554,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Shield size={11} className="text-amber-400" /> Documentos Legais
+                <Shield size={11} className="text-lone-warning" /> Documentos Legais
               </p>
               <p className="text-[10px] text-amber-400/70 mt-1 flex items-center gap-1">
                 <Shield size={9} /> Acesso restrito a administradores
@@ -563,8 +563,8 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           </div>
           {(uploadError || openError) && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-              <AlertTriangle size={13} className="text-red-400 shrink-0" />
-              <span className="text-xs text-red-400">{uploadError ?? openError}</span>
+              <AlertTriangle size={13} className="text-lone-danger shrink-0" />
+              <span className="text-xs text-lone-danger">{uploadError ?? openError}</span>
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -583,29 +583,29 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     )}
                     {isPrivateRef(url) && (
                       <div className="flex items-center gap-2 p-3 rounded-lg bg-card border border-border">
-                        <Shield size={16} className="text-amber-400" />
+                        <Shield size={16} className="text-lone-warning" />
                         <span className="text-xs text-muted-foreground">Arquivo privado — gere link para visualizar</span>
                       </div>
                     )}
                     {!isPrivateRef(url) && url.match(/\.pdf$/i) && (
                       <div className="flex items-center gap-2 p-3 rounded-lg bg-card border border-border">
-                        <FileText size={18} className="text-[#0d4af5]" /><span className="text-xs text-muted-foreground">PDF</span>
+                        <FileText size={18} className="text-brand" /><span className="text-xs text-muted-foreground">PDF</span>
                       </div>
                     )}
                     <div className="flex gap-1.5">
                       <button onClick={() => handleSecureOpen(url, docType, false)}
                         disabled={opening === `${docType}-view`}
-                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all disabled:opacity-50">
+                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all disabled:opacity-50">
                         {opening === `${docType}-view` ? <Loader2 size={10} className="animate-spin" /> : <Eye size={10} />} Visualizar
                       </button>
                       <button onClick={() => handleSecureOpen(url, docType, true)}
                         disabled={opening === `${docType}-dl`}
-                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all disabled:opacity-50">
+                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all disabled:opacity-50">
                         {opening === `${docType}-dl` ? <Loader2 size={10} className="animate-spin" /> : <Download size={10} />} Baixar
                       </button>
                     </div>
                     {/* Substituir — admin pode enviar versão recebida via WhatsApp */}
-                    <label className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-zinc-700/50 text-[10px] text-muted-foreground hover:text-foreground hover:border-zinc-500/50 transition-all cursor-pointer">
+                    <label className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-border text-[10px] text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all cursor-pointer">
                       {uploading === docType ? <Loader2 size={10} className="animate-spin" /> : <Upload size={10} />}
                       {uploading === docType ? "Substituindo..." : "Substituir arquivo"}
                       <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => {
@@ -616,9 +616,9 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 ) : (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 p-4 rounded-lg border border-dashed border-border bg-card">
-                      <AlertTriangle size={14} className="text-amber-500" /><span className="text-xs text-amber-400">Pendente</span>
+                      <AlertTriangle size={14} className="text-lone-warning" /><span className="text-xs text-lone-warning">Pendente</span>
                     </div>
-                    <label className="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all cursor-pointer">
+                    <label className="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all cursor-pointer">
                       {uploading === docType ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
                       {uploading === docType ? "Enviando..." : "Enviar arquivo do WhatsApp"}
                       <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => {
@@ -637,75 +637,75 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {isAdmin && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-            <Settings size={11} className="text-[#0d4af5]" /> Configuracao Operacional
+            <Settings size={11} className="text-brand" /> Configuração Operacional
           </p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-3">
             <div className="space-y-1 col-span-2">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Servico</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Serviço</p>
               {editing ? (
                 <select value={form.serviceType || ""} onChange={(e) => setForm((p) => ({ ...p, serviceType: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
-                  <option value="">Nao definido</option>
-                  <option value="lone_growth">Lone Growth (Trafego + Social + Design)</option>
-                  <option value="assessoria_trafego">Assessoria de Trafego</option>
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
+                  <option value="">Não definido</option>
+                  <option value="lone_growth">Lone Growth (Tráfego + Social + Design)</option>
+                  <option value="assessoria_trafego">Assessoria de Tráfego</option>
                   <option value="assessoria_social">Assessoria de Social</option>
                   <option value="assessoria_design">Assessoria de Design</option>
                 </select>
               ) : (
                 <p className="text-sm text-foreground">
                   {form.serviceType === "lone_growth" ? "Lone Growth" :
-                   form.serviceType === "assessoria_trafego" ? "Assessoria de Trafego" :
+                   form.serviceType === "assessoria_trafego" ? "Assessoria de Tráfego" :
                    form.serviceType === "assessoria_social" ? "Assessoria de Social" :
                    form.serviceType === "assessoria_design" ? "Assessoria de Design" :
-                   <span className="text-muted-foreground italic">Nao definido</span>}
+                   <span className="text-muted-foreground italic">Não definido</span>}
                 </p>
               )}
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsavel Trafego</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsável Tráfego</p>
               {editing ? (
                 <select value={form.assignedTraffic || ""} onChange={(e) => setForm((p) => ({ ...p, assignedTraffic: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
                   <option value="">Nenhum</option>
                   {team.forField("assignedTraffic").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
               ) : (
-                <p className="text-sm text-foreground">{form.assignedTraffic || <span className="text-muted-foreground italic">Nao atribuido</span>}</p>
+                <p className="text-sm text-foreground">{form.assignedTraffic || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
               )}
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsavel Social</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsável Social</p>
               {editing ? (
                 <select value={form.assignedSocial || ""} onChange={(e) => setForm((p) => ({ ...p, assignedSocial: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
                   <option value="">Nenhum</option>
                   {team.forField("assignedSocial").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
               ) : (
-                <p className="text-sm text-foreground">{form.assignedSocial || <span className="text-muted-foreground italic">Nao atribuido</span>}</p>
+                <p className="text-sm text-foreground">{form.assignedSocial || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
               )}
             </div>
             <div className="space-y-1 col-span-2">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Designer Responsavel</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Designer Responsável</p>
               {editing ? (
                 <select value={form.assignedDesigner || ""} onChange={(e) => setForm((p) => ({ ...p, assignedDesigner: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
                   <option value="">Nenhum</option>
                   {team.forField("assignedDesigner").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
               ) : (
-                <p className="text-sm text-foreground">{form.assignedDesigner || <span className="text-muted-foreground italic">Nao atribuido</span>}</p>
+                <p className="text-sm text-foreground">{form.assignedDesigner || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Acoes do Sistema */}
+      {/* Ações do Sistema */}
       {isAdmin && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-            <Mail size={11} className="text-primary" /> Acoes do Sistema
+            <Mail size={11} className="text-brand" /> Ações do Sistema
           </p>
           <div className="flex items-center gap-3">
             <button onClick={handleResendWelcome} disabled={emailSending}
@@ -713,8 +713,8 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               {emailSending ? <Loader2 size={12} className="animate-spin" /> : <Mail size={12} />}
               {emailSending ? "Enviando..." : "Reenviar Boas-Vindas"}
             </button>
-            {emailStatus === "sent" && <span className="text-xs text-emerald-400 flex items-center gap-1"><Check size={12} /> Enviado</span>}
-            {emailStatus === "error" && <span className="text-xs text-red-400 flex items-center gap-1"><AlertTriangle size={12} /> Erro no envio</span>}
+            {emailStatus === "sent" && <span className="text-xs text-lone-success flex items-center gap-1"><Check size={12} /> Enviado</span>}
+            {emailStatus === "error" && <span className="text-xs text-lone-danger flex items-center gap-1"><AlertTriangle size={12} /> Erro no envio</span>}
           </div>
           <p className="text-[10px] text-muted-foreground">Envia o e-mail de boas-vindas para {form.emailCorporativo || form.phone || "(sem e-mail)"}</p>
         </div>

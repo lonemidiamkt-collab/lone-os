@@ -33,7 +33,7 @@ export default function SectionHeader({
           <button
             type="button"
             onClick={action.onClick}
-            className="text-[13px] font-medium text-primary hover:text-primary/80 transition-colors"
+            className="text-[13px] font-medium text-brand hover:text-brand/80 transition-colors"
           >
             {action.label}
           </button>

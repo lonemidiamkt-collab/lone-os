@@ -16,7 +16,7 @@ import type { ContentCard, Client, MoodType, Priority, SocialMonthlyReport, Mont
 import { getPriorityColor, getPriorityLabel, formatTimeSpent, getLiveTimeSpentMs, OVERTIME_THRESHOLD_MS } from "@/lib/utils";
 import {
   AlertTriangle, Calendar, Instagram, ImageIcon,
-  Smile, UserPlus, X, ExternalLink,
+  Smile, Meh, Angry, UserPlus, X, ExternalLink,
   Sparkles, Clock, Target, Zap, BarChart2,
   TrendingUp, Hash, Check, Plus, ChevronDown,
   Key, MessageCircle, Send, Eye, EyeOff, Save,
@@ -79,30 +79,30 @@ function getSlaBadge(status: string, columnEnteredAt?: Record<string, string>, s
 }
 
 const SLA_STYLES = {
-  warning: "text-muted-foreground bg-[#111118] border-[#1e1e2a]",
-  critical: "text-red-500 bg-red-500/10 border-red-500/20",
+  warning: "text-muted-foreground bg-card border-border",
+  critical: "text-lone-danger bg-red-500/10 border-red-500/20",
 };
 
 const DEADLINE_BADGE: Record<string, { label: string; color: string }> = {
-  overdue:  { label: "Vencido",  color: "bg-red-500/10 text-red-500 border-red-500/20" },
-  today:    { label: "Hoje",     color: "bg-[#111118] text-muted-foreground border-[#1e1e2a]" },
-  tomorrow: { label: "Amanhã",   color: "bg-[#111118] text-muted-foreground border-[#1e1e2a]" },
-  soon:     { label: "Em breve", color: "bg-primary/15 text-primary border-primary/20" },
+  overdue:  { label: "Vencido",  color: "bg-red-500/10 text-lone-danger border-red-500/20" },
+  today:    { label: "Hoje",     color: "bg-card text-muted-foreground border-border" },
+  tomorrow: { label: "Amanhã",   color: "bg-card text-muted-foreground border-border" },
+  soon:     { label: "Em breve", color: "bg-brand/15 text-brand border-brand/20" },
 };
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
 const HEALTH_CONFIG: Record<string, { label: string; led: string; color: string; bg: string; border: string }> = {
-  good:       { label: "On Fire",    led: "led led-healthy",  color: "text-primary",       bg: "bg-primary/5",    border: "border-primary/20" },
-  average:    { label: "Atenção",    led: "led led-attention", color: "text-muted-foreground",      bg: "bg-[#0a0a10]",     border: "border-[#1a1a22]" },
-  at_risk:    { label: "Crítico",    led: "led led-critical",  color: "text-red-500",       bg: "bg-red-500/5",    border: "border-red-500/20" },
-  onboarding: { label: "Onboarding", led: "led led-healthy",  color: "text-primary",       bg: "bg-primary/5",    border: "border-primary/20" },
+  good:       { label: "On Fire",    led: "led led-healthy",  color: "text-brand",       bg: "bg-brand/5",    border: "border-brand/20" },
+  average:    { label: "Atenção",    led: "led led-attention", color: "text-muted-foreground",      bg: "bg-background",     border: "border-border" },
+  at_risk:    { label: "Crítico",    led: "led led-critical",  color: "text-lone-danger",       bg: "bg-red-500/5",    border: "border-red-500/20" },
+  onboarding: { label: "Onboarding", led: "led led-healthy",  color: "text-brand",       bg: "bg-brand/5",    border: "border-brand/20" },
 };
 
 const MOOD_CONFIG = {
-  happy:   { emoji: "😄", label: "Satisfeito", color: "text-primary" },
-  neutral: { emoji: "😐", label: "Neutro",     color: "text-muted-foreground" },
-  angry:   { emoji: "😠", label: "Irritado",   color: "text-red-500" },
+  happy:   { icon: Smile, label: "Satisfeito", color: "text-lone-success" },
+  neutral: { icon: Meh,   label: "Neutro",     color: "text-muted-foreground" },
+  angry:   { icon: Angry, label: "Irritado",   color: "text-lone-danger" },
 };
 
 const TONE_LABELS: Record<string, string> = {
@@ -110,25 +110,25 @@ const TONE_LABELS: Record<string, string> = {
 };
 
 const CONTENT_COLUMNS = [
-  { id: "ideas",          title: "Ideias",             color: "bg-zinc-600" },
-  { id: "script",         title: "Roteiro",            color: "bg-zinc-600" },
-  { id: "in_production",  title: "Em Producao",        color: "bg-primary" },
-  { id: "blocked",        title: "Bloqueado (Design)", color: "bg-red-500" },
-  { id: "approval",       title: "Aprovacao Interna",  color: "bg-zinc-500" },
-  { id: "client_approval",title: "Aprovacao Cliente",  color: "bg-zinc-500" },
-  { id: "scheduled",      title: "Agendado",           color: "bg-zinc-500" },
-  { id: "published",      title: "Publicado",          color: "bg-primary" },
+  { id: "ideas",          title: "Ideias",             color: "bg-muted-foreground/60" },
+  { id: "script",         title: "Roteiro",            color: "bg-muted-foreground/60" },
+  { id: "in_production",  title: "Em Produção",        color: "bg-brand" },
+  { id: "blocked",        title: "Bloqueado (Design)", color: "bg-lone-danger" },
+  { id: "approval",       title: "Aprovação Interna",  color: "bg-lone-warning" },
+  { id: "client_approval",title: "Aprovação Cliente",  color: "bg-lone-warning" },
+  { id: "scheduled",      title: "Agendado",           color: "bg-primary" },
+  { id: "published",      title: "Publicado",          color: "bg-lone-success" },
 ];
 
 const STATUS_DOT: Record<ContentCard["status"], string> = {
-  ideas: "bg-zinc-600",
-  script: "bg-zinc-600",
-  in_production: "bg-primary",
-  blocked: "bg-red-500",
-  approval: "bg-zinc-500",
-  client_approval: "bg-zinc-500",
-  scheduled: "bg-zinc-500",
-  published: "bg-primary",
+  ideas: "bg-muted-foreground/60",
+  script: "bg-muted-foreground/60",
+  in_production: "bg-brand",
+  blocked: "bg-lone-danger",
+  approval: "bg-lone-warning",
+  client_approval: "bg-lone-warning",
+  scheduled: "bg-primary",
+  published: "bg-lone-success",
 };
 
 const MONTHS = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
@@ -141,7 +141,7 @@ function Confetti() {
     Array.from({ length: 40 }, (_, i) => ({
       left: `${(i * 2.5) % 100}%`,
       top: `-${(i * 0.5) % 20}%`,
-      color: ["#0d4af5", "#1a4cff", "#3b6ff5", "#5588ff", "#0d4af5", "#1a4cff"][i % 6],
+      color: ["#14213D", "#F4EDE0", "#9DB7FF", "#1E44B8", "#C9A96A", "#F4EDE0"][i % 6],
       delay: `${(i * 0.05) % 2}s`,
       duration: `${1 + (i * 0.05) % 2}s`,
       rotate: `${(i * 9) % 360}deg`,
@@ -149,7 +149,7 @@ function Confetti() {
   []);
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-[100] overflow-hidden">
+    <div className="fixed inset-0 pointer-events-none z-[210] overflow-hidden">
       {items.map((item, i) => (
         <div
           key={i}
@@ -179,11 +179,11 @@ interface OnboardingCompleteModalProps {
 
 function OnboardingCompleteModal({ client, onMoveActive, onMoveActiveAndIdeas, onClose }: OnboardingCompleteModalProps) {
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl p-6 animate-fade-in">
         <div className="text-center mb-5">
-          <div className="text-4xl mb-3">🎉</div>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-[var(--lone-success-bg)] border border-[var(--lone-success-border)] flex items-center justify-center"><CheckCircle size={22} className="text-lone-success" /></div>
           <h3 className="text-lg font-bold text-foreground mb-2">Onboarding Concluído!</h3>
           <p className="text-sm text-muted-foreground">
             Deseja mover <span className="text-foreground font-semibold">{client.name}</span> para Ativo e gerar as primeiras pautas com IA?
@@ -254,7 +254,7 @@ function CalendarView({ cards, onDayClick }: CalendarViewProps) {
     <div className="card">
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-semibold text-foreground flex items-center gap-2">
-          <Calendar size={16} className="text-primary" />
+          <Calendar size={16} className="text-brand" />
           Calendário — {MONTHS[month]} {year}
         </h3>
         <span className="text-xs text-muted-foreground">
@@ -274,8 +274,8 @@ function CalendarView({ cards, onDayClick }: CalendarViewProps) {
               key={i}
               onClick={() => day && handleDayClick(day)}
               className={`min-h-[52px] rounded-lg flex flex-col items-center gap-0.5 p-1 text-xs transition-colors ${
-                isToday ? "bg-primary text-primary-foreground font-bold" :
-                isSelected ? "bg-primary/20 border border-primary/40 text-foreground" :
+                isToday ? "bg-brand/15 ring-1 ring-inset ring-brand/50 text-foreground font-bold cursor-pointer" :
+                day && isSelected ? "bg-muted border border-border text-foreground cursor-pointer" :
                 day ? "hover:bg-muted text-foreground cursor-pointer" : ""
               }`}
             >
@@ -317,7 +317,7 @@ function CalendarView({ cards, onDayClick }: CalendarViewProps) {
             </div>
           ) : (
             <button
-              className="text-xs text-primary hover:underline"
+              className="text-xs text-brand hover:underline"
               onClick={() => onDayClick && onDayClick(selectedDay, [])}
             >
               Nenhum conteúdo — clique para criar
@@ -405,7 +405,7 @@ function PersonalDashboard({ userName, cards, clients, moodHistory }: PersonalDa
           </p>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-bold text-primary tracking-tight">{myCards.length}</p>
+          <p className="text-2xl font-bold text-foreground tracking-tight">{myCards.length}</p>
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Total cards</p>
         </div>
       </div>
@@ -417,21 +417,21 @@ function PersonalDashboard({ userName, cards, clients, moodHistory }: PersonalDa
           overdue.length > 0
             ? "bg-red-500/5 border-red-500/20"
             : dueSoon.length > 0
-              ? "bg-primary/5 border-primary/20"
+              ? "bg-brand/5 border-brand/20"
               : "bg-card border-border"
         }`}>
           <div className="flex items-center gap-2 mb-2">
-            <Clock size={13} className={overdue.length > 0 ? "text-red-500" : "text-primary"} />
+            <Clock size={13} className={overdue.length > 0 ? "text-lone-danger" : "text-brand"} />
             <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Entregas</span>
           </div>
           {overdue.length > 0 ? (
             <div>
-              <p className="text-xl font-bold text-red-500 tracking-tight">{overdue.length}</p>
+              <p className="text-xl font-bold text-lone-danger tracking-tight">{overdue.length}</p>
               <p className="text-[10px] text-red-500/70">vencido(s)</p>
             </div>
           ) : dueSoon.length > 0 ? (
             <div>
-              <p className="text-xl font-bold text-primary tracking-tight">{dueSoon.length}</p>
+              <p className="text-xl font-bold text-foreground tracking-tight">{dueSoon.length}</p>
               <p className="text-[10px] text-muted-foreground">até amanhã</p>
             </div>
           ) : (
@@ -444,13 +444,13 @@ function PersonalDashboard({ userName, cards, clients, moodHistory }: PersonalDa
 
         {/* SLA alerts */}
         <div className={`rounded-xl p-4 border ${
-          slaAlerts.length > 0 ? "bg-[#0a0a10] border-[#1e1e2a]" : "bg-card border-border"
+          slaAlerts.length > 0 ? "bg-background border-border" : "bg-card border-border"
         }`}>
           <div className="flex items-center gap-2 mb-2">
             <AlertTriangle size={13} className={slaAlerts.length > 0 ? "text-muted-foreground" : "text-muted-foreground"} />
             <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Gargalos</span>
           </div>
-          <p className={`text-xl font-bold tracking-tight ${slaAlerts.length > 0 ? "text-[#c0c0cc]" : "text-muted-foreground"}`}>
+          <p className={`text-xl font-bold tracking-tight ${slaAlerts.length > 0 ? "text-foreground/80" : "text-muted-foreground"}`}>
             {slaAlerts.length}
           </p>
           <p className="text-[10px] text-muted-foreground">card(s) parado(s) 24h+</p>
@@ -458,13 +458,13 @@ function PersonalDashboard({ userName, cards, clients, moodHistory }: PersonalDa
 
         {/* Check-in needed */}
         <div className={`rounded-xl p-4 border ${
-          noCheckin.length > 0 ? "bg-primary/5 border-primary/20" : "bg-card border-border"
+          noCheckin.length > 0 ? "bg-brand/5 border-brand/20" : "bg-card border-border"
         }`}>
           <div className="flex items-center gap-2 mb-2">
-            <Smile size={13} className={noCheckin.length > 0 ? "text-primary" : "text-muted-foreground"} />
+            <Smile size={13} className={noCheckin.length > 0 ? "text-brand" : "text-muted-foreground"} />
             <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Check-in</span>
           </div>
-          <p className={`text-xl font-bold tracking-tight ${noCheckin.length > 0 ? "text-primary" : "text-muted-foreground"}`}>
+          <p className={`text-xl font-bold tracking-tight ${noCheckin.length > 0 ? "text-brand" : "text-muted-foreground"}`}>
             {noCheckin.length}
           </p>
           <p className="text-[10px] text-muted-foreground">sem check-in 3+ dias</p>
@@ -483,7 +483,7 @@ function PersonalDashboard({ userName, cards, clients, moodHistory }: PersonalDa
                   <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${isOverdue ? "bg-red-500" : "bg-primary"}`} />
                   <span className="text-foreground truncate flex-1">{card.title}</span>
                   <span className="text-muted-foreground shrink-0">{card.clientName}</span>
-                  <span className={`shrink-0 font-medium ${isOverdue ? "text-red-500" : "text-muted-foreground"}`}>
+                  <span className={`shrink-0 font-medium ${isOverdue ? "text-lone-danger" : "text-muted-foreground"}`}>
                     {card.dueDate}
                   </span>
                 </div>
@@ -528,14 +528,14 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
 
   return (
     <div
-      className={`bg-card border rounded-xl p-5 hover:border-primary/40 transition-all cursor-pointer ${
+      className={`bg-card border rounded-xl p-5 hover:border-brand/40 transition-all cursor-pointer ${
         isAtRisk ? "border-red-500/30" : "border-border"
       }`}
       onClick={onOpen360}
     >
       {/* Row 1: Avatar + Name + Status LED */}
       <div className="flex items-center gap-3 mb-4">
-        <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-sm font-bold text-primary shrink-0 tracking-tight">
+        <div className="w-10 h-10 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-sm font-bold text-foreground shrink-0 tracking-tight">
           {client.name.split(" ").map(w => w[0]).join("").slice(0, 2)}
         </div>
         <div className="flex-1 min-w-0">
@@ -543,7 +543,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
             <h3 className="font-semibold text-foreground text-sm tracking-tight truncate">{client.name}</h3>
             <div className={health.led} title={health.label} />
             {inactivity === "urgent" && (
-              <span className="text-[10px] text-red-500 font-medium animate-pulse">URGENTE</span>
+              <span className="text-[10px] text-lone-danger font-medium animate-pulse">URGENTE</span>
             )}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
@@ -569,7 +569,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
             <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Posts</span>
             <span className="text-[10px] text-muted-foreground font-medium">{postsNow}/{postsGoal}</span>
           </div>
-          <div className="h-1 bg-[#111118] rounded-full overflow-hidden">
+          <div className="h-1 bg-card rounded-full overflow-hidden">
             <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${postsPct}%` }} />
           </div>
         </div>
@@ -578,7 +578,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
         <div className="text-center">
           <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Humor</span>
           {mood ? (
-            <span className="text-xs text-muted-foreground mt-1 block">{mood.emoji} {mood.label}</span>
+            <span className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1"><mood.icon size={12} className={mood.color} aria-hidden /> {mood.label}</span>
           ) : (
             <span className="text-xs text-muted-foreground mt-1 block">—</span>
           )}
@@ -587,7 +587,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
         {/* Activity */}
         <div className="text-right">
           <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Atividade</span>
-          <span className={`text-xs mt-1 block ${inactivity === "urgent" ? "text-red-500" : inactivity === "warning" ? "text-muted-foreground" : "text-primary"}`}>
+          <span className={`text-xs mt-1 block ${inactivity === "urgent" ? "text-lone-danger" : inactivity === "warning" ? "text-muted-foreground" : "text-brand"}`}>
             {activityLabel}
           </span>
         </div>
@@ -595,12 +595,12 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
 
       {/* Onboarding progress (only if onboarding) */}
       {client.status === "onboarding" && obItems.length > 0 && (
-        <div className="mb-4 p-3 bg-primary/5 rounded-lg border border-primary/10">
+        <div className="mb-4 p-3 bg-brand/5 rounded-lg border border-brand/10">
           <div className="flex items-center justify-between text-[10px] mb-1.5">
-            <span className="text-primary uppercase tracking-wider font-medium">Onboarding</span>
-            <span className="text-primary font-semibold">{obPct}%</span>
+            <span className="text-brand uppercase tracking-wider font-medium">Onboarding</span>
+            <span className="text-brand font-semibold">{obPct}%</span>
           </div>
-          <div className="h-1 bg-primary/10 rounded-full overflow-hidden">
+          <div className="h-1 bg-brand/10 rounded-full overflow-hidden">
             <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${obPct}%` }} />
           </div>
           <p className="text-[10px] text-muted-foreground mt-1.5">{obDone} de {obItems.length} etapas</p>
@@ -608,18 +608,18 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
       )}
 
       {/* Bottom actions */}
-      <div className="flex items-center justify-between pt-3 border-t border-[#1a1a22]/80">
+      <div className="flex items-center justify-between pt-3 border-t border-border">
         <div className="flex items-center gap-1">
           <button
             onClick={(e) => { e.stopPropagation(); onIdeas(client); }}
-            className="p-1.5 rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+            className="p-1.5 rounded-lg hover:bg-brand/10 text-muted-foreground hover:text-brand transition-colors"
             title="Gerar ideias"
           >
             <Sparkles size={14} />
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onMood(client.id); }}
-            className="p-1.5 rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+            className="p-1.5 rounded-lg hover:bg-brand/10 text-muted-foreground hover:text-brand transition-colors"
             title="Check-in de humor"
           >
             <Smile size={14} />
@@ -627,7 +627,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
           <Link
             href={`/clients/${client.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="p-1.5 rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+            className="p-1.5 rounded-lg hover:bg-brand/10 text-muted-foreground hover:text-brand transition-colors"
             title="Ver perfil"
           >
             <ExternalLink size={14} />
@@ -656,7 +656,7 @@ function MoodModal({ clientName, onSave, onClose }: MoodModalProps) {
   const [note, setNote] = useState("");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-sm bg-card border border-border rounded-2xl shadow-2xl p-6 animate-fade-in">
         <div className="flex items-center justify-between mb-4">
@@ -675,11 +675,11 @@ function MoodModal({ clientName, onSave, onClose }: MoodModalProps) {
                 onClick={() => setSelected(m)}
                 className={`flex-1 flex flex-col items-center gap-1.5 py-3 rounded-xl border transition-all ${
                   selected === m
-                    ? "bg-primary/15 border-primary/40 text-foreground"
+                    ? "bg-brand/15 border-brand/40 text-foreground"
                     : "border-border text-muted-foreground hover:border-muted hover:text-foreground"
                 }`}
               >
-                <span className="text-2xl">{cfg.emoji}</span>
+                <cfg.icon size={22} className={cfg.color} aria-hidden />
                 <span className="text-xs font-medium">{cfg.label}</span>
               </button>
             );
@@ -769,7 +769,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
       <DialogContent className="max-w-md max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-6 pt-6 pb-4 shrink-0">
           <DialogTitle className="flex items-center gap-2">
-            <ImageIcon size={16} className="text-primary" />
+            <ImageIcon size={16} className="text-brand" />
             Novo Conteúdo
           </DialogTitle>
           {defaultDate && (
@@ -804,7 +804,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
               ))}
             </select>
             {role === "social" && visibleClients.length === 0 && (
-              <p className="text-[10px] text-amber-400 mt-1">Você ainda não tem clientes na sua carteira. Fale com a gerência.</p>
+              <p className="text-[10px] text-amber-700 dark:text-amber-400 mt-1">Você ainda não tem clientes na sua carteira. Fale com a gerência.</p>
             )}
           </div>
 
@@ -828,7 +828,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as ContentCard["priority"])}
                 className={`flex h-9 w-full rounded-md border px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                  priority === "critical" ? "border-red-500/50 bg-red-500/5" : priority === "high" ? "border-yellow-500/50 bg-[#0d4af5]/5" : "border-input bg-background"
+                  priority === "critical" ? "border-red-500/50 bg-red-500/5" : priority === "high" ? "border-yellow-500/50 bg-brand/5" : "border-input bg-background"
                 }`}
               >
                 <option value="low">Baixa</option>
@@ -866,7 +866,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
           </div>
 
           {(!dueDate || !dueTime) && (
-            <p className="text-xs text-red-400">Data e horário são obrigatórios para enviar a demanda ao designer.</p>
+            <p className="text-xs text-red-700 dark:text-red-400">Data e horário são obrigatórios para enviar a demanda ao designer.</p>
           )}
 
           {/* Briefing — Markdown editor (Trello-like) */}
@@ -883,18 +883,18 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
 
           {/* Drive link auto-recovered */}
           {selectedClient && (
-            <div className={`rounded-lg p-3 ${selectedClient.driveLink ? "bg-[#0d4af5]/[0.04] border border-[#0d4af5]/[0.1]" : "bg-amber-500/[0.04] border border-amber-500/[0.1]"}`}>
+            <div className={`rounded-lg p-3 ${selectedClient.driveLink ? "bg-brand/[0.04] border border-brand/[0.1]" : "bg-amber-500/[0.04] border border-amber-500/[0.1]"}`}>
               {selectedClient.driveLink ? (
                 <div className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#0d4af5] shrink-0" />
-                  <p className="text-[10px] text-[#0d4af5] font-medium">Link do Drive recuperado do cadastro</p>
+                  <CheckCircle size={12} className="text-brand shrink-0" />
+                  <p className="text-[10px] text-brand font-medium">Link do Drive recuperado do cadastro</p>
                   <a href={selectedClient.driveLink} target="_blank" rel="noopener noreferrer"
-                    className="text-[10px] text-muted-foreground hover:text-[#0d4af5] ml-auto flex items-center gap-1">
+                    className="text-[10px] text-muted-foreground hover:text-brand ml-auto flex items-center gap-1">
                     Abrir <ExternalLink size={9} />
                   </a>
                 </div>
               ) : (
-                <p className="text-[10px] text-amber-400 font-medium">
+                <p className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
                   Cliente sem pasta Drive cadastrada. Cadastre em Clientes → Editar.
                 </p>
               )}
@@ -903,8 +903,8 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
 
           {/* Client fixed briefing preview */}
           {selectedClient?.fixedBriefing && (
-            <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
-              <p className="text-[10px] text-primary uppercase tracking-wider font-medium mb-1">Briefing Fixo — {selectedClient.name}</p>
+            <div className="bg-brand/5 border border-brand/20 rounded-lg p-3">
+              <p className="text-[10px] text-brand uppercase tracking-wider font-medium mb-1">Briefing Fixo — {selectedClient.name}</p>
               <p className="text-xs text-muted-foreground leading-relaxed">{selectedClient.fixedBriefing}</p>
             </div>
           )}
@@ -995,21 +995,21 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-2xl mx-4 bg-background border border-white/[0.06] rounded-2xl shadow-[0_8px_40px_rgba(0,0,0,0.5)] animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="h-px w-full bg-gradient-to-r from-transparent via-[#0d4af5]/20 to-transparent shrink-0" />
+      <div className="relative w-full max-w-2xl mx-4 bg-popover border border-border rounded-2xl shadow-2xl animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-brand/20 to-transparent shrink-0" />
 
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <Layers size={18} className="text-[#0d4af5]" />
-                Criacao em Batch
+                <Layers size={18} className="text-brand" />
+                Criação em Batch
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Crie varios cards de conteudo de uma vez
+                Crie vários cards de conteúdo de uma vez
               </p>
             </div>
-            <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/5">
+            <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/5">
               <X size={16} />
             </button>
           </div>
@@ -1019,14 +1019,14 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
             <div className="space-y-1.5">
               <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Cliente</label>
               <select value={clientId} onChange={(e) => setClientId(e.target.value)}
-                className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none">
+                className="w-full bg-foreground/[0.03] border border-border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none">
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
               <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Prioridade (todos)</label>
               <select value={priority} onChange={(e) => setPriority(e.target.value as ContentCard["priority"])}
-                className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none">
+                className="w-full bg-foreground/[0.03] border border-border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none">
                 <option value="low">Baixa</option>
                 <option value="medium">Media</option>
                 <option value="high">Alta</option>
@@ -1037,7 +1037,7 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
 
           {/* Drive link indicator */}
           {selectedClient && (
-            <div className={`rounded-lg px-3 py-2 text-[10px] ${selectedClient.driveLink ? "bg-[#0d4af5]/[0.04] border border-[#0d4af5]/[0.1] text-[#0d4af5]" : "bg-amber-500/[0.04] border border-amber-500/[0.1] text-amber-400"}`}>
+            <div className={`rounded-lg px-3 py-2 text-[10px] ${selectedClient.driveLink ? "bg-brand/[0.04] border border-brand/[0.1] text-brand" : "bg-amber-500/[0.04] border border-amber-500/[0.1] text-amber-700 dark:text-amber-400"}`}>
               {selectedClient.driveLink ? (
                 <span className="flex items-center gap-1.5">
                   <CheckCircle size={10} /> Drive do cliente vinculado automaticamente
@@ -1051,7 +1051,7 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
           {/* Rows */}
           <div className="space-y-2">
             <div className="grid grid-cols-[1fr_100px_120px_70px_32px] gap-2 text-[10px] text-muted-foreground uppercase tracking-wider px-1">
-              <span>Titulo</span>
+              <span>Título</span>
               <span>Formato</span>
               <span>Data</span>
               <span>Hora</span>
@@ -1063,58 +1063,58 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
                   value={row.title}
                   onChange={(e) => updateRow(row.id, "title", e.target.value)}
                   placeholder={`Card ${i + 1}...`}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-foreground/[0.03] border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none"
                 />
                 <select
                   value={row.format}
                   onChange={(e) => updateRow(row.id, "format", e.target.value)}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-foreground/[0.03] border border-border rounded-lg px-2 py-2 text-xs text-foreground focus:border-brand/50 outline-none"
                 >
                   {["Post", "Reels", "Story", "Carrossel", "BTS"].map((f) => <option key={f}>{f}</option>)}
                 </select>
                 <input
                   type="date" value={row.dueDate}
                   onChange={(e) => updateRow(row.id, "dueDate", e.target.value)}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-foreground/[0.03] border border-border rounded-lg px-2 py-2 text-xs text-foreground focus:border-brand/50 outline-none"
                 />
                 <input
                   type="time" value={row.dueTime}
                   onChange={(e) => updateRow(row.id, "dueTime", e.target.value)}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-foreground/[0.03] border border-border rounded-lg px-2 py-2 text-xs text-foreground focus:border-brand/50 outline-none"
                 />
                 <button
                   onClick={() => removeRow(row.id)}
                   disabled={rows.length <= 1}
                   title={rows.length <= 1 ? "Mínimo de 1 linha" : "Remover linha"}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-all disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:text-muted-foreground disabled:hover:bg-transparent">
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-all disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:text-muted-foreground disabled:hover:bg-transparent">
                   <Trash2 size={12} />
                 </button>
               </div>
             ))}
             <button onClick={addRow}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-white/[0.03] transition-all w-full justify-center border border-dashed border-white/[0.06]">
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-foreground/[0.03] transition-all w-full justify-center border border-dashed border-border">
               <Plus size={12} /> Adicionar linha
             </button>
           </div>
 
           {/* Summary */}
-          <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+          <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-foreground/[0.02] border border-border">
             <span className="text-xs text-muted-foreground">
               {filledRows.length} card(s) preenchido(s) de {rows.length} total
             </span>
             {selectedClient && (
-              <span className="text-xs text-[#0d4af5]">→ {selectedClient.name}</span>
+              <span className="text-xs text-brand">→ {selectedClient.name}</span>
             )}
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-white/[0.04] shrink-0">
-          <button onClick={onClose} className="px-4 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all">
+        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
+          <button onClick={onClose} className="px-4 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-foreground/5 transition-all">
             Cancelar
           </button>
           <button onClick={handleSubmit} disabled={filledRows.length === 0}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0d4af5] text-white text-xs font-semibold hover:bg-[#0d4af5]/80 transition-all disabled:opacity-30">
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all disabled:opacity-30">
             <Layers size={12} /> Criar {filledRows.length} Card(s)
           </button>
         </div>
@@ -1171,9 +1171,9 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
 
   return (
     <div className={`flex items-center gap-2 px-4 py-3 rounded-xl border mb-4 transition-all flex-wrap ${
-      success ? "border-primary/40 bg-primary/5" : "border-border bg-card"
+      success ? "border-brand/40 bg-brand/5" : "border-border bg-card"
     }`}>
-      <Zap size={14} className="text-primary shrink-0" />
+      <Zap size={14} className="text-brand shrink-0" />
       <input
         ref={inputRef}
         value={title}
@@ -1252,12 +1252,12 @@ function AddMemberModal({ onAdd, onClose }: { onAdd: (name: string, password: st
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-sm bg-card border border-border rounded-lg shadow-2xl p-6 animate-fade-in">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-            <UserPlus size={15} className="text-primary" /> Novo Social Media
+            <UserPlus size={15} className="text-brand" /> Novo Social Media
           </h3>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
         </div>
@@ -1284,7 +1284,7 @@ function AddMemberModal({ onAdd, onClose }: { onAdd: (name: string, password: st
           </div>
         </div>
         {(!name.trim() || !password.trim()) && (
-          <p className="text-xs text-amber-400 mb-3">
+          <p className="text-xs text-amber-700 dark:text-amber-400 mb-3">
             {!name.trim() && !password.trim() ? "Preencha o nome e a senha." : !name.trim() ? "Nome obrigatório." : "Senha obrigatória."}
           </p>
         )}
@@ -1319,17 +1319,17 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
   const [saved, setSaved] = useState<string | null>(null);
 
   const FIELDS = [
-    { key: "instagramLogin", label: "Instagram Login", icon: "📸" },
-    { key: "instagramPassword", label: "Instagram Senha", icon: "🔒", isPassword: true },
-    { key: "facebookLogin", label: "Facebook Login", icon: "👥" },
-    { key: "facebookPassword", label: "Facebook Senha", icon: "🔒", isPassword: true },
-    { key: "tiktokLogin", label: "TikTok Login", icon: "🎵" },
-    { key: "tiktokPassword", label: "TikTok Senha", icon: "🔒", isPassword: true },
-    { key: "mlabsLogin", label: "mLabs Login", icon: "📊" },
-    { key: "mlabsPassword", label: "mLabs Senha", icon: "🔒", isPassword: true },
-    { key: "canvaLink", label: "Canva Link", icon: "🎨" },
-    { key: "driveLink", label: "Drive Link", icon: "📁" },
-    { key: "otherNotes", label: "Observações", icon: "📝" },
+    { key: "instagramLogin", label: "Instagram Login" },
+    { key: "instagramPassword", label: "Instagram Senha", isPassword: true },
+    { key: "facebookLogin", label: "Facebook Login" },
+    { key: "facebookPassword", label: "Facebook Senha", isPassword: true },
+    { key: "tiktokLogin", label: "TikTok Login" },
+    { key: "tiktokPassword", label: "TikTok Senha", isPassword: true },
+    { key: "mlabsLogin", label: "mLabs Login" },
+    { key: "mlabsPassword", label: "mLabs Senha", isPassword: true },
+    { key: "canvaLink", label: "Canva Link" },
+    { key: "driveLink", label: "Drive Link" },
+    { key: "otherNotes", label: "Observações" },
   ];
 
   const startEdit = (clientId: string) => {
@@ -1356,7 +1356,7 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
   return (
     <div className="animate-fade-in space-y-4">
       <div className="flex items-center gap-2 mb-2">
-        <Key size={15} className="text-primary" />
+        <Key size={15} className="text-brand" />
         <h3 className="font-semibold text-sm tracking-tight">Acessos dos Clientes</h3>
         <span className="text-xs text-muted-foreground ml-auto">Informações não financeiras · Editável pelo social media</span>
       </div>
@@ -1373,7 +1373,7 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
         return (
           <div key={client.id} className="card border border-border">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-sm font-bold text-foreground shrink-0">
                 {client.name[0]}
               </div>
               <div className="flex-1 min-w-0">
@@ -1381,7 +1381,7 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
                 <p className="text-xs text-muted-foreground">{client.assignedSocial}</p>
               </div>
               {saved === client.id && (
-                <span className="text-xs text-primary font-medium animate-fade-in">Salvo!</span>
+                <span className="text-xs text-brand font-medium animate-fade-in">Salvo!</span>
               )}
               {!isEditing ? (
                 <button
@@ -1405,7 +1405,7 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
                 {FIELDS.map((field) => (
                   <div key={field.key}>
                     <label className="text-[10px] text-muted-foreground uppercase tracking-wider block mb-1">
-                      {field.icon} {field.label}
+                      {field.label}
                     </label>
                     <div className="relative">
                       <input
@@ -1433,8 +1433,8 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
                 {FIELDS.filter((f) => (access as unknown as Record<string, string | undefined>)[f.key]).map((field) => {
                   const val = (access as unknown as Record<string, string | undefined>)[field.key] ?? "";
                   return (
-                    <div key={field.key} className="flex items-center gap-2 text-xs bg-muted/50 rounded-lg px-3 py-2 border border-border/50">
-                      <span>{field.icon}</span>
+                    <div key={field.key} className="flex items-center gap-2 text-xs bg-muted/50 rounded-lg px-3 py-2 border border-border">
+                      
                       <span className="text-muted-foreground">{field.label}:</span>
                       <span className="text-foreground font-medium truncate">
                         {field.isPassword ? "••••••" : val}
@@ -1449,7 +1449,7 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground text-center py-3 border border-dashed border-[#1a1a22] rounded-lg">
+              <p className="text-xs text-muted-foreground text-center py-3 border border-dashed border-border rounded-lg">
                 Nenhum acesso cadastrado ainda. Clique em "Preencher Acessos" para adicionar.
               </p>
             )}
@@ -1486,7 +1486,7 @@ function InternalChatTab({ clients, clientChats, onSend }: InternalChatTabProps)
   return (
     <div className="animate-fade-in">
       <div className="flex items-center gap-2 mb-4">
-        <MessageCircle size={15} className="text-primary" />
+        <MessageCircle size={15} className="text-brand" />
         <h3 className="font-semibold text-sm tracking-tight">Chat Interno por Cliente</h3>
         <span className="text-xs text-muted-foreground ml-auto">Centralize a comunicação da equipe aqui</span>
       </div>
@@ -1506,18 +1506,18 @@ function InternalChatTab({ clients, clientChats, onSend }: InternalChatTabProps)
                 <button
                   key={client.id}
                   onClick={() => setSelectedClientId(client.id)}
-                  className={`w-full text-left px-3 py-3 border-b border-border/50 transition-colors ${
-                    isActive ? "bg-primary/10" : "hover:bg-muted"
+                  className={`w-full text-left px-3 py-3 border-b border-border transition-colors ${
+                    isActive ? "bg-brand/10" : "hover:bg-muted"
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                      isActive ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
+                      isActive ? "bg-brand/20 text-brand" : "bg-muted text-muted-foreground"
                     }`}>
                       {client.name[0]}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-xs font-medium truncate ${isActive ? "text-primary" : "text-foreground"}`}>
+                      <p className={`text-xs font-medium truncate ${isActive ? "text-brand" : "text-foreground"}`}>
                         {client.name}
                       </p>
                       {lastMsg ? (
@@ -1542,7 +1542,7 @@ function InternalChatTab({ clients, clientChats, onSend }: InternalChatTabProps)
             <>
               {/* Chat header */}
               <div className="px-4 py-3 border-b border-border flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center text-xs font-bold text-brand">
                   {selectedClient.name[0]}
                 </div>
                 <div>
@@ -1561,8 +1561,8 @@ function InternalChatTab({ clients, clientChats, onSend }: InternalChatTabProps)
                 )}
                 {messages.map((msg) => (
                   <div key={msg.id} className="flex gap-2.5">
-                    <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                      <span className="text-[9px] font-bold text-primary">
+                    <div className="w-6 h-6 rounded-full bg-brand/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="text-[9px] font-bold text-brand">
                         {msg.user.split(" ").map((w) => w[0]).join("").slice(0, 2)}
                       </span>
                     </div>
@@ -1651,12 +1651,12 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
               onClick={() => setActiveClientId(client.id)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all shrink-0 ${
                 isActive
-                  ? "bg-primary/10 border-primary/30 text-primary"
+                  ? "bg-brand/10 border-brand/30 text-brand"
                   : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-border"
               }`}
             >
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                isActive ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"
+                isActive ? "bg-brand/20 text-brand" : "bg-muted text-muted-foreground"
               }`}>
                 {client.name.split(" ").map(w => w[0]).join("").slice(0, 2)}
               </div>
@@ -1665,7 +1665,7 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                 <p className="text-[10px] text-muted-foreground">{count} ativos</p>
               </div>
               {overdueCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-500 font-medium">{overdueCount}</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/15 text-lone-danger font-medium">{overdueCount}</span>
               )}
             </button>
           );
@@ -1679,12 +1679,12 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
 
       {/* Client fixed briefing banner */}
       {activeClient?.fixedBriefing && (
-        <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
-            <Target size={14} className="text-primary" />
+        <div className="bg-brand/5 border border-brand/20 rounded-xl p-4 flex items-start gap-3">
+          <div className="w-8 h-8 rounded-lg bg-brand/15 flex items-center justify-center shrink-0">
+            <Target size={14} className="text-brand" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] text-primary uppercase tracking-wider font-semibold mb-1">Briefing Fixo — {activeClient.name}</p>
+            <p className="text-[10px] text-brand uppercase tracking-wider font-semibold mb-1">Briefing Fixo — {activeClient.name}</p>
             <p className="text-xs text-muted-foreground leading-relaxed">{activeClient.fixedBriefing}</p>
           </div>
         </div>
@@ -1718,7 +1718,7 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
             const sla = getSlaBadge(card.status, card.columnEnteredAt, card.statusChangedAt);
             return (
               <div
-                className={`bg-card border rounded-lg overflow-hidden hover:border-primary/40 transition-colors cursor-pointer group ${
+                className={`bg-card border rounded-lg overflow-hidden hover:border-brand/40 transition-colors cursor-pointer group ${
                   sla?.level === "critical" ? "border-red-500/30" : "border-border"
                 }`}
                 onClick={() => onCardClick(card)}
@@ -1729,13 +1729,13 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                   </div>
                 ) : (
-                  <div className="aspect-video w-full flex items-center justify-center bg-muted text-muted-foreground">
-                    <ImageIcon size={20} />
+                  <div className="h-9 w-full flex items-center justify-center gap-1.5 bg-muted/60 text-muted-foreground text-[10px] border-b border-border">
+                    <ImageIcon size={12} /> Sem arte
                   </div>
                 )}
                 <div className="p-3">
                   {card.requestedByTraffic && (
-                    <div className="flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded-md border mb-2 text-[#3b6ff5] bg-[#3b6ff5]/10 border-[#3b6ff5]/20">
+                    <div className="flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded-md border mb-2 text-brand bg-brand/10 border-brand/20">
                       <Zap size={10} />
                       Solicitação Tráfego · {card.requestedByTraffic}
                     </div>
@@ -1748,7 +1748,7 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                   )}
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <p className="font-medium text-foreground text-xs leading-tight">{card.title}</p>
-                    <span className={`badge border text-xs shrink-0 ${getPriorityColor(card.priority)}`}>
+                    <span className={`badge border text-[10px] shrink-0 ${getPriorityColor(card.priority)}`}>
                       {getPriorityLabel(card.priority)}
                     </span>
                   </div>
@@ -1765,7 +1765,7 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                     const urgency = getDeadlineUrgency(card.dueDate);
                     const badge = DEADLINE_BADGE[urgency];
                     return (
-                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/60">
+                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar size={10} />
                           {card.dueDate}
@@ -1780,13 +1780,13 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                     );
                   })()}
                   {/* Art actions */}
-                  <div className="flex items-center gap-1 mt-2 pt-2 border-t border-border/60 flex-wrap">
+                  <div className="flex items-center gap-1 mt-2 pt-2 border-t border-border flex-wrap">
                     {card.imageUrl && (
                       <a
                         href={card.imageUrl}
                         download
                         onClick={(e) => e.stopPropagation()}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-primary/15 text-primary hover:bg-primary/25 transition-colors flex items-center gap-0.5"
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-brand/15 text-brand hover:bg-brand/25 transition-colors flex items-center gap-0.5"
                       >
                         <Download size={9} /> Baixar Arte
                       </a>
@@ -1794,24 +1794,24 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                     {card.designerDeliveredAt && !card.socialConfirmedAt && (
                       <button
                         onClick={(e) => { e.stopPropagation(); onConfirmArt(card); }}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d4af5]/15 text-[#0d4af5] hover:bg-[#0d4af5]/25 transition-colors flex items-center gap-0.5"
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-brand/15 text-brand hover:bg-brand/25 transition-colors flex items-center gap-0.5"
                       >
                         <CheckCircle size={9} /> Confirmar Arte
                       </button>
                     )}
                     {card.socialConfirmedAt && (
-                      <span className="text-[10px] text-[#0d4af5] flex items-center gap-0.5">
+                      <span className="text-[10px] text-brand flex items-center gap-0.5">
                         <CheckCircle size={9} /> Confirmado
                       </span>
                     )}
                     {card.nonDeliveryReason ? (
-                      <span className="text-[10px] text-red-400 flex items-center gap-0.5" title={card.nonDeliveryReason}>
+                      <span className="text-[10px] text-red-700 dark:text-red-400 flex items-center gap-0.5" title={card.nonDeliveryReason}>
                         <FileWarning size={9} /> N/Entregue
                       </span>
                     ) : (card.dueDate && getDeadlineUrgency(card.dueDate) === "overdue" && card.status !== "published" && card.status !== "scheduled") && (
                       <button
                         onClick={(e) => { e.stopPropagation(); onNonDelivery(card); }}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 hover:bg-red-500/25 transition-colors flex items-center gap-0.5"
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-700 dark:text-red-400 hover:bg-red-500/25 transition-colors flex items-center gap-0.5"
                       >
                         <FileWarning size={9} /> Reportar
                       </button>
@@ -1823,8 +1823,8 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                     if (timeMs <= 0) return null;
                     const isOvertime = timeMs >= OVERTIME_THRESHOLD_MS;
                     return (
-                      <div className={`flex items-center gap-1 mt-1.5 pt-1.5 border-t border-border/40 text-[10px] ${isOvertime ? "text-amber-400" : "text-muted-foreground"}`}>
-                        <span>{isOvertime ? "⚠️" : "⏱️"}</span>
+                      <div className={`flex items-center gap-1 mt-1.5 pt-1.5 border-t border-border text-[10px] ${isOvertime ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
+                        <Clock size={10} />
                         <span className={isOvertime ? "font-bold" : ""}>{formatTimeSpent(timeMs)}</span>
                         {isOvertime && <span className="text-[9px] ml-auto font-medium">OVER-TIME</span>}
                       </div>
@@ -1833,7 +1833,7 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                 </div>
                 <div className={`h-0.5 w-full ${STATUS_DOT[card.status]} ${(() => {
                   const t = getLiveTimeSpentMs(card.workStartedAt, card.totalTimeSpentMs);
-                  return t >= OVERTIME_THRESHOLD_MS ? "!bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.6)]" : "";
+                  return t >= OVERTIME_THRESHOLD_MS ? "!bg-amber-500" : "";
                 })()}`} />
               </div>
             );
@@ -2134,11 +2134,11 @@ export default function SocialPage() {
       )}
       {/* Non-delivery report modal */}
       {nonDeliveryCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => { setNonDeliveryCard(null); setNonDeliveryReason(""); }}>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => { setNonDeliveryCard(null); setNonDeliveryReason(""); }}>
           <div className="bg-card border border-border rounded-2xl w-full max-w-md mx-4 shadow-2xl animate-fade-in" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-border">
               <h3 className="font-semibold text-foreground text-sm">Reportar Não Entrega</h3>
-              <p className="text-xs text-primary mt-0.5">{nonDeliveryCard.title} — {nonDeliveryCard.clientName}</p>
+              <p className="text-xs text-brand mt-0.5">{nonDeliveryCard.title} — {nonDeliveryCard.clientName}</p>
             </div>
             <div className="p-5 space-y-3">
               <p className="text-xs text-muted-foreground">Informe o motivo pelo qual este conteúdo não foi entregue no prazo:</p>
@@ -2174,14 +2174,14 @@ export default function SocialPage() {
       )}
       {/* ── PUBLISH VERIFICATION MODAL ── */}
       {verifyingCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setVerifyingCard(null)}>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setVerifyingCard(null)}>
           <div className="bg-card border border-border rounded-2xl w-full max-w-md mx-4 shadow-2xl animate-fade-in" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-border">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={18} className="text-primary" />
+                <ShieldCheck size={18} className="text-brand" />
                 <h3 className="font-semibold text-foreground text-sm">Verificação de Publicação</h3>
               </div>
-              <p className="text-xs text-primary mt-1">{verifyingCard.title} — {verifyingCard.clientName}</p>
+              <p className="text-xs text-brand mt-1">{verifyingCard.title} — {verifyingCard.clientName}</p>
               {verifyingCard.dueDate && <p className="text-[10px] text-muted-foreground mt-0.5">Agendado: {verifyingCard.dueDate} {verifyingCard.dueTime ?? ""}</p>}
             </div>
             <div className="p-5 space-y-3">
@@ -2195,19 +2195,19 @@ export default function SocialPage() {
                   onClick={() => setVerifyChecks((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
                   className={`w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-all ${
                     verifyChecks[item.key]
-                      ? "border-primary/30 bg-primary/5"
-                      : "border-border bg-muted/30 hover:border-primary/15"
+                      ? "border-brand/30 bg-brand/5"
+                      : "border-border bg-muted/30 hover:border-brand/15"
                   }`}
                 >
                   <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-all ${
                     verifyChecks[item.key]
-                      ? "bg-primary text-white"
+                      ? "bg-primary text-primary-foreground"
                       : "border border-border bg-transparent"
                   }`}>
                     {verifyChecks[item.key] && <Check size={12} />}
                   </div>
                   <div>
-                    <p className={`text-xs font-semibold ${verifyChecks[item.key] ? "text-primary" : "text-foreground"}`}>{item.label}</p>
+                    <p className={`text-xs font-semibold ${verifyChecks[item.key] ? "text-brand" : "text-foreground"}`}>{item.label}</p>
                     <p className="text-[10px] text-muted-foreground mt-0.5">{item.desc}</p>
                   </div>
                 </button>
@@ -2283,16 +2283,16 @@ export default function SocialPage() {
         <div className="flex items-center justify-between gap-3">
           {canSelectWorkspace ? (
             <div className="flex items-center gap-3">
-              <span className="text-xs text-muted-foreground uppercase tracking-wider">
+              <span className="text-xs text-muted-foreground">
                 {isDesigner ? "Visualizando quadro de:" : "Monitorando Workspace de:"}
               </span>
               <div className="relative">
                 <select
                   value={adminWorkspace}
                   onChange={(e) => setAdminWorkspace(e.target.value)}
-                  className="bg-card border border-border rounded-lg px-4 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5] appearance-none cursor-pointer pr-8"
+                  className="bg-card border border-border rounded-lg px-4 py-2 text-sm text-foreground outline-none focus:border-brand appearance-none cursor-pointer pr-8"
                 >
-                  <option value="Todos">Visao Geral</option>
+                  <option value="Todos">Visão Geral</option>
                   {workspaceOptions.map((name) => (
                     <option key={name} value={name}>{name}</option>
                   ))}
@@ -2307,7 +2307,7 @@ export default function SocialPage() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-xs bg-primary/[0.08] text-primary px-3 py-1.5 rounded border border-primary/[0.12] font-medium">
+              <span className="text-xs bg-brand/[0.08] text-brand px-3 py-1.5 rounded border border-brand/[0.12] font-medium">
                 Logado como: {currentUser}
               </span>
             </div>
@@ -2317,7 +2317,7 @@ export default function SocialPage() {
           {!isReadOnly && (
             <button
               onClick={() => setNewCardDate(new Date().toISOString().slice(0, 10))}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-sm font-medium transition-all shrink-0 shadow-[0_0_20px_rgba(13,74,245,0.15)]"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-all shrink-0"
             >
               <Plus size={14} /> Novo Conteúdo
             </button>
@@ -2327,7 +2327,7 @@ export default function SocialPage() {
         {/* Tabs */}
         {/* Designer context banner */}
         {isDesigner && activeWorkspace !== "Todos" && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-zinc-900/50 border border-border text-xs text-muted-foreground mb-2">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted border border-border text-xs text-muted-foreground mb-2">
             <Eye size={12} className="text-muted-foreground shrink-0" />
             Visualizando fluxo de trabalho de <span className="text-foreground font-medium">{activeWorkspace}</span>
             <span className="text-muted-foreground ml-auto">Somente leitura</span>
@@ -2357,14 +2357,14 @@ export default function SocialPage() {
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors border-b-2 -mb-px whitespace-nowrap ${
-                  activeTab === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+                  activeTab === tab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {LABELS[tab]}
                 {badge !== undefined && badge > 0 && (
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold tabular-nums ${
                     isApprovalTab
-                      ? "bg-[#0d4af5]/20 text-[#3b6ff5] shadow-[0_0_8px_rgba(10,52,245,0.3)]"
+                      ? "bg-brand/20 text-brand"
                       : "bg-muted text-muted-foreground"
                   }`}>
                     {badge}
@@ -2396,15 +2396,15 @@ export default function SocialPage() {
                   <div className="flex items-center gap-3 bg-red-500/5 border border-red-500/15 rounded-lg px-4 py-2.5">
                     <div className="led led-critical" />
                     <p className="text-xs text-muted-foreground">
-                      <span className="text-red-500 font-semibold">Radar de Churn</span> — {churnRisks.map((c) => c.name).join(", ")}
+                      <span className="text-lone-danger font-semibold">Radar de Churn</span> — {churnRisks.map((c) => c.name).join(", ")}
                     </p>
                   </div>
                 )}
                 {urgentClients.length > 0 && (
-                  <div className="flex items-center gap-3 bg-[#0a0a10] border border-[#1a1a22] rounded-lg px-4 py-2.5">
+                  <div className="flex items-center gap-3 bg-background border border-border rounded-lg px-4 py-2.5">
                     <AlertTriangle size={13} className="text-muted-foreground shrink-0" />
                     <p className="text-xs text-muted-foreground">
-                      <span className="text-[#c0c0cc] font-medium">{urgentClients.length} cliente(s)</span> sem movimentação há +48h
+                      <span className="text-foreground/80 font-medium">{urgentClients.length} cliente(s)</span> sem movimentação há +48h
                     </p>
                   </div>
                 )}
@@ -2424,15 +2424,15 @@ export default function SocialPage() {
                   onClick={() => setHealthFilter(healthFilter === stat.key ? "all" : stat.key)}
                   className={`rounded-xl p-4 border transition-all text-left ${
                     healthFilter === stat.key
-                      ? "bg-primary/5 border-primary/30"
-                      : "bg-card border-border hover:border-[#1e1e2a]"
+                      ? "bg-brand/5 border-brand/30"
+                      : "bg-card border-border hover:border-border"
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-2">
                     <div className={stat.led} />
                     <span className="text-[10px] text-muted-foreground uppercase tracking-wider">{stat.label}</span>
                   </div>
-                  <p className={`text-2xl font-bold tracking-tight ${healthFilter === stat.key ? "text-primary" : "text-foreground"}`}>
+                  <p className={`text-2xl font-bold tracking-tight ${healthFilter === stat.key ? "text-brand" : "text-foreground"}`}>
                     {stat.count}
                   </p>
                 </button>
@@ -2443,7 +2443,7 @@ export default function SocialPage() {
             {healthFilter !== "all" && (
               <div className="flex items-center gap-2">
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Filtrando por:</span>
-                <span className="text-xs text-primary font-medium">{HEALTH_CONFIG[healthFilter]?.label}</span>
+                <span className="text-xs text-brand font-medium">{HEALTH_CONFIG[healthFilter]?.label}</span>
                 <button
                   onClick={() => setHealthFilter("all")}
                   className="text-xs text-muted-foreground hover:text-muted-foreground transition-colors ml-1"
@@ -2486,9 +2486,9 @@ export default function SocialPage() {
               return (
                 <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 animate-fade-in">
                   <div className="flex items-center gap-2 mb-3">
-                    <ShieldCheck size={16} className="text-amber-400" />
+                    <ShieldCheck size={16} className="text-amber-700 dark:text-amber-400" />
                     <h3 className="text-sm font-bold text-foreground">Verificação de Publicação</h3>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20 font-bold">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold">
                       {scheduledCards.length} pendente{scheduledCards.length > 1 ? "s" : ""}
                     </span>
                   </div>
@@ -2505,10 +2505,10 @@ export default function SocialPage() {
                           "border-border bg-card/50"
                         }`}>
                           <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            isUrgent ? "bg-red-500/15" : isWarning ? "bg-amber-500/15" : "bg-primary/10"
+                            isUrgent ? "bg-red-500/15" : isWarning ? "bg-amber-500/15" : "bg-brand/10"
                           }`}>
                             <AlertCircle size={14} className={
-                              isUrgent ? "text-red-400" : isWarning ? "text-amber-400" : "text-primary"
+                              isUrgent ? "text-red-700 dark:text-red-400" : isWarning ? "text-amber-700 dark:text-amber-400" : "text-brand"
                             } />
                           </div>
                           <div className="flex-1 min-w-0">
@@ -2519,7 +2519,7 @@ export default function SocialPage() {
                               {card.platform && <span className="text-[10px] text-muted-foreground">· {card.platform}</span>}
                               {card.dueTime && <span className="text-[10px] text-muted-foreground">· {card.dueTime}</span>}
                               <span className={`text-[10px] font-semibold ${
-                                isUrgent ? "text-red-400" : isWarning ? "text-amber-400" : "text-muted-foreground"
+                                isUrgent ? "text-red-700 dark:text-red-400" : isWarning ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"
                               }`}>
                                 · {hoursAgo > 0 ? `há ${hoursAgo}h` : "agora"}
                               </span>
@@ -2529,8 +2529,8 @@ export default function SocialPage() {
                             onClick={() => { setVerifyingCard(card); setVerifyChecks({ postLive: false, copyCorrect: false }); }}
                             className={`text-xs px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5 ${
                               isUrgent
-                                ? "bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25"
-                                : "bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20"
+                                ? "bg-red-500/15 text-red-700 dark:text-red-400 border border-red-500/30 hover:bg-red-500/25"
+                                : "bg-brand/10 text-brand border border-brand/20 hover:bg-brand/20"
                             }`}
                           >
                             <ShieldCheck size={12} />
@@ -2548,7 +2548,7 @@ export default function SocialPage() {
               <QuickTaskBar clients={filteredClients} />
               <button
                 onClick={() => setShowBatchCreate(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-white/[0.06] text-muted-foreground hover:text-foreground hover:border-[#0d4af5]/30 transition-all shrink-0"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all shrink-0"
               >
                 <Layers size={13} /> Batch ({">"}5 cards)
               </button>
@@ -2566,14 +2566,14 @@ export default function SocialPage() {
               onMoveCard={(cardId, toStatus) => {
                 // Designer read-only: cannot move cards
                 if (isReadOnly) {
-                  pushNotification("system", "Modo leitura", "Voce esta visualizando o quadro como Designer. Apenas Social Media pode mover cards.");
+                  pushNotification("system", "Modo leitura", "Você está visualizando o quadro como Designer. Apenas Social Media pode mover cards.");
                   return;
                 }
                 const card = contentCards.find((c) => c.id === cardId);
                 if (!card) return;
                 // Block scheduling/publishing without art confirmation
                 if ((toStatus === "scheduled" || toStatus === "published") && card.designRequestId && !card.socialConfirmedAt) {
-                  pushNotification("sla", "Arte nao confirmada", `O card "${card.title}" precisa ter a arte confirmada antes de ser ${toStatus === "scheduled" ? "agendado" : "publicado"}.`, card.clientId);
+                  pushNotification("sla", "Arte não confirmada", `O card "${card.title}" precisa ter a arte confirmada antes de ser ${toStatus === "scheduled" ? "agendado" : "publicado"}.`, card.clientId);
                   return;
                 }
                 const now = new Date().toISOString();
@@ -2625,7 +2625,7 @@ export default function SocialPage() {
               return (
                 <div key={client.id} className="card">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-9 h-9 rounded-xl bg-primary/15 flex items-center justify-center text-sm font-bold text-primary">
+                    <div className="w-9 h-9 rounded-xl bg-brand/15 flex items-center justify-center text-sm font-bold text-foreground">
                       {client.name[0]}
                     </div>
                     <div className="flex-1">
@@ -2633,7 +2633,7 @@ export default function SocialPage() {
                       <p className="text-xs text-muted-foreground">Social: {client.assignedSocial}</p>
                     </div>
                     <div className="text-right">
-                      <span className="text-lg font-bold text-primary">{pct}%</span>
+                      <span className="text-lg font-bold text-foreground">{pct}%</span>
                       <p className="text-xs text-muted-foreground">{done}/{items.length} etapas</p>
                     </div>
                   </div>
@@ -2642,9 +2642,9 @@ export default function SocialPage() {
                   </div>
 
                   {pct === 100 && (
-                    <div className="mb-4 p-3 bg-[#111118] border border-primary/20 rounded-lg text-center">
-                      <p className="text-sm font-semibold text-primary">🎉 Onboarding concluído!</p>
-                      <p className="text-xs text-primary/70 mt-0.5">Todas as etapas foram finalizadas.</p>
+                    <div className="mb-4 p-3 bg-card border border-brand/20 rounded-lg text-center">
+                      <p className="text-sm font-semibold text-brand">Onboarding concluído!</p>
+                      <p className="text-xs text-brand/70 mt-0.5">Todas as etapas foram finalizadas.</p>
                     </div>
                   )}
 
@@ -2663,13 +2663,13 @@ export default function SocialPage() {
                           </span>
                           {item.completed && item.completedBy && (
                             <div className="flex items-center gap-2 mt-1.5">
-                              <div className="w-5 h-5 rounded-full bg-[#0d4af5]/15 flex items-center justify-center shrink-0">
-                                <span className="text-[8px] font-bold text-[#0d4af5]">
+                              <div className="w-5 h-5 rounded-full bg-brand/15 flex items-center justify-center shrink-0">
+                                <span className="text-[8px] font-bold text-brand">
                                   {item.completedBy.split(" ").map((w: string) => w[0]).join("").slice(0, 2)}
                                 </span>
                               </div>
                               <span className="text-[11px] text-muted-foreground">{item.completedBy}</span>
-                              {item.completedAt && <span className="text-[10px] text-muted-foreground">· {item.completedAt}</span>}
+                              {item.completedAt && <span className="text-[10px] text-muted-foreground">· {/^\d{4}-\d{2}-\d{2}T/.test(item.completedAt) ? new Date(item.completedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : item.completedAt}</span>}
                             </div>
                           )}
                         </div>
@@ -2709,15 +2709,15 @@ export default function SocialPage() {
             {(role === "admin" || role === "manager") && socialPerformanceScores.length > 0 && (
               <div className="bg-card border border-border rounded-xl p-5">
                 <div className="flex items-center gap-2 mb-4">
-                  <Target size={15} className="text-primary" />
+                  <Target size={15} className="text-brand" />
                   <h3 className="font-semibold text-sm tracking-tight">Avaliação de Performance — Social Media</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {socialPerformanceScores.map((score) => {
-                    const meterColor = score.level === "excellent" ? "bg-[#0d4af5]" : score.level === "good" ? "bg-primary" : score.level === "warning" ? "bg-[#3b6ff5]" : "bg-red-500";
-                    const meterBg = score.level === "excellent" ? "bg-[#0d4af5]/10 border-[#0d4af5]/20" : score.level === "good" ? "bg-primary/10 border-primary/20" : score.level === "warning" ? "bg-[#0d4af5]/10 border-[#0d4af5]/15" : "bg-red-500/10 border-red-500/20";
+                    const meterColor = score.level === "excellent" ? "bg-lone-success" : score.level === "good" ? "bg-brand" : score.level === "warning" ? "bg-lone-warning" : "bg-lone-danger";
+                    const meterBg = score.level === "critical" ? "bg-background border-[var(--lone-danger-border)]" : "bg-background border-border";
                     const levelLabel = score.level === "excellent" ? "Excelente" : score.level === "good" ? "Bom" : score.level === "warning" ? "Atenção" : "Reunião Necessária";
-                    const levelColor = score.level === "excellent" ? "text-[#0d4af5]" : score.level === "good" ? "text-primary" : score.level === "warning" ? "text-[#3b6ff5]" : "text-red-500";
+                    const levelColor = score.level === "excellent" ? "text-lone-success" : score.level === "good" ? "text-brand" : score.level === "warning" ? "text-lone-warning" : "text-lone-danger";
                     return (
                       <div key={score.socialMedia} className={`border rounded-xl p-4 ${meterBg}`}>
                         <div className="flex items-center justify-between mb-3">
@@ -2730,29 +2730,29 @@ export default function SocialPage() {
                             <p className={`text-xs font-medium ${levelColor}`}>{levelLabel}</p>
                           </div>
                         </div>
-                        <div className="h-3 bg-muted rounded-full overflow-hidden mb-3">
+                        <div className="h-1.5 bg-muted rounded-full overflow-hidden mb-3">
                           <div className={`h-full rounded-full transition-all ${meterColor}`} style={{ width: `${Math.min(score.overallRate, 100)}%` }} />
                         </div>
                         <div className="space-y-1.5">
                           {score.clientBreakdown.map((cb) => (
                             <div key={cb.clientId} className="flex items-center justify-between text-xs">
                               <span className="text-foreground">{cb.clientName}</span>
-                              <span className={cb.rate >= 80 ? "text-[#0d4af5]" : cb.rate >= 70 ? "text-[#3b6ff5]" : "text-red-500"}>
+                              <span className={cb.rate >= 80 ? "text-lone-success tabular-nums" : cb.rate >= 70 ? "text-lone-warning tabular-nums" : "text-lone-danger tabular-nums"}>
                                 {cb.delivered}/{cb.goal} ({cb.rate}%)
                               </span>
                             </div>
                           ))}
                         </div>
                         {score.level === "critical" && (
-                          <div className="mt-3 p-2 bg-red-500/10 border border-red-500/20 rounded-lg">
-                            <p className="text-xs text-red-500 font-medium flex items-center gap-1">
+                          <div className="mt-3 p-2 bg-[var(--lone-danger-bg)] border border-[var(--lone-danger-border)] rounded-lg">
+                            <p className="text-xs text-lone-danger font-medium flex items-center gap-1">
                               <AlertTriangle size={12} /> Performance abaixo de 70% — agendar reunião
                             </p>
                           </div>
                         )}
                         {score.level === "warning" && (
-                          <div className="mt-3 p-2 bg-[#0d4af5]/10 border border-[#0d4af5]/15 rounded-lg">
-                            <p className="text-xs text-[#3b6ff5] font-medium flex items-center gap-1">
+                          <div className="mt-3 p-2 bg-[var(--lone-warning-bg)] border border-[var(--lone-warning-border)] rounded-lg">
+                            <p className="text-xs text-lone-warning font-medium flex items-center gap-1">
                               <AlertTriangle size={12} /> Performance em 70-80% — monitorar
                             </p>
                           </div>
@@ -2772,10 +2772,10 @@ export default function SocialPage() {
                 const slaIssues = active.filter((c) => getSlaBadge(c.status, c.columnEnteredAt, c.statusChangedAt) !== null);
                 const overdue = active.filter((c) => getDeadlineUrgency(c.dueDate) === "overdue");
                 return [
-                  { label: "Em andamento", value: active.length, color: "text-primary" },
-                  { label: "Publicados", value: published.length, color: "text-primary" },
-                  { label: "Gargalos (SLA)", value: slaIssues.length, color: slaIssues.length > 0 ? "text-red-500" : "text-muted-foreground" },
-                  { label: "Vencidos", value: overdue.length, color: overdue.length > 0 ? "text-red-500" : "text-muted-foreground" },
+                  { label: "Em andamento", value: active.length, color: "text-foreground" },
+                  { label: "Publicados", value: published.length, color: "text-foreground" },
+                  { label: "Gargalos (SLA)", value: slaIssues.length, color: slaIssues.length > 0 ? "text-lone-danger" : "text-muted-foreground" },
+                  { label: "Vencidos", value: overdue.length, color: overdue.length > 0 ? "text-lone-danger" : "text-muted-foreground" },
                 ].map((kpi) => (
                   <div key={kpi.label} className="bg-card border border-border rounded-xl p-4">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{kpi.label}</p>
@@ -2788,7 +2788,7 @@ export default function SocialPage() {
             {/* Pipeline Overview */}
             <div className="bg-card border border-border rounded-xl p-5">
               <div className="flex items-center gap-2 mb-4">
-                <BarChart2 size={15} className="text-primary" />
+                <BarChart2 size={15} className="text-brand" />
                 <h3 className="font-semibold text-sm tracking-tight">Pipeline de Conteúdo</h3>
                 <span className="text-xs text-muted-foreground ml-auto">{filteredCards.length} total</span>
               </div>
@@ -2802,7 +2802,7 @@ export default function SocialPage() {
                         <span className="text-foreground">{col.title}</span>
                         <span className="text-muted-foreground">{count} ({pct}%)</span>
                       </div>
-                      <div className="h-1.5 bg-[#111118] rounded-full overflow-hidden">
+                      <div className="h-1.5 bg-card rounded-full overflow-hidden">
                         <div className="h-full rounded-full transition-all bg-primary" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
@@ -2816,7 +2816,7 @@ export default function SocialPage() {
               {/* Posts quota per client */}
               <div className="bg-card border border-border rounded-xl p-5">
                 <div className="flex items-center gap-2 mb-4">
-                  <TrendingUp size={15} className="text-primary" />
+                  <TrendingUp size={15} className="text-brand" />
                   <h3 className="font-semibold text-sm tracking-tight">Meta de Posts</h3>
                 </div>
                 <div className="space-y-3">
@@ -2828,9 +2828,9 @@ export default function SocialPage() {
                       <div key={client.id}>
                         <div className="flex items-center justify-between text-xs mb-1">
                           <span className="text-foreground font-medium">{client.name}</span>
-                          <span className={pct >= 80 ? "text-primary" : "text-muted-foreground"}>{postsNow}/{goal}</span>
+                          <span className={pct >= 80 ? "text-brand" : "text-muted-foreground"}>{postsNow}/{goal}</span>
                         </div>
-                        <div className="h-1.5 bg-[#111118] rounded-full overflow-hidden">
+                        <div className="h-1.5 bg-card rounded-full overflow-hidden">
                           <div className="h-full rounded-full transition-all bg-primary" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
@@ -2845,7 +2845,7 @@ export default function SocialPage() {
               {/* SLA Report */}
               <div className="bg-card border border-border rounded-xl p-5">
                 <div className="flex items-center gap-2 mb-4">
-                  <Clock size={15} className="text-primary" />
+                  <Clock size={15} className="text-brand" />
                   <h3 className="font-semibold text-sm tracking-tight">SLA — Cards Parados</h3>
                 </div>
                 {(() => {
@@ -2867,7 +2867,7 @@ export default function SocialPage() {
                         <div
                           key={card.id}
                           onClick={() => setSelectedCard(card)}
-                          className="flex items-center gap-3 p-2.5 rounded-lg bg-muted/50 border border-border/50 cursor-pointer hover:border-primary/30 transition-colors"
+                          className="flex items-center gap-3 p-2.5 rounded-lg bg-muted/50 border border-border cursor-pointer hover:border-brand/30 transition-colors"
                         >
                           <span className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${SLA_STYLES[sla!.level]}`}>
                             {sla!.label}
@@ -2887,7 +2887,7 @@ export default function SocialPage() {
             {/* Format breakdown */}
             <div className="bg-card border border-border rounded-xl p-5">
               <div className="flex items-center gap-2 mb-4">
-                <Hash size={15} className="text-primary" />
+                <Hash size={15} className="text-brand" />
                 <h3 className="font-semibold text-sm tracking-tight">Distribuição por Formato</h3>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -2897,7 +2897,7 @@ export default function SocialPage() {
                     const count = filteredCards.filter((c) => c.format === fmt).length;
                     const pct = filteredCards.length > 0 ? Math.round((count / filteredCards.length) * 100) : 0;
                     return (
-                      <div key={fmt} className="bg-muted/50 rounded-xl p-3 border border-border/50">
+                      <div key={fmt} className="bg-muted/50 rounded-xl p-3 border border-border">
                         <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{fmt}</p>
                         <p className="text-xl font-bold text-foreground tracking-tight">{count}</p>
                         <p className="text-[10px] text-muted-foreground">{pct}%</p>
@@ -2916,12 +2916,12 @@ export default function SocialPage() {
               return (
                 <div className="bg-card border border-border rounded-xl p-5 space-y-3">
                   <div className="flex items-center gap-2">
-                    <AlertTriangle size={15} className="text-red-500" />
+                    <AlertTriangle size={15} className="text-lone-danger" />
                     <h3 className="font-semibold text-sm tracking-tight">Alertas de Prazo</h3>
                   </div>
                   {overdue.length > 0 && (
                     <div className="p-3 bg-red-500/5 border border-red-500/15 rounded-lg">
-                      <p className="text-xs font-semibold text-red-500 mb-2">Vencidos ({overdue.length})</p>
+                      <p className="text-xs font-semibold text-lone-danger mb-2">Vencidos ({overdue.length})</p>
                       {overdue.map((c) => (
                         <button key={c.id} onClick={() => setSelectedCard(c)} className="block text-xs text-muted-foreground hover:text-foreground text-left mb-1">
                           · {c.title} <span className="text-muted-foreground">({c.clientName})</span>
@@ -2930,7 +2930,7 @@ export default function SocialPage() {
                     </div>
                   )}
                   {dueToday.length > 0 && (
-                    <div className="p-3 bg-[#0a0a10] border border-[#1a1a22] rounded-lg">
+                    <div className="p-3 bg-background border border-border rounded-lg">
                       <p className="text-xs font-semibold text-muted-foreground mb-2">Vencem hoje ({dueToday.length})</p>
                       {dueToday.map((c) => (
                         <button key={c.id} onClick={() => setSelectedCard(c)} className="block text-xs text-muted-foreground hover:text-foreground text-left mb-1">
@@ -2996,7 +2996,7 @@ function SocialChg({ value, invert }: { value: number; invert?: boolean }) {
   const isGood = invert ? !isPositive : isPositive;
   if (isNeutral) return <span className="text-xs text-muted-foreground">0%</span>;
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-[#0d4af5]" : "text-red-500"}`}>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-brand" : "text-lone-danger"}`}>
       {isPositive ? "+" : ""}{value.toFixed(1)}%
     </span>
   );
@@ -3004,7 +3004,7 @@ function SocialChg({ value, invert }: { value: number; invert?: boolean }) {
 
 function SocialMBox({ label, value, change }: { label: string; value: string | number; change?: number }) {
   return (
-    <div className="bg-[#0c0c12] border border-[#1e1e2a] rounded-lg p-3">
+    <div className="bg-background border border-border rounded-lg p-3">
       <p className="text-xs text-muted-foreground mb-1">{label}</p>
       <div className="flex items-end justify-between gap-2">
         <p className="text-lg font-bold text-foreground">{value}</p>
@@ -3083,11 +3083,11 @@ function SocialReportsTab({
 
       {/* Approval Queue */}
       {approvalCards.length > 0 && (
-        <div className="bg-card border border-zinc-500/30 rounded-xl p-5">
+        <div className="bg-card border border-border rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
-            <Check size={15} className="text-primary" />
+            <Check size={15} className="text-brand" />
             <h3 className="font-semibold text-sm">Aprovações Pendentes</h3>
-            <span className="text-xs bg-primary/15 text-primary px-2 py-0.5 rounded-full">{approvalCards.length}</span>
+            <span className="text-xs bg-brand/15 text-brand px-2 py-0.5 rounded-full">{approvalCards.length}</span>
           </div>
           <div className="space-y-2">
             {approvalCards.map((card) => {
@@ -3099,9 +3099,9 @@ function SocialReportsTab({
                     <p className="text-xs text-muted-foreground">{card.clientName} · {card.format}</p>
                   </div>
                   {approval?.status === "approved" ? (
-                    <span className="text-xs text-[#0d4af5] font-medium">Aprovado</span>
+                    <span className="text-xs text-brand font-medium">Aprovado</span>
                   ) : approval?.status === "rejected" ? (
-                    <span className="text-xs text-red-500 font-medium">Recusado: {approval.reason}</span>
+                    <span className="text-xs text-lone-danger font-medium">Recusado: {approval.reason}</span>
                   ) : rejectCardId === card.id ? (
                     <div className="flex items-center gap-2">
                       <input
@@ -3113,7 +3113,7 @@ function SocialReportsTab({
                       />
                       <button
                         onClick={() => { if (rejectReason.trim()) { doReject(card.id, currentUser, rejectReason.trim()); setRejectCardId(null); setRejectReason(""); } }}
-                        className="text-xs bg-red-500/20 text-red-500 px-3 py-1.5 rounded-lg hover:bg-red-500/30 transition-colors"
+                        className="text-xs bg-red-500/20 text-lone-danger px-3 py-1.5 rounded-lg hover:bg-red-500/30 transition-colors"
                       >
                         Confirmar
                       </button>
@@ -3125,13 +3125,13 @@ function SocialReportsTab({
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => doApprove(card.id, currentUser)}
-                        className="text-xs bg-[#0d4af5]/15 text-[#0d4af5] px-3 py-1.5 rounded-lg hover:bg-[#0d4af5]/30 transition-colors font-medium"
+                        className="text-xs bg-brand/15 text-brand px-3 py-1.5 rounded-lg hover:bg-brand/30 transition-colors font-medium"
                       >
                         Aprovar
                       </button>
                       <button
                         onClick={() => setRejectCardId(card.id)}
-                        className="text-xs bg-red-500/10 text-red-500 px-3 py-1.5 rounded-lg hover:bg-red-500/20 transition-colors font-medium"
+                        className="text-xs bg-red-500/10 text-lone-danger px-3 py-1.5 rounded-lg hover:bg-red-500/20 transition-colors font-medium"
                       >
                         Recusar
                       </button>
@@ -3160,7 +3160,7 @@ function SocialReportsTab({
             </button>
           ))}
         </div>
-        <button onClick={() => { setShowForm(!showForm); setEditingReport(null); }} className="bg-primary hover:bg-primary/80 text-foreground px-3 py-1.5 rounded-lg font-medium text-xs transition-colors flex items-center gap-1.5 ml-auto">
+        <button onClick={() => { setShowForm(!showForm); setEditingReport(null); }} className="bg-primary hover:bg-primary/90 text-primary-foreground px-3 py-1.5 rounded-lg font-medium text-xs transition-colors flex items-center gap-1.5 ml-auto">
           <Plus size={13} /> Novo Relatório
         </button>
       </div>
@@ -3187,7 +3187,7 @@ function SocialReportsTab({
 
       {/* Latest Month Summary */}
       {latest && !editingReport && (
-        <div className="bg-card border border-primary/20 rounded-xl p-5">
+        <div className="bg-card border border-brand/20 rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="font-semibold text-foreground">{selectedClientData?.name} — Último Mês</h3>
@@ -3218,7 +3218,7 @@ function SocialReportsTab({
               >
                 <BarChart2 size={12} /> PDF
               </button>
-              <button onClick={() => setEditingReport(latest.report)} className="text-xs text-primary hover:underline">Editar</button>
+              <button onClick={() => setEditingReport(latest.report)} className="text-xs text-brand hover:underline">Editar</button>
             </div>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -3233,7 +3233,7 @@ function SocialReportsTab({
           </div>
           {latest.report.topPost && (
             <div className="mt-3 flex items-center gap-2 bg-muted border border-border rounded-lg px-3 py-2">
-              <Sparkles size={13} className="text-primary shrink-0" />
+              <Sparkles size={13} className="text-brand shrink-0" />
               <span className="text-xs text-muted-foreground">Top post:</span>
               <span className="text-xs text-foreground font-medium">{latest.report.topPost}</span>
             </div>
@@ -3251,7 +3251,7 @@ function SocialReportsTab({
       {comparisons.length > 1 && !editingReport && (
         <div className="bg-card border border-border rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
-            <BarChart2 size={15} className="text-primary" />
+            <BarChart2 size={15} className="text-brand" />
             <h3 className="font-semibold text-sm">Evolução Mensal — {selectedClientData?.name}</h3>
           </div>
           <div className="overflow-x-auto">
@@ -3272,17 +3272,17 @@ function SocialReportsTab({
               </thead>
               <tbody>
                 {comparisons.map(({ report, changes }) => (
-                  <tr key={report.id} className="border-b border-border/50 hover:bg-muted/50 transition-colors group">
+                  <tr key={report.id} className="border-b border-border hover:bg-muted/50 transition-colors group">
                     <td className="py-3 px-3 font-medium text-foreground">{socialFormatMonth(report.month)}</td>
                     <td className="py-3 px-3 text-right text-foreground">{report.postsPublished}/{report.postsGoal}</td>
                     <td className="py-3 px-3 text-right text-foreground">{socialFmtNum(report.reach)}</td>
                     <td className="py-3 px-3 text-right">{changes ? <SocialChg value={changes.reach} /> : <span className="text-xs text-muted-foreground">—</span>}</td>
                     <td className="py-3 px-3 text-right text-foreground">{socialFmtNum(report.engagement)}</td>
                     <td className="py-3 px-3 text-right">{changes ? <SocialChg value={changes.engagement} /> : <span className="text-xs text-muted-foreground">—</span>}</td>
-                    <td className="py-3 px-3 text-right text-primary font-medium">{report.engagementRate.toFixed(1)}%</td>
+                    <td className="py-3 px-3 text-right text-brand font-medium">{report.engagementRate.toFixed(1)}%</td>
                     <td className="py-3 px-3 text-right text-foreground">+{report.followersGained}</td>
                     <td className="py-3 px-3 text-right">{changes ? <SocialChg value={changes.followersGained} /> : <span className="text-xs text-muted-foreground">—</span>}</td>
-                    <td className="py-3 px-3 text-center"><button onClick={() => setEditingReport(report)} className="text-xs text-muted-foreground hover:text-primary opacity-0 group-hover:opacity-100 transition-all">Editar</button></td>
+                    <td className="py-3 px-3 text-center"><button onClick={() => setEditingReport(report)} className="text-xs text-muted-foreground hover:text-brand opacity-0 group-hover:opacity-100 transition-all">Editar</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -3323,7 +3323,7 @@ function SocialNewReportForm({ client, currentUser, contentCards, onSubmit, onCa
       className="w-full mt-1 bg-muted rounded-lg p-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary" /></div>
   );
   return (
-    <div className="bg-card border border-primary/20 rounded-xl p-5">
+    <div className="bg-card border border-brand/20 rounded-xl p-5">
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-semibold text-foreground">Novo Relatório — {client.name}</h3>
         <button onClick={onCancel} className="text-muted-foreground hover:text-foreground p-1"><X size={16} /></button>
@@ -3364,7 +3364,7 @@ function SocialEditReportForm({ report, onSave, onCancel }: {
       className="w-full mt-1 bg-muted rounded-lg p-2.5 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary" /></div>
   );
   return (
-    <div className="bg-card border border-zinc-500/30 rounded-xl p-5">
+    <div className="bg-card border border-border rounded-xl p-5">
       <div className="flex items-center justify-between mb-4">
         <div><h3 className="font-semibold text-foreground">Editar — {report.clientName}</h3><p className="text-xs text-muted-foreground mt-0.5">{socialFormatMonth(report.month)}</p></div>
         <button onClick={onCancel} className="text-muted-foreground hover:text-foreground p-1"><X size={16} /></button>
@@ -3447,8 +3447,8 @@ function MonthlyDeliveriesTab({
       {filteredScores.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredScores.map((score) => {
-            const meterColor = score.level === "excellent" ? "bg-[#0d4af5]" : score.level === "good" ? "bg-primary" : score.level === "warning" ? "bg-[#3b6ff5]" : "bg-red-500";
-            const levelColor = score.level === "excellent" ? "text-[#0d4af5]" : score.level === "good" ? "text-primary" : score.level === "warning" ? "text-[#3b6ff5]" : "text-red-500";
+            const meterColor = score.level === "excellent" ? "bg-lone-success" : score.level === "good" ? "bg-brand" : score.level === "warning" ? "bg-lone-warning" : "bg-lone-danger";
+            const levelColor = score.level === "excellent" ? "text-lone-success" : score.level === "good" ? "text-brand" : score.level === "warning" ? "text-lone-warning" : "text-lone-danger";
             const levelLabel = score.level === "excellent" ? "Excelente" : score.level === "good" ? "Bom" : score.level === "warning" ? "Atenção — Monitorar" : "Crítico — Agendar Reunião";
             return (
               <div key={score.socialMedia} className="bg-card border border-border rounded-xl p-5">
@@ -3475,11 +3475,11 @@ function MonthlyDeliveriesTab({
         </div>
         <div className="bg-card border border-border rounded-xl p-4 text-center">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Entregues</p>
-          <p className="text-2xl font-bold text-primary">{totalDelivered}</p>
+          <p className="text-2xl font-bold text-foreground">{totalDelivered}</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4 text-center">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Taxa</p>
-          <p className={`text-2xl font-bold ${overallRate >= 80 ? "text-[#0d4af5]" : overallRate >= 70 ? "text-[#3b6ff5]" : "text-red-500"}`}>{overallRate}%</p>
+          <p className={`text-2xl font-bold ${overallRate >= 80 ? "text-brand" : overallRate >= 70 ? "text-brand" : "text-lone-danger"}`}>{overallRate}%</p>
         </div>
       </div>
 
@@ -3490,8 +3490,8 @@ function MonthlyDeliveriesTab({
           <div className="bg-card border border-border rounded-xl p-10 text-center text-muted-foreground text-sm">Nenhum dado de entregas para este mês.</div>
         )}
         {filteredReports.map((report) => {
-          const rateColor = report.completionRate >= 80 ? "text-[#0d4af5]" : report.completionRate >= 70 ? "text-[#3b6ff5]" : "text-red-500";
-          const barColor = report.completionRate >= 80 ? "bg-[#0d4af5]" : report.completionRate >= 70 ? "bg-[#3b6ff5]" : "bg-red-500";
+          const rateColor = report.completionRate >= 80 ? "text-brand" : report.completionRate >= 70 ? "text-brand" : "text-lone-danger";
+          const barColor = report.completionRate >= 80 ? "bg-lone-success" : report.completionRate >= 70 ? "bg-lone-warning" : "bg-lone-danger";
           return (
             <div key={report.id} className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
@@ -3516,13 +3516,13 @@ function MonthlyDeliveriesTab({
               {report.formats.length > 0 && (
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   {report.formats.map((f) => (
-                    <span key={f.format} className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full">{f.format}: {f.count}</span>
+                    <span key={f.format} className="text-[10px] bg-brand/10 text-brand px-2 py-0.5 rounded-full">{f.format}: {f.count}</span>
                   ))}
                 </div>
               )}
               {report.completionRate < 70 && (
                 <div className="mt-2 p-2 bg-red-500/10 border border-red-500/20 rounded-lg">
-                  <p className="text-xs text-red-500 font-medium">⚠ Entrega abaixo de 70% — ação necessária</p>
+                  <p className="text-xs text-lone-danger font-medium">Entrega abaixo de 70% — ação necessária</p>
                 </div>
               )}
             </div>

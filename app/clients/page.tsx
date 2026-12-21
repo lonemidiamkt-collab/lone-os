@@ -29,8 +29,8 @@ import { fetchDraftClients } from "@/lib/supabase/queries";
 function HealthBar({ score }: { score: number }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 h-1 bg-[#0a0a10] rounded-full overflow-hidden">
-        <div className="h-full rounded-full transition-all bg-primary" style={{ width: `${score}%` }} />
+      <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+        <div className={`h-full rounded-full transition-all ${score >= 70 ? "bg-lone-success" : score >= 45 ? "bg-lone-warning" : "bg-lone-danger"}`} style={{ width: `${Math.max(score, 3)}%` }} />
       </div>
       <span className="text-xs font-medium tabular-nums text-muted-foreground">
         {score}
@@ -102,7 +102,7 @@ export default function ClientsPage() {
   };
 
   const handleReject = async (clientId: string) => {
-    if (!confirm("Tem certeza que deseja rejeitar este cadastro? Os dados serao removidos.")) return;
+    if (!confirm("Tem certeza que deseja rejeitar este cadastro? Os dados serão removidos.")) return;
     setDraftActionError(null);
     try {
       const res = await fetch("/api/onboarding", {
@@ -173,13 +173,13 @@ export default function ClientsPage() {
             {/* Summary cards */}
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
               {[
-                { label: isOperator ? "Meus Clientes" : "Total de Clientes", value: filtered.length, color: "text-foreground", bg: "bg-muted" },
-                { label: "Bons Resultados", value: filtered.filter((c) => c.status === "good").length, color: "text-primary", bg: "bg-[#111118]" },
-                { label: "Em Risco (Churn)", value: filtered.filter((c) => c.status === "at_risk").length, color: "text-red-500", bg: "bg-red-500/10" },
-                { label: "Em Onboarding", value: filtered.filter((c) => c.status === "onboarding").length, color: "text-primary", bg: "bg-[#111118]" },
+                { label: isOperator ? "Meus Clientes" : "Total de Clientes", value: filtered.length, color: "text-foreground", bg: "bg-card" },
+                { label: "Bons Resultados", value: filtered.filter((c) => c.status === "good").length, color: "text-lone-success", bg: "bg-card" },
+                { label: "Em Risco (Churn)", value: filtered.filter((c) => c.status === "at_risk").length, color: "text-lone-danger", bg: "bg-card" },
+                { label: "Em Onboarding", value: filtered.filter((c) => c.status === "onboarding").length, color: "text-foreground", bg: "bg-card" },
               ].map((stat) => (
                 <div key={stat.label} className={`rounded-xl p-4 ${stat.bg} border border-border`}>
-                  <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
+                  <p className={`text-2xl font-semibold tabular-nums ${stat.color}`}>{stat.value}</p>
                   <p className="text-xs text-muted-foreground mt-1">{stat.label}</p>
                 </div>
               ))}
@@ -187,36 +187,36 @@ export default function ClientsPage() {
 
             {/* ═══ PENDING APPROVALS (Admin Only) ═══ */}
             {isAdmin && drafts.length > 0 && (
-              <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.03] p-4 space-y-3">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Clock size={14} className="text-amber-500" />
-                    <h3 className="text-sm font-semibold text-amber-400">
+                    <Clock size={14} className="text-lone-warning" />
+                    <h3 className="text-sm font-semibold text-foreground">
                       Cadastros Pendentes ({drafts.length})
                     </h3>
                   </div>
-                  <Link href="/clients/pending" className="text-xs text-[#0d4af5] hover:underline flex items-center gap-1">
+                  <Link href="/clients/pending" className="text-xs text-brand hover:underline flex items-center gap-1">
                     Revisar todos <ExternalLink size={10} />
                   </Link>
                 </div>
                 {draftActionError && (
-                  <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">{draftActionError}</p>
+                  <p className="text-xs text-lone-danger bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">{draftActionError}</p>
                 )}
                 <div className="space-y-2">
                   {drafts.map((draft) => (
-                    <div key={draft.id} className="flex items-center gap-3 bg-[#111113] border border-[#1e1e2a] rounded-lg p-3">
+                    <div key={draft.id} className="flex items-center gap-3 bg-muted/40 border border-border rounded-lg p-3">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground">{draft.name}</p>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-[10px] text-muted-foreground">{draft.industry}</span>
                           {draft.draftStatus === "pending_invite" && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 flex items-center gap-1">
                               <Send size={8} /> Link enviado
                             </span>
                           )}
                           {draft.draftStatus === "awaiting_approval" && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 flex items-center gap-1">
-                              <Check size={8} /> Formulario recebido
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 flex items-center gap-1">
+                              <Check size={8} /> Formulário recebido
                             </span>
                           )}
                           {draft.contactName && (
@@ -229,7 +229,7 @@ export default function ClientsPage() {
                           <button
                             onClick={() => handleApprove(draft.id)}
                             disabled={approvingId === draft.id}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20"
+                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-lone-success text-xs font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20"
                           >
                             {approvingId === draft.id ? <Loader2 size={10} className="animate-spin" /> : <Check size={10} />}
                             Aprovar
@@ -237,7 +237,7 @@ export default function ClientsPage() {
                         )}
                         <button
                           onClick={() => handleReject(draft.id)}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-muted-foreground text-xs hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-muted-foreground text-xs hover:text-lone-danger hover:bg-red-500/10 transition-colors"
                         >
                           <X size={10} /> Rejeitar
                         </button>
@@ -262,7 +262,7 @@ export default function ClientsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-card border border-border text-sm text-[#c0c0cc] rounded-lg px-3 py-2 outline-none focus:border-primary"
+                className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-2 outline-none focus:border-brand"
               >
                 <option value="all">Todos os status</option>
                 <option value="onboarding">Onboarding</option>
@@ -274,7 +274,7 @@ export default function ClientsPage() {
                 <select
                   value={responsibleFilter}
                   onChange={(e) => setResponsibleFilter(e.target.value)}
-                  className="bg-card border border-border text-sm text-[#c0c0cc] rounded-lg px-3 py-2 outline-none focus:border-primary"
+                  className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-2 outline-none focus:border-brand"
                 >
                   <option value="mine">Meus clientes</option>
                   <option value="all">Todos os clientes</option>
@@ -307,11 +307,11 @@ export default function ClientsPage() {
                 return (
                   <div
                     key={client.id}
-                    className={`card cursor-pointer transition-all select-none hover:border-primary/40 hover:bg-zinc-800/50 hover:shadow-lg ${
-                      selectedClient?.id === client.id ? "border-primary/60 bg-primary/5" : ""
+                    className={`card cursor-pointer transition-all select-none hover:border-brand/40 hover:bg-accent/40 ${
+                      selectedClient?.id === client.id ? "border-brand/60 bg-brand/5" : ""
                     } ${client.status === "at_risk" ? "border-red-500/20" : ""} ${
-                      hasMetaLinked ? "ring-1 ring-[#0d4af5]/30 shadow-[0_0_12px_rgba(10,52,245,0.12)]" : ""
-                    } ${hasAdError ? "ring-1 ring-red-500/40 shadow-[0_0_12px_rgba(239,68,68,0.15)]" : ""}`}
+                      ""
+                    } ${hasAdError ? "ring-1 ring-red-500/40" : ""}`}
                     onClick={() => {
                       if (client.status === "onboarding") {
                         router.push(`/clients/${client.id}?tab=onboarding`);
@@ -329,13 +329,13 @@ export default function ClientsPage() {
                             <h4 className="font-semibold text-foreground tracking-tight">{client.name}</h4>
                             <span className="text-xs text-muted-foreground">{getStatusLabel(client.status)}</span>
                             {hasMetaLinked && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-brand/10 text-brand border border-brand/20">
                                 <Facebook size={9} />
                                 Meta
                               </span>
                             )}
                             {hasAdError && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-red-500/10 text-red-400 border border-red-500/20 animate-pulse">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-red-500/10 text-lone-danger border border-red-500/20 animate-pulse">
                                 <AlertTriangle size={9} />
                                 Erro em campanha
                               </span>
@@ -370,7 +370,7 @@ export default function ClientsPage() {
                         {menuOpen === client.id && (
                           <>
                             <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setMenuOpen(null); }} />
-                            <div className="absolute right-0 top-full mt-1 w-40 bg-card border border-border rounded-lg shadow-xl z-50 py-1 animate-fade-in">
+                            <div className="absolute right-0 top-full mt-1 w-40 bg-popover border border-border rounded-lg shadow-xl z-50 py-1 animate-fade-in">
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -413,7 +413,7 @@ export default function ClientsPage() {
               <div className="p-4 border-b border-border">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center text-sm font-bold text-primary">
+                    <div className="w-8 h-8 rounded-lg bg-brand/20 flex items-center justify-center text-sm font-bold text-brand">
                       {selectedClient.name[0]}
                     </div>
                     <div>
@@ -431,8 +431,9 @@ export default function ClientsPage() {
                     <button
                       onClick={() => setSelectedClient(null)}
                       className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                      aria-label="Fechar"
                     >
-                      ✕
+                      <X size={14} />
                     </button>
                   </div>
                 </div>
@@ -453,7 +454,7 @@ export default function ClientsPage() {
                     <span className="text-xs text-muted-foreground mb-0.5">{msg.user} · {msg.timestamp}</span>
                     <div className={`rounded-xl px-3 py-2 text-xs max-w-[85%] ${
                       msg.user === currentUser
-                        ? "bg-primary/30 text-primary"
+                        ? "bg-brand/20 text-foreground"
                         : "bg-muted text-foreground"
                     }`}>
                       {msg.text}
@@ -468,7 +469,7 @@ export default function ClientsPage() {
                   onChange={(e) => setChatInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSend()}
                   placeholder="Mensagem..."
-                  className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary"
+                  className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand"
                 />
                 <button onClick={handleSend} className="btn-primary px-3 text-xs">
                   →

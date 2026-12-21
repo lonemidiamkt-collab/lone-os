@@ -24,6 +24,12 @@ const INDUSTRIES = [
   "Financeiro", "Construcao", "Varejo", "Servicos", "Outro",
 ];
 
+// Valores salvos no banco ficam como estão; só o rótulo exibido ganha acento.
+const INDUSTRY_LABELS: Record<string, string> = {
+  Saude: "Saúde", Imobiliario: "Imobiliário", Educacao: "Educação", Juridico: "Jurídico",
+  Construcao: "Construção", Servicos: "Serviços",
+};
+
 interface Submission {
   id: string;
   client_id: string;
@@ -242,7 +248,7 @@ export default function PendingClientsPage() {
 
   // ─── Reject ───────────────────────────────────
   const handleReject = async () => {
-    if (!selected || !confirm("Rejeitar este cadastro? Os dados serao removidos permanentemente.")) return;
+    if (!selected || !confirm("Rejeitar este cadastro? Os dados serão removidos permanentemente.")) return;
     await fetch("/api/onboarding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -271,13 +277,13 @@ export default function PendingClientsPage() {
 
           {loading && (
             <div className="flex items-center justify-center py-10">
-              <Loader2 size={20} className="text-[#0d4af5] animate-spin" />
+              <Loader2 size={20} className="text-brand animate-spin" />
             </div>
           )}
 
           {!loading && drafts.length === 0 && (
             <div className="text-center py-10 space-y-2">
-              <Check size={28} className="text-emerald-500 mx-auto" />
+              <Check size={28} className="text-lone-success mx-auto" />
               <p className="text-sm text-muted-foreground">Nenhum cadastro pendente</p>
               <p className="text-[10px] text-muted-foreground">Todos os cadastros foram revisados</p>
             </div>
@@ -298,10 +304,10 @@ export default function PendingClientsPage() {
                 onClick={() => { selectDraft(draft); setReviewChecks({ docs: false, access: false, data: false }); }}
                 className={`w-full text-left p-3 rounded-lg border transition-all cursor-pointer ${
                   isSelected
-                    ? "border-[#0d4af5]/50 bg-[#0d4af5]/[0.05]"
+                    ? "border-brand/50 bg-brand/[0.05]"
                     : slaWarning
                     ? "border-red-500/30 hover:border-red-500/50 bg-red-500/[0.02]"
-                    : "border-border hover:border-primary/30 hover:bg-muted/30"
+                    : "border-border hover:border-brand/30 hover:bg-muted/30"
                 }`}
               >
                 <p className="text-sm font-medium text-foreground truncate">{name}</p>
@@ -309,18 +315,18 @@ export default function PendingClientsPage() {
                 <div className="flex items-center gap-2 mt-1.5">
                   <span className="text-[10px] text-muted-foreground">{draft.industry}</span>
                   {draft.draftStatus === "pending_invite" && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 flex items-center gap-1">
                       <Send size={8} /> Aguardando
                     </span>
                   )}
                   {draft.draftStatus === "awaiting_approval" && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 flex items-center gap-1">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 flex items-center gap-1">
                       <Check size={8} /> Recebido
                     </span>
                   )}
                   {hoursAgo !== null && (
                     <span className={`text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1 ${
-                      slaWarning ? "bg-red-500/10 text-red-400 border border-red-500/20" : "text-muted-foreground"
+                      slaWarning ? "bg-red-500/10 text-lone-danger border border-red-500/20" : "text-muted-foreground"
                     }`}>
                       <Clock size={8} /> {hoursAgo < 24 ? `${hoursAgo}h` : `${Math.floor(hoursAgo / 24)}d`}
                     </span>
@@ -346,15 +352,15 @@ export default function PendingClientsPage() {
                 <div>
                   <h2 className="text-lg font-semibold text-foreground">{getDisplayName(selected, sub)}</h2>
                   {getContactDisplay(selected, sub) && (
-                    <p className="text-xs text-muted-foreground mt-0.5">Responsavel: {getContactDisplay(selected, sub)}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Responsável: {getContactDisplay(selected, sub)}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <button onClick={handleReject} className="btn-ghost text-xs text-muted-foreground hover:text-red-400 flex items-center gap-1 border border-border hover:border-red-500/30">
+                  <button onClick={handleReject} className="btn-ghost text-xs text-muted-foreground hover:text-lone-danger flex items-center gap-1 border border-border hover:border-red-500/30">
                     <X size={12} /> Rejeitar
                   </button>
                   <button onClick={handleApprove} disabled={approving}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500/15 text-emerald-400 text-sm font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20">
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500/15 text-lone-success text-sm font-medium hover:bg-emerald-500/25 transition-colors border border-emerald-500/20">
                     {approving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                     Confirmar e Ativar Cliente
                   </button>
@@ -362,17 +368,17 @@ export default function PendingClientsPage() {
               </div>
 
               {/* ═══ DOCUMENTOS ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText size={10} className="text-[#0d4af5]" /> Documentos
+                    <FileText size={10} className="text-brand" /> Documentos
                   </p>
                   <span className="text-[10px] text-muted-foreground">Envie arquivos recebidos via WhatsApp</span>
                 </div>
                 {uploadError && (
-                  <div className="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                  <div className="flex items-center gap-2 text-xs text-lone-danger bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
                     <AlertTriangle size={11} /> {uploadError}
-                    <button onClick={() => setUploadError(null)} className="ml-auto text-red-400/50 hover:text-red-400">✕</button>
+                    <button onClick={() => setUploadError(null)} className="ml-auto text-lone-danger/60 hover:text-lone-danger" aria-label="Fechar"><X size={12} /></button>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3">
@@ -380,27 +386,27 @@ export default function PendingClientsPage() {
                     { label: "Contrato Social", docType: "contrato_social" as const, resolved: docContrato },
                     { label: "Documento c/ Foto (RG/CNH)", docType: "identidade" as const, resolved: docIdentidade },
                   ]).map(({ label, docType, resolved }) => (
-                    <div key={docType} className={`p-3 rounded-lg border bg-[#111113] space-y-2 ${resolved ? "border-[#1e1e2a]" : "border-amber-500/20"}`}>
+                    <div key={docType} className={`p-3 rounded-lg border bg-card space-y-2 ${resolved ? "border-border" : "border-amber-500/20"}`}>
                       <div className="flex items-center justify-between">
                         <p className="text-xs text-muted-foreground font-medium">{label}</p>
                         {resolved
-                          ? <Check size={12} className="text-emerald-500" />
-                          : <span className="text-[10px] text-amber-400 flex items-center gap-1"><AlertTriangle size={9} /> Pendente</span>
+                          ? <Check size={12} className="text-lone-success" />
+                          : <span className="text-[10px] text-lone-warning flex items-center gap-1"><AlertTriangle size={9} /> Pendente</span>
                         }
                       </div>
                       {resolved && resolved.match(/\.(jpg|jpeg|png|webp|heic)$/i) && (
-                        <div className="relative w-full h-24 rounded-lg overflow-hidden bg-[#0a0a0c] border border-[#1e1e2a]">
+                        <div className="relative w-full h-24 rounded-lg overflow-hidden bg-background border border-border">
                           <img src={resolved} alt={label} className="w-full h-full object-cover" />
                         </div>
                       )}
                       {resolved ? (
                         <div className="flex gap-1.5">
                           <button onClick={() => setLightbox(resolved)}
-                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-[#1e1e2a] text-[11px] text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all">
+                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all">
                             <Eye size={10} /> Visualizar
                           </button>
                           <a href={resolved} download target="_blank" rel="noopener noreferrer"
-                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-[#1e1e2a] text-[11px] text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all">
+                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all">
                             <Download size={10} /> Baixar
                           </a>
                         </div>
@@ -408,8 +414,8 @@ export default function PendingClientsPage() {
                       {/* Upload recebido via WhatsApp */}
                       <label className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed text-[11px] transition-all cursor-pointer ${
                         resolved
-                          ? "border-zinc-700/40 text-muted-foreground hover:border-zinc-500/50 hover:text-muted-foreground"
-                          : "border-amber-500/30 text-amber-500/70 hover:border-[#0d4af5]/40 hover:text-white bg-amber-500/[0.03]"
+                          ? "border-border text-muted-foreground hover:border-brand/30 hover:text-muted-foreground"
+                          : "border-amber-500/30 text-lone-warning hover:border-brand/40 hover:text-foreground bg-amber-500/[0.03]"
                       }`}>
                         {uploadingDoc === docType ? <Loader2 size={11} className="animate-spin" /> : <Upload size={11} />}
                         {uploadingDoc === docType ? "Enviando..." : resolved ? "Substituir" : "Enviar do WhatsApp"}
@@ -422,9 +428,9 @@ export default function PendingClientsPage() {
               </div>
 
               {/* ═══ DADOS PESSOAIS (editavel) ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-4">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                  <User size={10} className="text-[#0d4af5]" /> Dados Pessoais (PF)
+                  <User size={10} className="text-brand" /> Dados Pessoais (PF)
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5"><Label>Nome Completo</Label><Input value={editForm.contactName} onChange={(e) => setEdit("contactName", e.target.value)} /></div>
@@ -435,49 +441,49 @@ export default function PendingClientsPage() {
               </div>
 
               {/* ═══ DADOS EMPRESARIAIS (editavel) ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-4">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                  <Building2 size={10} className="text-[#0d4af5]" /> Dados Empresariais (PJ)
+                  <Building2 size={10} className="text-brand" /> Dados Empresariais (PJ)
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5"><Label>Nome Fantasia</Label><Input value={editForm.nomeFantasia} onChange={(e) => setEdit("nomeFantasia", e.target.value)} /></div>
-                  <div className="space-y-1.5"><Label>Razao Social</Label><Input value={editForm.razaoSocial} onChange={(e) => setEdit("razaoSocial", e.target.value)} /></div>
+                  <div className="space-y-1.5"><Label>Razão Social</Label><Input value={editForm.razaoSocial} onChange={(e) => setEdit("razaoSocial", e.target.value)} /></div>
                   <div className="space-y-1.5"><Label>CNPJ</Label><Input value={editForm.cnpj} onChange={(e) => setEdit("cnpj", e.target.value)} /></div>
                   <div className="space-y-1.5">
                     <Label>Segmento</Label>
                     <Select value={editForm.industry} onValueChange={(v) => setEdit("industry", v)}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{INDUSTRIES.map((i) => <SelectItem key={i} value={i}>{i}</SelectItem>)}</SelectContent>
+                      <SelectContent>{INDUSTRIES.map((i) => <SelectItem key={i} value={i}>{INDUSTRY_LABELS[i] ?? i}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1.5 col-span-2"><Label>Endereco</Label><Input value={editForm.endereco} onChange={(e) => setEdit("endereco", e.target.value)} /></div>
+                  <div className="space-y-1.5 col-span-2"><Label>Endereço</Label><Input value={editForm.endereco} onChange={(e) => setEdit("endereco", e.target.value)} /></div>
                 </div>
               </div>
 
               {/* ═══ SERVICO & EQUIPE (editavel) ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-4">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                  <Shield size={10} className="text-[#0d4af5]" /> Servico & Equipe
+                  <Shield size={10} className="text-brand" /> Serviço & Equipe
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {([
-                    { value: "lone_growth", label: "Lone Growth", icon: "\u{1F680}" },
-                    { value: "assessoria_trafego", label: "Assessoria Trafego", icon: "\u{1F3AF}" },
-                    { value: "assessoria_social", label: "Assessoria Social", icon: "\u{1F4F1}" },
-                    { value: "assessoria_design", label: "Assessoria Design", icon: "\u{1F3A8}" },
+                    { value: "lone_growth", label: "Lone Growth" },
+                    { value: "assessoria_trafego", label: "Assessoria Tráfego" },
+                    { value: "assessoria_social", label: "Assessoria Social" },
+                    { value: "assessoria_design", label: "Assessoria Design" },
                   ]).map((opt) => (
                     <button key={opt.value} type="button" onClick={() => setEdit("serviceType", opt.value)}
                       className={`flex items-center gap-2 p-2.5 rounded-lg border text-left transition-all text-xs ${
-                        editForm.serviceType === opt.value ? "border-[#0d4af5]/50 bg-[#0d4af5]/[0.06] text-white" : "border-[#1e1e2a] text-muted-foreground hover:border-border"
+                        editForm.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06] text-foreground" : "border-border text-muted-foreground hover:border-border"
                       }`}>
-                      <span>{opt.icon}</span> {opt.label}
+                      {opt.label}
                     </button>
                   ))}
                 </div>
                 <div className="space-y-3 pt-2">
                   {needsTraffic && (
                     <div className="space-y-1.5">
-                      <Label className="flex items-center gap-1"><UsersIcon size={10} /> Gestor de Trafego</Label>
+                      <Label className="flex items-center gap-1"><UsersIcon size={10} /> Gestor de Tráfego</Label>
                       <Select value={editForm.assignedTraffic} onValueChange={(v) => setEdit("assignedTraffic", v)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>{team.forField("assignedTraffic").map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}</SelectContent>
@@ -507,25 +513,25 @@ export default function PendingClientsPage() {
 
               {/* ═══ ACESSOS (read-only from submission) ═══ */}
               {sub && (
-                <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
+                <div className="rounded-xl border border-border bg-card p-4 space-y-3">
                   <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                    <Shield size={10} className="text-[#0d4af5]" /> Acessos Informados pelo Cliente
+                    <Shield size={10} className="text-brand" /> Acessos Informados pelo Cliente
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
-                      { label: "Meta Ads", login: sub.meta_login, status: sub.meta_status, icon: "📘" },
-                      { label: "Instagram", login: sub.instagram_login, status: sub.instagram_status, icon: "📷" },
-                      { label: "Google", login: sub.google_login, status: sub.google_status, icon: "🔍" },
+                      { label: "Meta Ads", login: sub.meta_login, status: sub.meta_status },
+                      { label: "Instagram", login: sub.instagram_login, status: sub.instagram_status },
+                      { label: "Google", login: sub.google_login, status: sub.google_status },
                     ].map((acc) => (
-                      <div key={acc.label} className="p-3 rounded-lg bg-[#111113] border border-[#1e1e2a] space-y-1">
-                        <p className="text-xs text-muted-foreground font-medium flex items-center gap-1">{acc.icon} {acc.label}</p>
+                      <div key={acc.label} className="p-3 rounded-lg bg-card border border-border space-y-1">
+                        <p className="text-xs text-muted-foreground font-medium flex items-center gap-1">{acc.label}</p>
                         {acc.login ? (
                           <p className="text-xs text-foreground truncate">{acc.login}</p>
                         ) : (
-                          <p className="text-[10px] text-amber-400">
-                            {acc.status === "waiting_client" ? "Cliente nao tem acesso" :
+                          <p className="text-[10px] text-lone-warning">
+                            {acc.status === "waiting_client" ? "Cliente não tem acesso" :
                              acc.status === "partner_invite" ? "Via convite Partner" :
-                             "Nao informado"}
+                             "Não informado"}
                           </p>
                         )}
                       </div>
@@ -536,15 +542,15 @@ export default function PendingClientsPage() {
 
               {/* Observacoes */}
               {sub?.notes && (
-                <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4">
-                  <p className="text-xs text-muted-foreground font-medium mb-2">Observacoes do Cliente</p>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="text-xs text-muted-foreground font-medium mb-2">Observações do Cliente</p>
                   <p className="text-sm text-foreground whitespace-pre-wrap">{sub.notes}</p>
                 </div>
               )}
 
               {/* Review Checklist */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Checklist de Revisao</p>
+              <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Checklist de Revisão</p>
                 {([
                   { key: "data" as const, label: "Dados pessoais e empresariais conferidos" },
                   { key: "access" as const, label: "Acessos das plataformas verificados" },
@@ -552,9 +558,9 @@ export default function PendingClientsPage() {
                 ]).map(({ key, label }) => (
                   <label key={key} className="flex items-center gap-3 cursor-pointer group">
                     <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                      reviewChecks[key] ? "bg-[#0d4af5] border-[#0d4af5]" : "border-border group-hover:border-border"
+                      reviewChecks[key] ? "bg-brand border-brand" : "border-border group-hover:border-border"
                     }`} onClick={() => setReviewChecks((p) => ({ ...p, [key]: !p[key] }))}>
-                      {reviewChecks[key] && <Check size={12} className="text-white" />}
+                      {reviewChecks[key] && <Check size={12} className="text-background" />}
                     </div>
                     <span className={`text-xs ${reviewChecks[key] ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
                   </label>
@@ -562,12 +568,12 @@ export default function PendingClientsPage() {
               </div>
 
               {/* Bottom action bar */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#1e1e2a]">
-                <button onClick={handleReject} className="text-xs text-muted-foreground hover:text-red-400 transition-colors px-3 py-2">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+                <button onClick={handleReject} className="text-xs text-muted-foreground hover:text-lone-danger transition-colors px-3 py-2">
                   Rejeitar
                 </button>
                 <button onClick={handleApprove} disabled={approving || !reviewChecks.data || !reviewChecks.access || !reviewChecks.docs}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-sm font-medium transition-colors disabled:opacity-50">
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-colors disabled:opacity-50">
                   {approving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                   Confirmar e Ativar Cliente
                 </button>
@@ -580,25 +586,25 @@ export default function PendingClientsPage() {
       {/* ═══ LIGHTBOX ═══ */}
       {lightbox && (
         <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
-          <div className="max-w-4xl max-h-[90vh] overflow-auto rounded-xl border border-border bg-[#0f0f13] p-3" onClick={(e) => e.stopPropagation()}>
+          <div className="max-w-4xl max-h-[90vh] overflow-auto rounded-xl border border-border bg-card p-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3 px-1">
               <p className="text-xs text-muted-foreground">Documento</p>
               <div className="flex items-center gap-3">
                 <a href={lightbox} download target="_blank" rel="noopener noreferrer"
-                  className="text-xs text-[#0d4af5] hover:text-white transition-colors flex items-center gap-1">
+                  className="text-xs text-brand hover:text-foreground transition-colors flex items-center gap-1">
                   <Download size={10} /> Baixar
                 </a>
                 <a href={lightbox} target="_blank" rel="noopener noreferrer"
-                  className="text-xs text-muted-foreground hover:text-white transition-colors flex items-center gap-1">
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
                   <ExternalLink size={10} /> Nova aba
                 </a>
-                <button onClick={() => setLightbox(null)} className="text-muted-foreground hover:text-white transition-colors">
+                <button onClick={() => setLightbox(null)} className="text-muted-foreground hover:text-foreground transition-colors">
                   <X size={16} />
                 </button>
               </div>
             </div>
             {lightbox.match(/\.pdf$/i) ? (
-              <iframe src={lightbox} className="w-full h-[80vh] rounded-lg border border-[#1e1e2a]" />
+              <iframe src={lightbox} className="w-full h-[80vh] rounded-lg border border-border" />
             ) : (
               <img src={lightbox} alt="Documento" className="max-w-full max-h-[80vh] rounded-lg mx-auto" />
             )}

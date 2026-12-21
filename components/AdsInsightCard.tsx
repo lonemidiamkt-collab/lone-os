@@ -23,10 +23,10 @@ interface AnalysisResult {
 }
 
 const STATUS_CONFIG = {
-  otimo:   { color: "text-emerald-400", bg: "bg-emerald-500/[0.08]", border: "border-emerald-500/[0.15]", label: "Otimo" },
-  bom:     { color: "text-[#0d4af5]", bg: "bg-[#0d4af5]/[0.08]", border: "border-[#0d4af5]/[0.15]", label: "Bom" },
-  atencao: { color: "text-amber-400", bg: "bg-amber-500/[0.08]", border: "border-amber-500/[0.15]", label: "Atencao" },
-  critico: { color: "text-red-400", bg: "bg-red-500/[0.08]", border: "border-red-500/[0.15]", label: "Critico" },
+  otimo:   { color: "text-lone-success", bg: "bg-emerald-500/[0.08]", border: "border-emerald-500/[0.15]", label: "Otimo" },
+  bom:     { color: "text-brand", bg: "bg-brand/[0.08]", border: "border-brand/[0.15]", label: "Bom" },
+  atencao: { color: "text-lone-warning", bg: "bg-amber-500/[0.08]", border: "border-amber-500/[0.15]", label: "Atenção" },
+  critico: { color: "text-lone-danger", bg: "bg-red-500/[0.08]", border: "border-red-500/[0.15]", label: "Crítico" },
 };
 
 const INSIGHT_ICONS = {
@@ -37,10 +37,10 @@ const INSIGHT_ICONS = {
 };
 
 const INSIGHT_COLORS = {
-  positivo: "text-emerald-400",
-  alerta: "text-amber-400",
-  critico: "text-red-400",
-  sugestao: "text-[#0d4af5]",
+  positivo: "text-lone-success",
+  alerta: "text-lone-warning",
+  critico: "text-lone-danger",
+  sugestao: "text-brand",
 };
 
 interface Props {
@@ -86,8 +86,8 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
       <div className="card-glow p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#0d4af5]/10 flex items-center justify-center">
-              <Brain size={18} className="text-[#0d4af5]" />
+            <div className="w-9 h-9 rounded-xl bg-brand/10 flex items-center justify-center">
+              <Brain size={18} className="text-brand" />
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground">Consultor IA</h3>
@@ -96,7 +96,7 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
           </div>
           <button
             onClick={analyze}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0d4af5] text-white text-xs font-semibold hover:bg-[#0d4af5]/80 transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-brand/80 transition-all"
           >
             <Zap size={12} /> Analisar
           </button>
@@ -110,12 +110,12 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
     return (
       <div className="card-glow p-5">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#0d4af5]/10 flex items-center justify-center">
-            <Loader2 size={18} className="text-[#0d4af5] animate-spin" />
+          <div className="w-9 h-9 rounded-xl bg-brand/10 flex items-center justify-center">
+            <Loader2 size={18} className="text-brand animate-spin" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-foreground">Analisando campanhas...</h3>
-            <p className="text-[10px] text-muted-foreground">O Lone Ads Specialist esta processando os dados de {clientName}</p>
+            <p className="text-[10px] text-muted-foreground">O Lone Ads Specialist está processando os dados de {clientName}</p>
           </div>
         </div>
       </div>
@@ -129,11 +129,11 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-red-500/10 flex items-center justify-center">
-              <AlertCircle size={18} className="text-red-400" />
+              <AlertCircle size={18} className="text-lone-danger" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-foreground">Erro na analise</h3>
-              <p className="text-[10px] text-red-400">{error}</p>
+              <h3 className="text-sm font-semibold text-foreground">Erro na análise</h3>
+              <p className="text-[10px] text-lone-danger">{error}</p>
             </div>
           </div>
           <button onClick={analyze}
@@ -154,8 +154,8 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#0d4af5]/10 flex items-center justify-center">
-            <Brain size={18} className="text-[#0d4af5]" />
+          <div className="w-9 h-9 rounded-xl bg-brand/10 flex items-center justify-center">
+            <Brain size={18} className="text-brand" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -168,8 +168,8 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
           </div>
         </div>
         <button onClick={analyze} disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground border border-white/[0.06] hover:border-[#0d4af5]/30 transition-all disabled:opacity-30">
-          <RefreshCw size={11} className={loading ? "animate-spin" : ""} /> Nova Analise
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground border border-white/[0.06] hover:border-brand/30 transition-all disabled:opacity-30">
+          <RefreshCw size={11} className={loading ? "animate-spin" : ""} /> Nova Análise
         </button>
       </div>
 
@@ -188,7 +188,7 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
                 <p className="text-xs font-medium text-foreground">{insight.title}</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{insight.body}</p>
                 {insight.action && (
-                  <p className="text-[10px] text-[#0d4af5] mt-1 font-medium flex items-center gap-1">
+                  <p className="text-[10px] text-brand mt-1 font-medium flex items-center gap-1">
                     <TrendingUp size={9} /> {insight.action}
                   </p>
                 )}

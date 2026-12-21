@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import {
   User, FileText, Shield, Upload, Camera, Check, Loader2,
   Eye, EyeOff, AlertTriangle, Building2, ChevronRight, MapPin, RefreshCw,
+  Megaphone, Instagram, Search, KeyRound, type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 
@@ -21,10 +22,10 @@ type Step = "dados" | "documentos" | "acessos" | "review";
 type AccessStatus = "fill_now" | "waiting_client" | "partner_invite";
 
 const STEPS: { key: Step; label: string; icon: typeof User }[] = [
-  { key: "dados", label: "Identificacao", icon: User },
+  { key: "dados", label: "Identificação", icon: User },
   { key: "documentos", label: "Documentos", icon: FileText },
   { key: "acessos", label: "Acessos", icon: Shield },
-  { key: "review", label: "Revisao", icon: Check },
+  { key: "review", label: "Revisão", icon: Check },
 ];
 
 // ─── Validators ────────────────────────────────────────────
@@ -88,18 +89,18 @@ function InputField({ label, value, onChange, placeholder, required, type = "tex
   return (
     <div className="space-y-1.5">
       <label className="text-xs font-medium text-muted-foreground">
-        {label} {required && <span className="text-red-400">*</span>}
+        {label} {required && <span className="text-lone-danger">*</span>}
       </label>
       <input
         type={type}
         value={value}
         onChange={(e) => onChange(mask ? mask(e.target.value) : e.target.value)}
         placeholder={placeholder}
-        className={`w-full bg-[#111113] border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder:text-muted-foreground outline-none transition-colors ${
-          fieldError ? "border-red-500/50 focus:border-red-500" : "border-[#1e1e2a] focus:border-[#0d4af5]/50"
+        className={`w-full bg-card border rounded-lg px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors ${
+          fieldError ? "border-red-500/50 focus:border-red-500" : "border-border focus:border-brand/50"
         }`}
       />
-      {fieldError && <p className="text-[10px] text-red-400">{fieldError}</p>}
+      {fieldError && <p className="text-[10px] text-lone-danger">{fieldError}</p>}
     </div>
   );
 }
@@ -115,10 +116,10 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
 
   const handleFile = async (file: File) => {
     setError("");
-    if (file.size > 10 * 1024 * 1024) { setError("Maximo 10MB."); return; }
+    if (file.size > 10 * 1024 * 1024) { setError("Máximo 10MB."); return; }
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
     if (!allowed.includes(file.type) && !file.name.match(/\.(jpg|jpeg|png|webp|heic|heif|pdf)$/i)) {
-      setError("Formato nao suportado. Use JPG, PNG ou PDF."); return;
+      setError("Formato não suportado. Use JPG, PNG ou PDF."); return;
     }
     if (file.type.startsWith("image/")) setPreview(URL.createObjectURL(file));
     setUploading(true);
@@ -133,7 +134,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
       onUploaded(data.url);
       onToast?.(`${label} salvo com sucesso`);
     } catch {
-      setError("Falha na conexao."); setPreview(null);
+      setError("Falha na conexão."); setPreview(null);
     } finally { setUploading(false); }
   };
 
@@ -141,18 +142,18 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
     ? "border-emerald-500/30 bg-emerald-500/[0.03]"
     : missing
       ? "border-red-500/40 bg-red-500/[0.03]"
-      : "border-[#1e1e2a] bg-[#0f0f13]";
+      : "border-border bg-card";
 
   return (
     <div className={`rounded-xl border p-4 space-y-3 transition-all ${borderClass}`}>
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-foreground">
-          {label} {required && <span className="text-red-400">*</span>}
+          {label} {required && <span className="text-lone-danger">*</span>}
         </p>
-        {uploaded && <Check size={16} className="text-emerald-500" />}
+        {uploaded && <Check size={16} className="text-lone-success" />}
       </div>
       {missing && !uploaded && (
-        <p className="text-[10px] text-red-400 -mt-1">Este arquivo e essencial para a geracao do seu contrato.</p>
+        <p className="text-[10px] text-lone-danger -mt-1">Este arquivo é essencial para a geração do seu contrato.</p>
       )}
       {(() => {
         const previewSrc = preview || (uploaded && !uploaded.startsWith("legal://") ? uploaded : null);
@@ -160,14 +161,14 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
           return (
             <div className="flex justify-center">
               <img src={previewSrc} alt={label}
-                className={`max-h-24 object-contain ${previewRound ? "w-20 h-20 rounded-full border-2 border-[#0d4af5]/30" : "rounded-lg border border-[#1e1e2a]"}`} />
+                className={`max-h-24 object-contain ${previewRound ? "w-20 h-20 rounded-full border-2 border-brand/30" : "rounded-lg border border-border"}`} />
             </div>
           );
         }
         if (uploaded && uploaded.startsWith("legal://")) {
           return (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-[#0a0a0c] border border-[#1e1e2a]">
-              <Check size={14} className="text-emerald-500" />
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-background border border-border">
+              <Check size={14} className="text-lone-success" />
               <span className="text-xs text-muted-foreground">Arquivo privado salvo com seguranca</span>
             </div>
           );
@@ -175,11 +176,11 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
         return null;
       })()}
       {uploaded ? (
-        <p className="text-xs text-emerald-400">Enviado com sucesso</p>
+        <p className="text-xs text-lone-success">Enviado com sucesso</p>
       ) : (
         <div className="flex gap-2">
           <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
-            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-xs">
+            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-foreground transition-all text-xs">
             {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
             {uploading ? "Enviando..." : "Selecionar Arquivo"}
           </button>
@@ -189,7 +190,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
             input.onchange = (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) handleFile(f); };
             input.click();
           }}
-            className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-xs">
+            className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-foreground transition-all text-xs">
             <Camera size={14} /> Foto
           </button>
         </div>
@@ -197,43 +198,46 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
       <input ref={fileRef} type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" onChange={(e) => {
         const f = e.target.files?.[0]; if (f) handleFile(f);
       }} />
-      {error && <p className="text-xs text-red-400">{error}</p>}
-      <p className="text-[10px] text-muted-foreground">JPG, PNG ou PDF — maximo 10MB</p>
+      {error && <p className="text-xs text-lone-danger">{error}</p>}
+      <p className="text-[10px] text-muted-foreground">JPG, PNG ou PDF — máximo 10MB</p>
     </div>
   );
 }
 
 function AccessField({ platform, icon, login, password, status, onLogin, onPassword, onStatus }: {
-  platform: string; icon: string; login: string; password: string; status: AccessStatus;
+  platform: string; icon: LucideIcon; login: string; password: string; status: AccessStatus;
   onLogin: (v: string) => void; onPassword: (v: string) => void; onStatus: (v: AccessStatus) => void;
 }) {
   const [showPw, setShowPw] = useState(false);
   return (
     <div className={`rounded-xl border p-4 space-y-3 transition-all ${
       status === "waiting_client" ? "border-amber-500/20 bg-amber-500/[0.02]" :
-      status === "partner_invite" ? "border-[#0d4af5]/20 bg-[#0d4af5]/[0.02]" :
-      "border-[#1e1e2a] bg-[#0f0f13]"
+      status === "partner_invite" ? "border-brand/20 bg-brand/[0.02]" :
+      "border-border bg-card"
     }`}>
-      <p className="text-sm font-medium text-foreground flex items-center gap-2"><span>{icon}</span> {platform}</p>
+      <p className="text-sm font-medium text-foreground flex items-center gap-2">
+        {(() => { const I = icon ?? KeyRound; return <I size={15} className="text-brand" aria-hidden />; })()}
+        {platform}
+      </p>
       <div className="flex gap-1.5">
         {([
-          { v: "fill_now" as const, label: "Preencher", icon: "📥" },
-          { v: "waiting_client" as const, label: "Nao tenho", icon: "⏳" },
-          { v: "partner_invite" as const, label: "Convite Partner", icon: "🤝" },
+          { v: "fill_now" as const, label: "Preencher" },
+          { v: "waiting_client" as const, label: "Não tenho" },
+          { v: "partner_invite" as const, label: "Convite Partner" },
         ]).map((opt) => (
           <button key={opt.v} type="button" onClick={() => onStatus(opt.v)}
             className={`flex-1 text-xs py-2 rounded-lg border transition-all ${
-              status === opt.v ? "border-[#0d4af5]/50 bg-[#0d4af5]/10 text-white" : "border-[#1e1e2a] text-muted-foreground hover:text-foreground"
-            }`}>{opt.icon} {opt.label}</button>
+              status === opt.v ? "border-brand/50 bg-brand/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"
+            }`}>{opt.label}</button>
         ))}
       </div>
       {status === "fill_now" && (
         <div className="space-y-2">
           <input type="text" value={login} onChange={(e) => onLogin(e.target.value)} placeholder="Login / Email"
-            className="w-full bg-[#0a0a0c] border border-[#1e1e2a] rounded-lg px-3 py-2 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-[#0d4af5]/50" />
+            className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-brand/50" />
           <div className="relative">
             <input type={showPw ? "text" : "password"} value={password} onChange={(e) => onPassword(e.target.value)} placeholder="Senha"
-              className="w-full bg-[#0a0a0c] border border-[#1e1e2a] rounded-lg px-3 py-2 pr-10 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-[#0d4af5]/50" />
+              className="w-full bg-background border border-border rounded-lg px-3 py-2 pr-10 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-brand/50" />
             <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground">
               {showPw ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
@@ -241,10 +245,10 @@ function AccessField({ platform, icon, login, password, status, onLogin, onPassw
         </div>
       )}
       {status === "waiting_client" && (
-        <div className="flex items-center gap-2 text-xs text-amber-400/80"><AlertTriangle size={12} /><span>Sera marcado como pendencia</span></div>
+        <div className="flex items-center gap-2 text-xs text-lone-warning"><AlertTriangle size={12} /><span>Será marcado como pendência</span></div>
       )}
       {status === "partner_invite" && (
-        <p className="text-xs text-[#3b6ff5]">Nos adicionaremos como parceiro via Business Manager.</p>
+        <p className="text-xs text-brand">Nos adicionaremos como parceiro via Business Manager.</p>
       )}
     </div>
   );
@@ -299,7 +303,7 @@ export default function ExternalOnboardingPage() {
 
   // ─── Required fields (integrity gate) ─────────────────────
   // These MUST be filled to enable submit. Missing any → contract + automation break.
-  const REQUIRED_ERROR = "Este campo e essencial para a geracao do seu contrato e ativacao da conta.";
+  const REQUIRED_ERROR = "Este campo é essencial para a geração do seu contrato e ativação da conta.";
 
   const missingRequired: Record<string, boolean> = {
     nomeFantasia: !nomeFantasia.trim(),
@@ -440,7 +444,7 @@ export default function ExternalOnboardingPage() {
     setCnpj(masked);
     const digits = v.replace(/\D/g, "");
     if (digits.length === 14) {
-      setCnpjError(validateCnpj(v) ? "" : "CNPJ invalido");
+      setCnpjError(validateCnpj(v) ? "" : "CNPJ inválido");
     } else {
       setCnpjError("");
     }
@@ -452,7 +456,7 @@ export default function ExternalOnboardingPage() {
     setContactWhatsapp(masked);
     const digits = v.replace(/\D/g, "");
     if (digits.length >= 10) {
-      setPhoneError(validatePhone(v) ? "" : "Numero incompleto");
+      setPhoneError(validatePhone(v) ? "" : "Número incompleto");
     } else {
       setPhoneError("");
     }
@@ -462,7 +466,7 @@ export default function ExternalOnboardingPage() {
   const handleEmailChange = (v: string) => {
     setContactEmail(v);
     if (v.length > 3 && !validateEmail(v)) {
-      setEmailError("E-mail com formato invalido");
+      setEmailError("E-mail com formato inválido");
     } else {
       setEmailError("");
     }
@@ -486,7 +490,7 @@ export default function ExternalOnboardingPage() {
     setShowValidation(true);
     if (!isFormComplete) {
       const missingCount = Object.values(missingRequired).filter(Boolean).length;
-      setError(`Existem ${missingCount} campo(s) obrigatorio(s) pendentes. ${REQUIRED_ERROR}`);
+      setError(`Existem ${missingCount} campo(s) obrigatório(s) pendentes. ${REQUIRED_ERROR}`);
       // Jump to first step with missing field for UX
       if (missingRequired.nomeFantasia || missingRequired.cnpj || missingRequired.contactName ||
           missingRequired.contactEmail || missingRequired.contactWhatsapp ||
@@ -527,39 +531,39 @@ export default function ExternalOnboardingPage() {
 
   // ─── States ─────────────────────────────────────────────
   if (loading) return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
-      <Loader2 size={24} className="text-[#0d4af5] animate-spin" />
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <Loader2 size={24} className="text-brand animate-spin" />
     </div>
   );
 
   if (submitted) return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-background flex items-center justify-center p-6">
       <div className="max-w-md w-full text-center space-y-6 animate-fade-in">
         <div className="w-20 h-20 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto">
-          <Check size={40} className="text-emerald-500" />
+          <Check size={40} className="text-lone-success" />
         </div>
-        <h1 className="text-2xl font-bold text-white">Tudo certo!</h1>
+        <h1 className="text-2xl font-bold text-foreground">Tudo certo!</h1>
         <p className="text-muted-foreground">
-          Seus dados foram recebidos com sucesso. A equipe da <span className="text-white font-medium">Lone Midia</span> vai analisar e entrar em contato pelo WhatsApp.
+          Seus dados foram recebidos com sucesso. A equipe da <span className="text-foreground font-medium">Lone Mídia</span> vai analisar e entrar em contato pelo WhatsApp.
         </p>
         {submittedData && (
-          <div className="bg-[#111113] border border-[#1e1e2a] rounded-xl p-4 text-left space-y-2">
+          <div className="bg-card border border-border rounded-xl p-4 text-left space-y-2">
             <p className="text-xs text-muted-foreground font-medium">Dados recebidos:</p>
-            {submittedData.nomeFantasia && <p className="text-xs text-foreground">Empresa: <span className="text-white">{submittedData.nomeFantasia}</span></p>}
-            {submittedData.contactName && <p className="text-xs text-foreground">Responsavel: <span className="text-white">{submittedData.contactName}</span></p>}
-            {submittedData.cnpj && <p className="text-xs text-foreground">CNPJ: <span className="text-white">{submittedData.cnpj}</span></p>}
+            {submittedData.nomeFantasia && <p className="text-xs text-foreground">Empresa: <span className="text-foreground">{submittedData.nomeFantasia}</span></p>}
+            {submittedData.contactName && <p className="text-xs text-foreground">Responsável: <span className="text-foreground">{submittedData.contactName}</span></p>}
+            {submittedData.cnpj && <p className="text-xs text-foreground">CNPJ: <span className="text-foreground">{submittedData.cnpj}</span></p>}
           </div>
         )}
-        <div className="bg-[#111113] border border-[#1e1e2a] rounded-xl p-4 text-left">
-          <p className="text-xs text-muted-foreground mb-1">Proximos passos:</p>
+        <div className="bg-card border border-border rounded-xl p-4 text-left">
+          <p className="text-xs text-muted-foreground mb-1">Próximos passos:</p>
           <ul className="text-xs text-muted-foreground space-y-1">
-            <li>1. Analise dos documentos pela equipe</li>
-            <li>2. Configuracao das plataformas</li>
-            <li>3. Kickoff e inicio das operacoes</li>
+            <li>1. Análise dos documentos pela equipe</li>
+            <li>2. Configuração das plataformas</li>
+            <li>3. Kickoff e início das operações</li>
           </ul>
         </div>
         <button onClick={() => { setSubmitted(false); setSubmission(null); setError(""); }}
-          className="text-xs text-muted-foreground hover:text-[#0d4af5] transition-colors flex items-center gap-1.5 mx-auto">
+          className="text-xs text-muted-foreground hover:text-brand transition-colors flex items-center gap-1.5 mx-auto">
           <RefreshCw size={12} /> Preciso corrigir algo
         </button>
       </div>
@@ -567,10 +571,10 @@ export default function ExternalOnboardingPage() {
   );
 
   if (error && !submission) return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-background flex items-center justify-center p-6">
       <div className="max-w-md w-full text-center space-y-4">
-        <AlertTriangle size={40} className="text-amber-500 mx-auto" />
-        <h1 className="text-xl font-bold text-white">Link invalido</h1>
+        <AlertTriangle size={40} className="text-lone-warning mx-auto" />
+        <h1 className="text-xl font-bold text-foreground">Link inválido</h1>
         <p className="text-muted-foreground text-sm">{error}</p>
       </div>
     </div>
@@ -578,38 +582,38 @@ export default function ExternalOnboardingPage() {
 
   // ─── Main Form ──────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#09090b]">
+    <div className="min-h-screen bg-background">
       {/* Upload success toast (ephemeral) */}
       {uploadToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-medium shadow-lg animate-fade-in">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-lone-success text-xs font-medium shadow-lg animate-fade-in">
           <Check size={14} /> {uploadToast}
         </div>
       )}
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-[#09090b]/95 backdrop-blur-sm border-b border-[#1e1e2a]">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
         <div className="max-w-lg mx-auto px-6 py-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               {docLogo ? (
-                <img src={docLogo} alt="Logo do cliente" className="w-7 h-7 rounded-lg object-contain border border-[#1e1e2a]" />
+                <img src={docLogo} alt="Logo do cliente" className="w-7 h-7 rounded-lg object-contain border border-border" />
               ) : (
                 <Logo className="w-7 h-7" />
               )}
-              <span className="font-semibold text-white text-sm">{nomeFantasia || "Lone Midia"}</span>
+              <span className="font-semibold text-foreground text-sm">{nomeFantasia || "Lone Mídia"}</span>
             </div>
             <div className="flex items-center gap-2">
               {autoSaving && <span className="text-[10px] text-muted-foreground flex items-center gap-1"><Loader2 size={10} className="animate-spin" /> Salvando...</span>}
-              <span className="text-[10px] text-[#0d4af5] font-medium">{fieldProgress}%</span>
+              <span className="text-[10px] text-brand font-medium">{fieldProgress}%</span>
             </div>
           </div>
           {/* Progress bar — field-based */}
-          <div className="h-1.5 bg-[#111113] rounded-full overflow-hidden">
-            <div className="h-full bg-[#0d4af5] rounded-full transition-all duration-700 ease-out" style={{ width: `${fieldProgress}%` }} />
+          <div className="h-1.5 bg-card rounded-full overflow-hidden">
+            <div className="h-full bg-primary rounded-full transition-all duration-700 ease-out" style={{ width: `${fieldProgress}%` }} />
           </div>
           <div className="flex justify-between mt-2">
             {STEPS.map((s, i) => (
               <button key={s.key} onClick={() => setStep(s.key)}
-                className={`text-[10px] transition-colors ${i <= currentStep ? "text-[#0d4af5]" : "text-muted-foreground"}`}>
+                className={`text-[10px] transition-colors ${i <= currentStep ? "text-brand" : "text-muted-foreground"}`}>
                 {s.label}
               </button>
             ))}
@@ -620,24 +624,24 @@ export default function ExternalOnboardingPage() {
       {/* Content */}
       <div className="max-w-lg mx-auto px-6 py-6 space-y-6">
         <div>
-          <h1 className="text-lg font-bold text-white">Onboarding — {clientName}</h1>
+          <h1 className="text-lg font-bold text-foreground">Onboarding — {clientName}</h1>
           <p className="text-xs text-muted-foreground mt-1">Preencha os dados para iniciarmos seu projeto</p>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2.5 text-xs text-red-400">{error}</div>
+          <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2.5 text-xs text-lone-danger">{error}</div>
         )}
 
         {/* ═══ STEP 1: DADOS ═══ */}
         {step === "dados" && (
           <div className="space-y-4 animate-fade-in">
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Building2 size={10} className="text-[#0d4af5]" /> Dados da Empresa
+            <div className="rounded-xl border border-border bg-card p-4 space-y-4">
+              <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+                <Building2 size={10} className="text-brand" /> Dados da Empresa
               </p>
-              <InputField label="Nome Fantasia" value={nomeFantasia} onChange={setNomeFantasia} placeholder="Ex: Loja do Joao" required
+              <InputField label="Nome Fantasia" value={nomeFantasia} onChange={setNomeFantasia} placeholder="Ex: Loja do João" required
                 error={showValidation && missingRequired.nomeFantasia ? REQUIRED_ERROR : undefined} />
-              <InputField label="Razao Social" value={razaoSocial} onChange={setRazaoSocial} placeholder="Ex: Joao da Silva LTDA" />
+              <InputField label="Razão Social" value={razaoSocial} onChange={setRazaoSocial} placeholder="Ex: João da Silva LTDA" />
               <InputField label="CNPJ" value={cnpj} onChange={handleCnpjChange} placeholder="00.000.000/0000-00" required
                 error={cnpjError || (showValidation && missingRequired.cnpj ? REQUIRED_ERROR : undefined)} />
               <div className="space-y-2">
@@ -667,8 +671,8 @@ export default function ExternalOnboardingPage() {
                       onClick={() => setNicho(opt)}
                       className={`text-[10px] px-2.5 py-1 rounded-full border transition-all ${
                         nicho === opt
-                          ? "bg-[#0d4af5]/15 text-[#0d4af5] border-[#0d4af5]/30"
-                          : "bg-[#0a0a0c] text-muted-foreground border-[#1e1e2a] hover:border-[#0d4af5]/20 hover:text-foreground"
+                          ? "bg-brand/15 text-brand border-brand/30"
+                          : "bg-background text-muted-foreground border-border hover:border-brand/20 hover:text-foreground"
                       }`}
                     >
                       {opt}
@@ -681,22 +685,22 @@ export default function ExternalOnboardingPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <User size={10} className="text-[#0d4af5]" /> Responsavel
+            <div className="rounded-xl border border-border bg-card p-4 space-y-4">
+              <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+                <User size={10} className="text-brand" /> Responsável
               </p>
-              <InputField label="Nome Completo" value={contactName} onChange={setContactName} placeholder="Ex: Joao da Silva" required
+              <InputField label="Nome Completo" value={contactName} onChange={setContactName} placeholder="Ex: João da Silva" required
                 error={showValidation && missingRequired.contactName ? REQUIRED_ERROR : undefined} />
               <InputField label="E-mail" type="email" value={contactEmail} onChange={handleEmailChange} placeholder="voce@empresa.com" required
                 error={emailError || (showValidation && missingRequired.contactEmail ? REQUIRED_ERROR : undefined)} />
-              <InputField label="CPF do Responsavel" value={contactCpf} onChange={setContactCpf} placeholder="000.000.000-00" mask={maskCpf} />
+              <InputField label="CPF do Responsável" value={contactCpf} onChange={setContactCpf} placeholder="000.000.000-00" mask={maskCpf} />
               <InputField label="WhatsApp de Contato" value={contactWhatsapp} onChange={handlePhoneChange} placeholder="(11) 99999-9999" required
                 error={phoneError || (showValidation && missingRequired.contactWhatsapp ? REQUIRED_ERROR : undefined)} />
             </div>
 
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <MapPin size={10} className="text-[#0d4af5]" /> Endereco
+            <div className="rounded-xl border border-border bg-card p-4 space-y-4">
+              <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+                <MapPin size={10} className="text-brand" /> Endereço
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <InputField label="CEP" value={enderecoCep} onChange={handleCepChange} placeholder="00000-000" required
@@ -707,7 +711,7 @@ export default function ExternalOnboardingPage() {
               <InputField label="Rua / Logradouro" value={enderecoRua} onChange={setEnderecoRua} placeholder="Ex: Rua das Flores, 123" required
                 error={showValidation && missingRequired.enderecoRua ? REQUIRED_ERROR : undefined} />
               <div className="grid grid-cols-2 gap-3">
-                <InputField label="Cidade" value={enderecoCidade} onChange={setEnderecoCidade} placeholder="Ex: Sao Paulo" required
+                <InputField label="Cidade" value={enderecoCidade} onChange={setEnderecoCidade} placeholder="Ex: São Paulo" required
                   error={showValidation && missingRequired.enderecoCidade ? REQUIRED_ERROR : undefined} />
                 <InputField label="Estado (UF)" value={enderecoEstado} onChange={setEnderecoEstado} placeholder="Ex: SP" />
               </div>
@@ -718,7 +722,7 @@ export default function ExternalOnboardingPage() {
         {/* ═══ STEP 2: DOCUMENTOS ═══ */}
         {step === "documentos" && submission && (
           <div className="space-y-4 animate-fade-in">
-            <p className="text-xs text-muted-foreground">Envie os documentos abaixo. Voce pode selecionar um arquivo ou tirar uma foto.</p>
+            <p className="text-xs text-muted-foreground">Envie os documentos abaixo. Você pode selecionar um arquivo ou tirar uma foto.</p>
             <FileUpload label="Logo da Empresa" docType="logo" clientId={submission.client_id} onUploaded={setDocLogo} uploaded={docLogo} previewRound
               required missing={showValidation && missingRequired.docLogo} onToast={setUploadToast} />
             <FileUpload label="Contrato Social (PDF ou Foto)" docType="contrato_social" clientId={submission.client_id} onUploaded={setDocContrato} uploaded={docContrato}
@@ -731,12 +735,12 @@ export default function ExternalOnboardingPage() {
         {/* ═══ STEP 3: ACESSOS ═══ */}
         {step === "acessos" && (
           <div className="space-y-4 animate-fade-in">
-            <p className="text-xs text-muted-foreground">Informe os acessos das plataformas. Se nao tiver agora, selecione &quot;Nao tenho&quot;.</p>
-            <AccessField platform="Facebook / Meta Ads" icon="📘" login={metaLogin} password={metaPassword} status={metaStatus}
+            <p className="text-xs text-muted-foreground">Informe os acessos das plataformas. Se não tiver agora, selecione &quot;Não tenho&quot;.</p>
+            <AccessField platform="Facebook / Meta Ads" icon={Megaphone} login={metaLogin} password={metaPassword} status={metaStatus}
               onLogin={setMetaLogin} onPassword={setMetaPassword} onStatus={setMetaStatus} />
-            <AccessField platform="Instagram" icon="📷" login={instaLogin} password={instaPassword} status={instaStatus}
+            <AccessField platform="Instagram" icon={Instagram} login={instaLogin} password={instaPassword} status={instaStatus}
               onLogin={setInstaLogin} onPassword={setInstaPassword} onStatus={setInstaStatus} />
-            <AccessField platform="Google Ads / Gmail" icon="🔍" login={googleLogin} password={googlePassword} status={googleStatus}
+            <AccessField platform="Google Ads / Gmail" icon={Search} login={googleLogin} password={googlePassword} status={googleStatus}
               onLogin={setGoogleLogin} onPassword={setGooglePassword} onStatus={setGoogleStatus} />
           </div>
         )}
@@ -744,74 +748,74 @@ export default function ExternalOnboardingPage() {
         {/* ═══ STEP 4: REVIEW ═══ */}
         {step === "review" && (
           <div className="space-y-4 animate-fade-in">
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Resumo</p>
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+              <p className="text-xs text-muted-foreground font-medium">Resumo</p>
               <div className="space-y-2 text-sm">
-                {nomeFantasia && <div className="flex justify-between"><span className="text-muted-foreground">Nome Fantasia</span><span className="text-white">{nomeFantasia}</span></div>}
-                {razaoSocial && <div className="flex justify-between"><span className="text-muted-foreground">Razao Social</span><span className="text-white">{razaoSocial}</span></div>}
-                {cnpj && <div className="flex justify-between"><span className="text-muted-foreground">CNPJ</span><span className={`${cnpjError ? "text-red-400" : "text-white"}`}>{cnpj} {cnpjError && "(invalido)"}</span></div>}
-                {nicho && <div className="flex justify-between"><span className="text-muted-foreground">Ramo / Nicho</span><span className="text-white">{nicho}</span></div>}
-                <div className="flex justify-between"><span className="text-muted-foreground">Responsavel</span><span className="text-white">{contactName || "—"}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">WhatsApp</span><span className="text-white">{contactWhatsapp || "—"}</span></div>
+                {nomeFantasia && <div className="flex justify-between"><span className="text-muted-foreground">Nome Fantasia</span><span className="text-foreground">{nomeFantasia}</span></div>}
+                {razaoSocial && <div className="flex justify-between"><span className="text-muted-foreground">Razão Social</span><span className="text-foreground">{razaoSocial}</span></div>}
+                {cnpj && <div className="flex justify-between"><span className="text-muted-foreground">CNPJ</span><span className={`${cnpjError ? "text-lone-danger" : "text-foreground"}`}>{cnpj} {cnpjError && "(inválido)"}</span></div>}
+                {nicho && <div className="flex justify-between"><span className="text-muted-foreground">Ramo / Nicho</span><span className="text-foreground">{nicho}</span></div>}
+                <div className="flex justify-between"><span className="text-muted-foreground">Responsável</span><span className="text-foreground">{contactName || "—"}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">WhatsApp</span><span className="text-foreground">{contactWhatsapp || "—"}</span></div>
                 {(enderecoRua || enderecoCidade) && (
-                  <div className="flex justify-between"><span className="text-muted-foreground">Endereco</span>
-                    <span className="text-white text-right max-w-[60%]">{[enderecoRua, enderecoBairro, enderecoCidade, enderecoEstado, enderecoCep].filter(Boolean).join(", ")}</span>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Endereço</span>
+                    <span className="text-foreground text-right max-w-[60%]">{[enderecoRua, enderecoBairro, enderecoCidade, enderecoEstado, enderecoCep].filter(Boolean).join(", ")}</span>
                   </div>
                 )}
-                <div className="border-t border-[#1e1e2a] my-2" />
+                <div className="border-t border-border my-2" />
                 {[
                   { label: "Logo", ok: !!docLogo },
                   { label: "Contrato Social", ok: !!docContrato },
                   { label: "Documento c/ Foto", ok: !!docIdentidade },
                 ].map(({ label, ok }) => (
                   <div key={label} className="flex justify-between"><span className="text-muted-foreground">{label}</span>
-                    <span className={ok ? "text-emerald-400" : "text-amber-400"}>{ok ? "Enviado" : "Pendente"}</span></div>
+                    <span className={ok ? "text-lone-success" : "text-lone-warning"}>{ok ? "Enviado" : "Pendente"}</span></div>
                 ))}
-                <div className="border-t border-[#1e1e2a] my-2" />
+                <div className="border-t border-border my-2" />
                 {[
                   { label: "Meta Ads", status: metaStatus, login: metaLogin },
                   { label: "Instagram", status: instaStatus, login: instaLogin },
                   { label: "Google", status: googleStatus, login: googleLogin },
                 ].map(({ label, status, login }) => (
                   <div key={label} className="flex justify-between"><span className="text-muted-foreground">{label}</span>
-                    <span className={status === "fill_now" && login ? "text-emerald-400" : "text-amber-400"}>
+                    <span className={status === "fill_now" && login ? "text-lone-success" : "text-lone-warning"}>
                       {status === "fill_now" ? (login ? "Preenchido" : "Vazio") : status === "waiting_client" ? "Pendente" : "Partner"}
                     </span></div>
                 ))}
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Observacoes (opcional)</label>
+              <label className="text-xs font-medium text-muted-foreground">Observações (opcional)</label>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
-                placeholder="Alguma informacao adicional..."
-                className="w-full bg-[#111113] border border-[#1e1e2a] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-[#0d4af5]/50 transition-colors resize-none" />
+                placeholder="Alguma informação adicional..."
+                className="w-full bg-card border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-brand/50 transition-colors resize-none" />
             </div>
           </div>
         )}
 
         {/* Navigation */}
-        <div className="flex items-center justify-between pt-4 border-t border-[#1e1e2a]">
+        <div className="flex items-center justify-between pt-4 border-t border-border">
           {currentStep > 0 ? (
-            <button onClick={goPrev} className="text-xs text-muted-foreground hover:text-white transition-colors px-4 py-2">Voltar</button>
+            <button onClick={goPrev} className="text-xs text-muted-foreground hover:text-foreground transition-colors px-4 py-2">Voltar</button>
           ) : <div />}
           {step === "review" ? (
             <div className="flex flex-col items-end gap-2">
               {!isFormComplete && (
-                <p className="text-[10px] text-amber-400">
-                  {Object.values(missingRequired).filter(Boolean).length} campo(s) obrigatorio(s) pendente(s)
+                <p className="text-[10px] text-lone-warning">
+                  {Object.values(missingRequired).filter(Boolean).length} campo(s) obrigatório(s) pendente(s)
                 </p>
               )}
               <button onClick={handleSubmit} disabled={submitting || !isFormComplete}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                title={!isFormComplete ? "Preencha todos os campos obrigatorios para finalizar" : ""}>
+                className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                title={!isFormComplete ? "Preencha todos os campos obrigatórios para finalizar" : ""}>
                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 {submitting ? "Enviando..." : "Finalizar Onboarding"}
               </button>
             </div>
           ) : (
             <button onClick={goNext}
-              className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-sm font-medium transition-colors">
-              Proximo <ChevronRight size={14} />
+              className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-colors">
+              Próximo <ChevronRight size={14} />
             </button>
           )}
         </div>

@@ -27,7 +27,7 @@ const QuickActions = React.forwardRef<HTMLDivElement, QuickActionsProps>(
         {...props}
       >
         {label && (
-          <span className="text-lone-caption font-inter text-lone-text-tertiary mr-1">
+          <span className="text-xs text-muted-foreground mr-1">
             {label}
           </span>
         )}
@@ -35,11 +35,11 @@ const QuickActions = React.forwardRef<HTMLDivElement, QuickActionsProps>(
         {actions.map((action) => {
           const isPrimary = action.variant === "primary";
           const baseClass = cn(
-            "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg",
-            "text-lone-caption font-inter font-medium transition-colors",
+            "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg",
+            "text-xs font-medium transition-colors",
             isPrimary
-              ? "bg-lone-brand/10 text-lone-brand border border-lone-brand/20 hover:bg-lone-brand/20"
-              : "bg-lone-bg-elevated text-lone-text-primary border border-lone-border hover:bg-lone-bg-elevated/70"
+              ? "bg-primary text-primary-foreground border border-transparent hover:bg-primary/90"
+              : "bg-card text-foreground border border-border hover:bg-accent"
           );
 
           if (action.href) {

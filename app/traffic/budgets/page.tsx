@@ -175,11 +175,11 @@ function timeSince(iso: string | null): string {
 
 function SeverityDot({ severity }: { severity: DisplaySeverity }) {
   const styles: Record<DisplaySeverity, string> = {
-    critical: "bg-[#E24B4A] shadow-[0_0_0_4px_rgba(226,75,74,0.15)]",
-    warning:  "bg-[#BA7517] shadow-[0_0_0_4px_rgba(186,117,23,0.12)]",
+    critical: "bg-lone-danger ring-4 ring-lone-danger/15",
+    warning:  "bg-lone-warning ring-4 ring-lone-warning/15",
     review:   "bg-amber-400",
     ok:       "bg-emerald-500",
-    paused:   "bg-zinc-600",
+    paused:   "bg-muted-foreground/50",
   };
   return <span className={cn("inline-block w-2 h-2 rounded-full shrink-0", styles[severity])} />;
 }
@@ -193,10 +193,10 @@ function StatusBadge({ display, syncError }: { display: BalanceDisplay; syncErro
     );
   }
   const config: Record<DisplaySeverity, { label: string; cls: string }> = {
-    critical: { label: "Crítico",     cls: "bg-[rgba(226,75,74,0.12)] text-[#E24B4A] border-[rgba(226,75,74,0.25)]"   },
-    warning:  { label: "Atenção",     cls: "bg-[rgba(186,117,23,0.10)] text-[#BA7517] border-[rgba(186,117,23,0.20)]" },
-    review:   { label: display.primary, cls: "bg-amber-500/10 text-amber-400 border-amber-500/20"                     },
-    ok:       { label: "Ativa",       cls: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"                 },
+    critical: { label: "Crítico",     cls: "bg-lone-danger/[0.12] text-lone-danger border-lone-danger/[0.25]"   },
+    warning:  { label: "Atenção",     cls: "bg-lone-warning/[0.10] text-lone-warning border-lone-warning/[0.20]" },
+    review:   { label: display.primary, cls: "bg-amber-500/10 text-lone-warning border-amber-500/20"                     },
+    ok:       { label: "Ativa",       cls: "bg-emerald-500/10 text-lone-success border-emerald-500/20"                 },
     paused:   { label: display.primary, cls: "bg-muted text-muted-foreground border-border"                              },
   };
   const c = config[display.severity];
@@ -329,10 +329,10 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
     rule: typeof warning;
     setter: typeof setWarning;
   }) => {
-    const borderColor = color === "critical" ? "border-[#E24B4A]/25" : "border-[#BA7517]/25";
-    const bgColor = color === "critical" ? "bg-[rgba(226,75,74,0.04)]" : "bg-[rgba(186,117,23,0.04)]";
-    const textColor = color === "critical" ? "text-[#E24B4A]" : "text-[#BA7517]";
-    const dotColor = color === "critical" ? "bg-[#E24B4A]" : "bg-[#BA7517]";
+    const borderColor = color === "critical" ? "border-lone-danger/25" : "border-lone-warning/25";
+    const bgColor = color === "critical" ? "bg-lone-danger/[0.04]" : "bg-lone-warning/[0.04]";
+    const textColor = color === "critical" ? "text-lone-danger" : "text-lone-warning";
+    const dotColor = color === "critical" ? "bg-lone-danger" : "bg-lone-warning";
 
     return (
       <div className={cn("rounded-xl border p-4 space-y-3", borderColor, bgColor)}>
@@ -347,7 +347,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
               onClick={() => setter((p) => ({ ...p, active: !p.active }))}
               className={cn(
                 "w-8 h-4 rounded-full transition-colors cursor-pointer",
-                rule.active ? (color === "critical" ? "bg-[#E24B4A]" : "bg-[#BA7517]") : "bg-zinc-700",
+                rule.active ? (color === "critical" ? "bg-lone-danger" : "bg-lone-warning") : "bg-muted-foreground/50",
               )}
             >
               <div className={cn(
@@ -366,7 +366,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 type="number" min="0" step="10"
                 value={rule.threshold}
                 onChange={(e) => setter((p) => ({ ...p, threshold: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
             <div className="space-y-1">
@@ -375,7 +375,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 type="number" min="1" max="24"
                 value={rule.interval}
                 onChange={(e) => setter((p) => ({ ...p, interval: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
             <div className="space-y-1">
@@ -384,7 +384,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 type="number" min="1" max="20"
                 value={rule.maxNotif}
                 onChange={(e) => setter((p) => ({ ...p, maxNotif: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
           </div>
@@ -403,8 +403,8 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                     "text-[10px] px-2.5 py-1 rounded-full border transition-all capitalize",
                     rule.channels.includes(ch)
                       ? color === "critical"
-                        ? "bg-[rgba(226,75,74,0.15)] border-[rgba(226,75,74,0.4)] text-[#E24B4A]"
-                        : "bg-[rgba(186,117,23,0.15)] border-[rgba(186,117,23,0.4)] text-[#BA7517]"
+                        ? "bg-lone-danger/[0.15] border-lone-danger/[0.4] text-lone-danger"
+                        : "bg-lone-warning/[0.15] border-lone-warning/[0.4] text-lone-warning"
                       : "bg-surface border-border text-muted-foreground hover:border-border",
                   )}
                 >
@@ -420,24 +420,24 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-[#111114] border border-border rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div className="bg-card border border-border rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl">
         {/* Header */}
         <div className="p-5 border-b border-border flex items-start justify-between">
           <div>
-            <p className="text-sm font-semibold text-white">{account.clientName}</p>
+            <p className="text-sm font-semibold text-foreground">{account.clientName}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">{account.meta_account_id}</p>
             <div className="flex items-center gap-2 mt-1.5">
               <span className={cn(
                 "text-[10px] px-2 py-0.5 rounded-full border",
                 account.is_prepaid
-                  ? "bg-blue-500/10 border-blue-500/20 text-blue-400"
-                  : "bg-purple-500/10 border-purple-500/20 text-purple-400",
+                  ? "bg-blue-500/10 border-blue-500/20 text-brand"
+                  : "bg-purple-500/10 border-purple-500/20 text-purple-600 dark:text-purple-400",
               )}>
                 {account.is_prepaid ? "Pré-pago" : "Pós-pago"}
               </span>
             </div>
           </div>
-          <button onClick={onClose} className="text-muted-foreground hover:text-white transition-colors">
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
             <X size={16} />
           </button>
         </div>
@@ -450,7 +450,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
               <select
                 value={isPrepaid ? "prepaid" : "postpaid"}
                 onChange={(e) => setIsPrepaid(e.target.value === "prepaid")}
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
               >
                 <option value="prepaid">Pré-pago (Pix/Boleto)</option>
                 <option value="postpaid">Pós-pago (Cartão)</option>
@@ -464,7 +464,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                   value={spendCap}
                   onChange={(e) => setSpendCap(e.target.value)}
                   placeholder="ex: 2000.00"
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
                 />
               </div>
             )}
@@ -480,7 +480,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
               value={monthlyBudget}
               onChange={(e) => setMonthlyBudget(e.target.value)}
               placeholder="ex: 1000.00"
-              className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+              className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
             />
             <p className="text-[10px] text-muted-foreground">
               {isPrepaid
@@ -490,8 +490,8 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
           </div>
 
           {/* Contexto azul */}
-          <div className="rounded-lg bg-[#0d4af5]/[0.06] border border-[#0d4af5]/20 p-3">
-            <p className="text-[11px] text-[#6b9af5] leading-relaxed">
+          <div className="rounded-lg bg-brand/[0.06] border border-brand/20 p-3">
+            <p className="text-[11px] text-brand leading-relaxed">
               {isPrepaid
                 ? "Pré-pago: saldo disponível = carteira na Meta (funding_source_details). Quando zera, campanhas pausam automaticamente."
                 : monthlyBudget
@@ -509,7 +509,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="5522999999999"
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
             <div className="space-y-1">
@@ -519,7 +519,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 value={pixKey}
                 onChange={(e) => setPixKey(e.target.value)}
                 placeholder="CPF, e-mail ou telefone"
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
           </div>
@@ -533,8 +533,8 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
 
           {validationError && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-              <AlertTriangle size={13} className="text-red-400 shrink-0" />
-              <p className="text-xs text-red-400">{validationError}</p>
+              <AlertTriangle size={13} className="text-lone-danger shrink-0" />
+              <p className="text-xs text-lone-danger">{validationError}</p>
             </div>
           )}
         </div>
@@ -545,7 +545,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-xs font-medium transition-all disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-all disabled:opacity-50"
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />}
             Salvar
@@ -639,7 +639,7 @@ function AddAccountModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg bg-[#16161D] border border-border rounded-2xl shadow-2xl flex flex-col max-h-[85vh]">
+      <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl flex flex-col max-h-[85vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
@@ -658,7 +658,7 @@ function AddAccountModal({
               <Loader2 size={18} className="animate-spin text-muted-foreground" />
             </div>
           ) : error ? (
-            <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400">
+            <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-lone-danger">
               <AlertTriangle size={13} /> {error}
             </div>
           ) : (
@@ -669,7 +669,7 @@ function AddAccountModal({
                 <select
                   value={selectedClient}
                   onChange={(e) => setSelectedClient(e.target.value)}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#0d4af5]/50"
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-brand/50"
                 >
                   <option value="">Selecionar cliente...</option>
                   {clients.map((c) => (
@@ -693,7 +693,7 @@ function AddAccountModal({
                     placeholder="Buscar por nome ou ID..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="w-full bg-surface border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#0d4af5]/50"
+                    className="w-full bg-surface border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-brand/50"
                   />
                 </div>
                 {filtered.length === 0 ? (
@@ -711,7 +711,7 @@ function AddAccountModal({
                         className={cn(
                           "w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-left transition-all",
                           selectedMeta?.id === a.id
-                            ? "border-[#0d4af5]/50 bg-[#0d4af5]/10 text-foreground"
+                            ? "border-brand/50 bg-brand/10 text-foreground"
                             : "border-border bg-surface text-foreground hover:border-border",
                         )}
                       >
@@ -720,7 +720,7 @@ function AddAccountModal({
                           <p className="text-[10px] text-muted-foreground mt-0.5">{a.id} · {a.currency}</p>
                         </div>
                         {a.account_status === 1 ? (
-                          <span className="text-[10px] text-emerald-400 font-medium shrink-0 ml-2">Ativa</span>
+                          <span className="text-[10px] text-lone-success font-medium shrink-0 ml-2">Ativa</span>
                         ) : (
                           <span className="text-[10px] text-muted-foreground shrink-0 ml-2">Status {a.account_status}</span>
                         )}
@@ -743,7 +743,7 @@ function AddAccountModal({
             <button
               onClick={handleAdd}
               disabled={saving || !selectedMeta || !selectedClient}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-xs font-medium transition-all disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-all disabled:opacity-50"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
               Adicionar e Sincronizar
@@ -911,9 +911,9 @@ export default function BudgetsPage() {
             <h1 className="text-lg font-semibold text-foreground">Monitoramento de Saldos</h1>
             <div className="flex items-center gap-1.5 mt-1">
               {syncStale
-                ? <WifiOff size={11} className="text-amber-400" />
+                ? <WifiOff size={11} className="text-lone-warning" />
                 : <Wifi size={11} className="text-muted-foreground" />}
-              <p className={cn("text-[11px]", syncStale ? "text-amber-400" : "text-muted-foreground")}>
+              <p className={cn("text-[11px]", syncStale ? "text-lone-warning" : "text-muted-foreground")}>
                 {syncStale
                   ? `Última sincronização ${timeSince(lastSyncAt)} — verificar conexão Meta`
                   : `Última sincronização Meta API · ${timeSince(lastSyncAt)}`}
@@ -923,7 +923,7 @@ export default function BudgetsPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-[#0d4af5]/30 hover:text-[#0d4af5] transition-all"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-brand/30 hover:text-brand transition-all"
             >
               <Plus size={12} />
               Adicionar Conta
@@ -931,7 +931,7 @@ export default function BudgetsPage() {
             <button
               onClick={handleSync}
               disabled={syncing}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-[#0d4af5]/30 hover:text-[#0d4af5] transition-all disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-brand/30 hover:text-brand transition-all disabled:opacity-50"
             >
               <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
               {syncing ? "Sincronizando..." : "Sincronizar"}
@@ -942,8 +942,8 @@ export default function BudgetsPage() {
         {/* Aviso sync desatualizado */}
         {syncStale && (
           <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-500/[0.06] border border-amber-500/20">
-            <AlertTriangle size={13} className="text-amber-400 shrink-0" />
-            <p className="text-xs text-amber-300">
+            <AlertTriangle size={13} className="text-lone-warning shrink-0" />
+            <p className="text-xs text-lone-warning">
               Dados desatualizados há mais de 30 minutos. Clique em "Sincronizar" ou verifique o token Meta.
             </p>
           </div>
@@ -966,7 +966,7 @@ export default function BudgetsPage() {
               sub: `${computedAccounts.length} de ${accounts.length} com saldo`,
               onClick: () => setFilterSeverity("ok"),
               active: filterSeverity === "ok",
-              color: "text-emerald-400",
+              color: "text-lone-success",
             },
             {
               label: "Atenção",
@@ -974,7 +974,7 @@ export default function BudgetsPage() {
               sub: "saldo baixo ou em revisão",
               onClick: () => setFilterSeverity(filterSeverity === "warning" ? "all" : "warning"),
               active: filterSeverity === "warning",
-              color: "text-[#BA7517]",
+              color: "text-lone-warning",
             },
             {
               label: "Críticos",
@@ -982,7 +982,7 @@ export default function BudgetsPage() {
               sub: "ação imediata",
               onClick: () => setFilterSeverity(filterSeverity === "critical" ? "all" : "critical"),
               active: filterSeverity === "critical",
-              color: "text-[#E24B4A]",
+              color: "text-lone-danger",
             },
             {
               label: "Cartão ativo",
@@ -1040,7 +1040,7 @@ export default function BudgetsPage() {
         ) : (
           <div className="rounded-xl border border-border overflow-hidden">
             {/* Cabeçalho */}
-            <div className="grid grid-cols-[24px_1fr_100px_130px_80px_100px_80px] gap-3 px-4 py-2.5 bg-[#0c0c0f] border-b border-border">
+            <div className="grid grid-cols-[24px_1fr_100px_130px_80px_100px_80px] gap-3 px-4 py-2.5 bg-muted border-b border-border">
               {["", "Cliente / Conta", "Status", "Saldo disponível", "Dias", "Gasto/dia", "Ações"].map((h) => (
                 <p key={h} className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">{h}</p>
               ))}
@@ -1059,8 +1059,8 @@ export default function BudgetsPage() {
                   key={account.id}
                   className={cn(
                     "grid grid-cols-[24px_1fr_100px_130px_80px_100px_80px] gap-3 px-4 py-3 border-b border-border last:border-b-0 items-center transition-colors hover:bg-white/[0.02]",
-                    isCritical && "bg-[rgba(226,75,74,0.04)] border-l-[3px] border-l-[#E24B4A]",
-                    isWarning  && "bg-[rgba(186,117,23,0.03)] border-l-[3px] border-l-[#BA7517]",
+                    isCritical && "bg-lone-danger/[0.04] border-l-[3px] border-l-lone-danger",
+                    isWarning  && "bg-lone-warning/[0.03] border-l-[3px] border-l-lone-warning",
                     isReview   && "bg-amber-500/[0.02] border-l-[3px] border-l-amber-500/40",
                     isPaused   && "opacity-50",
                   )}
@@ -1082,12 +1082,12 @@ export default function BudgetsPage() {
                         className={cn(
                           "text-[9px] px-1.5 py-0.5 rounded border transition-all cursor-pointer hover:opacity-70 disabled:opacity-40",
                           account.is_prepaid
-                            ? "text-blue-400 border-blue-500/20 bg-blue-500/[0.06]"
-                            : "text-purple-400 border-purple-500/20 bg-purple-500/[0.06]",
+                            ? "text-brand border-blue-500/20 bg-blue-500/[0.06]"
+                            : "text-purple-600 dark:text-purple-400 border-purple-500/20 bg-purple-500/[0.06]",
                         )}
                       >
                         {account.is_prepaid ? "pré" : "pós"}
-                        {account.billing_type_source === "manual" && " ✓"}
+                        {account.billing_type_source === "manual" && <CheckCircle size={9} className="inline ml-0.5 -mt-px" aria-label="definido manualmente" />}
                       </button>
                     </div>
                   </div>
@@ -1110,9 +1110,9 @@ export default function BudgetsPage() {
                   <div>
                     <p className={cn(
                       "text-[15px] font-semibold leading-tight",
-                      isCritical ? "text-[#E24B4A]"
-                        : isWarning ? "text-[#BA7517]"
-                        : account.display.primary === "Ativa" ? "text-emerald-400"
+                      isCritical ? "text-lone-danger"
+                        : isWarning ? "text-lone-warning"
+                        : account.display.primary === "Ativa" ? "text-lone-success"
                         : isPaused || isReview ? "text-muted-foreground"
                         : "text-foreground",
                     )}>
@@ -1125,7 +1125,7 @@ export default function BudgetsPage() {
                      account.account_status === 1 && (
                       <button
                         onClick={() => setModalAccount(account)}
-                        className="text-[9px] text-muted-foreground hover:text-[#0d4af5] transition-colors mt-0.5"
+                        className="text-[9px] text-muted-foreground hover:text-brand transition-colors mt-0.5"
                       >
                         Definir verba →
                       </button>
@@ -1137,7 +1137,7 @@ export default function BudgetsPage() {
                     <p className={cn(
                       "text-sm font-medium",
                       account.daysRemaining !== null && account.daysRemaining <= 1
-                        ? "text-[#E24B4A]"
+                        ? "text-lone-danger"
                         : "text-foreground",
                     )}>
                       {formatDaysRemaining(account.daysRemaining)}
@@ -1165,7 +1165,7 @@ export default function BudgetsPage() {
                         className={cn(
                           "p-1.5 rounded-lg border transition-all",
                           isCritical
-                            ? "text-[#E24B4A] border-[rgba(226,75,74,0.25)] hover:bg-[rgba(226,75,74,0.10)]"
+                            ? "text-lone-danger border-lone-danger/[0.25] hover:bg-lone-danger/[0.10]"
                             : "text-muted-foreground border-border hover:text-emerald-400 hover:border-emerald-500/30",
                         )}
                       >
@@ -1197,11 +1197,11 @@ export default function BudgetsPage() {
         {/* Legenda */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[10px] text-muted-foreground pt-1">
           {[
-            { color: "bg-[#E24B4A]",  label: "Crítico — saldo abaixo do threshold ou <1d" },
-            { color: "bg-[#BA7517]",  label: "Atenção — saldo baixo ou <3d" },
+            { color: "bg-lone-danger",  label: "Crítico — saldo abaixo do threshold ou <1d" },
+            { color: "bg-lone-warning",  label: "Atenção — saldo baixo ou <3d" },
             { color: "bg-amber-400",  label: "Em revisão / Pendente — conta Meta suspensa" },
             { color: "bg-emerald-500",label: "Ativa — saldo OK ou cartão sem limite" },
-            { color: "bg-zinc-600",   label: "Desativada / fora de operação" },
+            { color: "bg-muted-foreground/50",   label: "Desativada / fora de operação" },
           ].map((item) => (
             <div key={item.label} className="flex items-center gap-1.5">
               <span className={cn("w-2 h-2 rounded-full shrink-0", item.color)} />

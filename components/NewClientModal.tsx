@@ -5,6 +5,7 @@ import {
   UserPlus, Building2, Users, Check, Loader2,
   ExternalLink, Phone, Mail, Upload, Camera,
   CreditCard, Eye, EyeOff, Shield, Briefcase, MapPin,
+  Rocket, Target, Smartphone, Palette,
 } from "lucide-react";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useOperationalStore } from "@/stores/useOperationalStore";
@@ -27,6 +28,12 @@ const INDUSTRIES = [
   "Financeiro", "Construcao", "Varejo", "Servicos", "Outro",
 ];
 
+// Valores salvos no banco ficam como estão; só o rótulo exibido ganha acento.
+const INDUSTRY_LABELS: Record<string, string> = {
+  Saude: "Saúde", Imobiliario: "Imobiliário", Educacao: "Educação", Juridico: "Jurídico",
+  Construcao: "Construção", Servicos: "Serviços",
+};
+
 type Phase = "pf" | "pj" | "servico";
 
 interface Props {
@@ -41,7 +48,7 @@ function DocUpload({ label, onUploaded, uploaded }: { label: string; onUploaded:
   const ref = useRef<HTMLInputElement>(null);
 
   const handleFile = async (file: File) => {
-    if (file.size > 10 * 1024 * 1024) { setError("Maximo 10MB."); return; }
+    if (file.size > 10 * 1024 * 1024) { setError("Máximo 10MB."); return; }
     setError(""); setUploading(true);
     try {
       const fd = new FormData();
@@ -59,8 +66,8 @@ function DocUpload({ label, onUploaded, uploaded }: { label: string; onUploaded:
   if (uploaded) {
     return (
       <div className="flex items-center gap-2 p-2.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.03]">
-        <Check size={12} className="text-emerald-500 shrink-0" />
-        <span className="text-xs text-emerald-400 truncate">{label} enviado</span>
+        <Check size={12} className="text-lone-success shrink-0" />
+        <span className="text-xs text-lone-success truncate">{label} enviado</span>
       </div>
     );
   }
@@ -69,19 +76,19 @@ function DocUpload({ label, onUploaded, uploaded }: { label: string; onUploaded:
     <div className="space-y-1">
       <div className="flex gap-1.5">
         <button type="button" onClick={() => ref.current?.click()} disabled={uploading}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-[11px]">
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-foreground transition-all text-[11px]">
           {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
           {uploading ? "Enviando..." : label}
         </button>
         <button type="button" disabled={uploading} onClick={() => {
           const input = document.createElement("input"); input.type = "file"; input.accept = "image/*"; input.capture = "environment";
           input.onchange = (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) handleFile(f); }; input.click();
-        }} className="px-3 py-2 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-[11px]">
+        }} className="px-3 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-foreground transition-all text-[11px]">
           <Camera size={12} />
         </button>
       </div>
       <input ref={ref} type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
-      {error && <p className="text-[10px] text-red-400">{error}</p>}
+      {error && <p className="text-[10px] text-lone-danger">{error}</p>}
     </div>
   );
 }
@@ -131,10 +138,10 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
   const set = (key: string, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const SERVICE_OPTIONS = [
-    { value: "lone_growth", label: "Lone Growth", icon: "\u{1F680}", desc: "Trafego + Social + Design" },
-    { value: "assessoria_trafego", label: "Assessoria de Trafego", icon: "\u{1F3AF}", desc: "Apenas Trafego" },
-    { value: "assessoria_social", label: "Assessoria de Social", icon: "\u{1F4F1}", desc: "Apenas Social" },
-    { value: "assessoria_design", label: "Assessoria de Design", icon: "\u{1F3A8}", desc: "Apenas Design" },
+    { value: "lone_growth", label: "Lone Growth", icon: Rocket, desc: "Tráfego + Social + Design" },
+    { value: "assessoria_trafego", label: "Assessoria de Tráfego", icon: Target, desc: "Apenas Tráfego" },
+    { value: "assessoria_social", label: "Assessoria de Social", icon: Smartphone, desc: "Apenas Social" },
+    { value: "assessoria_design", label: "Assessoria de Design", icon: Palette, desc: "Apenas Design" },
   ] as const;
 
   const needsTraffic = form.serviceType === "lone_growth" || form.serviceType === "assessoria_trafego";
@@ -178,7 +185,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
   // ─── Manual Submit ────────────────────────────
   const handleSubmit = async () => {
     const name = form.nomeFantasia.trim() || form.razaoSocial.trim();
-    if (!name) { setError("Nome Fantasia ou Razao Social e obrigatorio."); return; }
+    if (!name) { setError("Nome Fantasia ou Razão Social é obrigatório."); return; }
 
     const newClient = await addClient({
       name,
@@ -226,9 +233,9 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
 
   // ─── Phases ───────────────────────────────────
   const PHASES: { key: Phase; label: string; icon: typeof UserPlus }[] = [
-    { key: "pf", label: "Pessoa Fisica", icon: UserPlus },
+    { key: "pf", label: "Pessoa Física", icon: UserPlus },
     { key: "pj", label: "Empresa", icon: Building2 },
-    { key: "servico", label: "Servico & Equipe", icon: Briefcase },
+    { key: "servico", label: "Serviço & Equipe", icon: Briefcase },
   ];
   const currentIdx = PHASES.findIndex((p) => p.key === phase);
   const goNext = () => { if (currentIdx < PHASES.length - 1) setPhase(PHASES[currentIdx + 1].key); };
@@ -240,14 +247,14 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
       <Dialog open onOpenChange={() => { setLinkGenerated(null); onClose(); }}>
         <DialogContent className="max-w-md">
           <div className="flex flex-col items-center justify-center py-10 gap-4 animate-fade-in">
-            <div className="w-16 h-16 rounded-full bg-[#0d4af5]/15 flex items-center justify-center">
-              <ExternalLink size={28} className="text-[#0d4af5]" />
+            <div className="w-16 h-16 rounded-full bg-brand/15 flex items-center justify-center">
+              <ExternalLink size={28} className="text-brand" />
             </div>
             <h2 className="text-lg font-semibold text-foreground">Link gerado!</h2>
             <p className="text-sm text-muted-foreground text-center">Envie para o cliente preencher dados e documentos.</p>
-            <div className="w-full bg-[#111113] border border-[#1e1e2a] rounded-lg px-4 py-3 flex items-center gap-2">
+            <div className="w-full bg-card border border-border rounded-lg px-4 py-3 flex items-center gap-2">
               <input type="text" value={linkGenerated} readOnly className="flex-1 bg-transparent text-xs text-foreground outline-none truncate" onClick={(e) => (e.target as HTMLInputElement).select()} />
-              <button onClick={() => navigator.clipboard.writeText(linkGenerated)} className="text-xs text-[#0d4af5] hover:text-white transition-colors shrink-0 font-medium">Copiar</button>
+              <button onClick={() => navigator.clipboard.writeText(linkGenerated)} className="text-xs text-brand hover:text-foreground transition-colors shrink-0 font-medium">Copiar</button>
             </div>
             <div className="flex gap-2 w-full mt-2">
               <Button variant="ghost" onClick={() => { setLinkGenerated(null); onClose(); }} className="flex-1">Fechar</Button>
@@ -265,10 +272,10 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
       <Dialog open onOpenChange={() => {}}>
         <DialogContent className="max-w-md">
           <div className="flex flex-col items-center justify-center py-12 gap-4 animate-fade-in">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center"><Check size={32} className="text-emerald-500" /></div>
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center"><Check size={32} className="text-lone-success" /></div>
             <h2 className="text-lg font-semibold text-foreground">Cliente cadastrado!</h2>
             <p className="text-sm text-muted-foreground text-center">Preparando workspace e checklist de onboarding...</p>
-            <div className="flex items-center gap-2 mt-2"><Loader2 size={14} className="text-[#0d4af5] animate-spin" /><span className="text-xs text-muted-foreground">Redirecionando...</span></div>
+            <div className="flex items-center gap-2 mt-2"><Loader2 size={14} className="text-brand animate-spin" /><span className="text-xs text-muted-foreground">Redirecionando...</span></div>
           </div>
         </DialogContent>
       </Dialog>
@@ -281,10 +288,10 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#0d4af5]/15 flex items-center justify-center"><UserPlus size={18} className="text-[#0d4af5]" /></div>
+            <div className="w-9 h-9 rounded-xl bg-brand/15 flex items-center justify-center"><UserPlus size={18} className="text-brand" /></div>
             <div>
               <DialogTitle>Novo Cliente</DialogTitle>
-              <DialogDescription>Cadastro em 3 fases + onboarding automatico</DialogDescription>
+              <DialogDescription>Cadastro em 3 fases + onboarding automático</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -293,7 +300,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
         <div className="flex items-center gap-2">
           {PHASES.map((p, i) => (
             <div key={p.key} className="flex items-center gap-2 flex-1">
-              <button onClick={() => setPhase(p.key)} className={`flex items-center gap-1.5 text-[11px] font-medium transition-all ${currentIdx > i ? "text-emerald-400" : currentIdx === i ? "text-foreground" : "text-muted-foreground"}`}>
+              <button onClick={() => setPhase(p.key)} className={`flex items-center gap-1.5 text-[11px] font-medium transition-all ${currentIdx > i ? "text-lone-success" : currentIdx === i ? "text-foreground" : "text-muted-foreground"}`}>
                 <p.icon size={12} /> {p.label}
               </button>
               {i < PHASES.length - 1 && <div className={`flex-1 h-px ${currentIdx > i ? "bg-emerald-500/30" : "bg-muted"}`} />}
@@ -307,7 +314,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
           {/* ═══ FASE 1: PESSOA FISICA ═══ */}
           {phase === "pf" && (
             <div className="space-y-4 animate-fade-in">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Shield size={10} className="text-[#0d4af5]" /> Dados do Responsavel (PF)</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Shield size={10} className="text-brand" /> Dados do Responsável (PF)</p>
 
               <div className="space-y-1.5">
                 <Label>Nome da Empresa <span className="text-muted-foreground font-normal">(para o link)</span></Label>
@@ -318,12 +325,12 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
               {/* Quick Link button */}
               {(form.nomeFantasia.trim().length >= 2 || form.contactName.trim().length >= 2) && (
                 <button type="button" onClick={handleGenerateLink} disabled={generatingLink}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-dashed border-[#0d4af5]/20 bg-[#0d4af5]/[0.03] hover:bg-[#0d4af5]/[0.06] hover:border-[#0d4af5]/40 transition-all text-left group">
-                  <div className="w-8 h-8 rounded-lg bg-[#0d4af5]/10 flex items-center justify-center shrink-0">
-                    {generatingLink ? <Loader2 size={14} className="text-[#0d4af5] animate-spin" /> : <ExternalLink size={14} className="text-[#0d4af5]" />}
+                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-dashed border-brand/20 bg-brand/[0.03] hover:bg-brand/[0.06] hover:border-brand/40 transition-all text-left group">
+                  <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center shrink-0">
+                    {generatingLink ? <Loader2 size={14} className="text-brand animate-spin" /> : <ExternalLink size={14} className="text-brand" />}
                   </div>
                   <div className="flex-1">
-                    <p className="text-xs text-[#3b6ff5] font-medium group-hover:text-white transition-colors">Gerar Link para Cliente Preencher</p>
+                    <p className="text-xs text-brand font-medium group-hover:text-foreground transition-colors">Gerar Link para Cliente Preencher</p>
                     <p className="text-[9px] text-muted-foreground">Cria rascunho + link de onboarding externo</p>
                   </div>
                 </button>
@@ -332,7 +339,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label>Nome Completo <span className="text-destructive">*</span></Label>
-                  <Input value={form.contactName} onChange={(e) => { set("contactName", e.target.value); setError(""); }} placeholder="Ex: Joao da Silva" />
+                  <Input value={form.contactName} onChange={(e) => { set("contactName", e.target.value); setError(""); }} placeholder="Ex: João da Silva" />
                 </div>
                 <div className="space-y-1.5">
                   <Label>CPF</Label>
@@ -355,10 +362,10 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
           {/* ═══ FASE 2: EMPRESA (PJ) ═══ */}
           {phase === "pj" && (
             <div className="space-y-4 animate-fade-in">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Building2 size={10} className="text-[#0d4af5]" /> Dados Empresariais (PJ)</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Building2 size={10} className="text-brand" /> Dados Empresariais (PJ)</p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Razao Social</Label>
+                  <Label>Razão Social</Label>
                   <Input value={form.razaoSocial} onChange={(e) => set("razaoSocial", e.target.value)} placeholder="Ex: Empresa X Ltda" />
                 </div>
                 <div className="space-y-1.5">
@@ -375,13 +382,13 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
                   <Label>Segmento</Label>
                   <Select value={form.industry} onValueChange={(v) => set("industry", v)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>{INDUSTRIES.map((i) => <SelectItem key={i} value={i}>{i}</SelectItem>)}</SelectContent>
+                    <SelectContent>{INDUSTRIES.map((i) => <SelectItem key={i} value={i}>{INDUSTRY_LABELS[i] ?? i}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="flex items-center gap-1"><MapPin size={10} /> Endereco</Label>
-                <Input value={form.endereco} onChange={(e) => set("endereco", e.target.value)} placeholder="Rua, numero, bairro, cidade - UF" />
+                <Label className="flex items-center gap-1"><MapPin size={10} /> Endereço</Label>
+                <Input value={form.endereco} onChange={(e) => set("endereco", e.target.value)} placeholder="Rua, número, bairro, cidade - UF" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -393,9 +400,9 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
                   <Select value={form.leadSource} onValueChange={(v) => set("leadSource", v)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="indicacao">Indicacao</SelectItem>
-                      <SelectItem value="trafego">Trafego Pago</SelectItem>
-                      <SelectItem value="organico">Organico</SelectItem>
+                      <SelectItem value="indicacao">Indicação</SelectItem>
+                      <SelectItem value="trafego">Tráfego Pago</SelectItem>
+                      <SelectItem value="organico">Orgânico</SelectItem>
                       <SelectItem value="outros">Outros</SelectItem>
                     </SelectContent>
                   </Select>
@@ -403,7 +410,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
               </div>
 
               {/* Document upload */}
-              <div className="pt-2 border-t border-white/[0.04] space-y-2">
+              <div className="pt-2 border-t border-border space-y-2">
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Documentos (opcional)</p>
                 <div className="grid grid-cols-2 gap-2">
                   <DocUpload label="Contrato Social" onUploaded={(url) => set("docContratoSocial", url)} uploaded={form.docContratoSocial} />
@@ -412,7 +419,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Observacoes <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+                <Label>Observações <span className="text-muted-foreground font-normal">(opcional)</span></Label>
                 <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={2} placeholder="Contexto, expectativas..." />
               </div>
             </div>
@@ -421,17 +428,17 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
           {/* ═══ FASE 3: SERVICO & EQUIPE ═══ */}
           {phase === "servico" && (
             <div className="space-y-4 animate-fade-in">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Briefcase size={10} className="text-[#0d4af5]" /> Servico Contratado & Equipe</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Briefcase size={10} className="text-brand" /> Serviço Contratado & Equipe</p>
 
               <div className="grid grid-cols-2 gap-2">
                 {SERVICE_OPTIONS.map((opt) => (
                   <button key={opt.value} type="button" onClick={() => set("serviceType", opt.value)}
                     className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-left transition-all ${
-                      form.serviceType === opt.value ? "border-[#0d4af5]/50 bg-[#0d4af5]/[0.06]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
+                      form.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06]" : "border-border bg-muted/40 hover:border-brand/30"
                     }`}>
-                    <span className="text-base">{opt.icon}</span>
+                    <opt.icon size={16} className={form.serviceType === opt.value ? "text-brand shrink-0" : "text-muted-foreground shrink-0"} aria-hidden />
                     <div className="min-w-0">
-                      <p className={`text-xs font-medium ${form.serviceType === opt.value ? "text-white" : "text-muted-foreground"}`}>{opt.label}</p>
+                      <p className={`text-xs font-medium ${form.serviceType === opt.value ? "text-foreground" : "text-muted-foreground"}`}>{opt.label}</p>
                       <p className="text-[9px] text-muted-foreground truncate">{opt.desc}</p>
                     </div>
                   </button>
@@ -446,17 +453,17 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
                     <SelectContent>
                       <SelectItem value="pix">Pix</SelectItem>
                       <SelectItem value="boleto">Boleto</SelectItem>
-                      <SelectItem value="cartao">Cartao</SelectItem>
-                      <SelectItem value="transferencia">Transferencia</SelectItem>
+                      <SelectItem value="cartao">Cartão</SelectItem>
+                      <SelectItem value="transferencia">Transferência</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
 
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider pt-2">Equipe Responsavel</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider pt-2">Equipe Responsável</p>
               <div className="space-y-3">
                 {([
-                  { key: "assignedTraffic" as const, label: "Gestor de Trafego", members: team.forField("assignedTraffic"), show: needsTraffic },
+                  { key: "assignedTraffic" as const, label: "Gestor de Tráfego", members: team.forField("assignedTraffic"), show: needsTraffic },
                   { key: "assignedSocial" as const, label: "Social Media", members: team.forField("assignedSocial"), show: needsSocial },
                   { key: "assignedDesigner" as const, label: "Designer", members: team.forField("assignedDesigner"), show: needsDesigner },
                 ]).filter((f) => f.show).map((field) => (
@@ -478,7 +485,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
           <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={onClose}>Cancelar</Button>
             {currentIdx < PHASES.length - 1 ? (
-              <Button onClick={goNext}>Proximo</Button>
+              <Button onClick={goNext}>Próximo</Button>
             ) : (
               <Button onClick={handleSubmit} className="flex items-center gap-2"><Check size={14} /> Cadastrar Cliente</Button>
             )}

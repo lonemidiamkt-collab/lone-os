@@ -27,12 +27,12 @@ const PHRASES: Record<string, string> = {
   calendar: "Agenda livre. O silencio antes do hype.",
   traffic: "Nenhuma campanha ativa. Hora de planejar.",
   chat: "Silencio no canal. Todos focados.",
-  content: "Sem conteudo na fila. Crie algo incrivel.",
+  content: "Sem conteúdo na fila. Crie algo incrível.",
   clients: "Nenhum cliente encontrado.",
   design: "Fila vazia. Criatividade em standby.",
   automations: "Nenhuma regra configurada.",
   goals: "Sem metas definidas. Hora de mirar alto.",
-  notifications: "Nenhuma notificacao. Tudo sob controle.",
+  notifications: "Nenhuma notificação. Tudo sob controle.",
   search: "Nenhum resultado encontrado.",
 };
 
@@ -58,11 +58,11 @@ export default function EmptyState({ type = "inbox", title, description, compact
 
   return (
     <div className="flex flex-col items-center justify-center py-12 animate-fade-in">
-      <div className="w-14 h-14 rounded-2xl bg-zinc-900/50 flex items-center justify-center mb-4">
+      <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
         <Icon size={24} strokeWidth={1.2} className="text-muted-foreground" />
       </div>
       {title && (
-        <p className="text-sm font-medium text-muted-foreground mb-1">{title}</p>
+        <p className="text-sm font-medium text-foreground mb-1">{title}</p>
       )}
       <p className="text-xs text-muted-foreground max-w-[240px] text-center leading-relaxed">{phrase}</p>
     </div>

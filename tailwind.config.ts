@@ -1,6 +1,12 @@
 import type { Config } from "tailwindcss";
 import typography from "@tailwindcss/typography";
 
+// Cores lone-* vêm de CSS vars em hex/rgba. color-mix permite usar
+// modificador de opacidade (bg-lone-danger/10, border-lone-brand/20…),
+// que antes era descartado silenciosamente pelo Tailwind.
+const lone = (v: string) =>
+  `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
+
 const config: Config = {
   // Tema via classe .dark no <html> (next-themes). :root = light, .dark = dark.
   darkMode: "class",
@@ -13,18 +19,19 @@ const config: Config = {
     extend: {
       colors: {
         /* Override zinc palette → Cyber-Dark (Black & Blue) */
+        /* zinc → neutros azul-marinho (telas legadas herdam o tema) */
         zinc: {
-          50:  "#f0f0f4",
-          100: "#dcdce4",
-          200: "#b0b0c0",
-          300: "#8a8a9e",
-          400: "#6a6a80",
-          500: "#4a4a5e",
-          600: "#333344",
-          700: "#222230",
-          800: "#141420",
-          900: "#0a0a10",
-          950: "#050508",
+          50:  "#EEF1F7",
+          100: "#DDE2EC",
+          200: "#C5CCDB",
+          300: "#A9B3C9",
+          400: "#8E9AB4",
+          500: "#6E7B98",
+          600: "#3A4B75",
+          700: "#2A3D69",
+          800: "#21335C",
+          900: "#1B2B50",
+          950: "#14213D",
         },
         background: "oklch(var(--background) / <alpha-value>)",
         foreground: "oklch(var(--foreground) / <alpha-value>)",
@@ -40,6 +47,7 @@ const config: Config = {
           DEFAULT: "oklch(var(--primary) / <alpha-value>)",
           foreground: "oklch(var(--primary-foreground) / <alpha-value>)",
         },
+        brand: "oklch(var(--brand) / <alpha-value>)",
         secondary: {
           DEFAULT: "oklch(var(--secondary) / <alpha-value>)",
           foreground: "oklch(var(--secondary-foreground) / <alpha-value>)",
@@ -66,29 +74,29 @@ const config: Config = {
         // Prefixo lone- garante zero colisão com cores existentes.
         lone: {
           bg: {
-            primary:  "var(--lone-bg-primary)",
-            card:     "var(--lone-bg-card)",
-            elevated: "var(--lone-bg-elevated)",
+            primary:  lone("--lone-bg-primary"),
+            card:     lone("--lone-bg-card"),
+            elevated: lone("--lone-bg-elevated"),
           },
           border: {
-            DEFAULT: "var(--lone-border-default)",
-            strong:  "var(--lone-border-strong)",
+            DEFAULT: lone("--lone-border-default"),
+            strong:  lone("--lone-border-strong"),
           },
           text: {
-            primary:   "var(--lone-text-primary)",
-            secondary: "var(--lone-text-secondary)",
-            tertiary:  "var(--lone-text-tertiary)",
-            disabled:  "var(--lone-text-disabled)",
+            primary:   lone("--lone-text-primary"),
+            secondary: lone("--lone-text-secondary"),
+            tertiary:  lone("--lone-text-tertiary"),
+            disabled:  lone("--lone-text-disabled"),
           },
           brand: {
-            DEFAULT: "var(--lone-brand-primary)",
-            soft:    "var(--lone-brand-soft)",
-            "bg-soft": "var(--lone-brand-bg-soft)",
+            DEFAULT: lone("--lone-brand-primary"),
+            soft:    lone("--lone-brand-soft"),
+            "bg-soft": lone("--lone-brand-bg-soft"),
           },
-          danger:  "var(--lone-danger)",
-          warning: "var(--lone-warning)",
-          success: "var(--lone-success)",
-          info:    "var(--lone-info)",
+          danger:  lone("--lone-danger"),
+          warning: lone("--lone-warning"),
+          success: lone("--lone-success"),
+          info:    lone("--lone-info"),
         },
 
         sidebar: {
@@ -112,11 +120,15 @@ const config: Config = {
       },
       fontFamily: {
         // Sistema existente — intacto
-        sans: ["Montserrat", "Inter", "ui-sans-serif", "sans-serif"],
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         // Design System v2
-        inter:      ["var(--font-inter)", "ui-sans-serif", "sans-serif"],
+        // font-inter / font-jetbrains agora apontam para a fonte de interface
+        // (DM Sans): uma família só no sistema inteiro. Números ganham
+        // tabular-nums via .font-jetbrains no globals.css. `font-mono`
+        // continua JetBrains Mono (código, tokens, IDs).
+        inter:      ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono:       ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],
-        jetbrains:  ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],
+        jetbrains:  ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       fontSize: {
         // ── Tipografia lone-* (Design System v2) ──────────────

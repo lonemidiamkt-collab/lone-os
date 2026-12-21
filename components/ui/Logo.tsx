@@ -25,21 +25,35 @@ interface LogoProps {
    * login, header, hero. Default = false.
    */
   priority?: boolean;
+  /**
+   * Força a versão toda branca (para usar sobre azul-marinho em qualquer tema,
+   * ex.: sidebar e login). Sem isso, a logo fica branca só no tema escuro.
+   */
+  white?: boolean;
 }
 
 export function Logo({
   className = "w-8 h-8",
-  alt = "Lone Midia",
+  alt = "Lone Mídia",
   priority = false,
+  white = false,
 }: LogoProps) {
+  // O PNG tem 500x500 mas o símbolo ocupa só ~1/3 do quadro (muita margem
+  // transparente). Ampliamos e recentralizamos dentro de uma moldura com
+  // overflow oculto para o símbolo preencher o tamanho pedido em className.
+  // O símbolo completo (perna clara + perna azul) ocupa x 164–336 / y 138–357,
+  // ou seja, já está centralizado: basta ampliar.
   return (
-    <Image
-      src="/logo.png"
-      alt={alt}
-      width={500}
-      height={500}
-      priority={priority}
-      className={`object-contain ${className}`}
-    />
+    <span className={`relative inline-block overflow-hidden shrink-0 align-middle ${className}`}>
+      <Image
+        src="/logo.png"
+        alt={alt}
+        width={500}
+        height={500}
+        priority={priority}
+        className={`absolute inset-0 w-full h-full object-contain ${white ? "brightness-0 invert" : "dark:brightness-0 dark:invert"}`}
+        style={{ transform: "scale(1.9)" }}
+      />
+    </span>
   );
 }

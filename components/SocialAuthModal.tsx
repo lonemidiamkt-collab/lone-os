@@ -26,7 +26,7 @@ export default function SocialAuthModal() {
         {/* Logo */}
         <div className="flex flex-col items-center mb-10">
           <div className="w-12 h-12 rounded-lg bg-primary flex items-center justify-center mb-4">
-            <Zap size={24} className="text-white" />
+            <Zap size={24} className="text-primary-foreground" />
           </div>
           <h1 className="text-xl font-bold text-foreground tracking-tight">LONE OS</h1>
           <p className="text-xs text-muted-foreground tracking-widest uppercase mt-1">Social Media</p>
@@ -35,7 +35,7 @@ export default function SocialAuthModal() {
         {/* Login Card */}
         <div className="bg-card border border-border rounded-lg p-6 space-y-5">
           <div className="flex items-center gap-2 mb-1">
-            <Lock size={14} className="text-primary" />
+            <Lock size={14} className="text-brand" />
             <h2 className="text-sm font-semibold text-foreground tracking-tight">Acesso Restrito</h2>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -62,7 +62,7 @@ export default function SocialAuthModal() {
 
           {/* Welcome message */}
           {selectedName && (
-            <p className="text-sm text-primary animate-fade-in">
+            <p className="text-sm text-brand animate-fade-in">
               Que bom te ver aqui, <span className="font-semibold">{selectedName.split(" ")[0]}</span>!
             </p>
           )}
@@ -82,7 +82,7 @@ export default function SocialAuthModal() {
 
           {/* Error */}
           {error && (
-            <p className="text-xs text-red-500 animate-fade-in">Senha incorreta. Tente novamente.</p>
+            <p className="text-xs text-lone-danger animate-fade-in">Senha incorreta. Tente novamente.</p>
           )}
 
           {/* Login button */}

@@ -13,43 +13,43 @@ interface TourStep {
 const STEPS: TourStep[] = [
   {
     title: "Bem-vindo ao Lone OS!",
-    description: "Seu sistema de gestao operacional. Vamos fazer um tour rapido pelas principais funcionalidades.",
+    description: "Seu sistema de gestão operacional. Vamos fazer um tour rápido pelas principais funcionalidades.",
     position: "center",
     icon: Sparkles,
   },
   {
     title: "Barra Lateral",
-    description: "Navegue entre as areas do sistema: Dashboard, Trafego, Social Media, Design, Clientes e mais. O menu se adapta ao seu papel.",
+    description: "Navegue entre as áreas do sistema: Dashboard, Tráfego, Social Media, Design, Clientes e mais. O menu se adapta ao seu papel.",
     position: "bottom-left",
     icon: Briefcase,
   },
   {
     title: "Busca Global (Cmd+K)",
-    description: "Encontre rapidamente clientes, tarefas e conteudos. Use o atalho Cmd+K para abrir a busca de qualquer lugar.",
+    description: "Encontre rapidamente clientes, tarefas e conteúdos. Use o atalho Cmd+K para abrir a busca de qualquer lugar.",
     position: "top-center",
     icon: Search,
   },
   {
-    title: "Notificacoes",
-    description: "Fique por dentro de tudo: alertas de SLA, mudancas de status, conteudo pendente e mais. Filtre por tipo para encontrar o que precisa.",
+    title: "Notificações",
+    description: "Fique por dentro de tudo: alertas de SLA, mudanças de status, conteúdo pendente e mais. Filtre por tipo para encontrar o que precisa.",
     position: "top-right",
     icon: Bell,
   },
   {
-    title: "Acoes Rapidas",
-    description: "Crie rapidamente novos clientes, conteudos ou inicie um chat da equipe usando o botao + no topo.",
+    title: "Ações Rápidas",
+    description: "Crie rapidamente novos clientes, conteúdos ou inicie um chat da equipe usando o botão + no topo.",
     position: "top-right",
     icon: Plus,
   },
   {
     title: "Meu Trabalho",
-    description: "Acesse todas as suas tarefas, lembretes e conteudos atribuidos a voce em um so lugar. Sua central de produtividade.",
+    description: "Acesse todas as suas tarefas, lembretes e conteúdos atribuídos a você em um só lugar. Sua central de produtividade.",
     position: "bottom-left",
     icon: Briefcase,
   },
   {
     title: "Pronto!",
-    description: "Voce esta preparado para usar o Lone OS! Pode refazer este tour a qualquer momento nas Configuracoes.",
+    description: "Você está preparado para usar o Lone OS! Pode refazer este tour a qualquer momento nas Configurações.",
     position: "center",
     icon: CheckCircle,
   },
@@ -158,26 +158,26 @@ export default function OnboardingTour() {
 
       {/* Tooltip */}
       <div className={`absolute ${getTooltipPosition()} w-full max-w-md mx-4`}>
-        <div className="bg-[#111118] border border-[#1a1a1a] rounded-2xl shadow-[0_0_60px_rgba(10,52,245,0.15)] overflow-hidden animate-fade-in">
+        <div className="bg-popover border border-border rounded-2xl overflow-hidden shadow-2xl animate-fade-in">
           {/* Top glow */}
-          <div className="h-px w-full bg-gradient-to-r from-transparent via-[#0d4af5]/60 to-transparent" />
+          <div className="h-0.5 w-full bg-brand/60" />
 
           <div className="p-6">
             {/* Icon + Close */}
             <div className="flex items-start justify-between mb-4">
-              <div className="w-12 h-12 rounded-xl bg-[#0d4af5]/10 flex items-center justify-center">
-                <Icon size={24} className="text-[#0d4af5]" />
+              <div className="w-12 h-12 rounded-xl bg-brand/10 flex items-center justify-center">
+                <Icon size={24} className="text-brand" />
               </div>
               <button
                 onClick={skip}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
               >
                 <X size={16} />
               </button>
             </div>
 
             {/* Content */}
-            <h2 className="text-lg font-bold text-foreground mb-2">{current.title}</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground mb-2">{current.title}</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">{current.description}</p>
 
             {/* Progress dots */}
@@ -187,9 +187,9 @@ export default function OnboardingTour() {
                   key={i}
                   className={`h-1.5 rounded-full transition-all ${
                     i === step
-                      ? "w-6 bg-[#0d4af5]"
+                      ? "w-6 bg-primary"
                       : i < step
-                      ? "w-1.5 bg-[#0d4af5]/40"
+                      ? "w-1.5 bg-brand/40"
                       : "w-1.5 bg-muted"
                   }`}
                 />
@@ -197,12 +197,12 @@ export default function OnboardingTour() {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-between mt-5 pt-4 border-t border-[#1a1a1a]">
+            <div className="flex items-center justify-between mt-5 pt-4 border-t border-border">
               <div>
                 {!isFirst && (
                   <button
                     onClick={prev}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
                   >
                     <ChevronLeft size={14} /> Anterior
                   </button>
@@ -219,9 +219,9 @@ export default function OnboardingTour() {
                 )}
                 <button
                   onClick={next}
-                  className="flex items-center gap-1 px-4 py-2 rounded-xl bg-[#0d4af5] text-white text-xs font-medium hover:bg-[#0d4af5]/80 transition-all shadow-[0_0_15px_rgba(10,52,245,0.3)]"
+                  className="flex items-center gap-1 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-all"
                 >
-                  {isLast ? "Comecar!" : "Proximo"} <ChevronRight size={14} />
+                  {isLast ? "Começar" : "Próximo"} <ChevronRight size={14} />
                 </button>
               </div>
             </div>
@@ -237,7 +237,7 @@ export function RestartTourButton({ className }: { className?: string }) {
   return (
     <button
       onClick={() => window.dispatchEvent(new Event("restart-tour"))}
-      className={className || "text-xs text-[#0d4af5] hover:underline"}
+      className={className || "text-xs text-brand hover:underline"}
     >
       Refazer tour
     </button>

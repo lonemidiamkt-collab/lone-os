@@ -4,12 +4,14 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import { X, Bell, Calendar, Clock, Megaphone, AlertTriangle } from "lucide-react";
 import type { Notice } from "@/lib/types";
+import { useRole } from "@/lib/context/RoleContext";
+import { getSeenNotices, markNoticesSeen } from "@/components/noticeSeen";
 
 const CATEGORY_CONFIG: Record<string, { icon: typeof Bell; color: string; bg: string; label: string }> = {
-  general:  { icon: Megaphone,      color: "text-[#0d4af5]", bg: "bg-[#0d4af5]/10", label: "Aviso" },
-  meeting:  { icon: Calendar,       color: "text-[#0d4af5]",  bg: "bg-[#0d4af5]/10",  label: "Reunião" },
-  deadline: { icon: AlertTriangle,  color: "text-red-500",   bg: "bg-red-500/10",   label: "Prazo" },
-  reminder: { icon: Clock,          color: "text-[#3b6ff5]", bg: "bg-[#0d4af5]/10", label: "Lembrete" },
+  general:  { icon: Megaphone,      color: "text-brand", bg: "bg-brand/10", label: "Aviso" },
+  meeting:  { icon: Calendar,       color: "text-brand",  bg: "bg-brand/10",  label: "Reunião" },
+  deadline: { icon: AlertTriangle,  color: "text-lone-warning", bg: "bg-lone-warning/10", label: "Prazo" },
+  reminder: { icon: Clock,          color: "text-brand", bg: "bg-brand/10", label: "Lembrete" },
 };
 
 // Plays a notification sound using Web Audio API (no external file needed)
@@ -54,67 +56,80 @@ interface PopupNotice {
   dismissing: boolean;
 }
 
+// Lembretes agendados já disparados (por id) — não repetem ao recarregar a página.
+const REMINDERS_KEY = "lone-os-notice-reminders-fired";
+const URGENT_MAX_AGE_MS = 3 * 86_400_000; // aviso urgente antigo (3+ dias) não vira popup
+
+function getFiredReminders(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(REMINDERS_KEY) || "[]") as string[]); } catch { return new Set(); }
+}
+function markReminderFired(id: string) {
+  try {
+    const s = getFiredReminders(); s.add(id);
+    localStorage.setItem(REMINDERS_KEY, JSON.stringify(Array.from(s).slice(-200)));
+  } catch { /* ignora */ }
+}
+
+/**
+ * Popup flutuante de avisos da empresa. Regra:
+ *  - aviso URGENTE ainda não visto pelo usuário → aparece UMA vez (marca "visto" em localStorage);
+ *    não aparece para quem criou o aviso nem para avisos com mais de 3 dias;
+ *  - aviso com horário agendado → lembrete 5 min antes (uma vez por aviso).
+ * O aviso continua morando na lista "Avisos da Empresa" do dashboard e no sino.
+ */
 export default function ScheduledNoticePopup() {
   const notices = useOperationalStore((s) => s.notices);
+  const opsReady = useOperationalStore((s) => s.initialized);
+  const { currentUser } = useRole();
   const [popups, setPopups] = useState<PopupNotice[]>([]);
   const triggeredRef = useRef<Set<string>>(new Set());
-  const initialLoadRef = useRef(true);
 
-  // Mark all existing notices as "already triggered" on first load
-  useEffect(() => {
-    if (initialLoadRef.current) {
-      notices.forEach((n) => {
-        if (n.scheduledAt) triggeredRef.current.add(n.id);
-      });
-      initialLoadRef.current = false;
-    }
-  }, [notices]);
+  const show = useCallback((notice: Notice) => {
+    setPopups((prev) => prev.some((p) => p.notice.id === notice.id) ? prev : [{ notice, dismissing: false }, ...prev].slice(0, 3));
+  }, []);
 
-  // Check scheduled notices every 30 seconds
+  // Lembretes de avisos agendados — checa a cada 30s
   useEffect(() => {
+    if (!opsReady) return;
     const checkScheduled = () => {
-      if (initialLoadRef.current) return;
-
-      const now = new Date();
-      const MINUTES_BEFORE = 5; // Trigger 5 minutes before scheduled time
-
+      const now = Date.now();
+      const MINUTES_BEFORE = 5;
+      const fired = getFiredReminders();
       notices.forEach((notice) => {
-        if (!notice.scheduledAt || triggeredRef.current.has(notice.id)) return;
-
-        const scheduledTime = new Date(notice.scheduledAt);
-        const diffMinutes = (scheduledTime.getTime() - now.getTime()) / 60000;
-
-        // Trigger if within 5 minutes before OR up to 1 minute after
+        if (!notice.scheduledAt || fired.has(notice.id) || triggeredRef.current.has("r:" + notice.id)) return;
+        const diffMinutes = (new Date(notice.scheduledAt).getTime() - now) / 60000;
         if (diffMinutes <= MINUTES_BEFORE && diffMinutes >= -1) {
-          triggeredRef.current.add(notice.id);
+          triggeredRef.current.add("r:" + notice.id);
+          markReminderFired(notice.id);
+          markNoticesSeen([notice.id]);
           playNotificationSound();
-          setPopups((prev) => [{ notice, dismissing: false }, ...prev].slice(0, 3));
+          show(notice);
         }
       });
     };
-
-    // Check immediately
     checkScheduled();
-
-    // Then check every 30 seconds
     const interval = setInterval(checkScheduled, 30000);
     return () => clearInterval(interval);
-  }, [notices]);
+  }, [notices, opsReady, show]);
 
-  // Also play sound for new non-scheduled urgent notices
+  // Aviso urgente não visto → popup uma única vez
   useEffect(() => {
-    if (initialLoadRef.current) return;
-
-    notices.forEach((notice) => {
-      if (triggeredRef.current.has(notice.id)) return;
-      triggeredRef.current.add(notice.id);
-
-      if (notice.urgent) {
-        playNotificationSound();
-        setPopups((prev) => [{ notice, dismissing: false }, ...prev].slice(0, 3));
-      }
+    if (!opsReady) return;
+    const seen = getSeenNotices();
+    const fresh = notices.filter((n) => {
+      if (!n.urgent || seen.has(n.id) || triggeredRef.current.has(n.id)) return false;
+      if (n.createdBy && n.createdBy === currentUser) return false;
+      if (n.scheduledAt && new Date(n.scheduledAt).getTime() > Date.now()) return false; // vira lembrete na hora
+      const t = new Date(n.createdAt).getTime();
+      if (!isNaN(t) && Date.now() - t > URGENT_MAX_AGE_MS) return false;
+      return true;
     });
-  }, [notices]);
+    if (fresh.length === 0) return;
+    fresh.forEach((n) => triggeredRef.current.add(n.id));
+    markNoticesSeen(fresh.map((n) => n.id));
+    playNotificationSound();
+    fresh.slice(0, 2).forEach(show);
+  }, [notices, opsReady, currentUser, show]);
 
   // Auto-dismiss after 10 seconds
   useEffect(() => {
@@ -158,7 +173,7 @@ export default function ScheduledNoticePopup() {
   if (popups.length === 0) return null;
 
   return (
-    <div className="fixed top-20 right-4 z-[110] flex flex-col gap-3 pointer-events-none" style={{ maxWidth: 420 }}>
+    <div className="fixed top-20 right-4 z-[110] flex flex-col gap-2 pointer-events-none w-[calc(100vw-2rem)]" style={{ maxWidth: 380 }}>
       {popups.map((popup) => {
         const config = CATEGORY_CONFIG[popup.notice.category ?? "general"] ?? CATEGORY_CONFIG.general;
         const Icon = config.icon;
@@ -169,10 +184,8 @@ export default function ScheduledNoticePopup() {
         return (
           <div
             key={popup.notice.id}
-            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-2xl border shadow-2xl backdrop-blur-xl transition-all duration-300 ${
-              popup.notice.urgent
-                ? "bg-red-500/10 border-red-500/30"
-                : "bg-card/95 border-border/50"
+            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl bg-popover border border-border border-l-2 shadow-[0_16px_40px_-16px_rgba(12,21,41,0.5)] transition-all duration-300 ${
+              popup.notice.urgent ? "border-l-lone-danger" : "border-l-brand"
             } ${
               popup.dismissing
                 ? "opacity-0 translate-x-8 scale-95"
@@ -182,14 +195,17 @@ export default function ScheduledNoticePopup() {
             {/* Pulsing icon */}
             <div className={`w-10 h-10 rounded-xl ${config.bg} flex items-center justify-center shrink-0 relative`}>
               <Icon size={18} className={config.color} />
-              <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#0d4af5] animate-pulse`} />
+              {popup.notice.urgent && <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-lone-danger ring-2 ring-popover" />}
             </div>
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-0.5">
-                <span className={`text-[10px] uppercase tracking-wider font-bold ${config.color}`}>
+                <span className={`text-[11px] font-semibold ${config.color}`}>
                   {config.label}
                 </span>
+                {popup.notice.urgent && (
+                  <span className="text-[10px] font-medium text-lone-danger bg-lone-danger/10 px-1.5 py-0.5 rounded">Urgente</span>
+                )}
                 {scheduledTime && (
                   <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                     {scheduledTime}
@@ -204,7 +220,7 @@ export default function ScheduledNoticePopup() {
                   {popup.notice.body}
                 </p>
               )}
-              <p className="text-[10px] text-muted-foreground/50 mt-1.5">
+              <p className="text-[11px] text-muted-foreground/70 mt-1.5">
                 por {popup.notice.createdBy}
               </p>
             </div>

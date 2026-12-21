@@ -68,25 +68,25 @@ function generateCampaignContent(briefing: string, client: Client): GeneratedCon
       method: "AIDA",
       steps: [
         {
-          label: "🔴 Atenção (0–3s)",
+          label: "Atenção (0–3s)",
           content: `[GANCHO VISUAL — corte rápido]\nVoz/texto: "Você ainda ${niche === "Fitness" ? "luta para ter resultado na academia" : niche === "Gastronomia" ? "não encontrou o restaurante ideal" : niche === "Educação" ? "não conseguiu mudar de carreira" : "perde tempo com isso todo dia"}? Para tudo. Olha isso."`,
         },
         {
-          label: "🟡 Interesse (3–15s)",
+          label: "Interesse (3–15s)",
           content: `Mostrar o problema de forma visual.\nVoz: "A maioria das pessoas ${niche === "Fitness" ? "treina errado por anos sem perceber" : niche === "Gastronomia" ? "fica de restaurante em restaurante sem experiência real" : "estuda muito mas não aplica o que aprendeu"}. E o resultado? ${mainTopic}."`,
         },
         {
-          label: "🟢 Desejo (15–45s)",
+          label: "Desejo (15–45s)",
           content: `Apresentar a solução com prova social.\nVoz: "Com o nosso método/serviço, você consegue [benefício principal]. [Nome de cliente/caso real] saiu de [situação antes] para [resultado em X dias/semanas]. Sem enrolação."`,
         },
         {
-          label: "🔵 Ação (45–60s)",
+          label: "Ação (45–60s)",
           content: `[TELA FINAL COM CTA]\nVoz: "${cta} — link na bio. Vagas/disponibilidade limitada. Não espera para amanhã o que você pode resolver hoje."`,
         },
       ],
     },
     captions: [
-      `🎯 ${mainTopic}\n\nVocê sabia que ${niche === "Fitness" ? "80% das pessoas desistem da academia nos primeiros 3 meses" : niche === "Gastronomia" ? "a experiência gastronômica vai muito além da comida" : niche === "Educação" ? "aprender a habilidade certa pode mudar seu salário em 6 meses" : "pequenas mudanças geram grandes resultados"}?\n\n${briefing.substring(0, 100)}...\n\n💬 Comenta aqui: você já passou por isso?\n↓ Salva esse post para não esquecer\n\n#${niche.toLowerCase().replace(/\s/g, "")} #resultados #${niche === "Fitness" ? "treino #academia #saude" : niche === "Gastronomia" ? "gastronomia #restaurante #foodie" : niche === "Educação" ? "educacao #curso #carreira" : "negocio #marketing #crescimento"}`,
+      `🎯 ${mainTopic}\n\nVocê sabia que ${niche === "Fitness" ? "80% das pessoas desistem da academia nos primeiros 3 meses" : niche === "Gastronomia" ? "a experiência gastronômica vai muito além da comida" : niche === "Educação" ? "aprender a habilidade certa pode mudar seu salário em 6 meses" : "pequenas mudanças geram grandes resultados"}?\n\n${briefing.substring(0, 100)}...\n\n💬 Comenta aqui: você já passou por isso?\n↓ Salva esse post para não esquecer\n\n#${niche.toLowerCase().replace(/\s/g, "")} #resultados #${niche === "Fitness" ? "treino #academia #saude" : niche === "Gastronomia" ? "gastronomia #restaurante #foodie" : niche === "Educação" ? "educação #curso #carreira" : "negócio #marketing #crescimento"}`,
       `A verdade sobre ${niche.toLowerCase()} que poucos falam 👇\n\n${briefing.substring(0, 80)}...\n\nSe você quer [resultado], o primeiro passo é [ação]. Mas a maioria nunca começa porque [objeção comum].\n\nNós já ajudamos + de [X] pessoas a superar isso.\n\nQuer saber como? Clica no link da bio 👆\n\n#${niche.toLowerCase().replace(/\s/g, "")} #dica #${cta.toLowerCase().replace(/\s/g, "")}`,
     ],
     trafficSuggestion,
@@ -134,7 +134,7 @@ export default function CampaignModal({ client, onClose }: Props) {
         <DialogHeader className="flex-row items-center justify-between px-6 py-5 border-b border-border shrink-0 space-y-0">
           <div>
             <div className="flex items-center gap-2 mb-0.5">
-              <Megaphone size={16} className="text-[#3b6ff5]" />
+              <Megaphone size={16} className="text-brand" />
               <DialogTitle>Campanha do Mês</DialogTitle>
               <Badge variant="secondary" className="text-primary border-primary/20 bg-primary/15">IA Copywriter</Badge>
             </div>
@@ -171,9 +171,9 @@ export default function CampaignModal({ client, onClose }: Props) {
                 variant={saved ? "secondary" : "ghost"}
                 onClick={handleSaveBriefing}
                 disabled={!briefing.trim()}
-                className={saved ? "text-[#0d4af5]" : ""}
+                className={saved ? "text-brand" : ""}
               >
-                {saved ? "✓ Salvo" : "Salvar Briefing"}
+                {saved ? <><Check size={12} className="inline -mt-0.5 mr-1" aria-hidden />Salvo</> : "Salvar Briefing"}
               </Button>
             </div>
           </div>
@@ -190,7 +190,7 @@ export default function CampaignModal({ client, onClose }: Props) {
                       activeSection === s ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    {s === "art" ? "🎨 Descrições de Arte" : s === "video" ? "🎬 Roteiro de Vídeo" : s === "caption" ? "📝 Copy de Legenda" : "🎯 Sugestão de Tráfego"}
+                    {s === "art" ? "Descrições de Arte" : s === "video" ? "Roteiro de Vídeo" : s === "caption" ? "Copy de Legenda" : "Sugestão de Tráfego"}
                   </button>
                 ))}
               </div>
@@ -205,7 +205,7 @@ export default function CampaignModal({ client, onClose }: Props) {
                           onClick={() => handleCopy(art.description, `art-${i}`)}
                           className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
                         >
-                          {copied === `art-${i}` ? <Check size={13} className="text-[#0d4af5]" /> : <Copy size={13} />}
+                          {copied === `art-${i}` ? <Check size={13} className="text-brand" /> : <Copy size={13} />}
                         </button>
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed">{art.description}</p>
@@ -225,7 +225,7 @@ export default function CampaignModal({ client, onClose }: Props) {
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <p className="text-xs font-semibold text-foreground">{step.label}</p>
                         <button onClick={() => handleCopy(step.content, `step-${i}`)} className="text-muted-foreground hover:text-foreground transition-colors">
-                          {copied === `step-${i}` ? <Check size={13} className="text-[#0d4af5]" /> : <Copy size={13} />}
+                          {copied === `step-${i}` ? <Check size={13} className="text-brand" /> : <Copy size={13} />}
                         </button>
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">{step.content}</p>
@@ -241,7 +241,7 @@ export default function CampaignModal({ client, onClose }: Props) {
                       <div className="flex items-center justify-between mb-2">
                         <p className="text-xs font-semibold text-foreground">Legenda {i + 1}</p>
                         <button onClick={() => handleCopy(caption, `cap-${i}`)} className="text-muted-foreground hover:text-foreground transition-colors">
-                          {copied === `cap-${i}` ? <Check size={13} className="text-[#0d4af5]" /> : <Copy size={13} />}
+                          {copied === `cap-${i}` ? <Check size={13} className="text-brand" /> : <Copy size={13} />}
                         </button>
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">{caption}</p>
@@ -266,7 +266,7 @@ export default function CampaignModal({ client, onClose }: Props) {
                     onClick={() => handleCopy(generated.trafficSuggestion, "traffic")}
                     className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                   >
-                    {copied === "traffic" ? <Check size={12} className="text-[#0d4af5]" /> : <Copy size={12} />}
+                    {copied === "traffic" ? <Check size={12} className="text-brand" /> : <Copy size={12} />}
                     {copied === "traffic" ? "Copiado!" : "Copiar sugestão"}
                   </button>
                 </Card>

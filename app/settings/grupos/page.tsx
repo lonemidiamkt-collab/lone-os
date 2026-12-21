@@ -33,10 +33,10 @@ const ALERT_CHIPS: { key: keyof RowAlerts; label: string }[] = [
 ];
 
 const CONF_STYLE: Record<string, string> = {
-  high: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  medium: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  low: "bg-orange-500/10 text-orange-400 border-orange-500/20",
-  none: "bg-red-500/10 text-red-400 border-red-500/20",
+  high: "bg-emerald-500/10 text-lone-success border-emerald-500/20",
+  medium: "bg-amber-500/10 text-lone-warning border-amber-500/20",
+  low: "bg-orange-500/10 text-lone-warning border-orange-500/20",
+  none: "bg-red-500/10 text-lone-danger border-red-500/20",
 };
 const CONF_LABEL: Record<string, string> = { high: "alta", medium: "média", low: "baixa", none: "sem match" };
 
@@ -115,41 +115,41 @@ export default function GruposPage() {
   }
 
   return (
-    <div className="max-w-[1100px] mx-auto px-6 py-6 space-y-5">
+    <div className="max-w-[1240px] mx-auto px-6 py-6 space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-semibold text-foreground">Grupos dos Clientes (WhatsApp)</h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Vincule cada cliente ao seu grupo. ⚠️ Confira os de confiança baixa/sem match — o relatório vai
+            Vincule cada cliente ao seu grupo. Confira os de confiança baixa/sem match — o relatório vai
             pro grupo escolhido aqui. {mappedCount}/{rows.length} vinculados.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button onClick={load} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs hover:border-primary/30">
+          <button onClick={load} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-background border border-border text-xs hover:border-brand/30">
             <RefreshCw size={12} /> Recarregar
           </button>
-          <button onClick={save} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-xs font-medium disabled:opacity-50">
+          <button onClick={save} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium disabled:opacity-50">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Salvar
           </button>
         </div>
       </div>
 
-      <div className="rounded-xl border border-border overflow-hidden">
-        <div className="grid grid-cols-[1.1fr_1.3fr_100px_95px_210px_70px] gap-3 px-4 py-2.5 bg-[#0c0c0f] border-b border-border">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto">
+        <div className="grid grid-cols-[1.1fr_1.3fr_104px_104px_300px_104px] gap-3 min-w-[980px] px-4 py-2.5 bg-muted border-b border-border">
           {["Cliente", "Grupo WhatsApp", "Verba mín (R$)", "Destino", "Alertas", "Confiança"].map((h) => (
-            <p key={h} className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">{h}</p>
+            <p key={h} className="text-[11px] text-muted-foreground font-medium">{h}</p>
           ))}
         </div>
         {rows.map((r) => {
           const conf = r.suggestion.confidence;
           const needsReview = !sel[r.clientId] || conf === "low" || conf === "none";
           return (
-            <div key={r.clientId} className={`grid grid-cols-[1.1fr_1.3fr_100px_95px_210px_70px] gap-3 px-4 py-2.5 border-b border-border last:border-0 items-center ${needsReview ? "bg-amber-500/[0.03]" : ""}`}>
+            <div key={r.clientId} className={`grid grid-cols-[1.1fr_1.3fr_104px_104px_300px_104px] gap-3 min-w-[980px] px-4 py-2.5 border-b border-border last:border-0 items-center ${needsReview ? "bg-amber-500/[0.03]" : ""}`}>
               <p className="text-sm text-foreground truncate" title={r.metaAccountId}>{r.clientName}</p>
               <select
                 value={sel[r.clientId] ?? ""}
                 onChange={(e) => setSel((s) => ({ ...s, [r.clientId]: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-background border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-brand/50"
               >
                 <option value="">— selecionar grupo —</option>
                 {sel[r.clientId] && !groups.some((g) => g.id === sel[r.clientId]) && (
@@ -162,13 +162,13 @@ export default function GruposPage() {
                 value={verba[r.clientId] ?? ""}
                 onChange={(e) => setVerba((s) => ({ ...s, [r.clientId]: e.target.value }))}
                 title="Verba mínima em R$ para alerta de saldo baixo. Vazio = usa o % global."
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-background border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-brand/50"
               />
               <select
                 value={dest[r.clientId] ?? "interno"}
                 onChange={(e) => setDest((s) => ({ ...s, [r.clientId]: e.target.value }))}
                 title="Para qual grupo os alertas operacionais deste cliente vão."
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-background border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-brand/50"
               >
                 <option value="interno">Interno</option>
                 <option value="cliente">Cliente</option>
@@ -182,14 +182,14 @@ export default function GruposPage() {
                       type="button"
                       title={`${label} — clique pra ligar/desligar`}
                       onClick={() => setTog((s) => ({ ...s, [r.clientId]: { ...(s[r.clientId] ?? r.alerts), [key]: !on } }))}
-                      className={`text-[9px] px-1.5 py-0.5 rounded border transition-colors ${on ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" : "bg-surface text-muted-foreground border-border"}`}
+                      className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${on ? "bg-emerald-500/15 text-lone-success border-emerald-500/30" : "bg-background text-muted-foreground border-border"}`}
                     >
                       {label}
                     </button>
                   );
                 })}
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full border text-center ${CONF_STYLE[conf]}`}>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full border text-center whitespace-nowrap justify-self-start ${CONF_STYLE[conf]}`}>
                 {needsReview && conf !== "high" ? <AlertTriangle size={9} className="inline mr-0.5" /> : <CheckCircle size={9} className="inline mr-0.5" />}
                 {CONF_LABEL[conf]}
               </span>

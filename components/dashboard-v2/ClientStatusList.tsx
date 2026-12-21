@@ -53,7 +53,7 @@ const ClientStatusList = React.forwardRef<HTMLDivElement, ClientStatusListProps>
     return (
       <div
         ref={ref}
-        className={cn("rounded-xl border border-lone-border bg-lone-bg-card p-4", className)}
+        className={cn("rounded-xl border border-lone-border bg-lone-bg-card p-4 sm:p-5", className)}
         {...props}
       >
         {/* Header + filter */}
@@ -72,20 +72,20 @@ const ClientStatusList = React.forwardRef<HTMLDivElement, ClientStatusListProps>
                   onClick={() => onFilterChange(f.key)}
                   aria-pressed={isActive}
                   className={cn(
-                    "px-2.5 py-1 rounded-lg text-lone-caption font-inter font-medium transition-colors",
+                    "h-7 px-2.5 rounded-md text-xs font-medium border transition-colors",
                     isActive
-                      ? "bg-lone-brand/15 text-lone-brand border border-lone-brand/25"
-                      : "text-lone-text-tertiary hover:text-lone-text-primary hover:bg-lone-bg-elevated"
+                      ? "bg-accent text-foreground border-border"
+                      : "border-transparent text-muted-foreground hover:text-foreground hover:bg-accent/60"
                   )}
                 >
                   {f.label}
-                  <span className="ml-1 text-lone-text-disabled">({count})</span>
+                  <span className="ml-1.5 tabular-nums opacity-60">{count}</span>
                 </button>
               );
             })}
             <Link
               href="/clients"
-              className="text-lone-caption font-inter text-lone-brand hover:underline ml-1"
+              className="text-xs font-medium text-brand hover:underline ml-2"
             >
               Ver todos
             </Link>
@@ -97,16 +97,16 @@ const ClientStatusList = React.forwardRef<HTMLDivElement, ClientStatusListProps>
           <table className="w-full" role="table" aria-label="Lista de clientes por status">
             <thead>
               <tr className="border-b border-lone-border">
-                <th className="text-left py-2 px-3 text-lone-eyebrow font-inter text-lone-text-disabled tracking-[1px]">
+                <th className="text-left py-2 px-3 text-[10px] leading-[1.4] font-medium tracking-[1.5px] font-inter text-lone-text-disabled tracking-[1px]">
                   Cliente
                 </th>
-                <th className="text-left py-2 px-3 text-lone-eyebrow font-inter text-lone-text-disabled tracking-[1px]">
+                <th className="text-left py-2 px-3 text-[10px] leading-[1.4] font-medium tracking-[1.5px] font-inter text-lone-text-disabled tracking-[1px]">
                   Status
                 </th>
-                <th className="text-left py-2 px-3 text-lone-eyebrow font-inter text-lone-text-disabled tracking-[1px]">
+                <th className="text-left py-2 px-3 text-[10px] leading-[1.4] font-medium tracking-[1.5px] font-inter text-lone-text-disabled tracking-[1px]">
                   Posts/Mês
                 </th>
-                <th className="text-left py-2 px-3 text-lone-eyebrow font-inter text-lone-text-disabled tracking-[1px]">
+                <th className="text-left py-2 px-3 text-[10px] leading-[1.4] font-medium tracking-[1.5px] font-inter text-lone-text-disabled tracking-[1px]">
                   Responsáveis
                 </th>
               </tr>
@@ -120,12 +120,12 @@ const ClientStatusList = React.forwardRef<HTMLDivElement, ClientStatusListProps>
                 return (
                   <tr
                     key={client.id}
-                    className="border-b border-lone-border/50 hover:bg-lone-bg-elevated transition-colors group"
+                    className="border-b border-lone-border/50 hover:bg-accent/40 transition-colors group"
                   >
                     <td className="py-3 px-3">
                       <Link
                         href={`/clients/${client.id}`}
-                        className="inline-flex items-center gap-2 text-lone-body font-inter font-medium text-lone-text-primary hover:text-lone-brand transition-colors"
+                        className="inline-flex items-center gap-2 text-[13px] leading-normal font-inter font-medium text-lone-text-primary hover:text-brand transition-colors"
                       >
                         <span
                           className={cn(
@@ -154,24 +154,24 @@ const ClientStatusList = React.forwardRef<HTMLDivElement, ClientStatusListProps>
                       {client.status !== "onboarding" && (
                         <div className="flex items-center gap-2">
                           <div
-                            className="w-14 h-1 bg-lone-bg-elevated rounded-full overflow-hidden"
+                            className="w-16 h-1.5 bg-muted rounded-full overflow-hidden"
                             role="progressbar"
                             aria-valuenow={posts}
                             aria-valuemax={goal}
                             aria-label={`${posts} de ${goal} posts`}
                           >
                             <div
-                              className="h-full rounded-full bg-lone-brand"
+                              className="h-full rounded-full bg-brand"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="text-lone-caption font-jetbrains text-lone-text-tertiary">
+                          <span className="text-[11px] leading-[1.4] font-jetbrains text-lone-text-tertiary">
                             {posts}/{goal}
                           </span>
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-lone-caption font-inter text-lone-text-tertiary">
+                    <td className="py-3 px-3 text-[11px] leading-[1.4] font-inter text-lone-text-tertiary">
                       {[client.assignedTraffic, client.assignedSocial].filter(Boolean).join(", ")}
                     </td>
                   </tr>
@@ -179,7 +179,7 @@ const ClientStatusList = React.forwardRef<HTMLDivElement, ClientStatusListProps>
               })}
               {clients.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-lone-body font-inter text-lone-text-disabled">
+                  <td colSpan={4} className="py-8 text-center text-[13px] leading-normal font-inter text-lone-text-disabled">
                     Nenhum cliente nesta categoria.
                   </td>
                 </tr>

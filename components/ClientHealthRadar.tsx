@@ -32,7 +32,7 @@ export default function ClientHealthRadar() {
     <div className="card space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-          <Activity size={14} className="text-primary" /> Radar de Saude
+          <Activity size={14} className="text-primary" /> Radar de Saúde
         </h3>
         <div className="flex items-center gap-3 text-[10px]">
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> {healthy.length}</span>

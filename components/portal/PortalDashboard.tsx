@@ -5,9 +5,10 @@ import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, BarChart, Bar, Cell,
 } from "recharts";
-import { ImageIcon } from "lucide-react";
+import { ImageIcon, Film, Palette, Wallet, Pause, Zap, Pin, Star, type LucideIcon } from "lucide-react";
 import type { SnapshotData, PeriodKind } from "@/lib/portal/types";
 import MobileFAB from "./MobileFAB";
+import { Logo } from "@/components/ui/Logo";
 
 const WA_NUMBER = "5522981530700";
 
@@ -19,18 +20,18 @@ const PERIODS: { value: PeriodKind; label: string }[] = [
 ];
 
 const METRICS = [
-  { key: "messages", label: "Mensagens", color: "#2B3CFF" },
-  { key: "clicks",   label: "Cliques",   color: "#8B5CF6" },
-  { key: "spend",    label: "Investido", color: "#F59E0B" },
-  { key: "reach",    label: "Alcance",   color: "#22C55E" },
+  { key: "messages", label: "Mensagens", color: "var(--chart-1)" },
+  { key: "clicks",   label: "Cliques",   color: "var(--chart-3)" },
+  { key: "spend",    label: "Investido", color: "var(--lone-warning)" },
+  { key: "reach",    label: "Alcance",   color: "var(--lone-success)" },
 ] as const;
 type MetricKey = typeof METRICS[number]["key"];
 
-const ICON_MAP: Record<string, string> = {
-  new_creative:  "🎨",
-  budget_change: "💰",
-  pause:         "⏸️",
-  optimization:  "⚡",
+const ICON_MAP: Record<string, LucideIcon> = {
+  new_creative:  Palette,
+  budget_change: Wallet,
+  pause:         Pause,
+  optimization:  Zap,
 };
 
 function fmt(n: number): string {
@@ -62,14 +63,9 @@ function Thumbnail({ url, path, name }: { url: string | null; path: string | nul
   if (!src || broken) {
     const isVideo = name.toLowerCase().includes("video") || name.toLowerCase().includes("vídeo") || name.toLowerCase().includes("reel");
     return (
-      <div
-        className="w-14 h-14 rounded-lg shrink-0 flex flex-col items-center justify-center gap-0.5"
-        style={{ background: "#1a1a2e", border: "1px solid #1A1F33" }}
-      >
-        <span style={{ fontSize: 18 }}>{isVideo ? "🎬" : "🖼️"}</span>
-        <span className="text-[8px] text-center px-1" style={{ color: "#6B7280", lineHeight: 1.2 }}>
-          {isVideo ? "Vídeo" : "Arte"}
-        </span>
+      <div className="w-14 h-14 rounded-lg shrink-0 flex flex-col items-center justify-center gap-1 bg-muted border border-border text-muted-foreground">
+        {isVideo ? <Film size={18} strokeWidth={1.6} /> : <ImageIcon size={18} strokeWidth={1.6} />}
+        <span className="text-[9px] leading-none">{isVideo ? "Vídeo" : "Arte"}</span>
       </div>
     );
   }
@@ -77,8 +73,7 @@ function Thumbnail({ url, path, name }: { url: string | null; path: string | nul
     <img
       src={src} alt={name} loading="lazy"
       onError={() => setBroken(true)}
-      className="w-14 h-14 rounded-lg object-cover shrink-0"
-      style={{ border: "1px solid #1A1F33" }}
+      className="w-14 h-14 rounded-lg object-cover shrink-0 border border-border"
     />
   );
 }
@@ -88,7 +83,7 @@ const scrollRow = "flex flex-nowrap gap-2 overflow-x-auto pb-1 no-scrollbar";
 function SectionHeader({ title }: { title: string }) {
   return (
     <div className="mb-3">
-      <h2 className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#8b91a1" }}>
+      <h2 className="text-sm font-semibold text-foreground">
         {title}
       </h2>
     </div>
@@ -98,7 +93,7 @@ function SectionHeader({ title }: { title: string }) {
 // Card container reutilizável
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`rounded-xl ${className}`} style={{ background: "#0B0E1E", border: "1px solid #1A1F33" }}>
+    <div className={`rounded-xl bg-card border border-border ${className}`}>
       {children}
     </div>
   );
@@ -191,7 +186,7 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
   ];
 
   return (
-    <div className="min-h-screen" style={{ background: "#060814", color: "#FFFFFF" }}>
+    <div className="min-h-screen bg-background text-foreground">
       <MobileFAB phone={phone} clientName={clientName} />
 
       {/* ── Container principal — mais largo no desktop ─────────────── */}
@@ -201,17 +196,17 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
         <div className="flex items-start justify-between gap-4 mb-4 lg:mb-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <img src="/logo.png" alt="Lone Mídia" className="h-4 w-auto opacity-60" />
-              <p className="text-[11px] font-medium" style={{ color: "#6B7280" }}>Painel de Resultados</p>
+              <Logo className="w-5 h-5" alt="Lone Mídia" />
+              <p className="text-xs font-medium text-muted-foreground">Painel de Resultados</p>
             </div>
             <h1
-              className="font-bold tracking-tight break-words"
+              className="font-semibold tracking-tight break-words"
               style={{ fontSize: "clamp(20px, 4vw, 36px)", lineHeight: 1.15 }}
             >
               {clientName}
             </h1>
             {genAt && (
-              <p className="text-[11px] mt-1" style={{ color: "#6B7280" }}>Atualizado em {genAt}</p>
+              <p className="text-xs mt-1.5 text-muted-foreground">Atualizado em {genAt}</p>
             )}
           </div>
           {/* Desktop: botão no header / Mobile: FAB */}
@@ -229,7 +224,7 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
         </div>
 
         {welcomeMessage && (
-          <div className="rounded-xl px-4 py-3 mb-4 lg:mb-6 text-sm" style={{ background: "#0B0E1E", border: "1px solid #1A1F33", color: "#8b91a1" }}>
+          <div className="rounded-xl px-4 py-3 mb-4 lg:mb-6 text-sm leading-relaxed bg-card border border-border text-muted-foreground">
             {welcomeMessage}
           </div>
         )}
@@ -241,10 +236,12 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
               key={p.value}
               onClick={() => handlePeriod(p.value)}
               disabled={loading}
-              className="shrink-0 rounded-full text-xs font-semibold transition-all disabled:opacity-50 min-h-[44px] px-4 py-2"
-              style={period === p.value
-                ? { background: "#2B3CFF", color: "#fff" }
-                : { background: "#0B0E1E", color: "#8b91a1", border: "1px solid #1A1F33" }}
+              aria-pressed={period === p.value}
+              className={`shrink-0 rounded-full text-[13px] font-medium border transition-colors disabled:opacity-50 min-h-[44px] px-4 py-2 ${
+                period === p.value
+                  ? "bg-primary text-primary-foreground border-transparent"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground"
+              }`}
             >
               {p.label}
             </button>
@@ -252,14 +249,14 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
         </div>
 
         {/* ── KPIs — sempre 4 colunas no desktop, 2 no tablet, 1 no mobile */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6 lg:mb-7">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6 lg:mb-7">
           {kpiItems.map(({ key, label, val, format }) => (
-            <Card key={key} className="p-4">
-              <p className="text-xs mb-3" style={{ color: "#6B7280" }}>{label}</p>
+            <Card key={key} className="p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs mb-2.5 sm:mb-3 text-muted-foreground">{label}</p>
               {loading ? (
-                <div className={`h-8 w-24 rounded ${pulse}`} style={{ background: "#1A1F33" }} />
+                <div className={`h-8 w-24 rounded bg-muted ${pulse}`} />
               ) : (
-                <p className="text-3xl font-bold leading-none">
+                <p className="text-[21px] sm:text-[28px] font-semibold leading-none tracking-tight tabular-nums whitespace-nowrap">
                   {val?.value != null ? format(val.value) : "—"}
                 </p>
               )}
@@ -288,40 +285,45 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
                   <button
                     key={m.key}
                     onClick={() => setMetric(m.key)}
-                    className="shrink-0 rounded-full text-xs font-medium transition-all min-h-[44px] px-3 py-2"
-                    style={metric === m.key
-                      ? { background: m.color, color: "#fff" }
-                      : { background: "#060814", color: "#8b91a1", border: "1px solid #1A1F33" }}
+                    aria-pressed={metric === m.key}
+                    className={`shrink-0 inline-flex items-center gap-2 rounded-full text-[13px] font-medium border transition-colors min-h-[44px] px-3.5 py-2 ${
+                      metric === m.key
+                        ? "bg-brand/10 border-brand/30 text-foreground"
+                        : "bg-background border-border text-muted-foreground hover:text-foreground"
+                    }`}
                   >
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: m.color }} aria-hidden />
                     {m.label}
                   </button>
                 ))}
               </div>
 
               {loading || chartData.length === 0 ? (
-                <div className="flex items-center justify-center" style={{ height: chartHeight, color: "#6B7280" }}>
+                <div className="flex items-center justify-center text-sm text-muted-foreground" style={{ height: chartHeight }}>
                   {loading ? "Carregando…" : "Sem dados para o período"}
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height={chartHeight}>
-                  <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: chartHeight <= 180 ? 20 : 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1A1F33" opacity={hideGrid ? 0 : 1} />
+                  <LineChart data={chartData} margin={{ top: 8, right: 8, left: chartHeight <= 180 ? 14 : 0, bottom: chartHeight <= 180 ? 20 : 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={hideGrid ? 0 : 1} />
                     <XAxis
                       dataKey="day"
-                      tick={{ fill: "#6B7280", fontSize: 10 }}
+                      tick={{ fill: "oklch(var(--muted-foreground))", fontSize: 11 }}
                       axisLine={false} tickLine={false}
                       interval="preserveStartEnd"
                       angle={chartHeight <= 180 ? -30 : 0}
                       textAnchor={chartHeight <= 180 ? "end" : "middle"}
                     />
                     <YAxis
-                      tick={{ fill: "#6B7280", fontSize: 10 }}
+                      tick={{ fill: "oklch(var(--muted-foreground))", fontSize: 11 }}
                       axisLine={false} tickLine={false}
                       width={38} tickFormatter={fmt}
                     />
                     <Tooltip
-                      contentStyle={{ background: "#0B0E1E", border: "1px solid #1A1F33", borderRadius: 8, color: "#fff" }}
-                      labelStyle={{ color: "#8b91a1" }}
+                      contentStyle={{ background: "oklch(var(--popover))", border: "1px solid var(--border)", borderRadius: 8, color: "oklch(var(--popover-foreground))", fontSize: 12 }}
+                      labelStyle={{ color: "oklch(var(--muted-foreground))" }}
+                      itemStyle={{ color: "oklch(var(--popover-foreground))" }}
+                      formatter={(v) => [metric === "spend" ? fmtBrl(Number(v)) : Number(v).toLocaleString("pt-BR"), activeMetric.label]}
                     />
                     <Line
                       type="monotone" dataKey={metric}
@@ -338,22 +340,22 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
             {(loading || demo?.gender || (demo?.age_ranges?.length ?? 0) > 0) && (
               <div>
                 <SectionHeader title="Quem está vendo seus anúncios" />
-                <div className="rounded-xl p-4 lg:p-5" style={{ background: "#FFFFFF", color: "#0B0E1E" }}>
+                <div className="rounded-xl p-4 lg:p-5 bg-card border border-border">
                   {loading ? (
-                    <div className={`h-28 rounded-lg ${pulse}`} style={{ background: "#F3F4F6" }} />
+                    <div className={`h-28 rounded-lg bg-muted ${pulse}`} />
                   ) : (
                     <div className="space-y-4">
                       {demo?.gender && (
                         <div>
-                          <p className="text-xs font-semibold mb-3" style={{ color: "#374151" }}>Gênero</p>
+                          <p className="text-xs font-medium mb-3 text-muted-foreground">Gênero</p>
                           <div className="flex gap-3">
                             {[
-                              { label: "Mulheres", pct: demo.gender.female_pct, color: "#E879F9" },
-                              { label: "Homens",   pct: demo.gender.male_pct,   color: "#2B3CFF" },
+                              { label: "Mulheres", pct: demo.gender.female_pct },
+                              { label: "Homens",   pct: demo.gender.male_pct },
                             ].map((g) => (
-                              <div key={g.label} className="flex-1 rounded-xl p-3 text-center" style={{ background: "#F9FAFB" }}>
-                                <p className="text-2xl font-bold" style={{ color: g.color }}>{g.pct}%</p>
-                                <p className="text-xs mt-1" style={{ color: "#6B7280" }}>{g.label}</p>
+                              <div key={g.label} className="flex-1 rounded-xl p-3 text-center bg-muted">
+                                <p className="text-2xl font-semibold tabular-nums">{g.pct}%</p>
+                                <p className="text-xs mt-1 text-muted-foreground">{g.label}</p>
                               </div>
                             ))}
                           </div>
@@ -361,18 +363,21 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
                       )}
                       {demo?.age_ranges && demo.age_ranges.length > 0 && (
                         <div>
-                          <p className="text-xs font-semibold mb-3" style={{ color: "#374151" }}>Faixa etária</p>
+                          <p className="text-xs font-medium mb-3 text-muted-foreground">Faixa etária</p>
                           <ResponsiveContainer width="100%" height={110}>
                             <BarChart data={demo.age_ranges} margin={{ top: 0, right: 4, left: -20, bottom: 0 }}>
-                              <XAxis dataKey="label" tick={{ fill: "#6B7280", fontSize: 10 }} axisLine={false} tickLine={false} />
-                              <YAxis tick={{ fill: "#6B7280", fontSize: 10 }} axisLine={false} tickLine={false} unit="%" width={28} />
+                              <XAxis dataKey="label" tick={{ fill: "oklch(var(--muted-foreground))", fontSize: 11 }} axisLine={false} tickLine={false} />
+                              <YAxis tick={{ fill: "oklch(var(--muted-foreground))", fontSize: 11 }} axisLine={false} tickLine={false} unit="%" width={28} />
                               <Tooltip
-                                contentStyle={{ background: "#fff", border: "1px solid #E5E7EB", borderRadius: 8, color: "#111" }}
+                                cursor={{ fill: "oklch(var(--foreground) / 0.05)" }}
+                                contentStyle={{ background: "oklch(var(--popover))", border: "1px solid var(--border)", borderRadius: 8, color: "oklch(var(--popover-foreground))", fontSize: 12 }}
+                                labelStyle={{ color: "oklch(var(--muted-foreground))" }}
+                                itemStyle={{ color: "oklch(var(--popover-foreground))" }}
                                 formatter={(v) => [`${v}%`, "Alcance"]}
                               />
                               <Bar dataKey="pct" radius={[4, 4, 0, 0]} maxBarSize={40}>
-                                {demo.age_ranges.map((_, i) => (
-                                  <Cell key={i} fill={i === 0 ? "#2B3CFF" : "#93C5FD"} />
+                                {demo.age_ranges.map((r, i, arr) => (
+                                  <Cell key={i} fill="var(--chart-1)" fillOpacity={r.pct === Math.max(...arr.map((x) => x.pct)) ? 1 : 0.45} />
                                 ))}
                               </Bar>
                             </BarChart>
@@ -396,13 +401,15 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
                 <div className="space-y-2">
                   {loading
                     ? Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className={`h-20 rounded-xl ${pulse}`} style={{ background: "#0B0E1E" }} />
+                        <div key={i} className={`h-20 rounded-xl bg-card ${pulse}`} />
                       ))
                     : top.map((c) => (
                         <div key={c.id}>
                           <button
-                            className="w-full rounded-xl p-3 text-left transition-colors"
-                            style={{ background: "#0B0E1E", border: `1px solid ${expandedId === c.id ? "#2B3CFF" : "#1A1F33"}`, minHeight: 68 }}
+                            aria-expanded={expandedId === c.id}
+                            className={`w-full p-3 text-left transition-colors bg-card border min-h-[68px] ${
+                              expandedId === c.id ? "rounded-t-xl border-brand/30" : "rounded-xl border-border"
+                            }`}
                             onClick={() => setExpandedId(expandedId === c.id ? null : c.id)}
                           >
                             <div className="flex items-center gap-3">
@@ -411,37 +418,35 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
                                 <div className="flex items-start gap-1.5 flex-wrap">
                                   <p className="text-sm font-semibold leading-snug break-words">{c.name}</p>
                                   {c.is_winner && (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 whitespace-nowrap"
-                                      style={{ background: "#2B3CFF22", color: "#2B3CFF", border: "1px solid #2B3CFF44" }}>
-                                      ⭐ Top
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 whitespace-nowrap bg-brand/10 text-brand border border-brand/30">
+                                      <Star size={9} fill="currentColor" strokeWidth={0} aria-hidden /> Top
                                     </span>
                                   )}
                                 </div>
-                                <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-1 text-xs" style={{ color: "#8b91a1" }}>
-                                  <span><strong className="text-white">{fmt(c.messages)}</strong> msgs</span>
-                                  <span><strong className="text-white">{fmtBrl(c.spend)}</strong></span>
-                                  {c.cpa && <span>CPA <strong className="text-white">{fmtBrl(c.cpa)}</strong></span>}
+                                <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground">
+                                  <span><strong className="font-semibold text-foreground">{fmt(c.messages)}</strong> msgs</span>
+                                  <span><strong className="font-semibold text-foreground">{fmtBrl(c.spend)}</strong></span>
+                                  {c.cpa && <span>CPA <strong className="font-semibold text-foreground">{fmtBrl(c.cpa)}</strong></span>}
                                 </div>
                               </div>
-                              <svg className="shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2">
+                              <svg className="shrink-0 text-muted-foreground" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d={expandedId === c.id ? "M18 15l-6-6-6 6" : "M6 9l6 6 6-6"} />
                               </svg>
                             </div>
                           </button>
                           {expandedId === c.id && (
-                            <div className="rounded-b-xl px-3 py-2.5 -mt-px"
-                              style={{ background: "#0D1120", border: "1px solid #2B3CFF", borderTop: "none" }}>
+                            <div className="rounded-b-xl px-3 py-2.5 bg-muted border border-t-0 border-brand/30">
                               <div className="grid grid-cols-3 gap-2 text-xs">
                                 <div>
-                                  <p style={{ color: "#6B7280" }}>CTR</p>
+                                  <p className="text-muted-foreground">CTR</p>
                                   <p className="font-semibold mt-0.5">{c.ctr.toFixed(2)}%</p>
                                 </div>
                                 <div>
-                                  <p style={{ color: "#6B7280" }}>Frequência</p>
+                                  <p className="text-muted-foreground">Frequência</p>
                                   <p className="font-semibold mt-0.5">{c.frequency.toFixed(1)}x</p>
                                 </div>
                                 <div>
-                                  <p style={{ color: "#6B7280" }}>Custo/msg</p>
+                                  <p className="text-muted-foreground">Custo/msg</p>
                                   <p className="font-semibold mt-0.5">{c.cpa ? fmtBrl(c.cpa) : "—"}</p>
                                 </div>
                               </div>
@@ -460,22 +465,27 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
                 <div className="space-y-2">
                   {loading
                     ? Array.from({ length: 2 }).map((_, i) => (
-                        <div key={i} className={`h-14 rounded-xl ${pulse}`} style={{ background: "#0B0E1E" }} />
+                        <div key={i} className={`h-14 rounded-xl bg-card ${pulse}`} />
                       ))
-                    : actions.map((a) => (
+                    : actions.map((a) => {
+                        const ActionIcon = ICON_MAP[a.icon ?? ""] ?? Pin;
+                        return (
                         <Card key={a.id} className="p-3">
-                          <div className="flex items-start gap-2.5">
-                            <span className="text-lg shrink-0">{ICON_MAP[a.icon ?? ""] ?? "📌"}</span>
+                          <div className="flex items-start gap-3">
+                            <span className="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center bg-brand/10 text-brand">
+                              <ActionIcon size={15} strokeWidth={1.8} aria-hidden />
+                            </span>
                             <div className="min-w-0">
-                              <p className="text-[11px] mb-0.5" style={{ color: "#6B7280" }}>{fmtDate(a.action_date)}</p>
+                              <p className="text-[11px] mb-0.5 text-muted-foreground">{fmtDate(a.action_date)}</p>
                               <p className="text-sm font-medium">{a.title}</p>
                               {a.description && (
-                                <p className="text-xs mt-0.5" style={{ color: "#8b91a1" }}>{a.description}</p>
+                                <p className="text-xs mt-0.5 leading-relaxed text-muted-foreground">{a.description}</p>
                               )}
                             </div>
                           </div>
                         </Card>
-                      ))}
+                        );
+                      })}
                 </div>
               </div>
             )}
@@ -484,12 +494,12 @@ export default function PortalDashboard({ token, clientName, whatsappPhone, welc
 
         {/* ── Footer ───────────────────────────────────────────────────── */}
         <div className="text-center mt-10 pb-20 lg:pb-10 space-y-2">
-          <img src="/logo.png" alt="Lone Mídia" className="h-6 w-auto mx-auto opacity-50" />
-          <p className="text-[11px]" style={{ color: "#6B7280" }}>
+          <div className="flex items-center justify-center gap-2"><Logo className="w-6 h-6" alt="Lone Mídia" /><span className="text-xs font-semibold tracking-wide text-foreground">LONE MÍDIA</span></div>
+          <p className="text-[11px] text-muted-foreground">
             Relatório exclusivo ·{" "}
             {new Date().toLocaleDateString("pt-BR", { month: "2-digit", year: "numeric" })}
           </p>
-          <p className="text-[10px]" style={{ color: "#4B5563" }}>
+          <p className="text-[10px] max-w-md mx-auto leading-relaxed text-muted-foreground opacity-80">
             Atribuição: 7 dias de clique + 1 dia de visualização · Valores podem divergir em até 5% do Gerenciador por atribuição diferida
           </p>
         </div>

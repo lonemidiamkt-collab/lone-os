@@ -30,7 +30,7 @@ import type { Client, Task, TrafficMonthlyReport, AdCampaign, AdAccount, ClientI
 import { mockAdAccounts, mockAdCampaigns } from "@/lib/mockData";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { useMetaConnection, fetchAdAccounts, fetchCampaignInsights, fetchAccountDemographics, TokenExpiredError } from "@/lib/meta/useMetaAds";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import { exportReportAsPdf } from "@/lib/exportPdf";
 import { exportTrafficReportPdf, exportClientReportPdf, buildTrafficReportData, exportAllTrafficReportsZip } from "@/lib/exportTrafficPdf";
@@ -38,17 +38,17 @@ import { analyzeCampaigns, generateAnalysisSummary, generateAccountReport, gener
 import type { CampaignInsight, PortfolioSummary, AccountAIReport, DailyRoutineAlert } from "@/lib/ai/campaignAnalyzer";
 
 const STATUS_COLUMNS = [
-  { id: "onboarding", title: "Onboarding", color: "bg-zinc-500" },
-  { id: "good", title: "Bons Resultados", color: "bg-primary" },
-  { id: "average", title: "Resultados Medios", color: "bg-zinc-500" },
-  { id: "at_risk", title: "Em Risco", color: "bg-red-500" },
+  { id: "onboarding", title: "Onboarding", color: "bg-muted-foreground/50" },
+  { id: "good", title: "Bons Resultados", color: "bg-lone-success" },
+  { id: "average", title: "Resultados Medios", color: "bg-lone-warning" },
+  { id: "at_risk", title: "Em Risco", color: "bg-lone-danger" },
 ];
 
 const TASK_COLUMNS = [
-  { id: "pending", title: "Pendente", color: "bg-zinc-600" },
-  { id: "in_progress", title: "Em Execucao", color: "bg-primary" },
-  { id: "review", title: "Validacao", color: "bg-zinc-500" },
-  { id: "done", title: "Concluido", color: "bg-primary" },
+  { id: "pending", title: "Pendente", color: "bg-muted-foreground/50" },
+  { id: "in_progress", title: "Em Execução", color: "bg-brand" },
+  { id: "review", title: "Validacao", color: "bg-lone-warning" },
+  { id: "done", title: "Concluido", color: "bg-lone-success" },
 ];
 
 type TabType = "rotina" | "status" | "kanban" | "relatorios" | "report" | "anuncios" | "investimento";
@@ -149,7 +149,7 @@ export default function TrafficPage() {
   const [showDesignModal, setShowDesignModal] = useState(false);
   const { currentUser, role } = useRole();
   const isAdmin = role === "admin" || role === "manager";
-  const { pendingTab, setPendingTab, setCurrentTab } = useNav();
+  const { pendingTab, setPendingTab, setCurrentTab, secondaryOpen } = useNav();
   const [activeTab, setActiveTab] = useState<TabType>("rotina");
 
   // Consume pendingTab from secondary sidebar navigation
@@ -199,29 +199,29 @@ export default function TrafficPage() {
   const [showContentRequest, setShowContentRequest] = useState(false);
 
   const tabs: { key: TabType; label: string; icon?: React.ReactNode }[] = [
-    { key: "rotina", label: "Rotina Diaria", icon: <ClipboardCheck size={14} /> },
+    { key: "rotina", label: "Rotina Diária", icon: <ClipboardCheck size={14} /> },
     { key: "status", label: "Status Clientes" },
     { key: "kanban", label: "Kanban Tarefas" },
-    { key: "relatorios", label: "Relatorios Mensais", icon: <BarChart2 size={14} /> },
-    { key: "report", label: "Analise" },
-    { key: "anuncios", label: "Anuncios", icon: <Megaphone size={14} /> },
+    { key: "relatorios", label: "Relatórios Mensais", icon: <BarChart2 size={14} /> },
+    { key: "report", label: "Análise" },
+    { key: "anuncios", label: "Anúncios", icon: <Megaphone size={14} /> },
     { key: "investimento", label: "Controle de Investimento", icon: <Wallet size={14} /> },
   ];
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
-      <Header title="Trafego Pago" subtitle="Gestao de performance e campanhas" />
+      <Header title="Tráfego Pago" subtitle="Gestão de performance e campanhas" />
 
       <div className="p-6 space-y-6 animate-fade-in">
         <DefesaAlertBanner />
         {isAdmin && <SystemAlertBanner />}
         {/* Workspace Filter */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-2">
             <Filter size={14} className="text-muted-foreground" />
             <span className="text-xs text-muted-foreground font-medium">Workspace:</span>
           </div>
-          <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
+          <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5 max-w-full overflow-x-auto">
             <button
               onClick={() => setWorkspaceFilter("all")}
               className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
@@ -246,12 +246,12 @@ export default function TrafficPage() {
               </button>
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
             {filteredClients.length} cliente(s)
           </span>
           <button
             onClick={() => setShowDesignModal(true)}
-            className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5]/10 border border-[#0d4af5]/30 text-[#0d4af5] text-xs font-medium hover:bg-[#0d4af5]/20 transition-colors"
+            className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 border border-brand/30 text-brand text-xs font-medium hover:bg-brand/20 transition-colors whitespace-nowrap shrink-0"
           >
             <Palette size={13} /> Solicitar Arte ao Designer
           </button>
@@ -261,13 +261,14 @@ export default function TrafficPage() {
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
           <MetricCard icon={Users} label="Clientes" value={filteredClients.length} sub="na carteira" iconColor="text-primary" iconBg="bg-primary/15" onClick={() => setActiveTab("status")} />
           <MetricCard icon={CheckCircle} label="Bons Resultados" value={goodCount} sub="clientes" iconColor="text-primary" iconBg="bg-primary/15" />
-          <MetricCard icon={AlertTriangle} label="Em Risco" value={atRiskCount} sub="clientes" iconColor="text-red-500" iconBg="bg-red-500/10" />
+          <MetricCard icon={AlertTriangle} label="Em Risco" value={atRiskCount} sub="clientes" iconColor="text-lone-danger" iconBg="bg-red-500/10" />
           <MetricCard icon={TrendingUp} label="Tarefas Abertas" value={trafficTasks.filter(t => t.status !== "done").length} sub="pendentes" iconColor="text-primary" iconBg="bg-primary/15" />
         </div>
 
         {/* Tabs */}
         <div>
-          <div className="flex gap-1 mb-5 border-b border-border overflow-x-auto">
+          {/* Abas internas: no desktop o painel secundário da sidebar já mostra estas opções */}
+          <div className={`flex gap-1 mb-5 border-b border-border overflow-x-auto ${secondaryOpen ? "lg:hidden" : ""}`}>
             {tabs.map((tab) => (
               <button
                 key={tab.key}
@@ -291,7 +292,7 @@ export default function TrafficPage() {
                   const activeClients = filteredClients.filter((c) => c.status !== "onboarding");
                   const pending = activeClients.length - todayChecks.filter((c) => c.type === "support").length;
                   return pending > 0 ? (
-                    <span className="ml-1 text-xs bg-red-500/20 text-red-500 px-1.5 py-0.5 rounded-full">{pending}</span>
+                    <span className="ml-1 text-xs bg-red-500/20 text-lone-danger px-1.5 py-0.5 rounded-full">{pending}</span>
                   ) : null;
                 })()}
               </button>
@@ -340,7 +341,7 @@ export default function TrafficPage() {
                   }`}>
                     <div className="flex items-center gap-2 mb-2">
                       <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold ${
-                        client.status === "at_risk" ? "bg-red-500/20 text-red-500" : "bg-primary/20 text-primary"
+                        client.status === "at_risk" ? "bg-red-500/20 text-lone-danger" : "bg-primary/20 text-primary"
                       }`}>
                         {client.name[0]}
                       </div>
@@ -372,7 +373,7 @@ export default function TrafficPage() {
                     ))}
                   </div>
                 </div>
-                <button onClick={() => setShowContentRequest(true)} className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3b6ff5]/15 text-[#3b6ff5] hover:bg-[#3b6ff5]/25 border border-[#3b6ff5]/20 transition-colors">
+                <button onClick={() => setShowContentRequest(true)} className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/15 text-brand hover:bg-brand/25 border border-brand/20 transition-colors">
                   <FileText size={13} />
                   Solicitar Conteúdo
                 </button>
@@ -396,8 +397,8 @@ export default function TrafficPage() {
                         onClick={(e) => { e.stopPropagation(); updateTask(task.id, { status: task.status === "done" ? "pending" : "done" }); }}
                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
                           task.status === "done"
-                            ? "bg-[#0d4af5] border-[#0d4af5] text-white"
-                            : "border-border hover:border-[#0d4af5]"
+                            ? "bg-primary border-brand text-primary-foreground"
+                            : "border-border hover:border-brand"
                         }`}
                         title={task.status === "done" ? "Reabrir tarefa" : "Marcar como concluida"}
                       >
@@ -438,7 +439,7 @@ export default function TrafficPage() {
                         if (timeMs <= 0) return null;
                         const isOvertime = timeMs >= OVERTIME_THRESHOLD_MS;
                         return (
-                          <span className={`ml-auto text-[10px] flex items-center gap-1 ${isOvertime ? "text-amber-400 font-bold" : "text-muted-foreground"}`}>
+                          <span className={`ml-auto text-[10px] flex items-center gap-1 ${isOvertime ? "text-lone-warning font-bold" : "text-muted-foreground"}`}>
                             {isOvertime ? "⚠️" : "⏱️"} {formatTimeSpent(timeMs)}
                           </span>
                         );
@@ -602,7 +603,7 @@ function TrafficDesignRequestModal({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-base font-semibold flex items-center gap-2">
-              <Palette size={16} className="text-[#0d4af5]" /> Solicitar Arte ao Designer
+              <Palette size={16} className="text-brand" /> Solicitar Arte ao Designer
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">Pedido direto do Tráfego → fila do Designer</p>
           </div>
@@ -668,8 +669,8 @@ function TrafficDesignRequestModal({
                   onClick={() => setPriority(p)}
                   className={`flex-1 text-xs py-1.5 rounded-lg border transition-colors ${
                     priority === p
-                      ? p === "critical" ? "bg-red-500/20 text-red-400 border-red-500/30"
-                      : p === "high" ? "bg-orange-500/20 text-orange-400 border-orange-500/30"
+                      ? p === "critical" ? "bg-red-500/20 text-lone-danger border-red-500/30"
+                      : p === "high" ? "bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30"
                       : p === "medium" ? "bg-primary/20 text-primary border-primary/30"
                       : "bg-muted text-muted-foreground border-border"
                       : "bg-muted text-muted-foreground border-border hover:text-foreground"
@@ -698,7 +699,7 @@ function TrafficDesignRequestModal({
           <button
             onClick={handleSubmit}
             disabled={!briefing.trim() || !clientId}
-            className="flex-1 py-2 rounded-xl bg-[#0d4af5] text-white text-sm font-medium hover:bg-[#1a56ff] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="flex-1 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <Palette size={14} /> Enviar para o Designer
           </button>
@@ -807,14 +808,14 @@ function CreativeRequestModal({
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-xl mx-4 bg-background border border-[#1a1a1a] rounded-2xl shadow-[0_8px_40px_rgba(0,0,0,0.5)] animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="h-px w-full bg-gradient-to-r from-transparent via-[#0d4af5]/30 to-transparent shrink-0" />
+      <div className="relative w-full max-w-xl mx-4 bg-background border border-border rounded-2xl shadow-xl animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-brand/30 to-transparent shrink-0" />
 
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <Sparkles size={18} className="text-[#0d4af5]" />
+                <Sparkles size={18} className="text-brand" />
                 Solicitar Reforco Criativo
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -827,8 +828,8 @@ function CreativeRequestModal({
           </div>
 
           {/* Campaign context */}
-          <div className="p-4 rounded-xl bg-[#0d4af5]/[0.03] border border-[#0d4af5]/10 space-y-2">
-            <p className="text-[10px] text-[#3b6ff5] uppercase tracking-wider font-semibold">Contexto da Campanha</p>
+          <div className="p-4 rounded-xl bg-brand/[0.03] border border-brand/10 space-y-2">
+            <p className="text-[10px] text-brand uppercase tracking-wider font-semibold">Contexto da Campanha</p>
             <div className="grid grid-cols-2 gap-3">
               {[
                 { label: "Campanha", value: campaign.name },
@@ -843,7 +844,7 @@ function CreativeRequestModal({
               ))}
             </div>
             {(campaign.ctr < 1 || campaign.cpc > 5) && (
-              <div className="flex items-center gap-1.5 mt-1 text-[10px] text-red-400">
+              <div className="flex items-center gap-1.5 mt-1 text-[10px] text-lone-danger">
                 <AlertTriangle size={10} />
                 Performance abaixo do esperado — criativo urgente
               </div>
@@ -853,7 +854,7 @@ function CreativeRequestModal({
           {/* Smart Suggestions */}
           <div className="space-y-2">
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold flex items-center gap-1.5">
-              <Brain size={10} className="text-[#0d4af5]" />
+              <Brain size={10} className="text-brand" />
               Sugestoes do Sistema — {objectiveLabel}
             </p>
             <div className="space-y-1.5">
@@ -862,11 +863,11 @@ function CreativeRequestModal({
                 return (
                   <button key={i} onClick={() => setSelectedSuggestion(active ? null : i)}
                     className={`w-full text-left p-3 rounded-xl border transition-all ${
-                      active ? "border-[#0d4af5]/40 bg-[#0d4af5]/[0.05]" : "border-[#1a1a1a] hover:border-[#2a2a2a]"
+                      active ? "border-brand/40 bg-brand/[0.05]" : "border-border hover:border-border"
                     }`}>
                     <div className="flex items-center gap-2">
                       <span className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                        active ? "bg-[#0d4af5] text-white" : "bg-card text-muted-foreground"
+                        active ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"
                       }`}>{i + 1}</span>
                       <div>
                         <p className={`text-xs font-medium ${active ? "text-foreground" : "text-muted-foreground"}`}>{s.format}</p>
@@ -883,7 +884,7 @@ function CreativeRequestModal({
             <div className="space-y-1.5">
               <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Formato Manual</label>
               <select value={customFormat} onChange={(e) => setCustomFormat(e.target.value)}
-                className="w-full bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none">
+                className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none">
                 {["Post Feed (1:1)", "Reel (9:16)", "Story (9:16)", "Carrossel", "Video", "Banner"].map((f) => (
                   <option key={f}>{f}</option>
                 ))}
@@ -895,12 +896,12 @@ function CreativeRequestModal({
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Prioridade</label>
             <div className="flex gap-2">
               {([
-                { value: "high" as const, label: "Alta", color: "text-amber-400 border-amber-500/20 bg-amber-500/5" },
-                { value: "critical" as const, label: "Critica (Verba Rodando)", color: "text-red-400 border-red-500/20 bg-red-500/5" },
+                { value: "high" as const, label: "Alta", color: "text-lone-warning border-amber-500/20 bg-amber-500/5" },
+                { value: "critical" as const, label: "Critica (Verba Rodando)", color: "text-lone-danger border-red-500/20 bg-red-500/5" },
               ]).map((p) => (
                 <button key={p.value} onClick={() => setPriority(p.value)}
                   className={`flex-1 py-2 rounded-xl border text-xs font-medium transition-all ${
-                    priority === p.value ? p.color : "border-[#1a1a1a] text-muted-foreground"
+                    priority === p.value ? p.color : "border-border text-muted-foreground"
                   }`}>
                   {p.label}
                 </button>
@@ -913,14 +914,14 @@ function CreativeRequestModal({
             <textarea value={observations} onChange={(e) => setObservations(e.target.value)}
               placeholder="Ex: CPA alto, precisamos de video mais agressivo com CTA direto..."
               rows={3}
-              className="w-full bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl px-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-[#0d4af5]/50 outline-none resize-none" />
+              className="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none resize-none" />
           </div>
 
           {/* Preview */}
-          <div className="p-3 rounded-xl bg-zinc-900/30 border border-zinc-800/30">
+          <div className="p-3 rounded-xl bg-muted border border-border">
             <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">Preview no board do Designer</p>
             <div className="flex items-center gap-2">
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/20 font-bold">TRAFEGO</span>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/15 text-lone-danger border border-red-500/20 font-bold">TRAFEGO</span>
               <span className="text-xs text-foreground font-medium">Criativo — {campaign.name}</span>
             </div>
             <p className="text-[10px] text-muted-foreground mt-1">
@@ -929,12 +930,12 @@ function CreativeRequestModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-[#1a1a1a] shrink-0">
+        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
           <button onClick={onClose} className="px-4 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all">
             Cancelar
           </button>
           <button onClick={handleSubmit}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0d4af5] text-white text-xs font-semibold hover:bg-[#0c3cff] transition-all">
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary transition-all">
             <Send size={12} /> Enviar para Producao
           </button>
         </div>
@@ -1042,11 +1043,145 @@ function RoutineTab({
     return diff > 0 && diff <= 48;
   });
 
+  // ── Rotina em tabela: uma linha por cliente, uma coluna por rotina ──
+  type RoutineKind = "support" | "report" | "analysis" | "feedback";
+  type CellState = "done" | "today" | "late" | "upcoming";
+  const [routineFilter, setRoutineFilter] = useState<"all" | "pending">("all");
+  const [routineSearch, setRoutineSearch] = useState("");
+  const [noteEditor, setNoteEditor] = useState<{ clientId: string; kind: "analysis" | "feedback" } | null>(null);
+
+  // Dia da semana em que cada rotina semanal vence (1=seg, 3=qua, 5=sex). Domingo conta como fim da semana.
+  const weekdayIndex = dayOfWeek === 0 ? 7 : dayOfWeek;
+  const DUE_DAY: Record<RoutineKind, number | null> = { support: null, report: 1, analysis: 3, feedback: 5 };
+  const doneSets: Record<RoutineKind, Set<string>> = {
+    support: supportDone,
+    report: reportsDone,
+    analysis: analysisDone,
+    feedback: feedbackDone,
+  };
+  const cellState = (kind: RoutineKind, clientId: string): CellState => {
+    if (doneSets[kind].has(clientId)) return "done";
+    const due = DUE_DAY[kind];
+    if (due === null || due === weekdayIndex) return "today";
+    return weekdayIndex > due ? "late" : "upcoming";
+  };
+  const doneCheck = (kind: RoutineKind, clientId: string) =>
+    (kind === "support" ? todayChecks : weekChecks).find((c) => c.clientId === clientId && c.type === kind);
+
+  const ROUTINE_COLUMNS: { kind: RoutineKind; label: string; cadence: string; action: string; icon: typeof MessageCircle }[] = [
+    { kind: "support",  label: "Suporte",   cadence: "Diário",       action: "Marcar suporte",      icon: MessageCircle },
+    { kind: "report",   label: "Relatório", cadence: "Segunda",      action: "Entregar relatório",  icon: FileText },
+    { kind: "analysis", label: "Check-in",  cadence: "Quarta",       action: "Registrar check-in",  icon: BarChart2 },
+    { kind: "feedback", label: "Feedback",  cadence: "Sexta",        action: "Registrar feedback",  icon: Star },
+  ];
+
+  const runAction = (kind: RoutineKind, client: Client) => {
+    if (kind === "support") return handleSupport(client);
+    if (kind === "report") return handleReport(client);
+    // Check-in e feedback pedem uma nota: abre o editor da linha
+    setNoteEditor((cur) => (cur && cur.clientId === client.id && cur.kind === kind ? null : { clientId: client.id, kind }));
+  };
+  const submitNote = (client: Client) => {
+    if (!noteEditor) return;
+    if (noteEditor.kind === "analysis") handleAnalysis(client);
+    else handleFeedback(client);
+    setNoteEditor(null);
+  };
+
+  const rowHasPending = (clientId: string) =>
+    ROUTINE_COLUMNS.some((col) => {
+      const s = cellState(col.kind, clientId);
+      return s === "today" || s === "late";
+    });
+  const searchTerm = routineSearch.trim().toLowerCase();
+  const routineRows = activeClients.filter((c) => {
+    if (searchTerm && !c.name.toLowerCase().includes(searchTerm)) return false;
+    if (routineFilter === "pending" && !rowHasPending(c.id)) return false;
+    return true;
+  });
+  const pendingRowsCount = activeClients.filter((c) => rowHasPending(c.id)).length;
+  const columnCount = (kind: RoutineKind) => activeClients.filter((c) => doneSets[kind].has(c.id)).length;
+
+  const renderCell = (kind: RoutineKind, client: Client, compact = false) => {
+    const col = ROUTINE_COLUMNS.find((c) => c.kind === kind)!;
+    const state = cellState(kind, client.id);
+    if (state === "done") {
+      const chk = doneCheck(kind, client.id);
+      const detail = [chk?.completedBy, chk?.note].filter(Boolean).join(" · ");
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground min-w-0" title={detail || undefined}>
+          <Check size={13} className="text-lone-success shrink-0" />
+          <span className="truncate">{compact ? col.label : "Feito"}{!compact && chk?.note ? ` · ${chk.note}` : ""}</span>
+        </span>
+      );
+    }
+    const isOpen = noteEditor?.clientId === client.id && noteEditor.kind === kind;
+    const tone =
+      state === "late"
+        ? "border-lone-danger/30 bg-lone-danger/10 text-lone-danger hover:bg-lone-danger/15"
+        : state === "today"
+          ? "border-brand/30 bg-brand/10 text-brand hover:bg-brand/20"
+          : "border-border text-muted-foreground hover:text-foreground hover:bg-accent";
+    const Icon = col.icon;
+    return (
+      <div className="flex flex-col items-start gap-0.5 min-w-0">
+        <button
+          onClick={() => runAction(kind, client)}
+          title={state === "late" ? `${col.action} (atrasado)` : state === "today" ? `${col.action} (hoje)` : `${col.action} (vence ${col.cadence.toLowerCase()})`}
+          aria-expanded={kind === "analysis" || kind === "feedback" ? isOpen : undefined}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${tone} ${isOpen ? "ring-1 ring-brand/40" : ""}`}
+        >
+          <Icon size={12} className="shrink-0" />
+          {compact ? col.label : col.action}
+        </button>
+        {state === "late" && <span className="text-[11px] text-lone-danger">Atrasado</span>}
+      </div>
+    );
+  };
+
+  const renderNoteEditor = (client: Client) => {
+    if (!noteEditor || noteEditor.clientId !== client.id) return null;
+    const isAnalysis = noteEditor.kind === "analysis";
+    const value = (isAnalysis ? analysisNote : feedbackNote)[client.id] || "";
+    const setValue = (v: string) =>
+      isAnalysis
+        ? setAnalysisNote((p) => ({ ...p, [client.id]: v }))
+        : setFeedbackNote((p) => ({ ...p, [client.id]: v }));
+    return (
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">
+          {isAnalysis
+            ? "Check-in de meio de semana: como está a performance dos anúncios até agora? Algum ajuste necessário?"
+            : "Feedback semanal: resultados, problemas encontrados, ações tomadas e plano para a próxima semana."}
+        </p>
+        <textarea
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={isAnalysis ? "Ex.: CPC subiu 10%, ajustei a segmentação..." : "Descreva: resultados da semana, problemas, ações tomadas, plano para a próxima semana..."}
+          rows={isAnalysis ? 2 : 3}
+          className="w-full bg-muted rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none resize-none border border-border focus:border-brand/40"
+        />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => submitNote(client)}
+            className="text-xs py-1.5 px-3 rounded-lg border border-brand/30 bg-brand/10 text-brand font-medium hover:bg-brand/20 transition-colors"
+          >
+            {isAnalysis ? "Registrar check-in" : "Registrar feedback"}
+          </button>
+          <button onClick={() => setNoteEditor(null)} className="text-xs py-1.5 px-3 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="animate-fade-in space-y-6">
       {/* AI Daily Briefing */}
       {dailyAIAlerts.length > 0 && (
-        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-surface to-surface overflow-hidden">
+        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card overflow-hidden">
           <div className="p-5">
             <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -1060,7 +1195,7 @@ function RoutineTab({
               {isUsingRealData ? (
                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-bold uppercase tracking-wider ml-auto">Dados reais</span>
               ) : (
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold uppercase tracking-wider ml-auto">Dados simulados</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 font-bold uppercase tracking-wider ml-auto">Dados simulados</span>
               )}
             </div>
             <div className="space-y-2.5">
@@ -1070,13 +1205,13 @@ function RoutineTab({
                   className={`flex items-start gap-3 p-3.5 rounded-xl border ${
                     alert.urgency === "critical"
                       ? "border-red-500/20 bg-red-500/5"
-                      : "border-[#0d4af5]/15 bg-[#0d4af5]/5"
+                      : "border-brand/15 bg-brand/5"
                   }`}
                 >
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-xs font-black ${
                     alert.urgency === "critical"
-                      ? "bg-red-500/10 text-red-400"
-                      : "bg-[#0d4af5]/10 text-[#3b6ff5]"
+                      ? "bg-red-500/10 text-lone-danger"
+                      : "bg-brand/10 text-brand"
                   }`}>
                     {alert.healthScore}
                   </div>
@@ -1085,8 +1220,8 @@ function RoutineTab({
                       <p className="text-sm font-bold text-foreground">{alert.clientName}</p>
                       <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
                         alert.urgency === "critical"
-                          ? "bg-red-500/10 text-red-400 border border-red-500/20"
-                          : "bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/15"
+                          ? "bg-red-500/10 text-lone-danger border border-red-500/20"
+                          : "bg-brand/10 text-brand border border-brand/15"
                       }`}>
                         {alert.urgency === "critical" ? "URGENTE" : "ATENÇÃO"}
                       </span>
@@ -1110,36 +1245,36 @@ function RoutineTab({
           {overdueTasks.length > 0 && (
             <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle size={16} className="text-red-500" />
-                <h3 className="text-sm font-semibold text-red-500">
+                <AlertTriangle size={16} className="text-lone-danger" />
+                <h3 className="text-sm font-semibold text-lone-danger">
                   {overdueTasks.length} tarefa(s) atrasada(s)
                 </h3>
               </div>
               <div className="space-y-1.5">
                 {overdueTasks.map((t) => (
                   <div key={t.id} className="flex items-center gap-2 text-xs">
-                    <span className="text-red-400 font-medium">{t.title}</span>
-                    <span className="text-red-400/60">· {t.clientName}</span>
-                    <span className="text-red-400/60 ml-auto">Venceu: {t.dueDate}</span>
+                    <span className="text-lone-danger font-medium">{t.title}</span>
+                    <span className="text-lone-danger/60">· {t.clientName}</span>
+                    <span className="text-lone-danger/60 ml-auto">Venceu: {t.dueDate}</span>
                   </div>
                 ))}
               </div>
             </div>
           )}
           {dueSoonTasks.length > 0 && (
-            <div className="bg-[#0d4af5]/10 border border-[#0d4af5]/15 rounded-xl p-4">
+            <div className="bg-brand/10 border border-brand/15 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-2">
-                <Calendar size={16} className="text-[#3b6ff5]" />
-                <h3 className="text-sm font-semibold text-[#3b6ff5]">
-                  {dueSoonTasks.length} tarefa(s) vencem em ate 48h
+                <Calendar size={16} className="text-brand" />
+                <h3 className="text-sm font-semibold text-brand">
+                  {dueSoonTasks.length} tarefa(s) vencem em até 48h
                 </h3>
               </div>
               <div className="space-y-1.5">
                 {dueSoonTasks.map((t) => (
                   <div key={t.id} className="flex items-center gap-2 text-xs">
-                    <span className="text-[#3b6ff5] font-medium">{t.title}</span>
-                    <span className="text-[#3b6ff5]/60">· {t.clientName}</span>
-                    <span className="text-[#3b6ff5]/60 ml-auto">Vence: {t.dueDate}</span>
+                    <span className="text-brand font-medium">{t.title}</span>
+                    <span className="text-brand/60">· {t.clientName}</span>
+                    <span className="text-brand/60 ml-auto">Vence: {t.dueDate}</span>
                   </div>
                 ))}
               </div>
@@ -1148,184 +1283,164 @@ function RoutineTab({
         </div>
       )}
 
-      {/* Daily Progress */}
-      <div className="card border border-border">
-        <div className="flex items-center justify-between mb-4">
-          <div>
+      {/* Rotina da semana: uma linha por cliente, uma coluna por rotina */}
+      <div className="card border border-border p-0 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-3 px-4 md:px-5 py-4 border-b border-border">
+          <div className="min-w-0 mr-auto">
             <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <ClipboardCheck size={16} className="text-primary" />
-              Suporte Diario nos Grupos
+              <ClipboardCheck size={16} className="text-brand" />
+              Rotina da semana
             </h3>
-            <p className="text-xs text-muted-foreground mt-1">Marque conforme enviar suporte no grupo de cada cliente hoje.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Suporte diário nos grupos · relatório na segunda · check-in na quarta · feedback na sexta
+            </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-2xl font-bold text-foreground">{supportCompleted.length}/{activeClients.length}</p>
-              <p className="text-xs text-muted-foreground">clientes atendidos</p>
-            </div>
-            <div className="w-14 h-14 rounded-full border-4 border-muted flex items-center justify-center relative">
-              <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 36 36">
-                <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" className="text-muted" strokeWidth="3" />
-                <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" className="text-primary" strokeWidth="3" strokeDasharray={`${supportPct} ${100 - supportPct}`} strokeLinecap="round" />
-              </svg>
-              <span className="text-xs font-bold text-primary">{supportPct}%</span>
-            </div>
+          <div className="relative w-full sm:w-56">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={routineSearch}
+              onChange={(e) => setRoutineSearch(e.target.value)}
+              placeholder="Buscar cliente"
+              className="w-full bg-muted border border-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-brand/40"
+            />
           </div>
-        </div>
-
-        {/* Pending */}
-        {supportPending.length > 0 && (
-          <div className="space-y-2 mb-4">
-            <p className="text-xs font-medium text-muted-foreground">Pendentes ({supportPending.length})</p>
-            {supportPending.map((client) => (
-              <div key={client.id} className="flex items-center gap-3 bg-[#0c0c12] border border-[#1e1e2a] rounded-lg px-3 py-2.5">
-                <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold ${
-                  client.status === "at_risk" ? "bg-red-500/20 text-red-500" : "bg-primary/20 text-primary"
-                }`}>
-                  {client.name[0]}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">{client.name}</p>
-                  <p className="text-xs text-muted-foreground">{client.assignedTraffic}</p>
-                </div>
-                <button
-                  onClick={() => handleSupport(client)}
-                  className="btn-primary text-xs py-1.5 flex items-center gap-1.5"
-                >
-                  <MessageCircle size={12} />
-                  Marcar Suporte
-                </button>
-              </div>
+          <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
+            {([
+              { key: "all", label: `Todos (${activeClients.length})` },
+              { key: "pending", label: `Pendentes (${pendingRowsCount})` },
+            ] as const).map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setRoutineFilter(f.key)}
+                className={`text-xs px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                  routineFilter === f.key ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {f.label}
+              </button>
             ))}
           </div>
-        )}
+        </div>
 
-        {/* Completed */}
-        {supportCompleted.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-primary">Concluidos ({supportCompleted.length})</p>
-            {supportCompleted.map((client) => (
-              <div key={client.id} className="flex items-center gap-3 bg-primary/5 border border-primary/10 rounded-lg px-3 py-2">
-                <Check size={14} className="text-primary shrink-0" />
-                <span className="text-sm text-muted-foreground">{client.name}</span>
-                <span className="text-xs text-muted-foreground ml-auto">
-                  {todayChecks.find((c) => c.clientId === client.id && c.type === "support")?.completedBy}
-                </span>
+        {/* Contadores por coluna (também visíveis no mobile) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border border-b border-border md:hidden">
+          {ROUTINE_COLUMNS.map((col) => {
+            const done = columnCount(col.kind);
+            const pct = activeClients.length > 0 ? (done / activeClients.length) * 100 : 100;
+            return (
+              <div key={col.kind} className="bg-card px-4 py-2.5">
+                <p className="text-[11px] text-muted-foreground">{col.label} · {col.cadence.toLowerCase()}</p>
+                <p className="text-sm font-semibold text-foreground tabular-nums">{done}/{activeClients.length}</p>
+                <div className="mt-1 h-1 rounded-full bg-muted overflow-hidden">
+                  <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
+                </div>
               </div>
-            ))}
+            );
+          })}
+        </div>
+
+        {routineRows.length === 0 ? (
+          <div className="px-5 py-10 text-center text-sm text-muted-foreground">
+            {routineFilter === "pending" && !searchTerm
+              ? "Nenhuma pendência na rotina de hoje."
+              : "Nenhum cliente encontrado."}
           </div>
+        ) : (
+          <>
+            {/* Desktop / tablet: tabela */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left font-medium text-xs text-muted-foreground px-5 py-3 min-w-[200px]">Cliente</th>
+                    {ROUTINE_COLUMNS.map((col) => {
+                      const done = columnCount(col.kind);
+                      const pct = activeClients.length > 0 ? (done / activeClients.length) * 100 : 100;
+                      const isToday = DUE_DAY[col.kind] === null || DUE_DAY[col.kind] === weekdayIndex;
+                      return (
+                        <th key={col.kind} className="text-left font-medium px-3 py-3 min-w-[170px]">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xs text-foreground">{col.label}</span>
+                            <span className="text-xs text-muted-foreground tabular-nums">{done}/{activeClients.length}</span>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <div className="h-1 w-16 rounded-full bg-muted overflow-hidden">
+                              <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className={`text-[11px] font-normal ${isToday ? "text-brand" : "text-muted-foreground"}`}>
+                              {isToday && col.kind !== "support" ? "Hoje" : col.cadence}
+                            </span>
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {routineRows.map((client) => {
+                    const editorOpen = noteEditor?.clientId === client.id;
+                    return (
+                      <Fragment key={client.id}>
+                        <tr className={`${editorOpen ? "" : "border-b border-border"} last:border-b-0 hover:bg-accent/40 transition-colors`}>
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
+                                client.status === "at_risk" ? "bg-lone-danger/15 text-lone-danger" : "bg-brand/10 text-brand"
+                              }`}>
+                                {client.name[0]}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground truncate">{client.name}</p>
+                                <p className="text-xs text-muted-foreground truncate">{client.assignedTraffic}</p>
+                              </div>
+                            </div>
+                          </td>
+                          {ROUTINE_COLUMNS.map((col) => (
+                            <td key={col.kind} className="px-3 py-3 align-middle max-w-[220px]">
+                              {renderCell(col.kind, client)}
+                            </td>
+                          ))}
+                        </tr>
+                        {editorOpen && (
+                          <tr className="border-b border-border bg-muted/30">
+                            <td colSpan={5} className="px-5 py-3">
+                              <div className="max-w-2xl md:ml-10">{renderNoteEditor(client)}</div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile: cards por cliente */}
+            <div className="md:hidden divide-y divide-border">
+              {routineRows.map((client) => (
+                <div key={client.id} className="px-4 py-3.5 space-y-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
+                      client.status === "at_risk" ? "bg-lone-danger/15 text-lone-danger" : "bg-brand/10 text-brand"
+                    }`}>
+                      {client.name[0]}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">{client.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{client.assignedTraffic}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                    {ROUTINE_COLUMNS.map((col) => (
+                      <div key={col.kind} className="min-w-0">{renderCell(col.kind, client, true)}</div>
+                    ))}
+                  </div>
+                  {renderNoteEditor(client)}
+                </div>
+              ))}
+            </div>
+          </>
         )}
-      </div>
-
-      {/* Weekly: Monday Reports */}
-      <div className="card border border-border">
-        <div className="flex items-center gap-2 mb-3">
-          <FileText size={16} className={isMonday ? "text-primary" : "text-muted-foreground"} />
-          <h3 className="font-semibold text-foreground">Relatorios Semanais</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Toda segunda-feira</span>
-          {isMonday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {activeClients.map((client) => {
-            const done = reportsDone.has(client.id);
-            return (
-              <div key={client.id} className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 border ${
-                done ? "bg-primary/5 border-primary/10" : "bg-[#0c0c12] border-[#1e1e2a]"
-              }`}>
-                {done ? <Check size={14} className="text-primary shrink-0" /> : <button onClick={() => handleReport(client)} className="w-5 h-5 rounded border border-border shrink-0 hover:border-[#0d4af5] transition-all flex items-center justify-center" />}
-                <span className={`text-sm flex-1 ${done ? "text-muted-foreground" : "text-foreground"}`}>{client.name}</span>
-                {!done && (
-                  <button onClick={() => handleReport(client)} className="text-xs text-primary hover:underline">Entregar</button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Weekly: Wednesday Quick Check-in */}
-      <div className="card border border-border">
-        <div className="flex items-center gap-2 mb-2">
-          <BarChart2 size={16} className={isWednesday ? "text-primary" : "text-muted-foreground"} />
-          <h3 className="font-semibold text-foreground">Check-in de Meio de Semana</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Toda quarta-feira</span>
-          {isWednesday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
-        </div>
-        <p className="text-xs text-muted-foreground mb-3">Analise rapida: como esta a performance dos anuncios ate agora? Algum ajuste necessario?</p>
-        <div className="space-y-2">
-          {activeClients.map((client) => {
-            const done = analysisDone.has(client.id);
-            return (
-              <div key={client.id} className={`rounded-lg px-3 py-2.5 border ${
-                done ? "bg-primary/5 border-primary/10" : "bg-[#0c0c12] border-[#1e1e2a]"
-              }`}>
-                <div className="flex items-center gap-2.5">
-                  {done ? <Check size={14} className="text-primary shrink-0" /> : <button onClick={() => handleAnalysis(client)} className="w-5 h-5 rounded border border-border shrink-0 hover:border-[#0d4af5] transition-all flex items-center justify-center" />}
-                  <span className={`text-sm flex-1 ${done ? "text-muted-foreground" : "text-foreground"}`}>{client.name}</span>
-                  {done && (
-                    <span className="text-xs text-muted-foreground truncate max-w-[200px]">
-                      {weekChecks.find((c) => c.clientId === client.id && c.type === "analysis")?.note || "Sem nota"}
-                    </span>
-                  )}
-                </div>
-                {!done && (
-                  <div className="flex items-center gap-2 mt-2 ml-6">
-                    <input
-                      value={analysisNote[client.id] || ""}
-                      onChange={(e) => setAnalysisNote((p) => ({ ...p, [client.id]: e.target.value }))}
-                      placeholder="Ex: CPC subiu 10%, ajustei segmentacao..."
-                      className="flex-1 bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none"
-                    />
-                    <button onClick={() => handleAnalysis(client)} className="text-xs text-primary hover:underline whitespace-nowrap">Registrar</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Weekly: Friday Deep Feedback */}
-      <div className="card border border-border">
-        <div className="flex items-center gap-2 mb-2">
-          <Star size={16} className={isFriday ? "text-primary" : "text-muted-foreground"} />
-          <h3 className="font-semibold text-foreground">Feedback Semanal Profundo</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Toda sexta-feira</span>
-          {isFriday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
-        </div>
-        <p className="text-xs text-muted-foreground mb-3">Feedback completo da semana: resultados, problemas encontrados, acoes tomadas e planejamento para proxima semana.</p>
-        <div className="space-y-2">
-          {activeClients.map((client) => {
-            const done = feedbackDone.has(client.id);
-            return (
-              <div key={client.id} className={`rounded-lg px-3 py-2.5 border ${
-                done ? "bg-primary/5 border-primary/10" : "bg-[#0c0c12] border-[#1e1e2a]"
-              }`}>
-                <div className="flex items-center gap-2.5">
-                  {done ? <Check size={14} className="text-primary shrink-0" /> : <button onClick={() => handleFeedback(client)} className="w-5 h-5 rounded border border-border shrink-0 hover:border-[#0d4af5] transition-all flex items-center justify-center" />}
-                  <span className={`text-sm flex-1 ${done ? "text-muted-foreground" : "text-foreground"}`}>{client.name}</span>
-                  {done && (
-                    <span className="text-xs text-muted-foreground truncate max-w-[250px]">
-                      {weekChecks.find((c) => c.clientId === client.id && c.type === "feedback")?.note || "Sem nota"}
-                    </span>
-                  )}
-                </div>
-                {!done && (
-                  <div className="mt-2 ml-6 space-y-2">
-                    <textarea
-                      value={feedbackNote[client.id] || ""}
-                      onChange={(e) => setFeedbackNote((p) => ({ ...p, [client.id]: e.target.value }))}
-                      placeholder="Descreva: resultados da semana, problemas, acoes tomadas, plano para proxima semana..."
-                      rows={3}
-                      className="w-full bg-muted rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none resize-none"
-                    />
-                    <button onClick={() => handleFeedback(client)} className="text-xs btn-primary py-1.5 px-3">Registrar Feedback</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
   );
@@ -1425,7 +1540,7 @@ function MonthlyReportsTab({
                 observations: `Relatorio auto-gerado. ${clientCampaigns.length} campanha(s), investimento total R$ ${totalSpend.toFixed(2)}.`,
               });
             }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/10 text-lone-success border border-emerald-500/20 hover:bg-emerald-500/20 transition-all"
             title="Gerar relatorio automaticamente a partir dos dados de campanha"
           >
             <Zap size={13} />
@@ -1474,8 +1589,8 @@ function MonthlyReportsTab({
                   <span className="text-xs text-muted-foreground">Tendencia geral:</span>
                   {(() => {
                     const trend = latest.changes.messages;
-                    if (trend > 5) return <span className="flex items-center gap-1 text-xs font-medium text-[#0d4af5]"><ArrowUpRight size={14} /> Crescendo</span>;
-                    if (trend < -5) return <span className="flex items-center gap-1 text-xs font-medium text-red-500"><ArrowDownRight size={14} /> Caindo</span>;
+                    if (trend > 5) return <span className="flex items-center gap-1 text-xs font-medium text-brand"><ArrowUpRight size={14} /> Crescendo</span>;
+                    if (trend < -5) return <span className="flex items-center gap-1 text-xs font-medium text-lone-danger"><ArrowDownRight size={14} /> Caindo</span>;
                     return <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><Minus size={14} /> Estavel</span>;
                   })()}
                 </div>
@@ -1580,7 +1695,7 @@ function MonthlyReportsTab({
 
 function MetricBox({ label, value, change, invertColor }: { label: string; value: string | number; change?: number; invertColor?: boolean }) {
   return (
-    <div className="bg-[#0c0c12] border border-[#1e1e2a] rounded-lg p-3">
+    <div className="bg-background border border-border rounded-lg p-3">
       <p className="text-xs text-muted-foreground mb-1">{label}</p>
       <div className="flex items-end justify-between gap-2">
         <p className="text-lg font-bold text-foreground">{value}</p>
@@ -1599,7 +1714,7 @@ function ChangeChip({ value, invert }: { value: number; invert?: boolean }) {
   if (isNeutral) return <span className="text-xs text-muted-foreground">0%</span>;
 
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-[#0d4af5]" : "text-red-500"}`}>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-brand" : "text-lone-danger"}`}>
       {isPositive ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
       {Math.abs(value).toFixed(1)}%
     </span>
@@ -1718,7 +1833,7 @@ function EditReportForm({
   };
 
   return (
-    <div className="card border border-zinc-500/30">
+    <div className="card border border-border">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-semibold text-foreground">Editar Relatorio — {report.clientName}</h3>
@@ -1781,14 +1896,14 @@ function TrafficReportTab({ clients }: { clients: Client[] }) {
 
       {relevantClients.length > 0 && (
         <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-red-500 flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-lone-danger flex items-center gap-2">
             <AlertTriangle size={14} />
             Clientes que Precisam de Atencao ({relevantClients.length})
           </h3>
           {relevantClients.map((client) => (
             <div key={client.id} className="card border border-red-500/20">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center text-sm font-bold text-red-500">
+                <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center text-sm font-bold text-lone-danger">
                   {client.name[0]}
                 </div>
                 <div className="flex-1">
@@ -1984,20 +2099,20 @@ function fmtMetric(v: number, prefix?: string): string {
 }
 
 const ALL_METRICS: { key: MetricKey; label: string; icon: typeof DollarSign; color: string; format: (v: number) => string }[] = [
-  { key: "spend", label: "Gasto Total", icon: DollarSign, color: "text-[#0d4af5]", format: (v) => `R$ ${formatCurrency(v)}` },
-  { key: "impressions", label: "Impressões", icon: Eye, color: "text-[#0d4af5]", format: (v) => formatNumber(v) },
-  { key: "reach", label: "Alcance", icon: Users, color: "text-[#0d4af5]", format: (v) => formatNumber(v) },
-  { key: "clicks", label: "Cliques", icon: MousePointerClick, color: "text-[#0d4af5]", format: (v) => formatNumber(v) },
-  { key: "conversions", label: "Conversões", icon: Target, color: "text-[#0d4af5]", format: (v) => Math.round(v).toString() },
-  { key: "leads", label: "Leads", icon: Target, color: "text-[#0d4af5]", format: (v) => v > 0 ? Math.round(v).toString() : "N/A" },
-  { key: "messages", label: "Mensagens", icon: MessageCircle, color: "text-[#0d4af5]", format: (v) => v > 0 ? formatNumber(v) : "N/A" },
-  { key: "ctr", label: "CTR Médio", icon: TrendingUp, color: "text-[#0d4af5]", format: (v) => `${v.toFixed(2)}%` },
-  { key: "cpc", label: "CPC Médio", icon: MousePointerClick, color: "text-[#0d4af5]", format: (v) => fmtMetric(v, "R$") },
-  { key: "cpm", label: "CPM Médio", icon: Eye, color: "text-[#0d4af5]", format: (v) => fmtMetric(v, "R$") },
-  { key: "costPerConv", label: "Custo/Conversão", icon: Target, color: "text-[#0d4af5]", format: (v) => fmtMetric(v, "R$") },
-  { key: "costPerLead", label: "Custo/Lead (CPL)", icon: Target, color: "text-[#0d4af5]", format: (v) => fmtMetric(v, "R$") },
-  { key: "costPerMessage", label: "CPA (Melhor Conjunto)", icon: MessageCircle, color: "text-[#0d4af5]", format: (v) => v > 0 ? fmtMetric(v, "R$") : "—" },
-  { key: "costPerResult", label: "Custo/Resultado", icon: Zap, color: "text-[#0d4af5]", format: (v) => fmtMetric(v, "R$") },
+  { key: "spend", label: "Gasto Total", icon: DollarSign, color: "text-brand", format: (v) => `R$ ${formatCurrency(v)}` },
+  { key: "impressions", label: "Impressões", icon: Eye, color: "text-brand", format: (v) => formatNumber(v) },
+  { key: "reach", label: "Alcance", icon: Users, color: "text-brand", format: (v) => formatNumber(v) },
+  { key: "clicks", label: "Cliques", icon: MousePointerClick, color: "text-brand", format: (v) => formatNumber(v) },
+  { key: "conversions", label: "Conversões", icon: Target, color: "text-brand", format: (v) => Math.round(v).toString() },
+  { key: "leads", label: "Leads", icon: Target, color: "text-brand", format: (v) => v > 0 ? Math.round(v).toString() : "N/A" },
+  { key: "messages", label: "Mensagens", icon: MessageCircle, color: "text-brand", format: (v) => v > 0 ? formatNumber(v) : "N/A" },
+  { key: "ctr", label: "CTR Médio", icon: TrendingUp, color: "text-brand", format: (v) => `${v.toFixed(2)}%` },
+  { key: "cpc", label: "CPC Médio", icon: MousePointerClick, color: "text-brand", format: (v) => fmtMetric(v, "R$") },
+  { key: "cpm", label: "CPM Médio", icon: Eye, color: "text-brand", format: (v) => fmtMetric(v, "R$") },
+  { key: "costPerConv", label: "Custo/Conversão", icon: Target, color: "text-brand", format: (v) => fmtMetric(v, "R$") },
+  { key: "costPerLead", label: "Custo/Lead (CPL)", icon: Target, color: "text-brand", format: (v) => fmtMetric(v, "R$") },
+  { key: "costPerMessage", label: "CPA (Melhor Conjunto)", icon: MessageCircle, color: "text-brand", format: (v) => v > 0 ? fmtMetric(v, "R$") : "—" },
+  { key: "costPerResult", label: "Custo/Resultado", icon: Zap, color: "text-brand", format: (v) => fmtMetric(v, "R$") },
 ];
 
 const DEFAULT_VISIBLE_METRICS: MetricKey[] = ["spend", "impressions", "clicks", "leads", "messages", "costPerLead", "costPerMessage", "ctr"];
@@ -2029,10 +2144,10 @@ function AdAnalyticsTab({
   };
 
   const STATUS_LABELS: Record<string, { label: string; cls: string; icon: typeof CheckCircle }> = {
-    active: { label: "Ativa", cls: "text-[#0d4af5] bg-[#0d4af5]/10 border-[#0d4af5]/20", icon: CheckCircle },
-    paused: { label: "Pausada", cls: "text-[#3b6ff5] bg-[#0d4af5]/10 border-[#0d4af5]/15", icon: Pause },
-    completed: { label: "Finalizada", cls: "text-muted-foreground bg-zinc-500/10 border-zinc-500/20", icon: Check },
-    error: { label: "Erro", cls: "text-red-500 bg-red-500/10 border-red-500/20", icon: AlertCircle },
+    active: { label: "Ativa", cls: "text-brand bg-brand/10 border-brand/20", icon: CheckCircle },
+    paused: { label: "Pausada", cls: "text-brand bg-brand/10 border-brand/15", icon: Pause },
+    completed: { label: "Finalizada", cls: "text-muted-foreground bg-muted border-border", icon: Check },
+    error: { label: "Erro", cls: "text-lone-danger bg-red-500/10 border-red-500/20", icon: AlertCircle },
   };
 
   const [selectedClient, setSelectedClient] = useState<string>("all");
@@ -2682,10 +2797,10 @@ function AdAnalyticsTab({
   };
 
   const SEVERITY_CONFIG: Record<string, { color: string; bg: string; border: string; icon: typeof AlertCircle }> = {
-    critical: { color: "text-red-500", bg: "bg-red-500/5", border: "border-red-500/20", icon: AlertCircle },
-    warning: { color: "text-[#0d4af5]", bg: "bg-[#0d4af5]/5", border: "border-[#0d4af5]/20", icon: AlertTriangle },
-    info: { color: "text-[#0d4af5]", bg: "bg-[#0d4af5]/5", border: "border-[#0d4af5]/15", icon: CircleDot },
-    success: { color: "text-[#0d4af5]", bg: "bg-[#0d4af5]/5", border: "border-[#0d4af5]/15", icon: Sparkles },
+    critical: { color: "text-lone-danger", bg: "bg-red-500/5", border: "border-red-500/20", icon: AlertCircle },
+    warning: { color: "text-brand", bg: "bg-brand/5", border: "border-brand/20", icon: AlertTriangle },
+    info: { color: "text-brand", bg: "bg-brand/5", border: "border-brand/15", icon: CircleDot },
+    success: { color: "text-brand", bg: "bg-brand/5", border: "border-brand/15", icon: Sparkles },
   };
 
   // Token expiry display
@@ -2700,11 +2815,11 @@ function AdAnalyticsTab({
       {meta.connected ? (
         <div className="space-y-3">
           {/* Status bar */}
-          <div className="bg-card border border-[#0d4af5]/20 rounded-xl p-4 flex items-center gap-4 shadow-[0_0_20px_rgba(10,52,245,0.05)]">
+          <div className="bg-card border border-brand/20 rounded-xl p-4 flex items-center gap-4">
             {/* Status indicator */}
             <div className="relative shrink-0">
-              <div className="w-10 h-10 rounded-lg bg-[#0d4af5]/10 border border-[#0d4af5]/20 flex items-center justify-center">
-                <Facebook size={18} className="text-[#0d4af5]" />
+              <div className="w-10 h-10 rounded-lg bg-brand/10 border border-brand/20 flex items-center justify-center">
+                <Facebook size={18} className="text-brand" />
               </div>
               <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-card rounded-full flex items-center justify-center">
                 <span className="w-1.5 h-1.5 bg-white rounded-full" />
@@ -2718,8 +2833,8 @@ function AdAnalyticsTab({
                 {meta.tokenType && (
                   <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
                     isTokenShort
-                      ? "bg-yellow-500/10 border-yellow-500/20 text-yellow-400"
-                      : "bg-green-500/10 border-green-500/20 text-green-400"
+                      ? "bg-yellow-500/10 border-yellow-500/20 text-lone-warning"
+                      : "bg-green-500/10 border-green-500/20 text-lone-success"
                   }`}>
                     {isTokenShort ? "Token 2h" : "Token 60d"}
                   </span>
@@ -2738,12 +2853,12 @@ function AdAnalyticsTab({
                 }
               </p>
               {meta.exchangeFailed && (
-                <p className="text-[10px] text-red-400 mt-0.5 font-medium">
+                <p className="text-[10px] text-lone-danger mt-0.5 font-medium">
                   ⚠️ Upgrade para token longo falhou — token expira em ~85min. Verifique META_APP_SECRET ou reconecte.
                 </p>
               )}
               {isTokenShort && !meta.exchangeFailed && (
-                <p className="text-[10px] text-yellow-500/70 mt-0.5">
+                <p className="text-[10px] text-lone-warning/70 mt-0.5">
                   Token de curta duração — upgrade automático em andamento...
                 </p>
               )}
@@ -2755,7 +2870,7 @@ function AdAnalyticsTab({
                 <button
                   onClick={handleSyncCarteira}
                   disabled={syncing}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-[#0d4af5]/30 bg-[#0d4af5]/5 text-[#0d4af5] hover:bg-[#0d4af5]/10 transition-all disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-brand/30 bg-brand/5 text-brand hover:bg-brand/10 transition-all disabled:opacity-50"
                   title="Auto-vincula clientes da carteira às contas Meta pelo nome"
                 >
                   {syncing ? <Loader2 size={12} className="animate-spin" /> : <Users size={12} />}
@@ -2767,7 +2882,7 @@ function AdAnalyticsTab({
                 <button
                   onClick={handleRefreshAll}
                   disabled={refreshingAll}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border bg-muted/50 text-muted-foreground hover:text-foreground hover:border-[#0d4af5]/30 transition-all disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border bg-muted/50 text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all disabled:opacity-50"
                 >
                   {refreshingAll ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
                   Atualizar Dados
@@ -2781,7 +2896,7 @@ function AdAnalyticsTab({
                   Trocar Conta
                 </button>
               )}
-              <button onClick={meta.disconnect} className="btn-ghost text-xs border border-red-500/30 text-red-500 hover:bg-red-500/10">
+              <button onClick={meta.disconnect} className="btn-ghost text-xs border border-red-500/30 text-lone-danger hover:bg-red-500/10">
                 Desconectar
               </button>
             </div>
@@ -2789,7 +2904,7 @@ function AdAnalyticsTab({
 
           {/* Sync result toast */}
           {syncResult && (
-            <div className="flex items-center gap-2 px-4 py-2.5 bg-[#0d4af5]/10 border border-[#0d4af5]/20 rounded-xl text-xs text-[#0d4af5] animate-fade-in">
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-brand/10 border border-brand/20 rounded-xl text-xs text-brand animate-fade-in">
               <CheckCircle size={13} />
               Sincronização concluída: {syncResult.matched} cliente(s) vinculado(s) automaticamente de {syncResult.total} analisado(s).
             </div>
@@ -2797,11 +2912,11 @@ function AdAnalyticsTab({
 
           {/* ── Portfolio Summary ──────────────────────────────────────────── */}
           {portfolioCampaigns.size > 0 && (
-            <div className="card border border-[#0d4af5]/15 shadow-[0_0_30px_rgba(10,52,245,0.04)]">
+            <div className="card border border-brand/15">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#0d4af5]/10 flex items-center justify-center">
-                    <BarChart2 size={14} className="text-[#0d4af5]" />
+                  <div className="w-7 h-7 rounded-lg bg-brand/10 flex items-center justify-center">
+                    <BarChart2 size={14} className="text-brand" />
                   </div>
                   <h3 className="text-sm font-semibold text-foreground">Resumo da Carteira</h3>
                   <span className="text-[10px] bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
@@ -2812,10 +2927,10 @@ function AdAnalyticsTab({
               </div>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
-                  { label: "Gasto Total", value: `R$ ${formatCurrency(portfolioAgg.spend)}`, color: "text-[#0d4af5]" },
-                  { label: "Resultados", value: formatNumber(portfolioAgg.results), color: "text-green-400" },
-                  { label: "Leads", value: formatNumber(portfolioAgg.leads), color: "text-green-400" },
-                  { label: "Mensagens", value: formatNumber(portfolioAgg.messages), color: "text-[#0d4af5]" },
+                  { label: "Gasto Total", value: `R$ ${formatCurrency(portfolioAgg.spend)}`, color: "text-brand" },
+                  { label: "Resultados", value: formatNumber(portfolioAgg.results), color: "text-lone-success" },
+                  { label: "Leads", value: formatNumber(portfolioAgg.leads), color: "text-lone-success" },
+                  { label: "Mensagens", value: formatNumber(portfolioAgg.messages), color: "text-brand" },
                   { label: "Cliques", value: formatNumber(portfolioAgg.clicks), color: "text-foreground" },
                   { label: "Impressões", value: formatNumber(portfolioAgg.impressions), color: "text-muted-foreground" },
                 ].map(({ label, value, color }) => (
@@ -2838,7 +2953,7 @@ function AdAnalyticsTab({
               <button
                 onClick={handleRefreshAll}
                 disabled={refreshingAll}
-                className="text-xs px-3 py-1.5 rounded-lg bg-[#0d4af5]/10 border border-[#0d4af5]/20 text-[#0d4af5] hover:bg-[#0d4af5]/15 transition-all flex items-center gap-1.5"
+                className="text-xs px-3 py-1.5 rounded-lg bg-brand/10 border border-brand/20 text-brand hover:bg-brand/15 transition-all flex items-center gap-1.5"
               >
                 {refreshingAll ? <Loader2 size={11} className="animate-spin" /> : <Activity size={11} />}
                 Carregar
@@ -2856,7 +2971,7 @@ function AdAnalyticsTab({
               </div>
 
               {metaError && (
-                <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 mb-3 text-xs text-red-400">
+                <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 mb-3 text-xs text-lone-danger">
                   {metaError}
                 </div>
               )}
@@ -2873,7 +2988,7 @@ function AdAnalyticsTab({
                     ))}
                   </div>
                   <div className="flex items-center justify-center gap-2">
-                    <div className="w-4 h-4 border-2 border-[#0d4af5] border-t-transparent rounded-full animate-spin" />
+                    <div className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                     <span className="text-xs text-muted-foreground">Buscando contas de anúncio...</span>
                   </div>
                 </div>
@@ -2890,7 +3005,7 @@ function AdAnalyticsTab({
                     <div key={acc.id} className="relative flex items-start gap-3 p-4 rounded-xl border border-border bg-muted/30 hover:bg-muted/60 hover:border-primary/30 transition-all text-left group">
                       <button
                         onClick={(e) => { e.stopPropagation(); hideAccount(acc.id); }}
-                        className="absolute top-2 right-2 w-6 h-6 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        className="absolute top-2 right-2 w-6 h-6 rounded-md bg-red-500/10 text-lone-danger hover:bg-red-500/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
                         title="Ocultar esta conta"
                       >
                         <X size={12} />
@@ -2899,8 +3014,8 @@ function AdAnalyticsTab({
                         onClick={() => handleSelectAccount(acc.id)}
                         className="flex items-start gap-3 flex-1 text-left"
                       >
-                        <div className="w-10 h-10 rounded-lg bg-[#0d4af5]/10 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
-                          <Megaphone size={18} className="text-[#0d4af5] group-hover:text-primary transition-colors" />
+                        <div className="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
+                          <Megaphone size={18} className="text-brand group-hover:text-primary transition-colors" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-foreground truncate">{acc.name || `Conta ${acc.account_id}`}</p>
@@ -2909,13 +3024,13 @@ function AdAnalyticsTab({
                             <p className="text-xs text-muted-foreground">Business: {acc.business_name}</p>
                           )}
                           <div className="flex items-center gap-2 mt-1.5">
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/20">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20">
                               {acc.currency ?? "BRL"}
                             </span>
                             <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
                               acc.account_status === 1
-                                ? "bg-[#0d4af5]/10 text-[#0d4af5] border-[#0d4af5]/20"
-                                : "bg-[#0d4af5]/10 text-[#3b6ff5] border-[#0d4af5]/15"
+                                ? "bg-brand/10 text-brand border-brand/20"
+                                : "bg-brand/10 text-brand border-brand/15"
                             }`}>
                               {acc.account_status === 1 ? "Ativa" : acc.account_status === 2 ? "Desativada" : "Status " + acc.account_status}
                             </span>
@@ -2966,7 +3081,7 @@ function AdAnalyticsTab({
                 </div>
               ))}
               <div className="flex items-center justify-center gap-2 pt-2">
-                <div className="w-4 h-4 border-2 border-[#0d4af5] border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                 <span className="text-xs text-muted-foreground">Carregando campanhas e métricas...</span>
               </div>
             </div>
@@ -2976,12 +3091,12 @@ function AdAnalyticsTab({
         <div className={`rounded-xl p-4 flex items-center gap-4 ${
           meta.tokenExpired
             ? "bg-amber-500/5 border border-amber-500/20"
-            : "bg-blue-500/5 border border-[#0d4af5]/20"
+            : "bg-blue-500/5 border border-brand/20"
         }`}>
           <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-            meta.tokenExpired ? "bg-amber-500/10" : "bg-[#0d4af5]/10"
+            meta.tokenExpired ? "bg-amber-500/10" : "bg-brand/10"
           }`}>
-            {meta.tokenExpired ? <AlertTriangle size={20} className="text-amber-500" /> : <Megaphone size={20} className="text-[#0d4af5]" />}
+            {meta.tokenExpired ? <AlertTriangle size={20} className="text-lone-warning" /> : <Megaphone size={20} className="text-brand" />}
           </div>
           <div className="flex-1">
             <h3 className="text-sm font-semibold text-foreground">
@@ -2996,8 +3111,8 @@ function AdAnalyticsTab({
           </div>
           <button onClick={meta.connect} className={`btn-ghost text-xs border ${
             meta.tokenExpired
-              ? "border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
-              : "border-[#0d4af5]/20 text-[#0d4af5] hover:bg-[#0d4af5]/10"
+              ? "border-amber-500/30 text-lone-warning hover:bg-amber-500/10"
+              : "border-brand/20 text-brand hover:bg-brand/10"
           }`}>
             {meta.tokenExpired ? "Reconectar" : "Conectar Meta Ads"}
           </button>
@@ -3008,15 +3123,15 @@ function AdAnalyticsTab({
       {!isUsingRealData && (
         <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3 flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-amber-500/15 flex items-center justify-center shrink-0">
-            <AlertCircle size={16} className="text-amber-500" />
+            <AlertCircle size={16} className="text-lone-warning" />
           </div>
           <div className="flex-1">
-            <p className="text-xs font-semibold text-amber-400">Dados Simulados</p>
-            <p className="text-[10px] text-amber-500/70 mt-0.5">
+            <p className="text-xs font-semibold text-lone-warning">Dados Simulados</p>
+            <p className="text-[10px] text-lone-warning/70 mt-0.5">
               As campanhas e métricas abaixo são fictícias para demonstração. Conecte sua conta Meta Ads para ver dados reais.
             </p>
           </div>
-          <span className="text-[9px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-md uppercase tracking-wider shrink-0">
+          <span className="text-[9px] font-bold text-lone-warning bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-md uppercase tracking-wider shrink-0">
             Demo
           </span>
         </div>
@@ -3098,7 +3213,7 @@ function AdAnalyticsTab({
                 }`}
               >
                 {c.metaAdAccountId && (
-                  <Facebook size={9} className={selectedClient === c.id ? "text-primary" : "text-[#3b6ff5] opacity-70"} />
+                  <Facebook size={9} className={selectedClient === c.id ? "text-primary" : "text-brand opacity-70"} />
                 )}
                 <span className="max-w-[130px] truncate">{c.name}</span>
               </button>
@@ -3134,7 +3249,7 @@ function AdAnalyticsTab({
                   onClick={() => handleSelectAccount(acc.id)}
                   className={`text-xs px-3 py-1.5 rounded-md transition-all ${
                     selectedMetaAccount === acc.id
-                      ? "bg-[#0d4af5] text-white shadow-[0_0_12px_rgba(10,52,245,0.3)]"
+                      ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -3209,7 +3324,7 @@ function AdAnalyticsTab({
                   setShowCustomRange(false);
                 }}
                 disabled={!pendingFrom || !pendingTo}
-                className="text-xs px-2.5 py-1 bg-primary text-white rounded-md font-semibold hover:bg-primary/90 transition-colors disabled:opacity-40"
+                className="text-xs px-2.5 py-1 bg-primary text-primary-foreground rounded-md font-semibold hover:bg-primary/90 transition-colors disabled:opacity-40"
               >
                 OK
               </button>
@@ -3256,10 +3371,10 @@ function AdAnalyticsTab({
 
       {/* Export error banner */}
       {exportAllError && (
-        <div className="flex items-start gap-2.5 px-4 py-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-400 animate-fade-in">
+        <div className="flex items-start gap-2.5 px-4 py-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-lone-warning animate-fade-in">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" />
           <span className="flex-1">{exportAllError}</span>
-          <button onClick={() => setExportAllError(null)} className="text-amber-400/50 hover:text-amber-400 transition-colors">✕</button>
+          <button onClick={() => setExportAllError(null)} className="text-lone-warning/50 hover:text-amber-400 transition-colors">✕</button>
         </div>
       )}
 
@@ -3300,7 +3415,7 @@ function AdAnalyticsTab({
 
       {/* ═══ AI HEALTH OVERVIEW — Premium Hero Section ═══ */}
       {aiAnalysis && (
-        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-surface to-surface overflow-hidden">
+        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card overflow-hidden">
           <div className="p-6">
             <div className="flex items-start gap-6">
               {/* Health Score Ring */}
@@ -3325,8 +3440,8 @@ function AdAnalyticsTab({
                   <div className="bg-card/60 border border-border rounded-xl p-3">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Tendência Gasto</p>
                     <div className="flex items-center gap-1.5 mt-1">
-                      {aiAnalysis.spendTrend === "up" ? <ArrowUpRight size={16} className="text-red-400" /> : aiAnalysis.spendTrend === "down" ? <ArrowDownRight size={16} className="text-[#0d4af5]" /> : <Minus size={16} className="text-muted-foreground" />}
-                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.spendTrend === "up" ? "text-red-400" : aiAnalysis.spendTrend === "down" ? "text-[#0d4af5]" : "text-foreground"}`}>
+                      {aiAnalysis.spendTrend === "up" ? <ArrowUpRight size={16} className="text-lone-danger" /> : aiAnalysis.spendTrend === "down" ? <ArrowDownRight size={16} className="text-brand" /> : <Minus size={16} className="text-muted-foreground" />}
+                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.spendTrend === "up" ? "text-lone-danger" : aiAnalysis.spendTrend === "down" ? "text-brand" : "text-foreground"}`}>
                         {aiAnalysis.spendTrend === "up" ? "Alta" : aiAnalysis.spendTrend === "down" ? "Queda" : "Estável"}
                       </span>
                     </div>
@@ -3334,8 +3449,8 @@ function AdAnalyticsTab({
                   <div className="bg-card/60 border border-border rounded-xl p-3">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Performance</p>
                     <div className="flex items-center gap-1.5 mt-1">
-                      {aiAnalysis.performanceTrend === "improving" ? <TrendingUp size={16} className="text-[#0d4af5]" /> : aiAnalysis.performanceTrend === "declining" ? <TrendingDown size={16} className="text-red-400" /> : <Activity size={16} className="text-muted-foreground" />}
-                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.performanceTrend === "improving" ? "text-[#0d4af5]" : aiAnalysis.performanceTrend === "declining" ? "text-red-400" : "text-foreground"}`}>
+                      {aiAnalysis.performanceTrend === "improving" ? <TrendingUp size={16} className="text-brand" /> : aiAnalysis.performanceTrend === "declining" ? <TrendingDown size={16} className="text-lone-danger" /> : <Activity size={16} className="text-muted-foreground" />}
+                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.performanceTrend === "improving" ? "text-brand" : aiAnalysis.performanceTrend === "declining" ? "text-lone-danger" : "text-foreground"}`}>
                         {aiAnalysis.performanceTrend === "improving" ? "Melhorando" : aiAnalysis.performanceTrend === "declining" ? "Em Queda" : "Estável"}
                       </span>
                     </div>
@@ -3343,9 +3458,9 @@ function AdAnalyticsTab({
                   <div className="bg-card/60 border border-border rounded-xl p-3">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Alertas</p>
                     <div className="flex items-center gap-2 mt-1">
-                      {criticalInsights.length > 0 && <span className="text-lg font-black text-red-400 tabular-nums">{criticalInsights.length}<span className="text-[10px] font-normal"> críticos</span></span>}
-                      {warningInsights.length > 0 && <span className="text-lg font-black text-[#0d4af5] tabular-nums">{warningInsights.length}<span className="text-[10px] font-normal"> atenção</span></span>}
-                      {criticalInsights.length === 0 && warningInsights.length === 0 && <span className="text-lg font-black text-[#0d4af5]">Nenhum</span>}
+                      {criticalInsights.length > 0 && <span className="text-lg font-black text-lone-danger tabular-nums">{criticalInsights.length}<span className="text-[10px] font-normal"> críticos</span></span>}
+                      {warningInsights.length > 0 && <span className="text-lg font-black text-brand tabular-nums">{warningInsights.length}<span className="text-[10px] font-normal"> atenção</span></span>}
+                      {criticalInsights.length === 0 && warningInsights.length === 0 && <span className="text-lg font-black text-brand">Nenhum</span>}
                     </div>
                   </div>
                 </div>
@@ -3354,7 +3469,7 @@ function AdAnalyticsTab({
                 <div className="flex items-center gap-6 text-xs">
                   {aiAnalysis.topPerformer && (
                     <div className="flex items-center gap-2">
-                      <Star size={12} className="text-[#0d4af5]" />
+                      <Star size={12} className="text-brand" />
                       <span className="text-muted-foreground">Melhor:</span>
                       <span className="text-foreground font-semibold">{aiAnalysis.topPerformer.name}</span>
                       <span className="text-primary font-bold">{aiAnalysis.topPerformer.value}</span>
@@ -3362,10 +3477,10 @@ function AdAnalyticsTab({
                   )}
                   {aiAnalysis.worstPerformer && (
                     <div className="flex items-center gap-2">
-                      <ShieldAlert size={12} className="text-red-400" />
+                      <ShieldAlert size={12} className="text-lone-danger" />
                       <span className="text-muted-foreground">Revisar:</span>
                       <span className="text-foreground font-semibold">{aiAnalysis.worstPerformer.name}</span>
-                      <span className="text-red-400 font-bold">{aiAnalysis.worstPerformer.value}</span>
+                      <span className="text-lone-danger font-bold">{aiAnalysis.worstPerformer.value}</span>
                     </div>
                   )}
                 </div>
@@ -3413,10 +3528,10 @@ function AdAnalyticsTab({
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground border border-border">{insight.campaignName}</span>
                       )}
                       <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                        insight.priority === "critical" ? "bg-red-500/10 text-red-400 border border-red-500/20" :
-                        insight.priority === "high" ? "bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/20" :
-                        insight.priority === "medium" ? "bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/15" :
-                        "bg-[#111118] text-muted-foreground border border-[#1e1e2a]"
+                        insight.priority === "critical" ? "bg-red-500/10 text-lone-danger border border-red-500/20" :
+                        insight.priority === "high" ? "bg-brand/10 text-brand border border-brand/20" :
+                        insight.priority === "medium" ? "bg-brand/10 text-brand border border-brand/15" :
+                        "bg-card text-muted-foreground border border-border"
                       }`}>
                         {insight.priority === "critical" ? "Crítico" : insight.priority === "high" ? "Alta" : insight.priority === "medium" ? "Média" : "Baixa"}
                       </span>
@@ -3457,7 +3572,7 @@ function AdAnalyticsTab({
           <Activity size={12} className="text-primary" />
           <span>Última sincronização: {new Date(lastSyncTimestamp).toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</span>
           {filteredCampaigns.some(c => c.hasData === false) && (
-            <span className="text-amber-500 flex items-center gap-1">
+            <span className="text-lone-warning flex items-center gap-1">
               <AlertCircle size={11} />
               {filteredCampaigns.filter(c => c.hasData === false).length} campanha(s) sem dados no período
             </span>
@@ -3489,29 +3604,29 @@ function AdAnalyticsTab({
             return "";
           })();
           return (
-            <div key={m.key} className={`rounded-xl border border-[#1e1e2a] bg-[#111118] p-4 text-center transition-all ${kpiClass || "hover:border-[#0d4af5]/30 hover:shadow-[0_0_15px_rgba(10,52,245,0.08)]"}`}>
+            <div key={m.key} className={`rounded-xl border border-border bg-card p-4 text-center transition-all ${kpiClass || "hover:border-brand/30"}`}>
               <div className={`w-9 h-9 mx-auto rounded-lg flex items-center justify-center mb-2 ${
                 kpiClass === "kpi-danger" ? "bg-red-500/10 border border-red-500/20" :
                 kpiClass === "kpi-warning" ? "bg-amber-500/10 border border-amber-500/20" :
-                "bg-[#0d4af5]/10 border border-[#0d4af5]/15"
+                "bg-brand/10 border border-brand/15"
               }`}>
                 <MIcon size={16} className={
-                  kpiClass === "kpi-danger" ? "text-red-400" :
-                  kpiClass === "kpi-warning" ? "text-amber-400" :
-                  "text-[#0d4af5]"
+                  kpiClass === "kpi-danger" ? "text-lone-danger" :
+                  kpiClass === "kpi-warning" ? "text-lone-warning" :
+                  "text-brand"
                 } />
               </div>
               <p className={`text-xl font-black tabular-nums ${
-                kpiClass === "kpi-danger" ? "text-red-400" :
-                kpiClass === "kpi-warning" ? "text-amber-400" :
+                kpiClass === "kpi-danger" ? "text-lone-danger" :
+                kpiClass === "kpi-warning" ? "text-lone-warning" :
                 "text-foreground"
               }`}>{m.format(val)}</p>
               <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider mt-0.5">{m.label}</p>
               {kpiClass && (
                 <p className={`text-[9px] mt-1 font-semibold uppercase tracking-wider ${
-                  kpiClass === "kpi-good" ? "text-[#0d4af5]" :
-                  kpiClass === "kpi-warning" ? "text-amber-400" :
-                  "text-red-400"
+                  kpiClass === "kpi-good" ? "text-brand" :
+                  kpiClass === "kpi-warning" ? "text-lone-warning" :
+                  "text-lone-danger"
                 }`}>
                   {kpiClass === "kpi-good" ? "● Saudável" : kpiClass === "kpi-warning" ? "● Atenção" : "● Crítico"}
                 </p>
@@ -3617,10 +3732,10 @@ function AdAnalyticsTab({
             if (report.activeCampaigns === 0) return null;
             return (
               <div key={clientId} className={`rounded-xl border overflow-hidden ${
-                report.urgency === "critical" ? "border-red-500/20" : report.urgency === "warning" ? "border-[#0d4af5]/15" : "border-primary/20"
+                report.urgency === "critical" ? "border-red-500/20" : report.urgency === "warning" ? "border-brand/15" : "border-primary/20"
               }`}>
                 <div className={`px-5 py-4 ${
-                  report.urgency === "critical" ? "bg-red-500/[0.03]" : report.urgency === "warning" ? "bg-[#3b6ff5]/[0.03]" : "bg-primary/[0.03]"
+                  report.urgency === "critical" ? "bg-red-500/[0.03]" : report.urgency === "warning" ? "bg-brand/[0.03]" : "bg-primary/[0.03]"
                 }`}>
                   <div className="flex items-center gap-4">
                     <div className="shrink-0">
@@ -3630,9 +3745,9 @@ function AdAnalyticsTab({
                       <div className="flex items-center gap-2 mb-2">
                         <h4 className="text-sm font-bold text-foreground">{report.accountName}</h4>
                         <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                          report.urgency === "critical" ? "bg-red-500/10 text-red-400 border border-red-500/20" :
-                          report.urgency === "warning" ? "bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/15" :
-                          "bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/20"
+                          report.urgency === "critical" ? "bg-red-500/10 text-lone-danger border border-red-500/20" :
+                          report.urgency === "warning" ? "bg-brand/10 text-brand border border-brand/15" :
+                          "bg-brand/10 text-brand border border-brand/20"
                         }`}>
                           {report.urgency === "critical" ? "CRÍTICO" : report.urgency === "warning" ? "ATENÇÃO" : "SAUDÁVEL"}
                         </span>
@@ -3642,20 +3757,20 @@ function AdAnalyticsTab({
                       <div className="grid grid-cols-2 gap-3">
                         {/* Positives */}
                         <div>
-                          <p className="text-[10px] text-[#0d4af5] font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                          <p className="text-[10px] text-brand font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1">
                             <CheckCircle size={10} /> O que está bom
                           </p>
                           <div className="space-y-1">
                             {report.positives.slice(0, 3).map((p, i) => (
                               <p key={i} className="text-xs text-muted-foreground leading-relaxed flex items-start gap-1.5">
-                                <span className="text-[#0d4af5] mt-0.5 shrink-0">+</span> {p}
+                                <span className="text-brand mt-0.5 shrink-0">+</span> {p}
                               </p>
                             ))}
                           </div>
                         </div>
                         {/* Improvements */}
                         <div>
-                          <p className="text-[10px] text-[#3b6ff5] font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                          <p className="text-[10px] text-brand font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1">
                             <AlertTriangle size={10} /> O que melhorar
                           </p>
                           <div className="space-y-1">
@@ -3664,7 +3779,7 @@ function AdAnalyticsTab({
                             ) : (
                               report.improvements.slice(0, 3).map((imp, i) => (
                                 <p key={i} className="text-xs text-muted-foreground leading-relaxed flex items-start gap-1.5">
-                                  <span className="text-[#3b6ff5] mt-0.5 shrink-0">!</span> {imp}
+                                  <span className="text-brand mt-0.5 shrink-0">!</span> {imp}
                                 </p>
                               ))
                             )}
@@ -3691,7 +3806,7 @@ function AdAnalyticsTab({
             <h3 className="text-sm font-semibold text-foreground">Campanhas Ativas ({filteredCampaigns.filter((c) => c.status === "active").length})</h3>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-[#0d4af5]" /> {filteredCampaigns.filter((c) => c.status === "active").length} ativas</span>
+            <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-primary" /> {filteredCampaigns.filter((c) => c.status === "active").length} ativas</span>
             {statusFilter === "all" && <span className="text-[10px] text-muted-foreground/60">Mostrando todas as campanhas</span>}
           </div>
         </div>
@@ -3719,9 +3834,9 @@ function AdAnalyticsTab({
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-semibold text-foreground truncate">{camp.name}</p>
                       <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${statusInfo?.cls}`}>{statusInfo?.label}</span>
-                      {!isUsingRealData && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold uppercase tracking-wider">Simulado</span>}
-                      {isUsingRealData && camp.hasData === false && <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-500/10 text-muted-foreground border border-zinc-500/20 font-bold uppercase tracking-wider">Sem dados</span>}
-                      {budgetPct > 90 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 font-semibold">Verba {budgetPct.toFixed(0)}%</span>}
+                      {!isUsingRealData && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 font-bold uppercase tracking-wider">Simulado</span>}
+                      {isUsingRealData && camp.hasData === false && <span className="text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border font-bold uppercase tracking-wider">Sem dados</span>}
+                      {budgetPct > 90 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-lone-danger border border-red-500/20 font-semibold">Verba {budgetPct.toFixed(0)}%</span>}
                     </div>
                     <div className="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground">
                       <span>{camp.clientName}</span>
@@ -3745,7 +3860,7 @@ function AdAnalyticsTab({
                       <p className="text-[10px] text-muted-foreground">Conv</p>
                     </div>
                     <div className="text-right">
-                      <p className={`font-bold tabular-nums ${camp.ctr >= 2 ? "text-[#0d4af5]" : camp.ctr < 0.5 ? "text-red-400" : "text-foreground"}`}>{camp.ctr.toFixed(2)}%</p>
+                      <p className={`font-bold tabular-nums ${camp.ctr >= 2 ? "text-brand" : camp.ctr < 0.5 ? "text-lone-danger" : "text-foreground"}`}>{camp.ctr.toFixed(2)}%</p>
                       <p className="text-[10px] text-muted-foreground">CTR</p>
                     </div>
                     {isExpanded ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
@@ -3785,7 +3900,7 @@ function AdAnalyticsTab({
                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all ${
-                              budgetPct > 90 ? "bg-red-500" : budgetPct > 70 ? "bg-[#3b6ff5]" : "bg-primary"
+                              budgetPct > 90 ? "bg-red-500" : budgetPct > 70 ? "bg-primary/90" : "bg-primary"
                             }`}
                             style={{ width: `${Math.min(budgetPct, 100)}%` }}
                           />
@@ -3841,8 +3956,13 @@ function AdAnalyticsTab({
 // INVESTMENT CONTROL TAB
 // ══════════════════════════════════════════════════════════════
 
-const INVESTMENT_BLUE = "#0d4af5";
-const INVESTMENT_BLUE_LIGHT = "#3b6ff5";
+// Cores do tema (funcionam no marinho e no creme)
+const INVESTMENT_BLUE = "var(--lone-info)";
+const INVESTMENT_BLUE_LIGHT = "var(--lone-info)";
+const INVESTMENT_WARNING = "var(--lone-warning)";
+const INVESTMENT_DANGER = "var(--lone-danger)";
+const INVESTMENT_SLOW = "var(--chart-4)";
+const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
 function fmtBRL(value: number): string {
   return value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4028,10 +4148,10 @@ function InvestmentControlTab({
   })();
 
   const pacingColor = {
-    ok:       INVESTMENT_BLUE,       // #0d4af5
-    warning:  "#f59e0b",             // amber
-    critical: "#ef4444",             // red
-    slow:     "#a78bfa",             // purple — underperforming
+    ok:       INVESTMENT_BLUE,
+    warning:  INVESTMENT_WARNING,
+    critical: INVESTMENT_DANGER,
+    slow:     INVESTMENT_SLOW,       // abaixo do ritmo
   }[pacingStatus];
 
   const pacingLabel = {
@@ -4082,7 +4202,7 @@ function InvestmentControlTab({
             />
             {/* Time marker */}
             <div
-              className="absolute top-1/2 -translate-y-1/2 w-0.5 h-3 rounded-full bg-white/60"
+              className="absolute top-1/2 -translate-y-1/2 w-0.5 h-3 rounded-full bg-foreground/60"
               style={{ left: `${timePctBar}%` }}
               title={`Dia ${currentDay} de ${daysInMonth}`}
             />
@@ -4114,21 +4234,21 @@ function InvestmentControlTab({
               : cDeviation > 15 ? "warning"
               : cDeviation < -15 ? "slow"
               : "ok";
-            const cColor = { ok: INVESTMENT_BLUE, warning: "#f59e0b", critical: "#ef4444", slow: "#a78bfa" }[cStatus];
+            const cColor = { ok: INVESTMENT_BLUE, warning: INVESTMENT_WARNING, critical: INVESTMENT_DANGER, slow: INVESTMENT_SLOW }[cStatus];
             return (
               <button
                 key={c.id}
                 onClick={() => setSelectedId(c.id)}
                 className={`w-full text-left p-3 rounded-xl border transition-all ${
                   isSelected
-                    ? "border-[#0d4af5]/40 bg-[#0d4af5]/8"
-                    : "border-border bg-card hover:border-[#0d4af5]/20"
+                    ? "border-brand/40 bg-brand/8"
+                    : "border-border bg-card hover:border-brand/20"
                 }`}
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className={`w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                      isSelected ? "bg-[#0d4af5]/20 text-[#3b6ff5]" : "bg-muted text-muted-foreground"
+                      isSelected ? "bg-brand/20 text-brand" : "bg-muted text-muted-foreground"
                     }`}>
                       {c.name[0]}
                     </div>
@@ -4146,7 +4266,7 @@ function InvestmentControlTab({
                     style={{ width: `${pct}%`, backgroundColor: cColor }}
                   />
                   <div
-                    className="absolute top-1/2 -translate-y-1/2 w-px h-2.5 rounded-full bg-white/50"
+                    className="absolute top-1/2 -translate-y-1/2 w-px h-2.5 rounded-full bg-foreground/60"
                     style={{ left: `${timePctBar}%` }}
                   />
                 </div>
@@ -4162,15 +4282,15 @@ function InvestmentControlTab({
         {/* Right: Detail panel */}
         <div className="flex-1 min-w-0">
           <div className="bg-card border rounded-2xl overflow-hidden"
-            style={{ borderColor: `${INVESTMENT_BLUE}25` }}
+            style={{ borderColor: tint(INVESTMENT_BLUE, 22) }}
           >
             {/* Panel header */}
             <div className="flex items-center justify-between px-5 py-4 border-b"
-              style={{ borderColor: `${INVESTMENT_BLUE}20`, background: `linear-gradient(to right, ${INVESTMENT_BLUE}08, transparent)` }}
+              style={{ borderColor: tint(INVESTMENT_BLUE, 16), background: tint(INVESTMENT_BLUE, 4) }}
             >
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold"
-                  style={{ backgroundColor: `${INVESTMENT_BLUE}20`, color: INVESTMENT_BLUE_LIGHT }}
+                  style={{ backgroundColor: tint(INVESTMENT_BLUE, 14), color: INVESTMENT_BLUE_LIGHT }}
                 >
                   {selectedClient.name[0]}
                 </div>
@@ -4183,7 +4303,7 @@ function InvestmentControlTab({
               </div>
               <div className="flex items-center gap-2">
                 {!isUsingRealData && (
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold uppercase tracking-wider">
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 font-bold uppercase tracking-wider">
                     Dados simulados
                   </span>
                 )}
@@ -4199,14 +4319,14 @@ function InvestmentControlTab({
               {/* ALERTS — pacing-aware */}
               {pacingStatus === "critical" && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-red-500/25 bg-red-500/8">
-                  <AlertOctagon size={16} className="text-red-400 shrink-0 mt-0.5" />
+                  <AlertOctagon size={16} className="text-lone-danger shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-red-400">
+                    <p className="text-sm font-semibold text-lone-danger">
                       {projectedEndDay < 25
                         ? `Verba acaba no dia ~${projectedEndDay} — antes do fim do mês`
                         : "Gasto acima de 30% do ritmo esperado"}
                     </p>
-                    <p className="text-xs text-red-400/70 mt-0.5">
+                    <p className="text-xs text-lone-danger/70 mt-0.5">
                       Esperado até hoje: <strong>R$ {fmtBRL(expectedSpend)}</strong> · Gasto real: <strong>R$ {fmtBRL(monthlySpend)}</strong> · Desvio: +{deviationPct.toFixed(0)}%
                     </p>
                   </div>
@@ -4214,10 +4334,10 @@ function InvestmentControlTab({
               )}
               {pacingStatus === "warning" && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/8">
-                  <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                  <AlertTriangle size={16} className="text-lone-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-400">Ritmo de gasto elevado — monitorar</p>
-                    <p className="text-xs text-amber-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-lone-warning">Ritmo de gasto elevado — monitorar</p>
+                    <p className="text-xs text-lone-warning/70 mt-0.5">
                       Esperado até hoje: <strong>R$ {fmtBRL(expectedSpend)}</strong> · Gasto real: <strong>R$ {fmtBRL(monthlySpend)}</strong> · Desvio: +{deviationPct.toFixed(0)}%
                     </p>
                   </div>
@@ -4225,10 +4345,10 @@ function InvestmentControlTab({
               )}
               {pacingStatus === "slow" && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-purple-500/25 bg-purple-500/8">
-                  <AlertCircle size={16} className="text-purple-400 shrink-0 mt-0.5" />
+                  <AlertCircle size={16} className="text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-purple-400">Campanha abaixo do ritmo — verba sobrando</p>
-                    <p className="text-xs text-purple-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-purple-600 dark:text-purple-400">Campanha abaixo do ritmo — verba sobrando</p>
+                    <p className="text-xs text-purple-600/80 dark:text-purple-400/70 mt-0.5">
                       Esperado até hoje: <strong>R$ {fmtBRL(expectedSpend)}</strong> · Gasto real: <strong>R$ {fmtBRL(monthlySpend)}</strong> · Desvio: {deviationPct.toFixed(0)}%
                     </p>
                   </div>
@@ -4236,10 +4356,10 @@ function InvestmentControlTab({
               )}
               {boletoAt80 && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10">
-                  <Banknote size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                  <Banknote size={16} className="text-lone-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-400">Gerar novo boleto para {selectedClient.name}</p>
-                    <p className="text-xs text-amber-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-lone-warning">Gerar novo boleto para {selectedClient.name}</p>
+                    <p className="text-xs text-lone-warning/70 mt-0.5">
                       {spendPct.toFixed(0)}% do orçamento consumido · Pagamento via Boleto — providencie o próximo aporte.
                     </p>
                   </div>
@@ -4247,10 +4367,10 @@ function InvestmentControlTab({
               )}
               {balanceWarnDays && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/8">
-                  <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                  <AlertTriangle size={16} className="text-lone-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-400">Saldo baixo — aporte próximo</p>
-                    <p className="text-xs text-amber-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-lone-warning">Saldo baixo — aporte próximo</p>
+                    <p className="text-xs text-lone-warning/70 mt-0.5">
                       Saldo restante <strong>R$ {fmtBRL(remaining)}</strong> pode não cobrir os próximos {daysLeft} dias.
                       {daysUntilPayment !== null && <> Próximo aporte em <strong>{daysUntilPayment} dia(s)</strong>.</>}
                     </p>
@@ -4267,7 +4387,7 @@ function InvestmentControlTab({
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold border"
-                      style={{ color: pacingColor, borderColor: `${pacingColor}40`, backgroundColor: `${pacingColor}12` }}
+                      style={{ color: pacingColor, borderColor: tint(pacingColor, 30), backgroundColor: tint(pacingColor, 9) }}
                     >
                       {pacingLabel}
                     </span>
@@ -4289,14 +4409,14 @@ function InvestmentControlTab({
                     className="absolute top-0 bottom-0 w-0.5 rounded-full z-10"
                     style={{
                       left: `${timePctBar}%`,
-                      backgroundColor: "rgba(255,255,255,0.8)",
-                      boxShadow: "0 0 4px rgba(255,255,255,0.5)",
+                      backgroundColor: "var(--lone-text-primary)",
+                      opacity: 0.75,
                     }}
                     title={`Dia ${currentDay} de ${daysInMonth} (${timePctBar.toFixed(0)}% do mês)`}
                   />
                   {/* Day label on the marker */}
                   <div
-                    className="absolute -top-5 text-[9px] font-bold text-white/70 -translate-x-1/2 whitespace-nowrap"
+                    className="absolute -top-5 text-[9px] font-bold text-muted-foreground -translate-x-1/2 whitespace-nowrap"
                     style={{ left: `${timePctBar}%` }}
                   >
                     dia {currentDay}
@@ -4326,7 +4446,7 @@ function InvestmentControlTab({
                   <div className="bg-muted/40 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Diária Real (Meta)</p>
                     <p className="text-sm font-bold tabular-nums mt-0.5"
-                      style={{ color: avgDailyBurn > idealDailyBudget * 1.15 ? "#ef4444" : avgDailyBurn < idealDailyBudget * 0.85 ? "#a78bfa" : pacingColor }}
+                      style={{ color: avgDailyBurn > idealDailyBudget * 1.15 ? INVESTMENT_DANGER : avgDailyBurn < idealDailyBudget * 0.85 ? INVESTMENT_SLOW : pacingColor }}
                     >
                       R$ {fmtBRL(avgDailyBurn)}
                     </p>
@@ -4334,7 +4454,7 @@ function InvestmentControlTab({
                   </div>
                   <div className="bg-muted/40 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Projeção Fim</p>
-                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${projectedEndDay < 25 ? "text-red-400" : projectedEndDay <= daysInMonth ? "text-foreground" : "text-primary"}`}>
+                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${projectedEndDay < 25 ? "text-lone-danger" : projectedEndDay <= daysInMonth ? "text-foreground" : "text-primary"}`}>
                       {avgDailyBurn > 0 ? `Dia ~${Math.min(projectedEndDay, 99)}` : "—"}
                     </p>
                     <p className="text-[9px] text-muted-foreground">
@@ -4353,13 +4473,13 @@ function InvestmentControlTab({
                   </div>
                   <div className="bg-muted/50 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Saldo</p>
-                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${remaining > 0 ? "text-primary" : "text-red-400"}`}>
+                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${remaining > 0 ? "text-primary" : "text-lone-danger"}`}>
                       R$ {fmtBRL(remaining)}
                     </p>
                   </div>
                   <div className="bg-muted/50 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Hoje</p>
-                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${todaySpend > idealDailyBudget * 1.15 ? "text-red-400" : "text-foreground"}`}>
+                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${todaySpend > idealDailyBudget * 1.15 ? "text-lone-danger" : "text-foreground"}`}>
                       R$ {fmtBRL(todaySpend)}
                     </p>
                   </div>
@@ -4392,7 +4512,7 @@ function InvestmentControlTab({
                           updateForm(selectedId, { monthlyRaw: fmtBRL(monthly) });
                         }}
                         placeholder="0,00"
-                        className="w-full bg-muted border border-border rounded-lg pl-8 pr-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/60 font-mono tabular-nums transition-colors"
+                        className="w-full bg-muted border border-border rounded-lg pl-8 pr-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/60 font-mono tabular-nums transition-colors"
                       />
                     </div>
                     <p className="text-[10px] text-muted-foreground">Alterar atualiza a diária automaticamente</p>
@@ -4413,7 +4533,7 @@ function InvestmentControlTab({
                           updateForm(selectedId, { dailyRaw: fmtBRL(daily) });
                         }}
                         placeholder="0,00"
-                        className="w-full bg-muted border border-border rounded-lg pl-8 pr-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/60 font-mono tabular-nums transition-colors"
+                        className="w-full bg-muted border border-border rounded-lg pl-8 pr-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/60 font-mono tabular-nums transition-colors"
                       />
                     </div>
                     <p className="text-[10px] text-muted-foreground">Alterar recalcula o mensal proporcional</p>
@@ -4427,7 +4547,7 @@ function InvestmentControlTab({
                     <span>
                       R$ {fmtBRL(monthlyBudget)} ÷ {daysInMonth} dias = <span className="text-foreground font-semibold">R$ {fmtBRL(idealDailyBudget)}/dia</span>
                       {avgDailyBurn > 0 && (
-                        <> · Queima real: <span className={avgDailyBurn > idealDailyBudget * 1.15 ? "text-red-400 font-semibold" : "text-primary font-semibold"}>R$ {fmtBRL(avgDailyBurn)}/dia</span></>
+                        <> · Queima real: <span className={avgDailyBurn > idealDailyBudget * 1.15 ? "text-lone-danger font-semibold" : "text-primary font-semibold"}>R$ {fmtBRL(avgDailyBurn)}/dia</span></>
                       )}
                     </span>
                   </div>
@@ -4444,7 +4564,7 @@ function InvestmentControlTab({
                   <select
                     value={form.paymentMethod}
                     onChange={(e) => updateForm(selectedId, { paymentMethod: e.target.value as InvestmentPaymentMethod })}
-                    className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/60 transition-colors"
+                    className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/60 transition-colors"
                   >
                     <option value="pix">PIX</option>
                     <option value="boleto">Boleto</option>
@@ -4462,10 +4582,10 @@ function InvestmentControlTab({
                       type="date"
                       value={form.nextPaymentDate}
                       onChange={(e) => updateForm(selectedId, { nextPaymentDate: e.target.value })}
-                      className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/60 transition-colors"
+                      className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/60 transition-colors"
                     />
                     {daysUntilPayment !== null && (
-                      <p className={`text-[10px] font-medium ${daysUntilPayment <= 3 ? "text-amber-400" : "text-muted-foreground"}`}>
+                      <p className={`text-[10px] font-medium ${daysUntilPayment <= 3 ? "text-lone-warning" : "text-muted-foreground"}`}>
                         {daysUntilPayment <= 0 ? "Aporte vencido!" : `Em ${daysUntilPayment} dia(s)`}
                       </p>
                     )}
@@ -4497,7 +4617,7 @@ function InvestmentControlTab({
                     <CheckCircle size={13} /> Salvo com sucesso!
                   </span>
                 ) : form.dirty ? (
-                  <span className="text-xs text-amber-400 flex items-center gap-1.5">
+                  <span className="text-xs text-lone-warning flex items-center gap-1.5">
                     <AlertCircle size={13} /> Alterações não salvas
                   </span>
                 ) : (
@@ -4508,8 +4628,8 @@ function InvestmentControlTab({
                   disabled={!form.dirty}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all disabled:opacity-40"
                   style={{
-                    backgroundColor: form.dirty ? INVESTMENT_BLUE : undefined,
-                    color: form.dirty ? "#fff" : undefined,
+                    backgroundColor: form.dirty ? "oklch(var(--primary))" : undefined,
+                    color: form.dirty ? "oklch(var(--primary-foreground))" : undefined,
                   }}
                 >
                   <Save size={13} />
@@ -4576,8 +4696,8 @@ function ContentRequestModal({
       >
         <div className="flex items-center justify-between p-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#3b6ff5]/15 flex items-center justify-center">
-              <FileText size={16} className="text-[#3b6ff5]" />
+            <div className="w-8 h-8 rounded-lg bg-brand/15 flex items-center justify-center">
+              <FileText size={16} className="text-brand" />
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground">Solicitar Conteúdo</h3>

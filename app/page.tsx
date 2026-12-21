@@ -38,9 +38,9 @@ import DesignQueue from "@/components/sector/DesignQueue";
 import BudgetAlert from "@/components/sector/BudgetAlert";
 import SmartAlerts from "@/components/SmartAlerts";
 import SystemAlertBanner from "@/components/SystemAlertBanner";
-import MetaHealthCard from "@/components/MetaHealthCard";
 import ClientHealthRadar from "@/components/ClientHealthRadar";
 import PlatformUpdatesWidget from "@/components/PlatformUpdatesWidget";
+import { markNoticesSeen, useSeenNotices } from "@/components/noticeSeen";
 
 
 function hoursSince(isoString?: string): number {
@@ -56,7 +56,18 @@ const STATUS_FILTER_CONFIG = [
   { key: "onboarding", label: "Onboarding" },
 ];
 
-// ── Notice Form (Admin/Manager only) ──
+// Só apresentação: datas ISO dos avisos viram "21/12 · 09:00"; qualquer outro texto passa direto.
+function fmtNoticeDate(value?: string): string {
+  if (!value) return "";
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return value;
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return value;
+  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " ·");
+}
+
+const COLLAPSED_NOTICES = 4;
+
+// ── Avisos da Empresa: lugar único dos avisos (urgentes no topo, "novo" até o usuário marcar) ──
 function NoticeFormBlock() {
   const notices = useOperationalStore((s) => s.notices);
   const addNotice = useOperationalStore((s) => s.addNotice);
@@ -68,6 +79,12 @@ function NoticeFormBlock() {
   });
 
   const [formSuccess, setFormSuccess] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const seen = useSeenNotices();
+  const unseenCount = notices.filter((n) => !seen.has(n.id)).length;
+  // Urgentes primeiro, depois os mais recentes (ordem original do store)
+  const ordered = useMemo(() => [...notices.filter((n) => n.urgent), ...notices.filter((n) => !n.urgent)], [notices]);
+  const visibleNotices = showAll ? ordered.slice(0, 30) : ordered.slice(0, COLLAPSED_NOTICES);
 
   const handleAdd = () => {
     if (!form.title.trim()) return;
@@ -87,22 +104,37 @@ function NoticeFormBlock() {
 
   return (
     <div className="card">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="font-semibold text-foreground flex items-center gap-2">
+      <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1.5 mb-3">
+        <h3 className="text-[15px] font-semibold text-foreground flex items-center gap-2 whitespace-nowrap">
           <Megaphone size={15} className="text-muted-foreground" />
           Avisos da Empresa
+          {unseenCount > 0 && (
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-brand/15 text-brand tabular-nums whitespace-nowrap">
+              {unseenCount} {unseenCount === 1 ? "novo" : "novos"}
+            </span>
+          )}
         </h3>
+        <div className="flex items-center gap-3">
+        {unseenCount > 0 && (
+          <button
+            onClick={() => markNoticesSeen(notices.map((n) => n.id))}
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+          >
+            Marcar como lidos
+          </button>
+        )}
         {(role === "admin" || role === "manager") && (
           <button
             onClick={() => setShowForm(!showForm)}
-            className="text-xs text-primary hover:text-foreground transition-colors flex items-center gap-1"
+            className="text-xs font-medium text-brand hover:text-foreground transition-colors flex items-center gap-1 whitespace-nowrap"
           >
             + Novo Aviso
           </button>
         )}
+        </div>
       </div>
       {showForm && (role === "admin" || role === "manager") && (
-        <div className="mb-3 p-3 bg-primary/10 border border-primary/20 rounded-xl space-y-2">
+        <div className="mb-3 p-3 bg-muted/60 border border-border rounded-xl space-y-2">
           <input
             value={form.title}
             onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
@@ -141,57 +173,67 @@ function NoticeFormBlock() {
                 type="checkbox"
                 checked={form.urgent}
                 onChange={(e) => setForm((p) => ({ ...p, urgent: e.target.checked }))}
-                className="w-3.5 h-3.5 accent-red-400"
+                className="w-3.5 h-3.5 accent-[var(--lone-danger)]"
               />
-              <span className="text-xs text-red-500">Urgente</span>
+              <span className="text-xs text-lone-danger">Urgente</span>
             </label>
             <div className="flex items-center gap-2">
-              {formSuccess && <span className="text-xs text-[#0d4af5] font-medium flex items-center gap-1"><CheckCircle2 size={12} /> Publicado!</span>}
+              {formSuccess && <span className="text-xs text-brand font-medium flex items-center gap-1"><CheckCircle2 size={12} /> Publicado!</span>}
               <button onClick={() => setShowForm(false)} className="text-xs text-muted-foreground hover:text-foreground">Cancelar</button>
               <button onClick={handleAdd} disabled={formSuccess} className="btn-primary text-xs flex items-center gap-1 disabled:opacity-50"><Send size={11} /> Publicar</button>
             </div>
           </div>
         </div>
       )}
-      <div className="space-y-2 max-h-64 overflow-auto">
+      <ul className={`divide-y divide-border/60 ${showAll ? "max-h-80 overflow-auto" : ""}`}>
         {notices.length === 0 && (
-          <p className="text-xs text-muted-foreground/70 text-center py-5">Nenhum aviso. Tudo sob controle.</p>
+          <li className="text-xs text-muted-foreground/70 text-center py-5">Nenhum aviso. Tudo sob controle.</li>
         )}
-        {notices.slice(0, 8).map((notice) => {
-          const catIcon = notice.category === "meeting" ? "📅" : notice.category === "deadline" ? "⏰" : notice.category === "reminder" ? "🔔" : "";
+        {visibleNotices.map((notice) => {
+          const catLabel = notice.category === "meeting" ? "Reunião" : notice.category === "deadline" ? "Prazo" : notice.category === "reminder" ? "Lembrete" : "";
+          const isNew = !seen.has(notice.id);
           return (
-            <div key={notice.id} className={`p-3 rounded-lg border text-sm ${
-              notice.urgent ? "bg-red-500/10 border-red-500/20"
-              : notice.category === "meeting" ? "bg-blue-500/5 border-[#0d4af5]/20"
-              : "bg-muted border-transparent"
-            }`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {catIcon && <span className="text-xs">{catIcon}</span>}
-                  <p className={`font-medium text-xs ${notice.urgent ? "text-red-500" : "text-foreground"}`}>{notice.title}</p>
+            <li key={notice.id} className="flex items-start gap-2.5 py-2.5 first:pt-1 group">
+              <span
+                className={`mt-[7px] w-1.5 h-1.5 rounded-full shrink-0 ${notice.urgent ? "bg-lone-danger" : isNew ? "bg-brand" : "bg-border"}`}
+                aria-hidden="true"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className={`text-[13px] text-foreground ${isNew ? "font-semibold" : "font-medium"}`}>{notice.title}</p>
+                  {notice.urgent && <span className="text-[10px] font-medium text-lone-danger bg-lone-danger/10 px-1.5 py-0.5 rounded">Urgente</span>}
+                  {catLabel && <span className="text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{catLabel}</span>}
+                  {notice.scheduledAt && (
+                    <span className="text-[10px] text-brand bg-brand/10 px-1.5 py-0.5 rounded tabular-nums">
+                      {new Date(notice.scheduledAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  )}
                 </div>
-                {(role === "admin" || role === "manager") && (
-                  <button
-                    onClick={() => { if (window.confirm("Tem certeza que deseja excluir este aviso?")) deleteNotice(notice.id); }}
-                    className="text-muted-foreground/50 hover:text-red-500 transition-colors shrink-0 p-0.5"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
+                {notice.body && <p className="text-muted-foreground text-xs mt-0.5 line-clamp-2">{notice.body}</p>}
+                <p className="text-muted-foreground/70 text-[11px] mt-0.5">por {notice.createdBy} · {fmtNoticeDate(notice.createdAt)}</p>
               </div>
-              {notice.body && <p className="text-muted-foreground text-xs mt-0.5">{notice.body}</p>}
-              <div className="flex items-center gap-2 mt-1">
-                <p className="text-muted-foreground/50 text-xs">por {notice.createdBy} · {notice.createdAt}</p>
-                {notice.scheduledAt && (
-                  <span className="text-xs text-[#0d4af5] bg-[#0d4af5]/10 px-1.5 py-0.5 rounded">
-                    {new Date(notice.scheduledAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                )}
-              </div>
-            </div>
+              {(role === "admin" || role === "manager") && (
+                <button
+                  onClick={() => { if (window.confirm("Tem certeza que deseja excluir este aviso?")) deleteNotice(notice.id); }}
+                  className="text-muted-foreground/60 hover:text-lone-danger transition-colors shrink-0 p-0.5"
+                  title="Excluir aviso"
+                  aria-label="Excluir aviso"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ul>
+      {notices.length > COLLAPSED_NOTICES && (
+        <button
+          onClick={() => setShowAll((v) => !v)}
+          className="mt-1 text-xs font-medium text-brand hover:text-foreground transition-colors"
+        >
+          {showAll ? "Mostrar menos" : `Ver todos os ${notices.length} avisos`}
+        </button>
+      )}
     </div>
   );
 }
@@ -277,8 +319,8 @@ function EmployeeDashboard() {
   return (
     <>
       {/* Greeting */}
-      <div className="bg-gradient-to-r from-[#0d4af5]/10 to-transparent border border-[#0d4af5]/20 rounded-2xl p-5">
-        <h2 className="text-lg font-bold text-foreground">
+      <div className="card !p-5">
+        <h2 className="text-xl font-semibold text-foreground tracking-tight">
           {greeting}, {currentUser.split(" ")[0]}!
         </h2>
         <p className="text-sm text-muted-foreground mt-1">
@@ -295,8 +337,8 @@ function EmployeeDashboard() {
           label="Tarefas Pendentes"
           value={myTasks.length}
           sub={`${myCompletedTasks.length} concluídas`}
-          iconColor="text-primary"
-          iconBg="bg-primary/10"
+          iconColor="text-brand"
+          iconBg="bg-brand/10"
           href="/calendar"
         />
         <MetricCard
@@ -304,37 +346,39 @@ function EmployeeDashboard() {
           label="Taxa de Conclusão"
           value={`${performance.rate}%`}
           sub={`${performance.done}/${performance.total} tarefas`}
-          iconColor={performance.rate >= 80 ? "text-[#0d4af5]" : performance.rate >= 50 ? "text-[#3b6ff5]" : "text-red-500"}
-          iconBg={performance.rate >= 80 ? "bg-[#0d4af5]/10" : performance.rate >= 50 ? "bg-[#0d4af5]/10" : "bg-red-500/10"}
+          iconColor={performance.rate >= 80 ? "text-brand" : performance.rate >= 50 ? "text-brand" : "text-red-500"}
+          iconBg={performance.rate >= 80 ? "bg-brand/10" : performance.rate >= 50 ? "bg-brand/10" : "bg-red-500/10"}
           href="/calendar"
         />
         {role === "social" && (
           <>
-            <MetricCard icon={Instagram} label="Publicados" value={performance.published} sub="este mês" iconColor="text-[#0d4af5]" iconBg="bg-[#0d4af5]/10" href="/social" />
-            <MetricCard icon={FileText} label="No Pipeline" value={performance.inPipeline} sub="cards em andamento" iconColor="text-primary" iconBg="bg-primary/10" href="/social" />
+            <MetricCard icon={Instagram} label="Publicados" value={performance.published} sub="este mês" iconColor="text-brand" iconBg="bg-brand/10" href="/social" />
+            <MetricCard icon={FileText} label="No Pipeline" value={performance.inPipeline} sub="cards em andamento" iconColor="text-brand" iconBg="bg-brand/10" href="/social" />
           </>
         )}
         {role === "traffic" && (
           <>
-            <MetricCard icon={Users} label="Meus Clientes" value={myClients.filter((c) => c.status !== "onboarding").length} sub="em operação" iconColor="text-primary" iconBg="bg-primary/10" href="/clients" />
+            <MetricCard icon={Users} label="Meus Clientes" value={myClients.filter((c) => c.status !== "onboarding").length} sub="em operação" iconColor="text-brand" iconBg="bg-brand/10" href="/clients" />
             <MetricCard
               icon={Zap}
               label="Suporte Hoje"
               value={`${performance.supportDone}/${performance.supportTotal}`}
               sub="check-ins feitos"
-              iconColor={performance.supportDone >= performance.supportTotal ? "text-[#0d4af5]" : "text-[#3b6ff5]"}
-              iconBg={performance.supportDone >= performance.supportTotal ? "bg-[#0d4af5]/10" : "bg-[#0d4af5]/10"}
+              iconColor={performance.supportDone >= performance.supportTotal ? "text-brand" : "text-brand"}
+              iconBg={performance.supportDone >= performance.supportTotal ? "bg-brand/10" : "bg-brand/10"}
               href="/traffic"
             />
           </>
         )}
         {role === "designer" && (
           <>
-            <MetricCard icon={Palette} label="Na Fila" value={myDesignRequests.filter((r) => r.status === "queued").length} sub="pedidos aguardando" iconColor="text-[#3b6ff5]" iconBg="bg-[#0d4af5]/10" href="/design" />
-            <MetricCard icon={Activity} label="Em Produção" value={myDesignRequests.filter((r) => r.status === "in_progress").length} sub="fazendo agora" iconColor="text-primary" iconBg="bg-primary/10" href="/design" />
+            <MetricCard icon={Palette} label="Na Fila" value={myDesignRequests.filter((r) => r.status === "queued").length} sub="pedidos aguardando" iconColor="text-brand" iconBg="bg-brand/10" href="/design" />
+            <MetricCard icon={Activity} label="Em Produção" value={myDesignRequests.filter((r) => r.status === "in_progress").length} sub="fazendo agora" iconColor="text-brand" iconBg="bg-brand/10" href="/design" />
           </>
         )}
       </div>
+
+      <PlatformUpdatesWidget />
 
       {/* Sector-specific widgets */}
       {role === "traffic" && myClients.length > 0 && (
@@ -353,7 +397,7 @@ function EmployeeDashboard() {
         <div className="xl:col-span-2 card">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <Target size={16} className="text-primary" />
+              <Target size={16} className="text-muted-foreground" />
               Minhas Tarefas
             </h3>
             <span className="text-xs text-muted-foreground">{myTasks.length} pendentes</span>
@@ -370,17 +414,17 @@ function EmployeeDashboard() {
             {myTasks.slice(0, 8).map((task) => (
               <div key={task.id} className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors">
                 <span className={`w-2 h-2 rounded-full shrink-0 mt-1.5 ${
-                  task.priority === "critical" ? "bg-red-500" :
-                  task.priority === "high" ? "bg-[#3b6ff5]" :
-                  task.priority === "medium" ? "bg-blue-500" : "bg-zinc-500"
+                  task.priority === "critical" ? "bg-lone-danger" :
+                  task.priority === "high" ? "bg-lone-warning" :
+                  task.priority === "medium" ? "bg-brand" : "bg-zinc-500"
                 }`} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-foreground">{task.title}</p>
                   <div className="flex items-center gap-2 mt-1">
                     <span className="text-[10px] text-muted-foreground">{task.clientName}</span>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded ${
-                      task.status === "in_progress" ? "bg-primary/10 text-primary" :
-                      task.status === "review" ? "bg-[#0d4af5]/10 text-[#3b6ff5]" :
+                      task.status === "in_progress" ? "bg-brand/10 text-brand" :
+                      task.status === "review" ? "bg-brand/10 text-brand" :
                       "bg-muted text-muted-foreground"
                     }`}>
                       {task.status === "pending" ? "Pendente" : task.status === "in_progress" ? "Em Progresso" : "Revisão"}
@@ -407,14 +451,14 @@ function EmployeeDashboard() {
                 <circle cx="50" cy="50" r="40" fill="none" stroke="oklch(var(--muted))" strokeWidth="8" />
                 <circle
                   cx="50" cy="50" r="40" fill="none"
-                  stroke={performance.rate >= 80 ? "#22c55e" : performance.rate >= 50 ? "#eab308" : "#ef4444"}
+                  stroke={performance.rate >= 80 ? "var(--lone-success)" : performance.rate >= 50 ? "var(--lone-warning)" : "var(--lone-danger)"}
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={`${performance.rate * 2.51} 251`}
                 />
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-xl font-black text-foreground">{performance.rate}%</span>
+                <span className="text-xl font-semibold text-foreground tabular-nums">{performance.rate}%</span>
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -428,7 +472,7 @@ function EmployeeDashboard() {
           {/* My Recent Activity */}
           <div className="card">
             <h3 className="font-semibold text-foreground flex items-center gap-2 mb-3 text-sm">
-              <Activity size={14} className="text-primary" />
+              <Activity size={14} className="text-muted-foreground" />
               Minha Atividade
             </h3>
             <div className="space-y-2">
@@ -451,7 +495,7 @@ function EmployeeDashboard() {
         <div className="card">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold text-foreground text-sm">Meus Clientes</h3>
-            <Link href="/clients" className="text-xs text-primary hover:underline flex items-center gap-1">
+            <Link href="/clients" className="text-xs text-brand hover:underline flex items-center gap-1">
               Ver todos <ChevronRight size={10} />
             </Link>
           </div>
@@ -537,7 +581,7 @@ function AdminDashboard() {
   return (
     <>
       {/* KPI Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <KPICard label="Clientes Ativos" value={activeClients.length} caption="em operação" tone="default" accent icon={<Users size={12} />} onClick={() => router.push("/clients")} />
         <KPICard label="Em Risco" value={atRiskClients.length} caption="precisam atenção" tone={atRiskClients.length > 0 ? "danger" : "default"} accent icon={<AlertTriangle size={12} />} onClick={() => setStatusFilter("at_risk")} />
         <KPICard label="Onboarding" value={onboardingClients.length} caption="novos clientes" tone={onboardingClients.length > 0 ? "warning" : "default"} accent icon={<UserPlus size={12} />} onClick={() => router.push("/clients?filter=onboarding")} />
@@ -553,13 +597,66 @@ function AdminDashboard() {
         ]}
       />
 
+      {/* Novidades do sistema (1 linha) + alerta crítico do token Meta (só quando crítico) */}
+      <PlatformUpdatesWidget />
+      <SystemAlertBanner />
+
+      {/* Avisos + Tarefas Urgentes */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="xl:col-span-2">
+          <NoticeFormBlock />
+        </div>
+        <div className="rounded-xl border border-lone-border bg-lone-bg-card p-4">
+          <h3 className="text-lone-h2 font-inter font-medium text-lone-text-primary flex items-center gap-2 mb-3">
+            <AlertTriangle size={14} className="text-lone-warning" aria-hidden="true" />
+            Tarefas Urgentes
+          </h3>
+          <div className="space-y-2">
+            {tasks
+              .filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done")
+              .slice(0, 6)
+              .map((task) => (
+                <div key={task.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-lone-bg-elevated transition-colors group">
+                  <button
+                    onClick={() => updateTask(task.id, { status: task.status === "done" ? "pending" : "done" })}
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
+                      task.status === "done"
+                        ? "bg-primary border-primary text-primary-foreground"
+                        : "border-lone-border hover:border-lone-brand"
+                    }`}
+                    aria-label={task.status === "done" ? "Marcar como pendente" : "Marcar como concluída"}
+                  >
+                    {task.status === "done" && <Check size={10} />}
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-lone-body font-inter text-lone-text-primary leading-tight">{task.title}</p>
+                    <p className="text-lone-caption font-inter text-lone-text-tertiary">{task.clientName} · {task.assignedTo}</p>
+                  </div>
+                  <Link
+                    href={task.role === "social" ? "/social" : task.role === "designer" ? "/design" : "/traffic"}
+                    className="text-lone-text-disabled hover:text-lone-brand transition-colors"
+                    aria-label="Ir para seção da tarefa"
+                  >
+                    <ChevronRight size={10} />
+                  </Link>
+                </div>
+              ))}
+            {tasks.filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done").length === 0 && (
+              <p className="text-lone-caption font-inter text-lone-text-disabled text-center py-4">
+                Nenhuma tarefa urgente
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Onboarding pendente */}
       {onboardingClients.length > 0 && (
-        <Link href="/clients/pending" className="block rounded-xl border border-lone-brand/20 bg-lone-brand/[0.03] p-4 hover:bg-lone-brand/[0.06] transition-all group">
+        <Link href="/clients/pending" className="block rounded-xl border border-border bg-card p-4 hover:bg-accent/40 transition-all group">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-lone-brand/15 flex items-center justify-center">
-                <UserPlus size={18} className="text-lone-brand" aria-hidden="true" />
+              <div className="w-9 h-9 rounded-lg bg-brand/10 flex items-center justify-center">
+                <UserPlus size={18} className="text-brand" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-lone-body font-inter font-medium text-lone-text-primary">
@@ -571,7 +668,7 @@ function AdminDashboard() {
                 </p>
               </div>
             </div>
-            <ChevronRight size={16} className="text-lone-text-disabled group-hover:text-lone-brand transition-colors" aria-hidden="true" />
+            <ChevronRight size={16} className="text-lone-text-disabled group-hover:text-foreground transition-colors" aria-hidden="true" />
           </div>
         </Link>
       )}
@@ -591,7 +688,7 @@ function AdminDashboard() {
       />
 
       {/* Health Radar + Smart Alerts */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 empty:hidden">
         <ClientHealthRadar />
         <SmartAlerts />
       </div>
@@ -636,55 +733,6 @@ function AdminDashboard() {
       {/* Equipes */}
       <TeamSection socialTeam={teamProductivity} trafficTeam={trafficProductivity} />
 
-      {/* Avisos + Tarefas Urgentes */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2">
-          <NoticeFormBlock />
-        </div>
-        <div className="rounded-xl border border-lone-border bg-lone-bg-card p-4">
-          <h3 className="text-lone-h2 font-inter font-medium text-lone-text-primary flex items-center gap-2 mb-3">
-            <AlertTriangle size={14} className="text-lone-brand" aria-hidden="true" />
-            Tarefas Urgentes
-          </h3>
-          <div className="space-y-2">
-            {tasks
-              .filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done")
-              .slice(0, 6)
-              .map((task) => (
-                <div key={task.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-lone-bg-elevated transition-colors group">
-                  <button
-                    onClick={() => updateTask(task.id, { status: task.status === "done" ? "pending" : "done" })}
-                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
-                      task.status === "done"
-                        ? "bg-lone-brand border-lone-brand text-white"
-                        : "border-lone-border hover:border-lone-brand"
-                    }`}
-                    aria-label={task.status === "done" ? "Marcar como pendente" : "Marcar como concluída"}
-                  >
-                    {task.status === "done" && <Check size={10} />}
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-lone-body font-inter text-lone-text-primary leading-tight">{task.title}</p>
-                    <p className="text-lone-caption font-inter text-lone-text-tertiary">{task.clientName} · {task.assignedTo}</p>
-                  </div>
-                  <Link
-                    href={task.role === "social" ? "/social" : task.role === "designer" ? "/design" : "/traffic"}
-                    className="text-lone-text-disabled hover:text-lone-brand transition-colors"
-                    aria-label="Ir para seção da tarefa"
-                  >
-                    <ChevronRight size={10} />
-                  </Link>
-                </div>
-              ))}
-            {tasks.filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done").length === 0 && (
-              <p className="text-lone-caption font-inter text-lone-text-disabled text-center py-4">
-                Nenhuma tarefa urgente
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
       <WeeklyAttention clients={inactiveSevenDays} />
 
       {/* Lista de status dos clientes */}
@@ -709,7 +757,6 @@ function AdminDashboard() {
 // ── Main Dashboard Page ──
 export default function DashboardPage() {
   const { role, currentUser } = useRole();
-  const notices = useOperationalStore((s) => s.notices);
   const initClients = useClientsStore((s) => s.init);
   const initContent = useContentStore((s) => s.init);
   const initOps = useOperationalStore((s) => s.init);
@@ -733,28 +780,10 @@ export default function DashboardPage() {
         subtitle={isAdmin ? "Visão 360° da operação" : `Painel de ${currentUser.split(" ")[0]}`}
       />
 
-      <div className="p-6 space-y-6 animate-fade-in">
-        {/* Platform updates widget — aparece quando tem novidade nao lida */}
-        <PlatformUpdatesWidget />
-        {isAdmin && <SystemAlertBanner />}
-        {isAdmin && <MetaHealthCard />}
-
-        {/* Urgent broadcast banner — visible to all */}
-        {notices.filter((n) => n.urgent).length > 0 && (
-          <div className="space-y-2">
-            {notices.filter((n) => n.urgent).slice(0, 2).map((n) => (
-              <div key={n.id} className="flex items-start gap-3 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3">
-                <Megaphone size={15} className="text-red-500 shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-red-500">{n.title}</p>
-                  {n.body && <p className="text-xs text-red-500/80 mt-0.5">{n.body}</p>}
-                  <p className="text-xs text-muted-foreground/50 mt-1">por {n.createdBy} · {n.createdAt}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
+      {/* Ordem: KPIs → ações rápidas → novidades/avisos compactos → resto.
+          Status da Meta API agora é um indicador no Header; avisos urgentes moram na lista
+          "Avisos da Empresa" (e viram popup uma única vez — ver ScheduledNoticePopup). */}
+      <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 animate-fade-in">
         {/* Role-based content */}
         {isAdmin ? <AdminDashboard /> : <EmployeeDashboard />}
       </div>

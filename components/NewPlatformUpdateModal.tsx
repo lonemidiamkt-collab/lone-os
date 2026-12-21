@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X, Loader2, Check } from "lucide-react";
+import { X, Loader2, Check, Sparkles, Wrench, Megaphone, AlertTriangle, type LucideIcon } from "lucide-react";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 
 interface PlatformUpdate {
@@ -22,19 +22,21 @@ interface Props {
 }
 
 const CATEGORIES = [
-  { value: "feature",      label: "Feature",        color: "bg-[#0d4af5]/10 text-[#3b6ff5] border-[#0d4af5]/30" },
-  { value: "fix",          label: "Fix",            color: "bg-amber-500/10 text-amber-400 border-amber-500/30" },
+  { value: "feature",      label: "Feature",        color: "bg-brand/10 text-brand border-brand/30" },
+  { value: "fix",          label: "Fix",            color: "bg-lone-warning/10 text-lone-warning border-lone-warning/30" },
   { value: "announcement", label: "Anúncio",        color: "bg-zinc-500/10 text-muted-foreground border-zinc-500/30" },
-  { value: "breaking",     label: "Breaking change", color: "bg-red-500/10 text-red-400 border-red-500/30" },
+  { value: "breaking",     label: "Breaking change", color: "bg-lone-danger/10 text-lone-danger border-lone-danger/30" },
 ];
 
-const SUGGESTED_ICONS = ["📦", "🚀", "✨", "🐛", "⚠️", "🤖", "📧", "💰", "🎨", "📝", "📊", "🔒", "⚡", "🎯", "📅"];
+// Ícone exibido sai da categoria (lucide); não pedimos mais emoji.
+const CATEGORY_ICON: Record<string, LucideIcon> = {
+  feature: Sparkles, fix: Wrench, announcement: Megaphone, breaking: AlertTriangle,
+};
 
 export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("feature");
-  const [icon, setIcon] = useState("✨");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +55,6 @@ export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
           title: title.trim(),
           description: description.trim(),
           category,
-          icon,
         }),
       });
       const data = await res.json();
@@ -93,7 +94,7 @@ export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ex.: Datas comemorativas no calendário"
               maxLength={120}
-              className="w-full bg-muted border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-primary/50 transition-colors"
+              className="w-full bg-muted border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-brand/60 transition-colors"
             />
             <p className="text-[10px] text-muted-foreground">{title.length}/120</p>
           </div>
@@ -107,7 +108,7 @@ export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
               placeholder="O que mudou e por quê. Foque em o que o time precisa saber pra usar a feature."
               rows={4}
               maxLength={500}
-              className="w-full bg-muted border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-primary/50 transition-colors resize-none"
+              className="w-full bg-muted border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-brand/60 transition-colors resize-none"
             />
             <p className="text-[10px] text-muted-foreground">{description.length}/500</p>
           </div>
@@ -124,7 +125,7 @@ export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
                   className={`text-xs px-3 py-2 rounded-lg border transition-all ${
                     category === c.value
                       ? c.color
-                      : "bg-muted border-border text-muted-foreground hover:border-primary/30"
+                      : "bg-muted border-border text-muted-foreground hover:border-brand/40"
                   }`}
                 >
                   {c.label}
@@ -133,50 +134,22 @@ export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
             </div>
           </div>
 
-          {/* Icon */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Ícone (emoji)</label>
-            <div className="flex items-center gap-2 flex-wrap">
-              <input
-                value={icon}
-                onChange={(e) => setIcon(e.target.value.slice(0, 4))}
-                maxLength={4}
-                className="w-14 bg-muted border border-border rounded-lg px-3 py-2 text-base text-center outline-none focus:border-primary/50 transition-colors"
-              />
-              <span className="text-[10px] text-muted-foreground">ou escolha:</span>
-              <div className="flex flex-wrap gap-1">
-                {SUGGESTED_ICONS.map((i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setIcon(i)}
-                    className={`w-8 h-8 rounded-md flex items-center justify-center transition-all ${
-                      icon === i ? "bg-[#0d4af5]/15 ring-1 ring-[#0d4af5]/40" : "bg-muted hover:bg-muted/70"
-                    }`}
-                  >
-                    {i}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
           {/* Preview */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Preview</label>
             <div className="flex items-start gap-3 p-4 rounded-lg border border-border bg-muted/40">
-              <div className="w-9 h-9 rounded-lg bg-[#0d4af5]/10 flex items-center justify-center shrink-0 text-lg">
-                {icon || "📦"}
+              <div className="w-9 h-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                {(() => { const I = CATEGORY_ICON[category] ?? Sparkles; return <I size={16} aria-hidden />; })()}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-semibold text-foreground">{title || "Título da atualização"}</p>
                   <span className={`text-[9px] px-1.5 py-0.5 rounded font-medium border ${
-                    category === "feature" ? "bg-[#0d4af5]/10 text-[#3b6ff5] border-[#0d4af5]/20" :
-                    category === "fix" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
-                    category === "breaking" ? "bg-red-500/10 text-red-400 border-red-500/20" :
+                    category === "feature" ? "bg-brand/10 text-brand border-brand/20" :
+                    category === "fix" ? "bg-lone-warning/10 text-lone-warning border-lone-warning/20" :
+                    category === "breaking" ? "bg-lone-danger/10 text-lone-danger border-lone-danger/20" :
                     "bg-muted text-muted-foreground border-border"
-                  }`}>{category}</span>
+                  }`}>{CATEGORIES.find((c) => c.value === category)?.label ?? category}</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{description || "Descrição da atualização aparece aqui."}</p>
               </div>
@@ -184,7 +157,7 @@ export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
           </div>
 
           {error && (
-            <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+            <div className="text-xs text-lone-danger bg-lone-danger/10 border border-lone-danger/30 rounded-lg px-3 py-2">
               {error}
             </div>
           )}
@@ -204,7 +177,7 @@ export default function NewPlatformUpdateModal({ onClose, onCreated }: Props) {
             type="button"
             onClick={handleSubmit}
             disabled={!valid || submitting}
-            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
             {submitting ? "Publicando..." : "Publicar atualização"}

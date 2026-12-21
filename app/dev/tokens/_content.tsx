@@ -21,26 +21,27 @@ import {
   WeeklyAttention,
   ClientStatusList,
 } from "@/components/dashboard-v2";
-import { Plus, FileText, Inbox } from "lucide-react";
+import { Plus, FileText, Inbox, AlertTriangle, Clock, CheckCircle, Star } from "lucide-react";
 import React from "react";
 
+// hex = valor no tema escuro (principal). O swatch usa a CSS var, então acompanha o tema ativo.
 const COLORS = [
-  { label: "lone-bg-primary",  hex: "#13141A", group: "Fundos",    css: "var(--lone-bg-primary)" },
-  { label: "lone-bg-card",     hex: "#1A1B23", group: "Fundos",    css: "var(--lone-bg-card)" },
-  { label: "lone-bg-elevated", hex: "#22242E", group: "Fundos",    css: "var(--lone-bg-elevated)" },
-  { label: "lone-border",      hex: "#2A2C36", group: "Bordas",    css: "var(--lone-border-default)" },
-  { label: "lone-border-strong", hex: "#3A3D48", group: "Bordas",  css: "var(--lone-border-strong)" },
-  { label: "lone-text-primary",   hex: "#FFFFFF",  group: "Texto", css: "var(--lone-text-primary)" },
-  { label: "lone-text-secondary", hex: "#9EA1AB",  group: "Texto", css: "var(--lone-text-secondary)" },
-  { label: "lone-text-tertiary",  hex: "#7B7E89",  group: "Texto", css: "var(--lone-text-tertiary)" },
-  { label: "lone-text-disabled",  hex: "#6B6E78",  group: "Texto", css: "var(--lone-text-disabled)" },
-  { label: "lone-brand",         hex: "#2B3CFF",              group: "Marca", css: "var(--lone-brand-primary)" },
-  { label: "lone-brand-soft",    hex: "#8DA4FF",              group: "Marca", css: "var(--lone-brand-soft)" },
-  { label: "lone-brand-bg-soft", hex: "rgba(43,60,255,0.20)", group: "Marca", css: "var(--lone-brand-bg-soft)" },
-  { label: "lone-danger",  hex: "#F87171", group: "Semântico", css: "var(--lone-danger)" },
-  { label: "lone-warning", hex: "#FBB13C", group: "Semântico", css: "var(--lone-warning)" },
-  { label: "lone-success", hex: "#4ADE80", group: "Semântico", css: "var(--lone-success)" },
-  { label: "lone-info",    hex: "#8DA4FF", group: "Semântico", css: "var(--lone-info)" },
+  { label: "lone-bg-primary",  hex: "#14213D", group: "Fundos",    css: "var(--lone-bg-primary)" },
+  { label: "lone-bg-card",     hex: "#1B2B50", group: "Fundos",    css: "var(--lone-bg-card)" },
+  { label: "lone-bg-elevated", hex: "#21335C", group: "Fundos",    css: "var(--lone-bg-elevated)" },
+  { label: "lone-border",      hex: "rgba(238,241,247,0.10)", group: "Bordas",    css: "var(--lone-border-default)" },
+  { label: "lone-border-strong", hex: "rgba(238,241,247,0.20)", group: "Bordas",  css: "var(--lone-border-strong)" },
+  { label: "lone-text-primary",   hex: "#EEF1F7",  group: "Texto", css: "var(--lone-text-primary)" },
+  { label: "lone-text-secondary", hex: "#C5CCDB",  group: "Texto", css: "var(--lone-text-secondary)" },
+  { label: "lone-text-tertiary",  hex: "#97A3BC",  group: "Texto", css: "var(--lone-text-tertiary)" },
+  { label: "lone-text-disabled",  hex: "#6E7B98",  group: "Texto", css: "var(--lone-text-disabled)" },
+  { label: "lone-brand",         hex: "#F4EDE0",              group: "Marca", css: "var(--lone-brand-primary)" },
+  { label: "lone-brand-soft",    hex: "#9DB7FF",              group: "Marca", css: "var(--lone-brand-soft)" },
+  { label: "lone-brand-bg-soft", hex: "rgba(157,183,255,0.14)", group: "Marca", css: "var(--lone-brand-bg-soft)" },
+  { label: "lone-danger",  hex: "#F2817C", group: "Semântico", css: "var(--lone-danger)" },
+  { label: "lone-warning", hex: "#F0B55A", group: "Semântico", css: "var(--lone-warning)" },
+  { label: "lone-success", hex: "#6FD3A0", group: "Semântico", css: "var(--lone-success)" },
+  { label: "lone-info",    hex: "#9DB7FF", group: "Semântico", css: "var(--lone-info)" },
 ];
 
 const TYPE_SCALE = [
@@ -161,17 +162,17 @@ export default function TokensContent() {
             <AlertBanner tone="danger"
               title="3 clientes em risco crítico"
               description="Calabria Decorações, Iron Fox e Elace glass sem interação há mais de 7 dias."
-              icon={<span className="text-lone-danger text-[14px]">⚠</span>}
+              icon={<AlertTriangle size={14} className="text-lone-danger" />}
               action={{ label: "Ver clientes", onClick: () => {} }} />
             <AlertBanner tone="warning"
               title="7 clientes sem post esta semana"
               description="Posts agendados estão atrasados. Verifique o calendário editorial."
-              icon={<span className="text-lone-warning text-[14px]">⏱</span>}
+              icon={<Clock size={14} className="text-lone-warning" />}
               action={{ label: "Ver calendário", onClick: () => {} }} />
             <AlertBanner tone="success"
               title="Backup do dia confirmado"
               description="loneos_20260519_0300.dump.gz · 3.7MB · PostgreSQL"
-              icon={<span className="text-lone-success text-[14px]">✓</span>} />
+              icon={<CheckCircle size={14} className="text-lone-success" />} />
             <AlertBanner tone="info"
               title="Novo cliente em onboarding"
               description="Atlas inc acabou de ser cadastrado. Complete o briefing para a equipe."
@@ -210,7 +211,7 @@ export default function TokensContent() {
               <div className="flex flex-wrap gap-2">
                 <PillBadge tone="success" icon={<span>●</span>}>Online</PillBadge>
                 <PillBadge tone="danger"  icon={<span>▲</span>}>Urgente</PillBadge>
-                <PillBadge tone="brand"   icon={<span>★</span>} size="md">Premium</PillBadge>
+                <PillBadge tone="brand"   icon={<Star size={10} />} size="md">Premium</PillBadge>
               </div>
             </div>
           </div>
