@@ -10,8 +10,18 @@ import NewPlatformUpdateModal from "@/components/NewPlatformUpdateModal";
 import {
   Brain, Users, TrendingUp, Instagram, Palette, FileText, Megaphone, Zap, Lock,
   Settings, Printer, Sparkles, ChevronDown, ChevronUp, Rocket, Package,
-  GitBranch, Lightbulb, HelpCircle, PlayCircle, Plus,
+  GitBranch, Lightbulb, HelpCircle, PlayCircle, Plus, Wrench, AlertTriangle,
+  type LucideIcon,
 } from "lucide-react";
+
+// O banco guarda um emoji em platform_updates.icon; na interface usamos ícone neutro por categoria.
+const UPDATE_CATEGORY: Record<string, { icon: LucideIcon; label: string }> = {
+  feature:      { icon: Sparkles,      label: "Novidade" },
+  improvement:  { icon: TrendingUp,    label: "Melhoria" },
+  fix:          { icon: Wrench,        label: "Correção" },
+  announcement: { icon: Megaphone,     label: "Anúncio" },
+  breaking:     { icon: AlertTriangle, label: "Mudança importante" },
+};
 
 interface PlatformUpdate {
   id: string;
@@ -145,8 +155,8 @@ export default function SobrePage() {
             <div className="space-y-3">
               {updates.map((u) => (
                 <div key={u.id} className="flex items-start gap-3 p-4 rounded-lg border border-border bg-muted/40 print:break-inside-avoid">
-                  <div className="w-9 h-9 rounded-lg bg-brand/10 flex items-center justify-center shrink-0 text-lg">
-                    {u.icon || "📦"}
+                  <div className="w-9 h-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                    {(() => { const I = UPDATE_CATEGORY[u.category]?.icon ?? Package; return <I size={16} aria-hidden />; })()}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -156,7 +166,7 @@ export default function SobrePage() {
                         u.category === "fix" ? "bg-amber-500/10 text-lone-warning border border-amber-500/20" :
                         u.category === "breaking" ? "bg-red-500/10 text-lone-danger border border-red-500/20" :
                         "bg-muted text-muted-foreground border border-border"
-                      }`}>{u.category}</span>
+                      }`}>{UPDATE_CATEGORY[u.category]?.label ?? u.category}</span>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{u.description}</p>
                     <p className="text-[10px] text-muted-foreground/60 mt-2">
@@ -546,13 +556,13 @@ const MODULES: Module[] = [
       "Clica num cliente → drawer abre com briefing completo (tom de voz, branding, campanha atual).",
       "Pode editar o briefing ali mesmo (função disponível pra qualquer role).",
       "Se quiser começar uma tarefa do nada, clica 'Nova Tarefa' no Kanban — modal com cliente, título, prazo.",
-      "Tarefa auto-iniciada fica marcada com tag ⚡ pra diferenciar de pedidos externos.",
+      "Tarefa auto-iniciada fica marcada com a tag “Auto-iniciada” pra diferenciar de pedidos externos.",
     ],
     features: [
       "Grid de carteira com visual rápido (logo, stats, pedidos abertos)",
       "Drawer com briefing completo + edição inline",
       "Botão 'Nova Tarefa' pro designer criar trabalho próprio",
-      "Tag '⚡ Auto-iniciada' distinguindo tarefas próprias de pedidos",
+      "Tag “Auto-iniciada” distinguindo tarefas próprias de pedidos",
       "Upload de artes com preview",
       "Smart Handoff do Tráfego chega com sugestões IA de criativos",
       "Performance: entregas no prazo, atrasadas, breakdown por social",
@@ -575,13 +585,13 @@ const MODULES: Module[] = [
       "Escolhe: tipo de serviço (Lone Growth, Tráfego, Social), valor mensal, duração (3/6/12 ou personalizado), dia de pagamento.",
       "Marca se terá reajuste após período inicial — se sim, informa novo valor (vira cláusula 2.7 automática no contrato).",
       "Sistema gera PDF preliminar e salva o contrato no cofre do cliente.",
-      "Admin clica 'Baixar DOCX Oficial' → recebe contrato oficial preenchido (template Lone Midia com merge de dados).",
+      "Admin clica 'Baixar DOCX Oficial' → recebe contrato oficial preenchido (template Lone Mídia com merge de dados).",
       "Admin sobe manualmente no painel D4Sign e envia pra assinatura — D4Sign cuida do resto (email pro cliente, assinatura, certificado).",
       "9h da manhã todo dia, cron verifica contratos vencendo em 30 dias e cria rascunho V2 automático.",
       "Admin abre o rascunho, revisa, baixa o DOCX V2 e repete o fluxo de assinatura.",
     ],
     features: [
-      "Template oficial Lone Midia (3 tipos: Tráfego, Social, Lone Growth) com merge de dados do cliente",
+      "Template oficial Lone Mídia (3 tipos: Tráfego, Social, Lone Growth) com merge de dados do cliente",
       "Cláusula de reajuste condicional (só aparece se habilitada na geração)",
       "Nicho customizado na cláusula 1.1 dos contratos de Tráfego/Lone Growth",
       "Valores por extenso automáticos (real/reais/centavos) gerados pela lib extenso",
@@ -602,7 +612,7 @@ const MODULES: Module[] = [
       },
       {
         q: "Por que upload manual no D4Sign ao invés de automação?",
-        a: "O plano atual do D4Sign da Lone Midia não expõe API de template. O sistema gera o DOCX já preenchido (economizando todo o trabalho de digitação) e o admin sobe uma vez no painel pra disparar a assinatura. A validade jurídica do D4Sign é mantida 100%.",
+        a: "O plano atual do D4Sign da Lone Mídia não expõe API de template. O sistema gera o DOCX já preenchido (economizando todo o trabalho de digitação) e o admin sobe uma vez no painel pra disparar a assinatura. A validade jurídica do D4Sign é mantida 100%.",
       },
       {
         q: "Se o cliente não assinar em 7 dias, o que acontece?",

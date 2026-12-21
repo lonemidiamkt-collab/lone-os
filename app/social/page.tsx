@@ -16,7 +16,7 @@ import type { ContentCard, Client, MoodType, Priority, SocialMonthlyReport, Mont
 import { getPriorityColor, getPriorityLabel, formatTimeSpent, getLiveTimeSpentMs, OVERTIME_THRESHOLD_MS } from "@/lib/utils";
 import {
   AlertTriangle, Calendar, Instagram, ImageIcon,
-  Smile, UserPlus, X, ExternalLink,
+  Smile, Meh, Angry, UserPlus, X, ExternalLink,
   Sparkles, Clock, Target, Zap, BarChart2,
   TrendingUp, Hash, Check, Plus, ChevronDown,
   Key, MessageCircle, Send, Eye, EyeOff, Save,
@@ -100,9 +100,9 @@ const HEALTH_CONFIG: Record<string, { label: string; led: string; color: string;
 };
 
 const MOOD_CONFIG = {
-  happy:   { emoji: "😄", label: "Satisfeito", color: "text-foreground" },
-  neutral: { emoji: "😐", label: "Neutro",     color: "text-muted-foreground" },
-  angry:   { emoji: "😠", label: "Irritado",   color: "text-lone-danger" },
+  happy:   { icon: Smile, label: "Satisfeito", color: "text-lone-success" },
+  neutral: { icon: Meh,   label: "Neutro",     color: "text-muted-foreground" },
+  angry:   { icon: Angry, label: "Irritado",   color: "text-lone-danger" },
 };
 
 const TONE_LABELS: Record<string, string> = {
@@ -112,10 +112,10 @@ const TONE_LABELS: Record<string, string> = {
 const CONTENT_COLUMNS = [
   { id: "ideas",          title: "Ideias",             color: "bg-muted-foreground/60" },
   { id: "script",         title: "Roteiro",            color: "bg-muted-foreground/60" },
-  { id: "in_production",  title: "Em Producao",        color: "bg-brand" },
+  { id: "in_production",  title: "Em Produção",        color: "bg-brand" },
   { id: "blocked",        title: "Bloqueado (Design)", color: "bg-lone-danger" },
-  { id: "approval",       title: "Aprovacao Interna",  color: "bg-lone-warning" },
-  { id: "client_approval",title: "Aprovacao Cliente",  color: "bg-lone-warning" },
+  { id: "approval",       title: "Aprovação Interna",  color: "bg-lone-warning" },
+  { id: "client_approval",title: "Aprovação Cliente",  color: "bg-lone-warning" },
   { id: "scheduled",      title: "Agendado",           color: "bg-primary" },
   { id: "published",      title: "Publicado",          color: "bg-lone-success" },
 ];
@@ -578,7 +578,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
         <div className="text-center">
           <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">Humor</span>
           {mood ? (
-            <span className="text-xs text-muted-foreground mt-1 block">{mood.emoji} {mood.label}</span>
+            <span className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1"><mood.icon size={12} className={mood.color} aria-hidden /> {mood.label}</span>
           ) : (
             <span className="text-xs text-muted-foreground mt-1 block">—</span>
           )}
@@ -679,7 +679,7 @@ function MoodModal({ clientName, onSave, onClose }: MoodModalProps) {
                     : "border-border text-muted-foreground hover:border-muted hover:text-foreground"
                 }`}
               >
-                <span className="text-2xl">{cfg.emoji}</span>
+                <cfg.icon size={22} className={cfg.color} aria-hidden />
                 <span className="text-xs font-medium">{cfg.label}</span>
               </button>
             );
@@ -1003,10 +1003,10 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
             <div>
               <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
                 <Layers size={18} className="text-brand" />
-                Criacao em Batch
+                Criação em Batch
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Crie varios cards de conteudo de uma vez
+                Crie vários cards de conteúdo de uma vez
               </p>
             </div>
             <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/5">
@@ -1051,7 +1051,7 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
           {/* Rows */}
           <div className="space-y-2">
             <div className="grid grid-cols-[1fr_100px_120px_70px_32px] gap-2 text-[10px] text-muted-foreground uppercase tracking-wider px-1">
-              <span>Titulo</span>
+              <span>Título</span>
               <span>Formato</span>
               <span>Data</span>
               <span>Hora</span>
@@ -1319,17 +1319,17 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
   const [saved, setSaved] = useState<string | null>(null);
 
   const FIELDS = [
-    { key: "instagramLogin", label: "Instagram Login", icon: "📸" },
-    { key: "instagramPassword", label: "Instagram Senha", icon: "🔒", isPassword: true },
-    { key: "facebookLogin", label: "Facebook Login", icon: "👥" },
-    { key: "facebookPassword", label: "Facebook Senha", icon: "🔒", isPassword: true },
-    { key: "tiktokLogin", label: "TikTok Login", icon: "🎵" },
-    { key: "tiktokPassword", label: "TikTok Senha", icon: "🔒", isPassword: true },
-    { key: "mlabsLogin", label: "mLabs Login", icon: "📊" },
-    { key: "mlabsPassword", label: "mLabs Senha", icon: "🔒", isPassword: true },
-    { key: "canvaLink", label: "Canva Link", icon: "🎨" },
-    { key: "driveLink", label: "Drive Link", icon: "📁" },
-    { key: "otherNotes", label: "Observações", icon: "📝" },
+    { key: "instagramLogin", label: "Instagram Login" },
+    { key: "instagramPassword", label: "Instagram Senha", isPassword: true },
+    { key: "facebookLogin", label: "Facebook Login" },
+    { key: "facebookPassword", label: "Facebook Senha", isPassword: true },
+    { key: "tiktokLogin", label: "TikTok Login" },
+    { key: "tiktokPassword", label: "TikTok Senha", isPassword: true },
+    { key: "mlabsLogin", label: "mLabs Login" },
+    { key: "mlabsPassword", label: "mLabs Senha", isPassword: true },
+    { key: "canvaLink", label: "Canva Link" },
+    { key: "driveLink", label: "Drive Link" },
+    { key: "otherNotes", label: "Observações" },
   ];
 
   const startEdit = (clientId: string) => {
@@ -2292,7 +2292,7 @@ export default function SocialPage() {
                   onChange={(e) => setAdminWorkspace(e.target.value)}
                   className="bg-card border border-border rounded-lg px-4 py-2 text-sm text-foreground outline-none focus:border-brand appearance-none cursor-pointer pr-8"
                 >
-                  <option value="Todos">Visao Geral</option>
+                  <option value="Todos">Visão Geral</option>
                   {workspaceOptions.map((name) => (
                     <option key={name} value={name}>{name}</option>
                   ))}
@@ -2566,14 +2566,14 @@ export default function SocialPage() {
               onMoveCard={(cardId, toStatus) => {
                 // Designer read-only: cannot move cards
                 if (isReadOnly) {
-                  pushNotification("system", "Modo leitura", "Voce esta visualizando o quadro como Designer. Apenas Social Media pode mover cards.");
+                  pushNotification("system", "Modo leitura", "Você está visualizando o quadro como Designer. Apenas Social Media pode mover cards.");
                   return;
                 }
                 const card = contentCards.find((c) => c.id === cardId);
                 if (!card) return;
                 // Block scheduling/publishing without art confirmation
                 if ((toStatus === "scheduled" || toStatus === "published") && card.designRequestId && !card.socialConfirmedAt) {
-                  pushNotification("sla", "Arte nao confirmada", `O card "${card.title}" precisa ter a arte confirmada antes de ser ${toStatus === "scheduled" ? "agendado" : "publicado"}.`, card.clientId);
+                  pushNotification("sla", "Arte não confirmada", `O card "${card.title}" precisa ter a arte confirmada antes de ser ${toStatus === "scheduled" ? "agendado" : "publicado"}.`, card.clientId);
                   return;
                 }
                 const now = new Date().toISOString();

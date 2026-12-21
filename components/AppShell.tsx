@@ -39,17 +39,18 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
 function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { secondaryOpen, mobileOpen, setMobileOpen } = useNav();
+  const { secondaryOpen, mobileOpen, setMobileOpen, sidebarCollapsed } = useNav();
   // Meta token expiry check is handled by useMetaConnection (Supabase-backed)
 
-  // Secondary sidebar is 240px; primary is 72px
+  // Menu principal: 224px expandido / 72px recolhido. Com painel secundário (240px) aberto,
+  // o principal recolhe sozinho para 72px (ver Sidebar) → 312px no total. O conteúdo é empurrado, nunca sobreposto.
   const hasSecondaryRoute = SECONDARY_ROUTES.some(
     (r) => pathname === r || pathname.startsWith(r + "/")
   );
   const showSecondary = hasSecondaryRoute && secondaryOpen;
 
   // Dynamic left offset for main content
-  const contentOffset = showSecondary ? "lg:pl-[312px]" : "lg:pl-[72px]";
+  const contentOffset = showSecondary ? "lg:pl-[312px]" : sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-[224px]";
 
   return (
     <div className="flex min-h-screen bg-background dark:bg-transparent relative">
@@ -95,6 +96,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <AppStateProvider>
           <NavProvider>
             <MainLayout>{children}</MainLayout>
+            {/* Toast único (canto inferior direito). RealtimeToast só alimenta o store, não desenha. */}
             <NotificationToast />
             <RealtimeToast />
             <ScheduledNoticePopup />

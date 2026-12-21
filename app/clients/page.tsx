@@ -102,7 +102,7 @@ export default function ClientsPage() {
   };
 
   const handleReject = async (clientId: string) => {
-    if (!confirm("Tem certeza que deseja rejeitar este cadastro? Os dados serao removidos.")) return;
+    if (!confirm("Tem certeza que deseja rejeitar este cadastro? Os dados serão removidos.")) return;
     setDraftActionError(null);
     try {
       const res = await fetch("/api/onboarding", {
@@ -216,7 +216,7 @@ export default function ClientsPage() {
                           )}
                           {draft.draftStatus === "awaiting_approval" && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 flex items-center gap-1">
-                              <Check size={8} /> Formulario recebido
+                              <Check size={8} /> Formulário recebido
                             </span>
                           )}
                           {draft.contactName && (
@@ -431,8 +431,9 @@ export default function ClientsPage() {
                     <button
                       onClick={() => setSelectedClient(null)}
                       className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                      aria-label="Fechar"
                     >
-                      ✕
+                      <X size={14} />
                     </button>
                   </div>
                 </div>

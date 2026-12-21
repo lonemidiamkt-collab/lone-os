@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, X, CheckCheck, AlertTriangle, Activity, FileText, Settings, Clock, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Bell, X, CheckCheck, AlertTriangle, Activity, FileText, Settings, Clock, Megaphone, ChevronRight } from "lucide-react";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
+import { useOperationalStore } from "@/stores/useOperationalStore";
+import { markNoticesSeen, useSeenNotices } from "@/components/noticeSeen";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string; bg: string }> = {
   sla:     { icon: AlertTriangle, color: "text-lone-danger", bg: "bg-lone-danger/10" },
@@ -25,23 +28,38 @@ export default function NotificationCenter() {
   const markNotificationRead = useNotificationsStore((s) => s.markRead);
   const markAllNotificationsRead = useNotificationsStore((s) => s.markAllRead);
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "notices">("all");
+  const notices = useOperationalStore((s) => s.notices);
+  const seenNotices = useSeenNotices();
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const unseenNotices = notices.filter((n) => !seenNotices.has(n.id));
+  const badgeCount = unreadCount + unseenNotices.length;
   const filtered = filter === "unread" ? notifications.filter((n) => !n.read) : notifications;
+
+  // Abrir a aba de avisos conta como "visto"
+  const openNotices = () => {
+    setFilter("notices");
+    markNoticesSeen(notices.map((n) => n.id));
+  };
 
   return (
     <>
       {/* Bell trigger */}
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          // Só há avisos novos? Abre direto na aba de avisos.
+          if (!open && unreadCount === 0 && unseenNotices.length > 0) openNotices();
+          setOpen(!open);
+        }}
         className="relative w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-        title="Notificações"
+        title="Notificações e avisos"
+        aria-label={badgeCount > 0 ? `Notificações: ${badgeCount} novas` : "Notificações"}
       >
         <Bell size={17} strokeWidth={1.8} />
-        {unreadCount > 0 && (
+        {badgeCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center ring-2 ring-background">
-            {unreadCount > 99 ? "99+" : unreadCount}
+            {badgeCount > 99 ? "99+" : badgeCount}
           </span>
         )}
       </button>
@@ -81,21 +99,44 @@ export default function NotificationCenter() {
 
             {/* Filter tabs */}
             <div className="flex gap-1 px-5 py-2.5 border-b border-border">
-              {(["all", "unread"] as const).map((f) => (
-                <button key={f} onClick={() => setFilter(f)}
+              {(["all", "unread", "notices"] as const).map((f) => (
+                <button key={f} onClick={() => (f === "notices" ? openNotices() : setFilter(f))}
                   className={`text-[11px] px-3 py-1.5 rounded-lg font-medium transition-all ${
                     filter === f
                       ? "bg-accent text-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}>
-                  {f === "all" ? "Todas" : `Não lidas (${unreadCount})`}
+                  {f === "all" ? "Todas" : f === "unread" ? `Não lidas (${unreadCount})` : `Avisos${unseenNotices.length > 0 ? ` (${unseenNotices.length})` : ""}`}
                 </button>
               ))}
             </div>
 
             {/* List */}
             <div className="flex-1 overflow-y-auto">
-              {filtered.length === 0 ? (
+              {filter === "notices" ? (
+                notices.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full text-center px-6">
+                    <Megaphone size={20} strokeWidth={1.4} className="text-muted-foreground mb-3" />
+                    <p className="text-xs text-muted-foreground">Nenhum aviso da empresa.</p>
+                  </div>
+                ) : (
+                  <div className="py-1">
+                    {notices.slice(0, 30).map((n) => (
+                      <div key={n.id} className="px-5 py-3 border-b border-border/50">
+                        <div className="flex items-center gap-2">
+                          <p className="text-[12px] font-medium text-foreground leading-tight truncate">{n.title}</p>
+                          {n.urgent && <span className="text-[10px] font-medium text-lone-danger bg-lone-danger/10 px-1.5 py-0.5 rounded shrink-0">Urgente</span>}
+                        </div>
+                        {n.body && <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2 mt-0.5">{n.body}</p>}
+                        <p className="text-[10px] text-muted-foreground mt-1">por {n.createdBy}</p>
+                      </div>
+                    ))}
+                    <Link href="/" onClick={() => setOpen(false)} className="flex items-center justify-center gap-1 text-[11px] text-brand hover:underline py-3">
+                      Ver avisos no dashboard <ChevronRight size={11} />
+                    </Link>
+                  </div>
+                )
+              ) : filtered.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center px-6">
                   <div className="w-12 h-12 rounded-2xl bg-foreground/[0.03] flex items-center justify-center mb-3">
                     <Bell size={20} strokeWidth={1.2} className="text-muted-foreground" />
@@ -143,7 +184,7 @@ export default function NotificationCenter() {
             </div>
 
             {/* Footer */}
-            {notifications.length > 0 && (
+            {filter !== "notices" && notifications.length > 0 && (
               <div className="px-5 py-3 border-t border-border">
                 <p className="text-[10px] text-muted-foreground text-center">
                   {notifications.length} notificação(ões) no total

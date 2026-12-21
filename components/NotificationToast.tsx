@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
-import { X, Bell, AlertTriangle, FileText, Activity, Settings, CheckCircle, Zap } from "lucide-react";
+import Link from "next/link";
+import { X, Bell, AlertTriangle, FileText, Activity, Settings, Zap, ChevronRight } from "lucide-react";
 import type { AppNotification } from "@/lib/types";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string; accent: string }> = {
@@ -17,6 +18,7 @@ const CRITICAL_TYPES = new Set(["sla"]);
 
 interface ToastItem {
   id: string;
+  clientId?: string;
   title: string;
   body: string;
   type: string;
@@ -45,11 +47,20 @@ function playPremiumPing() {
   } catch {}
 }
 
+/**
+ * Sistema ÚNICO de toast do Lone OS (canto inferior direito).
+ * Lê o store de notificações, que recebe tanto os eventos criados na própria tela quanto
+ * os que vêm do servidor (ver RealtimeToast, que só alimenta o store). Normais somem em 4s;
+ * críticos (SLA) ficam até o clique. Eventos iguais em sequência não se repetem.
+ */
 export default function NotificationToast() {
   const notifications = useNotificationsStore((s) => s.notifications);
   const markNotificationRead = useNotificationsStore((s) => s.markRead);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const seenRef = useRef<Set<string>>(new Set());
+  // Mesmo evento pode chegar duas vezes (push local otimista + leitura do servidor com id real):
+  // guarda a "assinatura" tipo|título|texto por 2 min para não empilhar toast duplicado.
+  const recentKeysRef = useRef<Map<string, number>>(new Map());
   const initialLoadRef = useRef(true);
 
   // Mark existing notifications as seen on first render
@@ -64,10 +75,19 @@ export default function NotificationToast() {
   useEffect(() => {
     if (initialLoadRef.current) return;
 
-    const newOnes = notifications.filter((n) => !n.read && !seenRef.current.has(n.id));
-    if (newOnes.length === 0) return;
+    const now = Date.now();
+    recentKeysRef.current.forEach((t, k) => { if (now - t > 120_000) recentKeysRef.current.delete(k); });
+    const candidates = notifications.filter((n) => !n.read && !seenRef.current.has(n.id));
+    if (candidates.length === 0) return;
+    candidates.forEach((n) => seenRef.current.add(n.id));
 
-    newOnes.forEach((n) => seenRef.current.add(n.id));
+    const newOnes = candidates.filter((n) => {
+      const key = `${n.type}|${n.title}|${n.body}`;
+      if (recentKeysRef.current.has(key)) return false;
+      recentKeysRef.current.set(key, now);
+      return true;
+    });
+    if (newOnes.length === 0) return;
 
     // Group by type — if multiple of same type arrive together, merge
     const grouped = new Map<string, AppNotification[]>();
@@ -84,6 +104,7 @@ export default function NotificationToast() {
       if (items.length === 1) {
         newToasts.push({
           id: items[0].id,
+          clientId: items[0].clientId,
           title: items[0].title,
           body: items[0].body,
           type,
@@ -96,7 +117,7 @@ export default function NotificationToast() {
         // Grouped notification
         newToasts.push({
           id: `group-${type}-${Date.now()}`,
-          title: `${items.length} novas notificacoes`,
+          title: `${items.length} novas notificações`,
           body: items.map((i) => i.title).slice(0, 3).join(" · ") + (items.length > 3 ? ` +${items.length - 3}` : ""),
           type,
           count: items.length,
@@ -155,7 +176,7 @@ export default function NotificationToast() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-[100] flex flex-col-reverse gap-2 pointer-events-none" style={{ maxWidth: 360 }}>
+    <div className="fixed bottom-6 right-6 z-[160] flex flex-col-reverse gap-2 pointer-events-none w-[calc(100vw-3rem)]" style={{ maxWidth: 360 }}>
       {toasts.map((toast, i) => {
         const config = TYPE_CONFIG[toast.type] ?? TYPE_CONFIG.system;
         const Icon = toast.count > 1 ? Zap : config.icon;
@@ -185,6 +206,15 @@ export default function NotificationToast() {
                 )}
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug line-clamp-2">{toast.body}</p>
+              {toast.clientId && (
+                <Link
+                  href={`/clients/${toast.clientId}`}
+                  onClick={() => dismiss(toast.id)}
+                  className="text-[11px] text-brand hover:underline mt-1.5 inline-flex items-center gap-1"
+                >
+                  Ver cliente <ChevronRight size={11} />
+                </Link>
+              )}
             </div>
             <button
               onClick={() => dismiss(toast.id)}

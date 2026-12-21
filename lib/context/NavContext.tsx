@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+
+const COLLAPSED_KEY = "lone-os-sidebar-collapsed";
 
 interface NavContextValue {
   secondaryOpen: boolean;
@@ -14,6 +16,9 @@ interface NavContextValue {
   /** Mobile sidebar visibility */
   mobileOpen: boolean;
   setMobileOpen: (v: boolean) => void;
+  /** Preferência do usuário: menu principal recolhido (só ícones) no desktop. Salvo em localStorage. */
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (v: boolean) => void;
 }
 
 const NavContext = createContext<NavContextValue>({
@@ -25,6 +30,8 @@ const NavContext = createContext<NavContextValue>({
   setCurrentTab: () => {},
   mobileOpen: false,
   setMobileOpen: () => {},
+  sidebarCollapsed: false,
+  setSidebarCollapsed: () => {},
 });
 
 export function NavProvider({ children }: { children: React.ReactNode }) {
@@ -32,9 +39,20 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   const [pendingTab, setPendingTab] = useState("");
   const [currentTab, setCurrentTab] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Padrão: expandido (ícone + nome). Lê a preferência salva depois de montar (evita divergência SSR).
+  const [sidebarCollapsed, setCollapsedState] = useState(false);
+
+  useEffect(() => {
+    try { if (localStorage.getItem(COLLAPSED_KEY) === "1") setCollapsedState(true); } catch { /* ignora */ }
+  }, []);
+
+  const setSidebarCollapsed = useCallback((v: boolean) => {
+    setCollapsedState(v);
+    try { localStorage.setItem(COLLAPSED_KEY, v ? "1" : "0"); } catch { /* ignora */ }
+  }, []);
 
   return (
-    <NavContext.Provider value={{ secondaryOpen, setSecondaryOpen, pendingTab, setPendingTab, currentTab, setCurrentTab, mobileOpen, setMobileOpen }}>
+    <NavContext.Provider value={{ secondaryOpen, setSecondaryOpen, pendingTab, setPendingTab, currentTab, setCurrentTab, mobileOpen, setMobileOpen, sidebarCollapsed, setSidebarCollapsed }}>
       {children}
     </NavContext.Provider>
   );

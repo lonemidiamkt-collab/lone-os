@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
+import { prepareCloneForCapture } from "@/lib/pdfColorFix";
 
 // A4 at 860px render width → page height in CSS pixels
 const PDF_PX_W = 860;
@@ -111,6 +112,8 @@ export async function htmlToPdfBlob(html: string, options?: { multiPage?: boolea
       width: PDF_PX_W,
       height: scrollH,
       windowWidth: PDF_PX_W,
+      // Evita "unsupported color function oklch" caso o HTML use cores modernas
+      onclone: (doc: Document) => prepareCloneForCapture(doc),
     });
 
     const imgDataUrl = canvas.toDataURL("image/jpeg", 0.92);

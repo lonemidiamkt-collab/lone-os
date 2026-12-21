@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, RefreshCw, Target, Zap, TrendingUp } from "lucide-react";
+import { Sparkles, RefreshCw, Target, Zap, TrendingUp, Check, Plus } from "lucide-react";
 import type { Client, ToneOfVoice } from "@/lib/types";
 import { useContentStore } from "@/stores/useContentStore";
 import { useRole } from "@/lib/context/RoleContext";
@@ -184,7 +184,7 @@ export default function ContentIdeasModal({ client, onClose }: Props) {
                     }}
                     className={isAdded ? "text-brand" : ""}
                   >
-                    {isAdded ? "✓ Criado no Kanban" : "+ Usar"}
+                    {isAdded ? <><Check size={12} className="mr-1" aria-hidden />Criado no Kanban</> : <><Plus size={12} className="mr-1" aria-hidden />Usar</>}
                   </Button>
                 </div>
               </Card>

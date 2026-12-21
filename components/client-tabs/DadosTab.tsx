@@ -270,7 +270,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           )}
           <div>
             <p className="text-sm font-medium text-foreground">{companyName}</p>
-            <p className="text-[10px] text-muted-foreground">QG de Informacoes</p>
+            <p className="text-[10px] text-muted-foreground">QG de Informações</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -278,7 +278,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
             <button onClick={generateOnboardingLink} disabled={generatingLink}
               className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-amber-500/30 hover:text-lone-warning">
               {generatingLink ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-              Link de Correcao
+              Link de Correção
             </button>
           )}
           {isAdmin && editing ? (
@@ -286,7 +286,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               <button onClick={() => { setForm(initForm()); setEditing(false); }} className="btn-ghost text-xs border border-border">Cancelar</button>
               <button onClick={handleSave} disabled={saving}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50">
-                {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Salvar Alteracoes
+                {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Salvar Alterações
               </button>
             </>
           ) : isAdmin ? (
@@ -331,7 +331,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {missing.length > 0 && (
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.03] p-4">
           <p className="text-xs font-medium text-lone-warning flex items-center gap-1.5 mb-2">
-            <AlertTriangle size={12} /> {missing.length} {missing.length === 1 ? "pendencia" : "pendencias"}
+            <AlertTriangle size={12} /> {missing.length} {missing.length === 1 ? "pendência" : "pendências"}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {missing.map((m) => <span key={m} className="text-[10px] px-2 py-1 rounded-lg bg-amber-500/10 text-lone-warning border border-amber-500/15">{m}</span>)}
@@ -360,7 +360,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           <div className="flex-1 min-w-0">
             <p className="text-base font-semibold text-foreground truncate">{companyName}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              {client.docLogo ? "Disponivel para equipe social e design" : "Solicite ao cliente via link de correcao"}
+              {client.docLogo ? "Disponível para equipe social e design" : "Solicite ao cliente via link de correção"}
             </p>
             <div className="flex items-center gap-2 mt-3 flex-wrap">
               {client.docLogo && (
@@ -401,7 +401,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
              <FileText size={18} className="text-muted-foreground" />}
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Status Juridico</p>
+            <p className="text-xs text-muted-foreground">Status Jurídico</p>
             <p className="text-sm font-medium text-foreground">
               {!latestContract ? "Nenhum contrato" :
                latestContract.status === "active" ? `Contrato Ativo (V${latestContract.version})` :
@@ -436,13 +436,13 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {/* BLOCO 1: Identificacao */}
       <div className="rounded-xl border border-border bg-card p-5 space-y-4">
         <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-          <Building2 size={11} className="text-brand" /> Identificacao Corporativa
+          <Building2 size={11} className="text-brand" /> Identificação Corporativa
         </p>
         <div className="grid grid-cols-2 gap-x-6 gap-y-3">
           {([
-            { key: "nomeFantasia", label: "Nome Fantasia" }, { key: "razaoSocial", label: "Razao Social" },
+            { key: "nomeFantasia", label: "Nome Fantasia" }, { key: "razaoSocial", label: "Razão Social" },
             { key: "cnpj", label: "CNPJ" }, { key: "nicho", label: "Ramo / Nicho" },
-            { key: "contactName", label: "Responsavel" }, { key: "cpfCnpj", label: "CPF" },
+            { key: "contactName", label: "Responsável" }, { key: "cpfCnpj", label: "CPF" },
             { key: "phone", label: "WhatsApp" }, { key: "emailCorporativo", label: "E-mail" },
             { key: "enderecoCep", label: "CEP" }, { key: "enderecoRua", label: "Rua / Logradouro" },
             { key: "enderecoNumero", label: "Número" }, { key: "enderecoBairro", label: "Bairro" },
@@ -454,7 +454,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                 <input value={form[key] || ""} onChange={(e) => setForm((p) => ({ ...p, [key]: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50 transition-colors" />
               ) : (
-                <p className="text-sm text-foreground">{form[key] || <span className="text-muted-foreground italic">Nao informado</span>}</p>
+                <p className="text-sm text-foreground">{form[key] || <span className="text-muted-foreground italic">Não informado</span>}</p>
               )}
             </div>
           ))}
@@ -494,7 +494,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                           className="w-full bg-card border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50" placeholder="Login / Email" />
                       ) : (
                         <div className="flex items-center gap-2">
-                          <p className="text-sm text-foreground flex-1">{form[loginKey] || <span className="text-muted-foreground italic">Nao informado</span>}</p>
+                          <p className="text-sm text-foreground flex-1">{form[loginKey] || <span className="text-muted-foreground italic">Não informado</span>}</p>
                           {hasLogin && <button type="button" onClick={() => copyToClip(form[loginKey])} className="text-muted-foreground hover:text-brand transition-colors" title="Copiar"><LinkIcon size={11} /></button>}
                         </div>
                       )}
@@ -637,32 +637,32 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {isAdmin && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-            <Settings size={11} className="text-brand" /> Configuracao Operacional
+            <Settings size={11} className="text-brand" /> Configuração Operacional
           </p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-3">
             <div className="space-y-1 col-span-2">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Servico</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Serviço</p>
               {editing ? (
                 <select value={form.serviceType || ""} onChange={(e) => setForm((p) => ({ ...p, serviceType: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
-                  <option value="">Nao definido</option>
-                  <option value="lone_growth">Lone Growth (Trafego + Social + Design)</option>
-                  <option value="assessoria_trafego">Assessoria de Trafego</option>
+                  <option value="">Não definido</option>
+                  <option value="lone_growth">Lone Growth (Tráfego + Social + Design)</option>
+                  <option value="assessoria_trafego">Assessoria de Tráfego</option>
                   <option value="assessoria_social">Assessoria de Social</option>
                   <option value="assessoria_design">Assessoria de Design</option>
                 </select>
               ) : (
                 <p className="text-sm text-foreground">
                   {form.serviceType === "lone_growth" ? "Lone Growth" :
-                   form.serviceType === "assessoria_trafego" ? "Assessoria de Trafego" :
+                   form.serviceType === "assessoria_trafego" ? "Assessoria de Tráfego" :
                    form.serviceType === "assessoria_social" ? "Assessoria de Social" :
                    form.serviceType === "assessoria_design" ? "Assessoria de Design" :
-                   <span className="text-muted-foreground italic">Nao definido</span>}
+                   <span className="text-muted-foreground italic">Não definido</span>}
                 </p>
               )}
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsavel Trafego</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsável Tráfego</p>
               {editing ? (
                 <select value={form.assignedTraffic || ""} onChange={(e) => setForm((p) => ({ ...p, assignedTraffic: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
@@ -670,11 +670,11 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                   {team.forField("assignedTraffic").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
               ) : (
-                <p className="text-sm text-foreground">{form.assignedTraffic || <span className="text-muted-foreground italic">Nao atribuido</span>}</p>
+                <p className="text-sm text-foreground">{form.assignedTraffic || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
               )}
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsavel Social</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsável Social</p>
               {editing ? (
                 <select value={form.assignedSocial || ""} onChange={(e) => setForm((p) => ({ ...p, assignedSocial: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
@@ -682,11 +682,11 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                   {team.forField("assignedSocial").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
               ) : (
-                <p className="text-sm text-foreground">{form.assignedSocial || <span className="text-muted-foreground italic">Nao atribuido</span>}</p>
+                <p className="text-sm text-foreground">{form.assignedSocial || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
               )}
             </div>
             <div className="space-y-1 col-span-2">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Designer Responsavel</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Designer Responsável</p>
               {editing ? (
                 <select value={form.assignedDesigner || ""} onChange={(e) => setForm((p) => ({ ...p, assignedDesigner: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
@@ -694,18 +694,18 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                   {team.forField("assignedDesigner").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
               ) : (
-                <p className="text-sm text-foreground">{form.assignedDesigner || <span className="text-muted-foreground italic">Nao atribuido</span>}</p>
+                <p className="text-sm text-foreground">{form.assignedDesigner || <span className="text-muted-foreground italic">Não atribuído</span>}</p>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Acoes do Sistema */}
+      {/* Ações do Sistema */}
       {isAdmin && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-            <Mail size={11} className="text-brand" /> Acoes do Sistema
+            <Mail size={11} className="text-brand" /> Ações do Sistema
           </p>
           <div className="flex items-center gap-3">
             <button onClick={handleResendWelcome} disabled={emailSending}

@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import { X, Bell, Calendar, Clock, Megaphone, AlertTriangle } from "lucide-react";
 import type { Notice } from "@/lib/types";
+import { useRole } from "@/lib/context/RoleContext";
+import { getSeenNotices, markNoticesSeen } from "@/components/noticeSeen";
 
 const CATEGORY_CONFIG: Record<string, { icon: typeof Bell; color: string; bg: string; label: string }> = {
   general:  { icon: Megaphone,      color: "text-brand", bg: "bg-brand/10", label: "Aviso" },
@@ -54,67 +56,80 @@ interface PopupNotice {
   dismissing: boolean;
 }
 
+// Lembretes agendados já disparados (por id) — não repetem ao recarregar a página.
+const REMINDERS_KEY = "lone-os-notice-reminders-fired";
+const URGENT_MAX_AGE_MS = 3 * 86_400_000; // aviso urgente antigo (3+ dias) não vira popup
+
+function getFiredReminders(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(REMINDERS_KEY) || "[]") as string[]); } catch { return new Set(); }
+}
+function markReminderFired(id: string) {
+  try {
+    const s = getFiredReminders(); s.add(id);
+    localStorage.setItem(REMINDERS_KEY, JSON.stringify(Array.from(s).slice(-200)));
+  } catch { /* ignora */ }
+}
+
+/**
+ * Popup flutuante de avisos da empresa. Regra:
+ *  - aviso URGENTE ainda não visto pelo usuário → aparece UMA vez (marca "visto" em localStorage);
+ *    não aparece para quem criou o aviso nem para avisos com mais de 3 dias;
+ *  - aviso com horário agendado → lembrete 5 min antes (uma vez por aviso).
+ * O aviso continua morando na lista "Avisos da Empresa" do dashboard e no sino.
+ */
 export default function ScheduledNoticePopup() {
   const notices = useOperationalStore((s) => s.notices);
+  const opsReady = useOperationalStore((s) => s.initialized);
+  const { currentUser } = useRole();
   const [popups, setPopups] = useState<PopupNotice[]>([]);
   const triggeredRef = useRef<Set<string>>(new Set());
-  const initialLoadRef = useRef(true);
 
-  // Mark all existing notices as "already triggered" on first load
-  useEffect(() => {
-    if (initialLoadRef.current) {
-      notices.forEach((n) => {
-        if (n.scheduledAt) triggeredRef.current.add(n.id);
-      });
-      initialLoadRef.current = false;
-    }
-  }, [notices]);
+  const show = useCallback((notice: Notice) => {
+    setPopups((prev) => prev.some((p) => p.notice.id === notice.id) ? prev : [{ notice, dismissing: false }, ...prev].slice(0, 3));
+  }, []);
 
-  // Check scheduled notices every 30 seconds
+  // Lembretes de avisos agendados — checa a cada 30s
   useEffect(() => {
+    if (!opsReady) return;
     const checkScheduled = () => {
-      if (initialLoadRef.current) return;
-
-      const now = new Date();
-      const MINUTES_BEFORE = 5; // Trigger 5 minutes before scheduled time
-
+      const now = Date.now();
+      const MINUTES_BEFORE = 5;
+      const fired = getFiredReminders();
       notices.forEach((notice) => {
-        if (!notice.scheduledAt || triggeredRef.current.has(notice.id)) return;
-
-        const scheduledTime = new Date(notice.scheduledAt);
-        const diffMinutes = (scheduledTime.getTime() - now.getTime()) / 60000;
-
-        // Trigger if within 5 minutes before OR up to 1 minute after
+        if (!notice.scheduledAt || fired.has(notice.id) || triggeredRef.current.has("r:" + notice.id)) return;
+        const diffMinutes = (new Date(notice.scheduledAt).getTime() - now) / 60000;
         if (diffMinutes <= MINUTES_BEFORE && diffMinutes >= -1) {
-          triggeredRef.current.add(notice.id);
+          triggeredRef.current.add("r:" + notice.id);
+          markReminderFired(notice.id);
+          markNoticesSeen([notice.id]);
           playNotificationSound();
-          setPopups((prev) => [{ notice, dismissing: false }, ...prev].slice(0, 3));
+          show(notice);
         }
       });
     };
-
-    // Check immediately
     checkScheduled();
-
-    // Then check every 30 seconds
     const interval = setInterval(checkScheduled, 30000);
     return () => clearInterval(interval);
-  }, [notices]);
+  }, [notices, opsReady, show]);
 
-  // Also play sound for new non-scheduled urgent notices
+  // Aviso urgente não visto → popup uma única vez
   useEffect(() => {
-    if (initialLoadRef.current) return;
-
-    notices.forEach((notice) => {
-      if (triggeredRef.current.has(notice.id)) return;
-      triggeredRef.current.add(notice.id);
-
-      if (notice.urgent) {
-        playNotificationSound();
-        setPopups((prev) => [{ notice, dismissing: false }, ...prev].slice(0, 3));
-      }
+    if (!opsReady) return;
+    const seen = getSeenNotices();
+    const fresh = notices.filter((n) => {
+      if (!n.urgent || seen.has(n.id) || triggeredRef.current.has(n.id)) return false;
+      if (n.createdBy && n.createdBy === currentUser) return false;
+      if (n.scheduledAt && new Date(n.scheduledAt).getTime() > Date.now()) return false; // vira lembrete na hora
+      const t = new Date(n.createdAt).getTime();
+      if (!isNaN(t) && Date.now() - t > URGENT_MAX_AGE_MS) return false;
+      return true;
     });
-  }, [notices]);
+    if (fresh.length === 0) return;
+    fresh.forEach((n) => triggeredRef.current.add(n.id));
+    markNoticesSeen(fresh.map((n) => n.id));
+    playNotificationSound();
+    fresh.slice(0, 2).forEach(show);
+  }, [notices, opsReady, currentUser, show]);
 
   // Auto-dismiss after 10 seconds
   useEffect(() => {

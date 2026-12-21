@@ -15,10 +15,6 @@ import { useMetaConnection, fetchAdAccounts } from "@/lib/meta/useMetaAds";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { toast } from "sonner";
 import {
-  getAttentionColor,
-  getAttentionLabel,
-  getStatusColor,
-  getStatusLabel,
   getPriorityColor,
   getPriorityLabel,
   daysSince,
@@ -26,25 +22,29 @@ import {
 } from "@/lib/utils";
 import type { TimelineEntryType, ClientStatus, CreativeAsset, SocialProofEntry } from "@/lib/types";
 import {
-  ArrowLeft, MessageSquare, FileText, TrendingUp,
+  MessageSquare, FileText, TrendingUp,
   Instagram, Calendar, AlertTriangle,
   CheckCircle, Clock, User, Send, Activity,
   CheckSquare, GitCommitHorizontal, MessageCircle,
   BarChart2, PenLine, Star, Upload, Image as ImageIcon,
-  Link as LinkIcon, Mic, Palette, Award, ShieldAlert, Plus, Download, Pencil,
-  Facebook, Settings, Link2, Unlink, ChevronDown, Check, Loader2, Target, ExternalLink,
-  Eye, EyeOff, Shield, Building2, Trash2,
+  Link as LinkIcon, Mic, Palette, Award, ShieldAlert, Plus, Download,
+  Facebook, Settings, Link2, Unlink, ChevronDown, Check, Loader2, Target,
+  Trash2, ListChecks,
 } from "lucide-react";
 import EditClientModal from "@/components/EditClientModal";
 import dynamic from "next/dynamic";
 import DadosTab from "@/components/client-tabs/DadosTab";
 import ResultsTab from "@/components/client-tabs/ResultsTab";
 import AIAuditsTab from "@/components/client-tabs/AIAuditsTab";
-import ClientNPS from "@/components/sector/ClientNPS";
 import WhatsAppTemplates from "@/components/WhatsAppTemplates";
 import MeetingScheduler from "@/components/MeetingScheduler";
 const ContractGenerator = dynamic(() => import("@/components/ContractGenerator"), { ssr: false });
 import PortalManagementCard from "@/components/PortalManagementCard";
+import ClientHeader from "@/components/client-tabs/ClientHeader";
+import ClientSectionNav, {
+  buildClientGroups, groupOfLeaf, resolveLeafParam, type ClientLeaf, type ClientGroupId,
+} from "@/components/client-tabs/ClientSectionNav";
+import { formatDisplayDate } from "@/components/client-tabs/formatDate";
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { exportReportAsPdf } from "@/lib/exportPdf";
@@ -76,25 +76,9 @@ const ASSET_TYPE_CONFIG: Record<CreativeAsset["type"], { label: string; color: s
   logo:       { label: "Logo",       color: "text-brand",  icon: Star },
 };
 
-const TABS = ["overview", "dados", "resultados", "analise-ia", "briefing", "contratos", "chat", "historico", "tasks", "content", "onboarding", "wallet", "reports", "portal"] as const;
-type Tab = (typeof TABS)[number];
-
-const TAB_LABELS: Record<Tab, string> = {
-  overview: "Visão Geral",
-  dados: "Dados",
-  resultados: "Resultados",
-  "analise-ia": "Análise IA",
-  briefing: "Briefing",
-  contratos: "Contratos",
-  chat: "Chat",
-  historico: "Histórico Operacional",
-  tasks: "Tarefas",
-  content: "Conteúdo",
-  onboarding: "Onboarding",
-  wallet: "Creative Wallet",
-  reports: "Relatórios",
-  portal: "Portal",
-};
+// Abas: ver components/client-tabs/ClientSectionNav.tsx (abas principais + sub-abas).
+// "Tab" = folha (antiga aba); continua sendo o valor de ?tab= na URL.
+type Tab = ClientLeaf;
 
 export default function ClientDetailPage() {
   const params = useParams();
@@ -134,15 +118,24 @@ export default function ClientDetailPage() {
 
   const client = clients.find((c) => c.id === clientId);
 
-  // Deep-link: ?tab=onboarding navigates directly to onboarding tab
+  // Deep-link: ?tab=<aba> (nomes antigos e novos) abre a aba principal + sub-aba correspondente
   const initialTab = (() => {
     if (typeof window !== "undefined") {
-      const urlTab = new URLSearchParams(window.location.search).get("tab");
-      if (urlTab === "onboarding") return "onboarding" as Tab;
+      return resolveLeafParam(new URLSearchParams(window.location.search).get("tab")) ?? ("overview" as Tab);
     }
     return "overview" as Tab;
   })();
-  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+  const [activeTab, setActiveTabState] = useState<Tab>(initialTab);
+  // Última sub-aba visitada em cada aba principal (volta para ela ao trocar de aba)
+  const [lastLeafByGroup, setLastLeafByGroup] = useState<Partial<Record<ClientGroupId, Tab>>>({});
+  const setActiveTab = (tab: Tab) => {
+    setActiveTabState(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (tab === "overview") url.searchParams.delete("tab"); else url.searchParams.set("tab", tab);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+  };
   // Dot indicator: true se o cliente tem briefing cadastrado
   const [hasBriefing, setHasBriefing] = useState(false);
   useEffect(() => {
@@ -304,6 +297,7 @@ export default function ClientDetailPage() {
         const fullUrl = `${window.location.origin}${data.url}`;
         setOnboardingLink(fullUrl);
         navigator.clipboard.writeText(fullUrl).catch(() => {});
+        toast.success("Link de onboarding copiado");
       }
     } catch (err) {
       console.error("[OnboardingLink]", err);
@@ -414,10 +408,22 @@ export default function ClientDetailPage() {
   const obProgress = obItems.length > 0 ? Math.round((obCompleted / obItems.length) * 100) : 0;
 
   const isAdmin = role === "admin" || role === "manager";
-  const visibleTabs = TABS.filter((tab) => {
-    if (tab === "reports" || tab === "wallet" || tab === "contratos" || tab === "portal") return isAdmin;
-    return true;
+  const isOnboarding = client.status === "onboarding";
+  const groups = buildClientGroups({
+    isAdmin,
+    isOnboarding,
+    obProgress: obItems.length > 0 ? obProgress : null,
+    hasBriefing,
+    timelineCount: entries.length,
   });
+  // Aba sem permissão (ex.: link antigo ?tab=portal para quem não é gestor) cai na visão geral
+  const currentTab: Tab = groupOfLeaf(groups, activeTab) ? activeTab : "overview";
+  const currentGroup = groupOfLeaf(groups, currentTab) ?? groups[0];
+  const selectLeaf = (leaf: Tab) => {
+    const g = groupOfLeaf(groups, leaf);
+    if (g) setLastLeafByGroup((prev) => ({ ...prev, [g.id]: leaf }));
+    setActiveTab(leaf);
+  };
 
 
   const handleWalletUpload = (e: React.ChangeEvent<HTMLInputElement>, type: CreativeAsset["type"]) => {
@@ -477,219 +483,156 @@ export default function ClientDetailPage() {
   ];
 
   const companyName = client.nomeFantasia || client.razaoSocial || client.name;
-  const companyInitial = companyName.charAt(0).toUpperCase();
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
-      {/* Corporate Header */}
-      <div className="border-b border-border bg-surface px-6 py-5">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center shrink-0">
-            <span className="text-xl font-bold text-brand">{companyInitial}</span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-bold text-foreground truncate">{companyName}</h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {[
-                client.industry,
-                `Cliente desde ${client.joinDate}`,
-                client.contactName && `Contato: ${client.contactName}${client.contactRole ? ` (${client.contactRole})` : ""}`,
-              ].filter(Boolean).join(" \u00B7 ")}
-            </p>
-          </div>
-        </div>
-      </div>
+      <ClientHeader
+        client={client}
+        companyName={companyName}
+        health={health}
+        isAdmin={isAdmin}
+        currentUser={currentUser}
+        statusOptions={statusOptions}
+        onStatusChange={(st) => updateClientStatus(clientId, st, currentUser)}
+        onEdit={() => setShowEditModal(true)}
+        onDelete={() => { setShowDeleteModal(true); setDeletePassword(""); setDeleteError(""); }}
+        onboardingLink={onboardingLink}
+        generatingLink={generatingLink}
+        onGenerateOnboardingLink={generateOnboardingLink}
+        onOpenPortalTab={() => selectLeaf("portal")}
+      />
 
-      <div className="p-6 space-y-5 animate-fade-in">
-        {/* Top bar */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <Link href="/clients" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft size={15} /> Clientes
-          </Link>
-          <span className={`badge border ${getStatusColor(client.status)}`}>{getStatusLabel(client.status)}</span>
-          {client.serviceType && client.serviceType !== "lone_growth" && (
-            <span className="badge border text-xs text-muted-foreground bg-muted border-border">
-              {client.serviceType === "assessoria_trafego" ? "Assessoria Trafego" :
-               client.serviceType === "assessoria_social" ? "Assessoria Social" :
-               client.serviceType === "assessoria_design" ? "Assessoria Design" : "Lone Growth"}
-            </span>
-          )}
-          <span className={`badge border ${getAttentionColor(client.attentionLevel)}`}>
-            Atenção: {getAttentionLabel(client.attentionLevel)}
-          </span>
-          {client.tags.map((tag) => (
-            <span key={tag} className={`badge border text-xs ${tag === "Premium" ? "tag-premium" : tag === "Risco de Churn" ? "tag-risk" : "tag-matcon"}`}>
-              {tag}
-            </span>
-          ))}
-          <ClientNPS clientId={clientId} currentUser={currentUser} />
-          <div className="ml-auto flex items-center gap-2">
-            {(role === "admin" || role === "manager") && (
-              <>
-                {onboardingLink ? (
-                  <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-1.5">
-                    <Check size={12} className="text-lone-success" />
-                    <span className="text-xs text-lone-success">Link copiado!</span>
-                  </div>
-                ) : (
-                  <button
-                    onClick={generateOnboardingLink}
-                    disabled={generatingLink}
-                    className="btn-ghost text-xs flex items-center gap-1.5 border border-brand/20 text-brand hover:bg-brand/10"
-                  >
-                    {generatingLink ? <Loader2 size={12} className="animate-spin" /> : <ExternalLink size={12} />}
-                    Link de Onboarding
-                  </button>
-                )}
-                <button
-                  onClick={() => setShowEditModal(true)}
-                  className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-brand/30 hover:text-brand"
-                >
-                  <Pencil size={12} />
-                  Editar
-                </button>
-                <button
-                  onClick={() => { setShowDeleteModal(true); setDeletePassword(""); setDeleteError(""); }}
-                  className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-red-500/30 hover:text-lone-danger"
-                >
-                  <Trash2 size={12} />
-                </button>
-                <select
-                  value={client.status}
-                  onChange={(e) => updateClientStatus(clientId, e.target.value as ClientStatus, currentUser)}
-                  className="bg-card border border-border text-xs text-foreground/80 rounded-lg px-2 py-1.5 outline-none focus:border-brand"
-                >
-                  {statusOptions.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* KPIs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-          <div className="card flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
-              <Calendar size={18} className="text-brand" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Dias conosco</p>
-              <p className="text-lg font-bold text-brand">{daysWithUs}d</p>
-            </div>
-          </div>
-          <div className="card flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${client.status === "at_risk" ? "bg-red-500/10" : "bg-brand/15"}`}>
-              {client.status === "at_risk"
-                ? <AlertTriangle size={18} className="text-lone-danger" />
-                : <CheckCircle size={18} className="text-brand" />}
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Último post</p>
-              <p className={`text-lg font-bold ${client.lastPostDate && daysSince(client.lastPostDate) > 7 ? "text-lone-danger" : "text-brand"}`}>
-                {client.lastPostDate ? `${daysSince(client.lastPostDate)}d atrás` : "—"}
-              </p>
-            </div>
-          </div>
-          {/* Health Score */}
-          <div className="card">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-muted-foreground">Health Score</p>
-              <span className={`text-lg font-bold ${healthColor}`}>{health}</span>
-            </div>
-            <div className="h-2 bg-muted rounded-full overflow-hidden">
-              <div className={`h-full rounded-full ${healthBar}`} style={{ width: `${health}%` }} />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              {health >= 70 ? "Saudável" : health >= 45 ? "Atenção necessária" : "Risco de churn"}
-            </p>
-          </div>
-        </div>
-
-        {/* Banner de datas comemorativas + feriados regionais relevantes pro cliente + botão de PDF */}
-        {(client.nicho || client.enderecoCidade || client.enderecoEstado) && (
-          <div className="space-y-2">
-            <MonthObservancesAlert
-              title={`Datas e feriados${client.enderecoCidade ? ` — ${client.enderecoCidade}` : ""}`}
-              nichos={client.nicho ? [client.nicho] : []}
-              uf={client.enderecoEstado}
-              city={client.enderecoCidade}
-              compact
-            />
-            <HolidaysPdfButton
-              nichos={client.nicho ? [client.nicho] : undefined}
-              uf={client.enderecoEstado}
-              city={client.enderecoCidade}
-              clientName={client.name}
-              label={`Baixar PDF do mês — ${client.name}`}
-            />
-          </div>
-        )}
-
-        {/* Tabs */}
+      <div className="p-4 sm:p-6 space-y-5 animate-fade-in">
+        {/* Abas principais + sub-abas */}
         <div>
-          <div className="flex gap-0.5 mb-5 border-b border-border overflow-x-auto">
-            {visibleTabs.map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap ${
-                  activeTab === tab
-                    ? "border-brand text-brand"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {TAB_LABELS[tab]}
-                {tab === "briefing" && hasBriefing && (
-                  <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-brand align-middle" />
-                )}
-                {tab === "historico" && entries.length > 0 && (
-                  <span className="ml-1.5 text-xs bg-brand/20 text-brand px-1.5 py-0.5 rounded-full">
-                    {entries.length}
-                  </span>
-                )}
-                {tab === "onboarding" && client.status === "onboarding" && obItems.length > 0 && (
-                  <span className="ml-1.5 text-xs bg-brand/15 text-brand px-1.5 py-0.5 rounded-full">
-                    {obProgress}%
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+          <ClientSectionNav
+            groups={groups}
+            activeLeaf={currentTab}
+            onSelectGroup={(g) => {
+              const remembered = lastLeafByGroup[g.id];
+              const leaf = remembered && g.items.some((i) => i.id === remembered) ? remembered : g.items[0].id;
+              setActiveTab(leaf);
+            }}
+            onSelectLeaf={selectLeaf}
+          />
 
           {/* ── DADOS ──────────────────────────────────────────────────────── */}
-          {activeTab === "dados" && (
+          {currentTab === "dados" && (
             <DadosTab client={client} role={role} currentUser={currentUser}
-              updateClientData={updateClientData} onNavigateTab={(t) => setActiveTab(t as Tab)}
+              updateClientData={updateClientData} onNavigateTab={(t) => { const leaf = resolveLeafParam(t); if (leaf) selectLeaf(leaf); }}
               generateOnboardingLink={generateOnboardingLink} generatingLink={generatingLink}
               onboardingLink={onboardingLink} />
           )}
 
 
           {/* ── RESULTADOS ──────────────────────────────────────────────────── */}
-          {activeTab === "resultados" && (
+          {currentTab === "resultados" && (
             <ResultsTab client={client} currentUser={currentUser} role={role} />
           )}
 
           {/* ── ANALISE IA ──────────────────────────────────────────────────── */}
-          {activeTab === "analise-ia" && (
+          {currentTab === "analise-ia" && (
             <AIAuditsTab clientId={clientId} isAdmin={isAdmin} />
           )}
 
           {/* ── BRIEFING ─────────────────────────────────────────────────────── */}
-          {activeTab === "briefing" && (
+          {currentTab === "briefing" && (
             <BriefingTab clientId={clientId} />
           )}
 
           {/* ── CONTRATOS ────────────────────────────────────────────────────── */}
-          {activeTab === "contratos" && (
+          {currentTab === "contratos" && (
             <ContractGenerator client={client} currentUser={currentUser} />
           )}
 
           {/* ── OVERVIEW ─────────────────────────────────────────────────────── */}
-          {activeTab === "overview" && (
+          {currentTab === "overview" && (
             <div className="space-y-5 animate-fade-in">
+              {/* Onboarding em andamento: bloco destacado com atalho para o checklist */}
+              {isOnboarding && (
+                <div className="card border border-brand/30 bg-brand/[0.04]">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
+                      <ListChecks size={18} className="text-brand" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-foreground">Cliente em onboarding</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {obItems.length > 0
+                          ? `${obCompleted} de ${obItems.length} itens concluídos no setup de tráfego, design e social.`
+                          : "Checklist de onboarding ainda não iniciado."}
+                      </p>
+                      {obItems.length > 0 && (
+                        <div className="h-1.5 bg-muted rounded-full overflow-hidden mt-2 max-w-md">
+                          <div className="h-full bg-brand rounded-full transition-all duration-500" style={{ width: `${obProgress}%` }} />
+                        </div>
+                      )}
+                    </div>
+                    <button onClick={() => selectLeaf("onboarding")} className="btn-primary text-xs flex items-center justify-center gap-1.5 shrink-0">
+                      Abrir checklist{obItems.length > 0 ? ` · ${obProgress}%` : ""}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* KPIs */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="card flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
+                    <Calendar size={18} className="text-brand" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Dias conosco</p>
+                    <p className="text-lg font-bold text-foreground tabular-nums">{daysWithUs}d</p>
+                  </div>
+                </div>
+                <div className="card flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${client.status === "at_risk" ? "bg-lone-danger/10" : "bg-brand/15"}`}>
+                    {client.status === "at_risk"
+                      ? <AlertTriangle size={18} className="text-lone-danger" />
+                      : <CheckCircle size={18} className="text-brand" />}
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Último post</p>
+                    <p className={`text-lg font-bold tabular-nums ${client.lastPostDate && daysSince(client.lastPostDate) > 7 ? "text-lone-danger" : "text-foreground"}`}>
+                      {client.lastPostDate ? `${daysSince(client.lastPostDate)}d atrás` : "—"}
+                    </p>
+                  </div>
+                </div>
+                <div className="card">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs text-muted-foreground">Health score</p>
+                    <span className={`text-lg font-bold tabular-nums ${healthColor}`}>{health}</span>
+                  </div>
+                  <div className="h-2 bg-muted rounded-full overflow-hidden">
+                    <div className={`h-full rounded-full ${healthBar}`} style={{ width: `${health}%` }} />
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1.5">
+                    {health >= 70 ? "Saudável" : health >= 45 ? "Atenção necessária" : "Risco de churn"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Datas comemorativas + feriados regionais relevantes pro cliente + botão de PDF */}
+              {(client.nicho || client.enderecoCidade || client.enderecoEstado) && (
+                <div className="space-y-2">
+                  <MonthObservancesAlert
+                    title={`Datas e feriados${client.enderecoCidade ? ` — ${client.enderecoCidade}` : ""}`}
+                    nichos={client.nicho ? [client.nicho] : []}
+                    uf={client.enderecoEstado}
+                    city={client.enderecoCidade}
+                    compact
+                  />
+                  <HolidaysPdfButton
+                    nichos={client.nicho ? [client.nicho] : undefined}
+                    uf={client.enderecoEstado}
+                    city={client.enderecoCidade}
+                    clientName={client.name}
+                    label={`Baixar PDF do mês — ${client.name}`}
+                  />
+                </div>
+              )}
+
               {/* Dossier banner — always visible */}
               {(client.toneOfVoice || client.driveLink || client.instagramUser) && (
                 <div className="bg-card border border-border rounded-xl p-4 flex flex-wrap gap-4 items-start">
@@ -724,7 +667,7 @@ export default function ClientDetailPage() {
 
               {/* ── Acesso rápido ao Briefing ─────────────────────────────────── */}
               <button
-                onClick={() => setActiveTab("briefing")}
+                onClick={() => selectLeaf("briefing")}
                 className="w-full flex items-center justify-between p-4 rounded-xl border border-border bg-card hover:border-brand/40 hover:bg-accent/40 transition-colors text-left group"
               >
                 <div>
@@ -742,8 +685,8 @@ export default function ClientDetailPage() {
                   { label: "Forma de pagamento", value: client.paymentMethod },
                   { label: "Gestor de tráfego", value: client.assignedTraffic },
                   { label: "Social Media", value: client.assignedSocial },
-                  { label: "Cliente desde", value: client.joinDate },
-                  { label: "Último post", value: client.lastPostDate ?? "—" },
+                  { label: "Cliente desde", value: formatDisplayDate(client.joinDate) },
+                  { label: "Último post", value: formatDisplayDate(client.lastPostDate) },
                 ].map(({ label, value }) => (
                   <div key={label} className="flex items-center justify-between py-2.5 border-b border-border/50 last:border-0">
                     <span className="text-sm text-muted-foreground">{label}</span>
@@ -968,7 +911,7 @@ export default function ClientDetailPage() {
                       {(crisisNotes[clientId] ?? []).map((cn) => (
                         <div key={cn.id} className="bg-red-500/5 border border-red-500/10 rounded-lg p-3">
                           <p className="text-sm text-foreground">{cn.note}</p>
-                          <p className="text-xs text-muted-foreground mt-1">por {cn.createdBy} · {cn.createdAt}</p>
+                          <p className="text-xs text-muted-foreground mt-1">por {cn.createdBy} · {formatDisplayDate(cn.createdAt)}</p>
                         </div>
                       ))}
                     </div>
@@ -1083,7 +1026,7 @@ export default function ClientDetailPage() {
                     <div key={sp.id} className="bg-brand/5 border border-brand/15 rounded-xl p-4">
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-xs font-medium text-brand">{sp.period}</span>
-                        <span className="text-xs text-muted-foreground">por {sp.createdBy} · {sp.createdAt}</span>
+                        <span className="text-xs text-muted-foreground">por {sp.createdBy} · {formatDisplayDate(sp.createdAt)}</span>
                       </div>
                       <div className="grid grid-cols-3 gap-3 text-center">
                         {[
@@ -1105,7 +1048,7 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── CHAT ─────────────────────────────────────────────────────────── */}
-          {activeTab === "chat" && (
+          {currentTab === "chat" && (
             <div className="animate-fade-in max-w-2xl space-y-6">
               {/* Meetings */}
               <MeetingScheduler client={client} currentUser={currentUser} />
@@ -1113,7 +1056,7 @@ export default function ClientDetailPage() {
               {/* WhatsApp Templates */}
               <WhatsAppTemplates client={client} />
               <div className="card flex flex-col" style={{ height: "500px" }}>
-                <div className="flex items-center gap-2 mb-4 pb-4 border-b border-border">
+                <div className="flex flex-wrap items-center gap-2 mb-4 pb-4 border-b border-border">
                   <MessageSquare size={16} className="text-brand" />
                   <h3 className="font-semibold text-foreground">Chat Interno — {client.name}</h3>
                   <span className="ml-auto text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
@@ -1127,7 +1070,7 @@ export default function ClientDetailPage() {
                   )}
                   {chats.map((msg) => (
                     <div key={msg.id} className={`flex flex-col ${msg.user === currentUser ? "items-end" : "items-start"}`}>
-                      <span className="text-xs text-muted-foreground mb-1">{msg.user} · {msg.timestamp}</span>
+                      <span className="text-xs text-muted-foreground mb-1">{msg.user} · {formatDisplayDate(msg.timestamp)}</span>
                       <div className={`rounded-xl px-4 py-2.5 text-sm max-w-[80%] ${
                         msg.user === currentUser
                           ? "bg-brand/20 text-foreground"
@@ -1157,9 +1100,9 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── HISTÓRICO OPERACIONAL ─────────────────────────────────────────── */}
-          {activeTab === "historico" && (
+          {currentTab === "historico" && (
             <div className="animate-fade-in max-w-3xl space-y-4">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
                 <p className="text-sm text-muted-foreground">
                   Registro automático de tudo que acontece com este cliente.
                 </p>
@@ -1225,7 +1168,7 @@ export default function ClientDetailPage() {
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-sm text-foreground leading-relaxed">{entry.description}</p>
                           </div>
-                          <div className="flex items-center gap-2 mt-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-2">
                             <span className={`text-xs font-medium ${cfg.color}`}>
                               {entry.type === "chat" ? "Chat" :
                                entry.type === "task" ? "Tarefa" :
@@ -1239,7 +1182,7 @@ export default function ClientDetailPage() {
                             <span className="text-muted-foreground/50">·</span>
                             <span className="text-xs text-muted-foreground">{entry.actor}</span>
                             <span className="text-muted-foreground/50">·</span>
-                            <span className="text-xs text-muted-foreground/50">{entry.timestamp}</span>
+                            <span className="text-xs text-muted-foreground/50">{formatDisplayDate(entry.timestamp)}</span>
                           </div>
                         </div>
                       </div>
@@ -1251,7 +1194,7 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── TASKS ────────────────────────────────────────────────────────── */}
-          {activeTab === "tasks" && (
+          {currentTab === "tasks" && (
             <div className="animate-fade-in space-y-3">
               {clientTasks.length === 0 && (
                 <div className="card text-center py-10 text-muted-foreground">Nenhuma tarefa para este cliente.</div>
@@ -1280,7 +1223,7 @@ export default function ClientDetailPage() {
                     </div>
                     <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><User size={11} /> {task.assignedTo}</span>
-                      {task.dueDate && <span className="flex items-center gap-1"><Clock size={11} /> {task.dueDate}</span>}
+                      {task.dueDate && <span className="flex items-center gap-1"><Clock size={11} /> {formatDisplayDate(task.dueDate)}</span>}
                     </div>
                   </div>
                 </div>
@@ -1289,7 +1232,7 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── CONTENT ──────────────────────────────────────────────────────── */}
-          {activeTab === "content" && (
+          {currentTab === "content" && (
             <div className="animate-fade-in space-y-3">
               {clientContent.length === 0 && (
                 <div className="card text-center py-10 text-muted-foreground">Nenhum conteúdo para este cliente.</div>
@@ -1304,7 +1247,7 @@ export default function ClientDetailPage() {
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <span className="bg-muted px-2 py-0.5 rounded-full">{card.format}</span>
                       <span>SM: {card.socialMedia}</span>
-                      {card.dueDate && <span className="flex items-center gap-1"><Calendar size={11} /> {card.dueDate}</span>}
+                      {card.dueDate && <span className="flex items-center gap-1"><Calendar size={11} /> {formatDisplayDate(card.dueDate)}</span>}
                       <span className={`badge text-xs ${
                         card.status === "published" ? "bg-brand/15 text-brand" :
                         card.status === "scheduled" ? "bg-brand/15 text-brand" :
@@ -1323,13 +1266,13 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── ONBOARDING ───────────────────────────────────────────────────── */}
-          {activeTab === "onboarding" && (
+          {currentTab === "onboarding" && (
             <div className="animate-fade-in space-y-6">
               {obItems.length === 0 ? (
                 <div className="card text-center py-10 text-muted-foreground">
                   {client.status === "onboarding"
-                    ? "Checklist de onboarding nao iniciado."
-                    : "Este cliente ja concluiu o onboarding."}
+                    ? "Checklist de onboarding não iniciado."
+                    : "Este cliente já concluiu o onboarding."}
                 </div>
               ) : (
                 <>
@@ -1350,7 +1293,7 @@ export default function ClientDetailPage() {
                   {/* 3 department blocks */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {([
-                      { dept: "traffic", title: "Setup de Trafego", Icon: TrendingUp, member: client.assignedTraffic },
+                      { dept: "traffic", title: "Setup de Tráfego", Icon: TrendingUp, member: client.assignedTraffic },
                       { dept: "design", title: "Setup de Design", Icon: Palette, member: client.assignedDesigner },
                       { dept: "social", title: "Setup de Social", Icon: Instagram, member: client.assignedSocial },
                     ] as const).map((block) => {
@@ -1364,7 +1307,7 @@ export default function ClientDetailPage() {
                               <span className="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0"><block.Icon size={15} /></span>
                               <div>
                                 <h4 className="text-xs font-semibold text-foreground">{block.title}</h4>
-                                <p className="text-[10px] text-muted-foreground">{block.member || "Nao atribuido"}</p>
+                                <p className="text-[10px] text-muted-foreground">{block.member || "Não atribuído"}</p>
                               </div>
                             </div>
                             <span className={`text-[10px] font-bold tabular-nums ${deptDone === deptTotal && deptTotal > 0 ? "text-lone-success" : "text-muted-foreground"}`}>
@@ -1410,7 +1353,7 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── CREATIVE WALLET ──────────────────────────────────────────────── */}
-          {activeTab === "wallet" && (
+          {currentTab === "wallet" && (
             <div className="animate-fade-in space-y-5 max-w-5xl">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div>
@@ -1468,7 +1411,7 @@ export default function ClientDetailPage() {
                           </div>
                           <div className="p-2.5">
                             <p className="text-xs text-foreground/80 font-medium truncate">{asset.label ?? cfg.label}</p>
-                            <p className="text-xs text-muted-foreground/50 mt-0.5">{asset.uploadedBy} · {asset.uploadedAt}</p>
+                            <p className="text-xs text-muted-foreground/50 mt-0.5">{asset.uploadedBy} · {formatDisplayDate(asset.uploadedAt)}</p>
                           </div>
                         </div>
                       ))}
@@ -1480,7 +1423,7 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── REPORTS ──────────────────────────────────────────────────────── */}
-          {activeTab === "reports" && (role === "admin" || role === "manager") && (
+          {currentTab === "reports" && (role === "admin" || role === "manager") && (
             <div className="animate-fade-in space-y-4">
               <p className="text-muted-foreground text-sm">Relatórios quinzenais da equipe. Visão exclusiva para gestores.</p>
 
@@ -1496,7 +1439,7 @@ export default function ClientDetailPage() {
                     <div className="flex items-start justify-between gap-4 mb-4">
                       <div>
                         <p className="font-semibold text-foreground">Período: {report.period}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">por {report.createdBy} · {report.createdAt}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">por {report.createdBy} · {formatDisplayDate(report.createdAt)}</p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         <button
@@ -1611,7 +1554,7 @@ export default function ClientDetailPage() {
           )}
 
           {/* ── PORTAL ───────────────────────────────────────────────────── */}
-          {activeTab === "portal" && isAdmin && (
+          {currentTab === "portal" && isAdmin && (
             <div className="animate-fade-in max-w-xl">
               <PortalManagementCard
                 client={client}
@@ -1718,18 +1661,18 @@ export default function ClientDetailPage() {
                 <Trash2 size={18} className="text-lone-danger" />
               </div>
               <div>
-                <h3 className="font-semibold text-foreground text-sm">Excluir Cliente</h3>
-                <p className="text-[10px] text-muted-foreground">Esta acao e irreversivel</p>
+                <h3 className="font-semibold text-foreground text-sm">Excluir cliente</h3>
+                <p className="text-[10px] text-muted-foreground">Esta ação é irreversível</p>
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Todos os dados de <span className="text-foreground font-medium">{companyName}</span> serao removidos permanentemente. Digite a senha para confirmar.
+              Todos os dados de <span className="text-foreground font-medium">{companyName}</span> serão removidos permanentemente. Digite a senha para confirmar.
             </p>
             <input
               type="password"
               value={deletePassword}
               onChange={(e) => { setDeletePassword(e.target.value); setDeleteError(""); }}
-              placeholder="Senha de confirmacao"
+              placeholder="Senha de confirmação"
               className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-red-500/50"
               autoFocus
               onKeyDown={(e) => { if (e.key === "Enter") handleDeleteClient(); }}

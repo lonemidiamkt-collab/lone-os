@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import {
   User, FileText, Shield, Upload, Camera, Check, Loader2,
   Eye, EyeOff, AlertTriangle, Building2, ChevronRight, MapPin, RefreshCw,
-  Megaphone, Instagram, Search, KeyRound,
+  Megaphone, Instagram, Search, KeyRound, type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 
@@ -116,7 +116,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
 
   const handleFile = async (file: File) => {
     setError("");
-    if (file.size > 10 * 1024 * 1024) { setError("Maximo 10MB."); return; }
+    if (file.size > 10 * 1024 * 1024) { setError("Máximo 10MB."); return; }
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
     if (!allowed.includes(file.type) && !file.name.match(/\.(jpg|jpeg|png|webp|heic|heif|pdf)$/i)) {
       setError("Formato não suportado. Use JPG, PNG ou PDF."); return;
@@ -134,7 +134,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
       onUploaded(data.url);
       onToast?.(`${label} salvo com sucesso`);
     } catch {
-      setError("Falha na conexao."); setPreview(null);
+      setError("Falha na conexão."); setPreview(null);
     } finally { setUploading(false); }
   };
 
@@ -205,7 +205,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
 }
 
 function AccessField({ platform, icon, login, password, status, onLogin, onPassword, onStatus }: {
-  platform: string; icon: string; login: string; password: string; status: AccessStatus;
+  platform: string; icon: LucideIcon; login: string; password: string; status: AccessStatus;
   onLogin: (v: string) => void; onPassword: (v: string) => void; onStatus: (v: AccessStatus) => void;
 }) {
   const [showPw, setShowPw] = useState(false);
@@ -216,14 +216,14 @@ function AccessField({ platform, icon, login, password, status, onLogin, onPassw
       "border-border bg-card"
     }`}>
       <p className="text-sm font-medium text-foreground flex items-center gap-2">
-        {(() => { const I = icon === "📘" ? Megaphone : icon === "📷" ? Instagram : icon === "🔍" ? Search : KeyRound; return <I size={15} className="text-brand" aria-hidden />; })()}
+        {(() => { const I = icon ?? KeyRound; return <I size={15} className="text-brand" aria-hidden />; })()}
         {platform}
       </p>
       <div className="flex gap-1.5">
         {([
-          { v: "fill_now" as const, label: "Preencher", icon: "📥" },
-          { v: "waiting_client" as const, label: "Não tenho", icon: "⏳" },
-          { v: "partner_invite" as const, label: "Convite Partner", icon: "🤝" },
+          { v: "fill_now" as const, label: "Preencher" },
+          { v: "waiting_client" as const, label: "Não tenho" },
+          { v: "partner_invite" as const, label: "Convite Partner" },
         ]).map((opt) => (
           <button key={opt.v} type="button" onClick={() => onStatus(opt.v)}
             className={`flex-1 text-xs py-2 rounded-lg border transition-all ${
@@ -736,11 +736,11 @@ export default function ExternalOnboardingPage() {
         {step === "acessos" && (
           <div className="space-y-4 animate-fade-in">
             <p className="text-xs text-muted-foreground">Informe os acessos das plataformas. Se não tiver agora, selecione &quot;Não tenho&quot;.</p>
-            <AccessField platform="Facebook / Meta Ads" icon="📘" login={metaLogin} password={metaPassword} status={metaStatus}
+            <AccessField platform="Facebook / Meta Ads" icon={Megaphone} login={metaLogin} password={metaPassword} status={metaStatus}
               onLogin={setMetaLogin} onPassword={setMetaPassword} onStatus={setMetaStatus} />
-            <AccessField platform="Instagram" icon="📷" login={instaLogin} password={instaPassword} status={instaStatus}
+            <AccessField platform="Instagram" icon={Instagram} login={instaLogin} password={instaPassword} status={instaStatus}
               onLogin={setInstaLogin} onPassword={setInstaPassword} onStatus={setInstaStatus} />
-            <AccessField platform="Google Ads / Gmail" icon="🔍" login={googleLogin} password={googlePassword} status={googleStatus}
+            <AccessField platform="Google Ads / Gmail" icon={Search} login={googleLogin} password={googlePassword} status={googleStatus}
               onLogin={setGoogleLogin} onPassword={setGooglePassword} onStatus={setGoogleStatus} />
           </div>
         )}
@@ -807,7 +807,7 @@ export default function ExternalOnboardingPage() {
               )}
               <button onClick={handleSubmit} disabled={submitting || !isFormComplete}
                 className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                title={!isFormComplete ? "Preencha todos os campos obrigatorios para finalizar" : ""}>
+                title={!isFormComplete ? "Preencha todos os campos obrigatórios para finalizar" : ""}>
                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 {submitting ? "Enviando..." : "Finalizar Onboarding"}
               </button>

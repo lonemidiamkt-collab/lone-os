@@ -25,7 +25,7 @@ export default function PostCounter({ cards, currentUser }: Props) {
   return (
     <div className="card space-y-3">
       <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-        <Calendar size={14} className="text-brand" /> Publicacoes
+        <Calendar size={14} className="text-brand" /> Publicações
       </h3>
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-lg bg-brand/10 border border-brand/20 p-3 text-center">
@@ -38,7 +38,7 @@ export default function PostCounter({ cards, currentUser }: Props) {
         </div>
         <div className={`rounded-lg border p-3 text-center ${pendingApproval.length > 0 ? "bg-amber-500/10 border-amber-500/20" : "bg-surface border-border"}`}>
           <p className={`text-lg font-bold ${pendingApproval.length > 0 ? "text-amber-700 dark:text-amber-400" : "text-foreground"}`}>{pendingApproval.length}</p>
-          <p className="text-[10px] text-muted-foreground">Aprovacao</p>
+          <p className="text-[10px] text-muted-foreground">Aprovação</p>
         </div>
       </div>
       {todayPosts.length > 0 && (

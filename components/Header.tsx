@@ -10,6 +10,7 @@ import { useContentStore } from "@/stores/useContentStore";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import Link from "next/link";
+import MetaStatusIndicator from "@/components/MetaStatusIndicator";
 import type { AppNotification } from "@/lib/types";
 
 function timeAgo(iso: string): string {
@@ -147,6 +148,9 @@ export default function Header({ title, subtitle }: HeaderProps) {
         )}
       </div>
 
+      {/* Status da integração Meta (admin/gerente) */}
+      <MetaStatusIndicator />
+
       {/* Theme toggle */}
       <button
         onClick={toggleTheme}
@@ -186,14 +190,6 @@ export default function Header({ title, subtitle }: HeaderProps) {
           </div>
           </>
         )}
-      </div>
-
-      {/* Notifications */}
-      {/* Notification bell — badge only, opens NotificationCenter drawer via AppShell */}
-      <div className="relative">
-        <span className="hidden xl:inline text-[11px] text-muted-foreground tabular-nums">
-          {unreadCount > 0 && `${unreadCount} novo(s)`}
-        </span>
       </div>
 
       {/* Profile */}

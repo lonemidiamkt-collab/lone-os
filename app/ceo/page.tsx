@@ -677,7 +677,7 @@ export default function CEOPage() {
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 <div className="bg-muted rounded-lg p-3 text-center">
                                   <p className="text-2xl font-bold text-brand">{verifiedCount}</p>
-                                  <p className="text-[10px] text-muted-foreground">Verificados ✓</p>
+                                  <p className="text-[10px] text-muted-foreground">Verificados</p>
                                 </div>
                                 <div className={`bg-muted rounded-lg p-3 text-center ${publishedWithoutVerify > 0 ? "border border-amber-500/30" : ""}`}>
                                   <p className={`text-2xl font-bold ${publishedWithoutVerify > 0 ? "text-lone-warning" : "text-foreground"}`}>{publishedWithoutVerify}</p>
@@ -1145,7 +1145,7 @@ export default function CEOPage() {
                                       : "border-transparent hover:bg-accent"
                                   }`}
                                 >
-                                  <MedievalAvatar type={opt.type} size={36} />
+                                  <MedievalAvatar type={opt.type} size={36} name={opt.type === "shield" ? undefined : opt.label} />
                                   <span className="text-[9px] text-muted-foreground">{opt.label}</span>
                                 </button>
                               ))}

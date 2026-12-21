@@ -1087,7 +1087,7 @@ export default function BudgetsPage() {
                         )}
                       >
                         {account.is_prepaid ? "pré" : "pós"}
-                        {account.billing_type_source === "manual" && " ✓"}
+                        {account.billing_type_source === "manual" && <CheckCircle size={9} className="inline ml-0.5 -mt-px" aria-label="definido manualmente" />}
                       </button>
                     </div>
                   </div>

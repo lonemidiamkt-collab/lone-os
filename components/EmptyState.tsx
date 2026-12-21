@@ -27,12 +27,12 @@ const PHRASES: Record<string, string> = {
   calendar: "Agenda livre. O silencio antes do hype.",
   traffic: "Nenhuma campanha ativa. Hora de planejar.",
   chat: "Silencio no canal. Todos focados.",
-  content: "Sem conteudo na fila. Crie algo incrivel.",
+  content: "Sem conteúdo na fila. Crie algo incrível.",
   clients: "Nenhum cliente encontrado.",
   design: "Fila vazia. Criatividade em standby.",
   automations: "Nenhuma regra configurada.",
   goals: "Sem metas definidas. Hora de mirar alto.",
-  notifications: "Nenhuma notificacao. Tudo sob controle.",
+  notifications: "Nenhuma notificação. Tudo sob controle.",
   search: "Nenhum resultado encontrado.",
 };
 

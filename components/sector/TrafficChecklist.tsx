@@ -67,7 +67,7 @@ export default function TrafficChecklist({ clients, currentUser }: Props) {
   if (loading) return <div className="flex justify-center py-4"><Loader2 size={16} className="text-primary animate-spin" /></div>;
 
   const checks = ["checkedCampaigns", "checkedBudget", "checkedNegatives", "checkedResults"];
-  const labels = ["Campanhas", "Orcamento", "Negativacao", "Resultados"];
+  const labels = ["Campanhas", "Orçamento", "Negativação", "Resultados"];
   const totalChecks = items.length * 4;
   const doneChecks = items.reduce((sum, i) => sum + checks.filter((c) => i[c as keyof ChecklistItem]).length, 0);
 
@@ -75,7 +75,7 @@ export default function TrafficChecklist({ clients, currentUser }: Props) {
     <div className="card space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-          <ClipboardCheck size={14} className="text-primary" /> Checklist Diario
+          <ClipboardCheck size={14} className="text-primary" /> Checklist Diário
         </h3>
         <span className="text-[10px] text-muted-foreground">{doneChecks}/{totalChecks} — {today}</span>
       </div>

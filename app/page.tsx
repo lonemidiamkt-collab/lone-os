@@ -38,9 +38,9 @@ import DesignQueue from "@/components/sector/DesignQueue";
 import BudgetAlert from "@/components/sector/BudgetAlert";
 import SmartAlerts from "@/components/SmartAlerts";
 import SystemAlertBanner from "@/components/SystemAlertBanner";
-import MetaHealthCard from "@/components/MetaHealthCard";
 import ClientHealthRadar from "@/components/ClientHealthRadar";
 import PlatformUpdatesWidget from "@/components/PlatformUpdatesWidget";
+import { markNoticesSeen, useSeenNotices } from "@/components/noticeSeen";
 
 
 function hoursSince(isoString?: string): number {
@@ -65,7 +65,9 @@ function fmtNoticeDate(value?: string): string {
   return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " ·");
 }
 
-// ── Notice Form (Admin/Manager only) ──
+const COLLAPSED_NOTICES = 4;
+
+// ── Avisos da Empresa: lugar único dos avisos (urgentes no topo, "novo" até o usuário marcar) ──
 function NoticeFormBlock() {
   const notices = useOperationalStore((s) => s.notices);
   const addNotice = useOperationalStore((s) => s.addNotice);
@@ -77,6 +79,12 @@ function NoticeFormBlock() {
   });
 
   const [formSuccess, setFormSuccess] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const seen = useSeenNotices();
+  const unseenCount = notices.filter((n) => !seen.has(n.id)).length;
+  // Urgentes primeiro, depois os mais recentes (ordem original do store)
+  const ordered = useMemo(() => [...notices.filter((n) => n.urgent), ...notices.filter((n) => !n.urgent)], [notices]);
+  const visibleNotices = showAll ? ordered.slice(0, 30) : ordered.slice(0, COLLAPSED_NOTICES);
 
   const handleAdd = () => {
     if (!form.title.trim()) return;
@@ -96,19 +104,34 @@ function NoticeFormBlock() {
 
   return (
     <div className="card">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
+      <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1.5 mb-3">
+        <h3 className="text-[15px] font-semibold text-foreground flex items-center gap-2 whitespace-nowrap">
           <Megaphone size={15} className="text-muted-foreground" />
           Avisos da Empresa
+          {unseenCount > 0 && (
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-brand/15 text-brand tabular-nums whitespace-nowrap">
+              {unseenCount} {unseenCount === 1 ? "novo" : "novos"}
+            </span>
+          )}
         </h3>
+        <div className="flex items-center gap-3">
+        {unseenCount > 0 && (
+          <button
+            onClick={() => markNoticesSeen(notices.map((n) => n.id))}
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+          >
+            Marcar como lidos
+          </button>
+        )}
         {(role === "admin" || role === "manager") && (
           <button
             onClick={() => setShowForm(!showForm)}
-            className="text-xs font-medium text-brand hover:text-foreground transition-colors flex items-center gap-1"
+            className="text-xs font-medium text-brand hover:text-foreground transition-colors flex items-center gap-1 whitespace-nowrap"
           >
             + Novo Aviso
           </button>
         )}
+        </div>
       </div>
       {showForm && (role === "admin" || role === "manager") && (
         <div className="mb-3 p-3 bg-muted/60 border border-border rounded-xl space-y-2">
@@ -162,46 +185,55 @@ function NoticeFormBlock() {
           </div>
         </div>
       )}
-      <div className="space-y-2 max-h-64 overflow-auto">
+      <ul className={`divide-y divide-border/60 ${showAll ? "max-h-80 overflow-auto" : ""}`}>
         {notices.length === 0 && (
-          <p className="text-xs text-muted-foreground/70 text-center py-5">Nenhum aviso. Tudo sob controle.</p>
+          <li className="text-xs text-muted-foreground/70 text-center py-5">Nenhum aviso. Tudo sob controle.</li>
         )}
-        {notices.slice(0, 8).map((notice) => {
-          const catIcon = notice.category === "meeting" ? "Reunião" : notice.category === "deadline" ? "Prazo" : notice.category === "reminder" ? "Lembrete" : "";
+        {visibleNotices.map((notice) => {
+          const catLabel = notice.category === "meeting" ? "Reunião" : notice.category === "deadline" ? "Prazo" : notice.category === "reminder" ? "Lembrete" : "";
+          const isNew = !seen.has(notice.id);
           return (
-            <div key={notice.id} className={`p-3 rounded-lg border border-border border-l-2 bg-muted/50 text-sm ${
-              notice.urgent ? "border-l-lone-danger"
-              : notice.category === "meeting" ? "border-l-brand"
-              : "border-l-border"
-            }`}>
-              <div className="flex items-start justify-between gap-2">
+            <li key={notice.id} className="flex items-start gap-2.5 py-2.5 first:pt-1 group">
+              <span
+                className={`mt-[7px] w-1.5 h-1.5 rounded-full shrink-0 ${notice.urgent ? "bg-lone-danger" : isNew ? "bg-brand" : "bg-border"}`}
+                aria-hidden="true"
+              />
+              <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-medium text-[13px] text-foreground">{notice.title}</p>
+                  <p className={`text-[13px] text-foreground ${isNew ? "font-semibold" : "font-medium"}`}>{notice.title}</p>
                   {notice.urgent && <span className="text-[10px] font-medium text-lone-danger bg-lone-danger/10 px-1.5 py-0.5 rounded">Urgente</span>}
-                  {catIcon && <span className="text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{catIcon}</span>}
+                  {catLabel && <span className="text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{catLabel}</span>}
+                  {notice.scheduledAt && (
+                    <span className="text-[10px] text-brand bg-brand/10 px-1.5 py-0.5 rounded tabular-nums">
+                      {new Date(notice.scheduledAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  )}
                 </div>
-                {(role === "admin" || role === "manager") && (
-                  <button
-                    onClick={() => { if (window.confirm("Tem certeza que deseja excluir este aviso?")) deleteNotice(notice.id); }}
-                    className="text-muted-foreground/60 hover:text-lone-danger transition-colors shrink-0 p-0.5"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
+                {notice.body && <p className="text-muted-foreground text-xs mt-0.5 line-clamp-2">{notice.body}</p>}
+                <p className="text-muted-foreground/70 text-[11px] mt-0.5">por {notice.createdBy} · {fmtNoticeDate(notice.createdAt)}</p>
               </div>
-              {notice.body && <p className="text-muted-foreground text-xs mt-0.5">{notice.body}</p>}
-              <div className="flex items-center gap-2 mt-1">
-                <p className="text-muted-foreground/70 text-[11px]">por {notice.createdBy} · {fmtNoticeDate(notice.createdAt)}</p>
-                {notice.scheduledAt && (
-                  <span className="text-[11px] text-brand bg-brand/10 px-1.5 py-0.5 rounded">
-                    {new Date(notice.scheduledAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                )}
-              </div>
-            </div>
+              {(role === "admin" || role === "manager") && (
+                <button
+                  onClick={() => { if (window.confirm("Tem certeza que deseja excluir este aviso?")) deleteNotice(notice.id); }}
+                  className="text-muted-foreground/60 hover:text-lone-danger transition-colors shrink-0 p-0.5"
+                  title="Excluir aviso"
+                  aria-label="Excluir aviso"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ul>
+      {notices.length > COLLAPSED_NOTICES && (
+        <button
+          onClick={() => setShowAll((v) => !v)}
+          className="mt-1 text-xs font-medium text-brand hover:text-foreground transition-colors"
+        >
+          {showAll ? "Mostrar menos" : `Ver todos os ${notices.length} avisos`}
+        </button>
+      )}
     </div>
   );
 }
@@ -345,6 +377,8 @@ function EmployeeDashboard() {
           </>
         )}
       </div>
+
+      <PlatformUpdatesWidget />
 
       {/* Sector-specific widgets */}
       {role === "traffic" && myClients.length > 0 && (
@@ -563,6 +597,59 @@ function AdminDashboard() {
         ]}
       />
 
+      {/* Novidades do sistema (1 linha) + alerta crítico do token Meta (só quando crítico) */}
+      <PlatformUpdatesWidget />
+      <SystemAlertBanner />
+
+      {/* Avisos + Tarefas Urgentes */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="xl:col-span-2">
+          <NoticeFormBlock />
+        </div>
+        <div className="rounded-xl border border-lone-border bg-lone-bg-card p-4">
+          <h3 className="text-lone-h2 font-inter font-medium text-lone-text-primary flex items-center gap-2 mb-3">
+            <AlertTriangle size={14} className="text-lone-warning" aria-hidden="true" />
+            Tarefas Urgentes
+          </h3>
+          <div className="space-y-2">
+            {tasks
+              .filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done")
+              .slice(0, 6)
+              .map((task) => (
+                <div key={task.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-lone-bg-elevated transition-colors group">
+                  <button
+                    onClick={() => updateTask(task.id, { status: task.status === "done" ? "pending" : "done" })}
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
+                      task.status === "done"
+                        ? "bg-primary border-primary text-primary-foreground"
+                        : "border-lone-border hover:border-lone-brand"
+                    }`}
+                    aria-label={task.status === "done" ? "Marcar como pendente" : "Marcar como concluída"}
+                  >
+                    {task.status === "done" && <Check size={10} />}
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-lone-body font-inter text-lone-text-primary leading-tight">{task.title}</p>
+                    <p className="text-lone-caption font-inter text-lone-text-tertiary">{task.clientName} · {task.assignedTo}</p>
+                  </div>
+                  <Link
+                    href={task.role === "social" ? "/social" : task.role === "designer" ? "/design" : "/traffic"}
+                    className="text-lone-text-disabled hover:text-lone-brand transition-colors"
+                    aria-label="Ir para seção da tarefa"
+                  >
+                    <ChevronRight size={10} />
+                  </Link>
+                </div>
+              ))}
+            {tasks.filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done").length === 0 && (
+              <p className="text-lone-caption font-inter text-lone-text-disabled text-center py-4">
+                Nenhuma tarefa urgente
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Onboarding pendente */}
       {onboardingClients.length > 0 && (
         <Link href="/clients/pending" className="block rounded-xl border border-border bg-card p-4 hover:bg-accent/40 transition-all group">
@@ -646,55 +733,6 @@ function AdminDashboard() {
       {/* Equipes */}
       <TeamSection socialTeam={teamProductivity} trafficTeam={trafficProductivity} />
 
-      {/* Avisos + Tarefas Urgentes */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2">
-          <NoticeFormBlock />
-        </div>
-        <div className="rounded-xl border border-lone-border bg-lone-bg-card p-4">
-          <h3 className="text-lone-h2 font-inter font-medium text-lone-text-primary flex items-center gap-2 mb-3">
-            <AlertTriangle size={14} className="text-lone-warning" aria-hidden="true" />
-            Tarefas Urgentes
-          </h3>
-          <div className="space-y-2">
-            {tasks
-              .filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done")
-              .slice(0, 6)
-              .map((task) => (
-                <div key={task.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-lone-bg-elevated transition-colors group">
-                  <button
-                    onClick={() => updateTask(task.id, { status: task.status === "done" ? "pending" : "done" })}
-                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
-                      task.status === "done"
-                        ? "bg-primary border-primary text-primary-foreground"
-                        : "border-lone-border hover:border-lone-brand"
-                    }`}
-                    aria-label={task.status === "done" ? "Marcar como pendente" : "Marcar como concluída"}
-                  >
-                    {task.status === "done" && <Check size={10} />}
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-lone-body font-inter text-lone-text-primary leading-tight">{task.title}</p>
-                    <p className="text-lone-caption font-inter text-lone-text-tertiary">{task.clientName} · {task.assignedTo}</p>
-                  </div>
-                  <Link
-                    href={task.role === "social" ? "/social" : task.role === "designer" ? "/design" : "/traffic"}
-                    className="text-lone-text-disabled hover:text-lone-brand transition-colors"
-                    aria-label="Ir para seção da tarefa"
-                  >
-                    <ChevronRight size={10} />
-                  </Link>
-                </div>
-              ))}
-            {tasks.filter((t) => ["critical", "high"].includes(t.priority) && t.status !== "done").length === 0 && (
-              <p className="text-lone-caption font-inter text-lone-text-disabled text-center py-4">
-                Nenhuma tarefa urgente
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
       <WeeklyAttention clients={inactiveSevenDays} />
 
       {/* Lista de status dos clientes */}
@@ -719,7 +757,6 @@ function AdminDashboard() {
 // ── Main Dashboard Page ──
 export default function DashboardPage() {
   const { role, currentUser } = useRole();
-  const notices = useOperationalStore((s) => s.notices);
   const initClients = useClientsStore((s) => s.init);
   const initContent = useContentStore((s) => s.init);
   const initOps = useOperationalStore((s) => s.init);
@@ -743,28 +780,10 @@ export default function DashboardPage() {
         subtitle={isAdmin ? "Visão 360° da operação" : `Painel de ${currentUser.split(" ")[0]}`}
       />
 
+      {/* Ordem: KPIs → ações rápidas → novidades/avisos compactos → resto.
+          Status da Meta API agora é um indicador no Header; avisos urgentes moram na lista
+          "Avisos da Empresa" (e viram popup uma única vez — ver ScheduledNoticePopup). */}
       <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 animate-fade-in">
-        {/* Platform updates widget — aparece quando tem novidade nao lida */}
-        <PlatformUpdatesWidget />
-        {isAdmin && <SystemAlertBanner />}
-        {isAdmin && <MetaHealthCard />}
-
-        {/* Urgent broadcast banner — visible to all */}
-        {notices.filter((n) => n.urgent).length > 0 && (
-          <div className="space-y-2">
-            {notices.filter((n) => n.urgent).slice(0, 2).map((n) => (
-              <div key={n.id} className="flex items-start gap-3 bg-card border border-border border-l-2 border-l-lone-danger rounded-xl px-4 py-3">
-                <Megaphone size={15} className="text-lone-danger shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-foreground">{n.title}</p>
-                  {n.body && <p className="text-xs text-muted-foreground mt-0.5">{n.body}</p>}
-                  <p className="text-[11px] text-muted-foreground/70 mt-1">por {n.createdBy} · {fmtNoticeDate(n.createdAt)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
         {/* Role-based content */}
         {isAdmin ? <AdminDashboard /> : <EmployeeDashboard />}
       </div>

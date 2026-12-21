@@ -25,8 +25,8 @@ interface AnalysisResult {
 const STATUS_CONFIG = {
   otimo:   { color: "text-lone-success", bg: "bg-emerald-500/[0.08]", border: "border-emerald-500/[0.15]", label: "Otimo" },
   bom:     { color: "text-brand", bg: "bg-brand/[0.08]", border: "border-brand/[0.15]", label: "Bom" },
-  atencao: { color: "text-lone-warning", bg: "bg-amber-500/[0.08]", border: "border-amber-500/[0.15]", label: "Atencao" },
-  critico: { color: "text-lone-danger", bg: "bg-red-500/[0.08]", border: "border-red-500/[0.15]", label: "Critico" },
+  atencao: { color: "text-lone-warning", bg: "bg-amber-500/[0.08]", border: "border-amber-500/[0.15]", label: "Atenção" },
+  critico: { color: "text-lone-danger", bg: "bg-red-500/[0.08]", border: "border-red-500/[0.15]", label: "Crítico" },
 };
 
 const INSIGHT_ICONS = {
@@ -115,7 +115,7 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
           </div>
           <div>
             <h3 className="text-sm font-semibold text-foreground">Analisando campanhas...</h3>
-            <p className="text-[10px] text-muted-foreground">O Lone Ads Specialist esta processando os dados de {clientName}</p>
+            <p className="text-[10px] text-muted-foreground">O Lone Ads Specialist está processando os dados de {clientName}</p>
           </div>
         </div>
       </div>
@@ -132,7 +132,7 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
               <AlertCircle size={18} className="text-lone-danger" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-foreground">Erro na analise</h3>
+              <h3 className="text-sm font-semibold text-foreground">Erro na análise</h3>
               <p className="text-[10px] text-lone-danger">{error}</p>
             </div>
           </div>
@@ -169,7 +169,7 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
         </div>
         <button onClick={analyze} disabled={loading}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground border border-white/[0.06] hover:border-brand/30 transition-all disabled:opacity-30">
-          <RefreshCw size={11} className={loading ? "animate-spin" : ""} /> Nova Analise
+          <RefreshCw size={11} className={loading ? "animate-spin" : ""} /> Nova Análise
         </button>
       </div>
 

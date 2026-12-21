@@ -28,7 +28,7 @@ export default function BudgetAlert({ clients }: Props) {
   return (
     <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.03] p-4 space-y-2">
       <p className="text-xs font-medium text-lone-warning flex items-center gap-1.5">
-        <AlertTriangle size={12} /> Alerta de Orcamento
+        <AlertTriangle size={12} /> Alerta de Orçamento
       </p>
       {alerts.map(({ client: c }) => (
         <Link key={c.id} href={`/clients/${c.id}`} className="flex items-center justify-between py-1 hover:bg-amber-500/5 rounded px-1 transition-colors">

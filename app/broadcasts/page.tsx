@@ -207,7 +207,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
     if (!subject.trim()) { showToast("error", "Informe um assunto."); return false; }
     const content = getContentHtml().trim();
     if (!content || content === "<br>" || content === "<div><br></div>") {
-      showToast("error", "Escreva o conteudo do email."); return false;
+      showToast("error", "Escreva o conteúdo do email."); return false;
     }
     return true;
   };
@@ -263,7 +263,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
     e?.stopPropagation();
     if (!validate()) return;
     const total = audienceCount;
-    if (!window.confirm(`Enviar este comunicado para ${total} cliente(s)? Essa acao nao pode ser desfeita.`)) return;
+    if (!window.confirm(`Enviar este comunicado para ${total} cliente(s)? Essa ação não pode ser desfeita.`)) return;
 
     setSending(true);
     try {
@@ -320,7 +320,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
             <input
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="Ex: Novidades da Lone Midia — IA chegando ao trafego"
+              placeholder="Ex: Novidades da Lone Mídia — IA chegando ao tráfego"
               className="w-full bg-muted border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-brand/50 transition-colors"
             />
           </div>
@@ -328,7 +328,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
           {/* Editor toolbar */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground">Conteudo</label>
+              <label className="text-xs font-medium text-muted-foreground">Conteúdo</label>
               <span className="text-[10px] text-muted-foreground">
                 Use <code className="bg-muted px-1 rounded">{"{{nome_cliente}}"}</code> para personalizar
               </span>
@@ -336,7 +336,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
             <div className="rounded-lg border border-border overflow-hidden">
               <div className="flex items-center gap-1 bg-muted px-2 py-1.5 border-b border-border">
                 <ToolbarButton icon={Bold} onClick={() => exec("bold")} title="Negrito" />
-                <ToolbarButton icon={Italic} onClick={() => exec("italic")} title="Italico" />
+                <ToolbarButton icon={Italic} onClick={() => exec("italic")} title="Itálico" />
                 <ToolbarButton icon={List} onClick={() => exec("insertUnorderedList")} title="Lista" />
                 <ToolbarButton icon={LinkIcon} onClick={insertLink} title="Link" />
               </div>
@@ -352,7 +352,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
 
           {/* Audience */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Publico</label>
+            <label className="text-xs font-medium text-muted-foreground">Público</label>
             <div className="space-y-2">
               <label className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted cursor-pointer hover:border-brand/30 transition-colors">
                 <input
@@ -364,7 +364,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
                 <Users size={14} className="text-brand" />
                 <div className="flex-1">
                   <p className="text-xs font-medium text-foreground">Todos os ativos</p>
-                  <p className="text-[10px] text-muted-foreground">Clientes em operacao (exclui rascunhos e at risk)</p>
+                  <p className="text-[10px] text-muted-foreground">Clientes em operação (exclui rascunhos e at risk)</p>
                 </div>
               </label>
               {sectors.map((sec) => {
@@ -386,7 +386,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
               })}
             </div>
             <p className="text-[10px] text-muted-foreground mt-1">
-              Publico atual: <span className="text-brand font-semibold">{audienceCount} destinatario(s)</span>
+              Público atual: <span className="text-brand font-semibold">{audienceCount} destinatário(s)</span>
             </p>
           </div>
 
@@ -449,7 +449,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
             placeholder={adminEmail || "seu@email.com"}
             className="mt-1 w-full bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-brand/50 transition-colors"
           />
-          <p className="text-[10px] text-muted-foreground mt-1">O teste sera enviado pra esse email. Padrao: seu email de admin.</p>
+          <p className="text-[10px] text-muted-foreground mt-1">O teste será enviado pra esse email. Padrão: seu email de admin.</p>
         </div>
 
         {/* Footer actions */}

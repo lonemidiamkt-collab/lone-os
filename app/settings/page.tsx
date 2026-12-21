@@ -155,7 +155,7 @@ export default function SettingsPage() {
                 {/* Staff lockdown warning */}
                 {role !== "admin" && (
                   <div className="mb-4 px-4 py-3 rounded-xl bg-amber-500/[0.05] border border-amber-500/[0.12] text-[11px] text-lone-warning">
-                    Alteracoes de perfil sao gerenciadas exclusivamente pela Diretoria (Admins).
+                    Alterações de perfil são gerenciadas exclusivamente pela Diretoria (Admins).
                   </div>
                 )}
 
@@ -348,7 +348,7 @@ export default function SettingsPage() {
               <div className="card">
                 <div className="flex items-center justify-between mb-5">
                   <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-                    <Building2 size={14} className="text-brand" /> Dados da Agencia
+                    <Building2 size={14} className="text-brand" /> Dados da Agência
                   </h3>
                   <button onClick={handleAgencySave} disabled={agencySaving}
                     className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50">
@@ -358,10 +358,10 @@ export default function SettingsPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   {([
-                    { key: "razaoSocial", label: "Razao Social" },
+                    { key: "razaoSocial", label: "Razão Social" },
                     { key: "nomeFantasia", label: "Nome Fantasia" },
                     { key: "cnpj", label: "CNPJ" },
-                    { key: "endereco", label: "Endereco" },
+                    { key: "endereco", label: "Endereço" },
                     { key: "email", label: "E-mail" },
                     { key: "telefone", label: "Telefone" },
                   ] as { key: keyof typeof agencyForm; label: string }[]).map(({ key, label }) => (
@@ -377,7 +377,7 @@ export default function SettingsPage() {
               {/* Signatario */}
               <div className="card">
                 <h3 className="font-semibold text-foreground text-sm mb-5 flex items-center gap-2">
-                  <User size={14} className="text-brand" /> Signatario (Contratada)
+                  <User size={14} className="text-brand" /> Signatário (Contratada)
                 </h3>
                 <div className="grid grid-cols-3 gap-4">
                   {([
@@ -400,7 +400,7 @@ export default function SettingsPage() {
                   <FileText size={14} className="text-brand" /> Templates de Contrato
                 </h3>
                 <p className="text-[10px] text-muted-foreground mb-5">
-                  Duracao padrao e clausulas por tipo de servico. O DOCX oficial preenchido esta em <code className="text-brand">contract-templates/*.docx</code>.
+                  Duração padrão e cláusulas por tipo de serviço. O DOCX oficial preenchido está em <code className="text-brand">contract-templates/*.docx</code>.
                 </p>
                 <div className="space-y-4">
                   {templates.map((t, idx) => (
@@ -411,12 +411,12 @@ export default function SettingsPage() {
                           <span className="text-[10px] text-muted-foreground font-mono">{t.serviceType}</span>
                           <button onClick={() => setEditingClauses(editingClauses === t.id ? null : t.id)}
                             className={`text-[10px] px-2 py-0.5 rounded border transition-all ${editingClauses === t.id ? "bg-brand/10 text-brand border-brand/20" : "border-border text-muted-foreground hover:text-white"}`}>
-                            {editingClauses === t.id ? "Fechar" : "Editar Clausulas"}
+                            {editingClauses === t.id ? "Fechar" : "Editar Cláusulas"}
                           </button>
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] text-muted-foreground">Duracao padrao (meses)</label>
+                        <label className="text-[10px] text-muted-foreground">Duração padrão (meses)</label>
                         <input type="number" value={t.durationMonths} onChange={(e) => {
                           const u = [...templates]; u[idx] = { ...u[idx], durationMonths: Number(e.target.value) || 3 }; setTemplates(u);
                         }} className="w-40 bg-card border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-brand/50" />
@@ -425,7 +425,7 @@ export default function SettingsPage() {
                       {/* Clause editor */}
                       {editingClauses === t.id && (
                         <div className="space-y-4 pt-3 border-t border-border">
-                          <p className="text-[10px] text-muted-foreground font-medium">Clausulas do Contrato</p>
+                          <p className="text-[10px] text-muted-foreground font-medium">Cláusulas do Contrato</p>
                           {t.clauses.map((clause, ci) => (
                             <div key={clause.id} className="space-y-1.5">
                               <input value={clause.title} onChange={(e) => {
@@ -439,7 +439,7 @@ export default function SettingsPage() {
                             </div>
                           ))}
 
-                          <p className="text-[10px] text-muted-foreground font-medium pt-2">Clausulas Condicionais (Opcionais)</p>
+                          <p className="text-[10px] text-muted-foreground font-medium pt-2">Cláusulas Condicionais (Opcionais)</p>
                           {t.conditionalClauses.map((cc, cci) => (
                             <div key={cc.id} className={`rounded-lg border p-3 space-y-2 transition-all ${cc.enabled ? "border-brand/30 bg-brand/[0.03]" : "border-border"}`}>
                               <div className="flex items-center justify-between">

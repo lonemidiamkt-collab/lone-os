@@ -6,29 +6,29 @@ import {
   Bell, UserPlus, RefreshCw, MessageSquare,
   AlertTriangle, Clock, FileCheck, Wallet, Users,
   ChevronDown, Activity, ShieldAlert, CreditCard,
-  ChevronRight, Milestone,
+  ChevronRight, Milestone, ClipboardList, FolderOpen, Rocket,
 } from "lucide-react";
 import { useAppState } from "@/lib/context/AppStateContext";
 import type { AutomationTrigger, AutomationAction, AutomationRule } from "@/lib/types";
 
 // ─── Business-friendly trigger labels ───────────────────────────────────────
 const TRIGGER_CONFIG: Record<AutomationTrigger, { label: string; icon: typeof Bell; description: string }> = {
-  client_status_change: { label: "Risco de Cliente", icon: ShieldAlert, description: "Quando um cliente entra em risco de churn ou inadimplencia" },
+  client_status_change: { label: "Risco de Cliente", icon: ShieldAlert, description: "Quando um cliente entra em risco de churn ou inadimplência" },
   task_overdue: { label: "Tarefa Vencida", icon: Clock, description: "Quando uma tarefa passa do prazo de entrega" },
-  content_approval_pending: { label: "Aprovacao Parada", icon: FileCheck, description: "Conteudo aguardando aprovacao alem do SLA" },
-  budget_threshold: { label: "Limite de Verba", icon: Wallet, description: "Investimento atinge percentual critico do orcamento" },
+  content_approval_pending: { label: "Aprovação Parada", icon: FileCheck, description: "Conteúdo aguardando aprovação além do SLA" },
+  budget_threshold: { label: "Limite de Verba", icon: Wallet, description: "Investimento atinge percentual crítico do orçamento" },
   onboarding_stalled: { label: "SLA de Onboarding", icon: Milestone, description: "Fases do onboarding ultrapassam limites de tempo" },
 };
 
 const STATUS_OPTIONS = [
   { value: "at_risk", label: "Risco de Churn (Cancelamento)" },
-  { value: "at_risk_financial", label: "Risco Financeiro (Inadimplencia)" },
-  { value: "average", label: "Resultado Medio (Atencao)" },
+  { value: "at_risk_financial", label: "Risco Financeiro (Inadimplência)" },
+  { value: "average", label: "Resultado Médio (Atenção)" },
   { value: "onboarding", label: "Em Onboarding" },
 ];
 
 const ACTION_CONFIG: Record<AutomationAction, { label: string; icon: typeof Bell }> = {
-  send_notification: { label: "Enviar Notificacao", icon: Bell },
+  send_notification: { label: "Enviar Notificação", icon: Bell },
   assign_task: { label: "Criar Tarefa", icon: UserPlus },
   change_status: { label: "Mudar Status", icon: RefreshCw },
   send_chat_message: { label: "Enviar Mensagem", icon: MessageSquare },
@@ -37,17 +37,17 @@ const ACTION_CONFIG: Record<AutomationAction, { label: string; icon: typeof Bell
 const TARGET_OPTIONS = [
   { value: "manager", label: "Gerente" },
   { value: "cs,manager", label: "CS + Gerente" },
-  { value: "assignee", label: "Responsavel" },
-  { value: "traffic", label: "Time de Trafego" },
+  { value: "assignee", label: "Responsável" },
+  { value: "traffic", label: "Time de Tráfego" },
   { value: "social", label: "Time Social" },
   { value: "all", label: "Todos" },
 ];
 
 // ─── Onboarding SLA phases ──────────────────────────────────────────────────
 const ONBOARDING_PHASES = [
-  { id: "phase1", label: "Fase 1: Assinatura e Setup", description: "Contrato assinado, acesso criado", defaultHours: "24", icon: "📋" },
-  { id: "phase2", label: "Fase 2: Coleta de Dados", description: "Acessos de redes sociais, Drive, briefing", defaultHours: "72", icon: "📁" },
-  { id: "phase3", label: "Fase 3: Kickoff Operacional", description: "Primeira estrategia, primeiros posts", defaultHours: "168", icon: "🚀" },
+  { id: "phase1", label: "Fase 1: Assinatura e Setup", description: "Contrato assinado, acesso criado", defaultHours: "24", icon: ClipboardList },
+  { id: "phase2", label: "Fase 2: Coleta de Dados", description: "Acessos de redes sociais, Drive, briefing", defaultHours: "72", icon: FolderOpen },
+  { id: "phase3", label: "Fase 3: Kickoff Operacional", description: "Primeira estratégia, primeiros posts", defaultHours: "168", icon: Rocket },
 ];
 
 // ─── Helper to format trigger params for display ────────────────────────────
@@ -59,7 +59,7 @@ function formatTriggerParams(rule: AutomationRule): string {
       return "Prazo excedido";
     case "content_approval_pending": {
       const h = rule.triggerConfig.hours || "48";
-      return `SLA: ${h}h sem aprovacao`;
+      return `SLA: ${h}h sem aprovação`;
     }
     case "budget_threshold":
       return `Limite: ${rule.triggerConfig.percent || "90"}%`;
@@ -141,12 +141,12 @@ export default function AutomationsPage() {
       case "content_approval_pending":
         return (
           <div className="space-y-1.5">
-            <label className="text-[10px] text-muted-foreground">SLA de Aprovacao (horas)</label>
+            <label className="text-[10px] text-muted-foreground">SLA de Aprovação (horas)</label>
             <div className="flex items-center gap-2">
               <input type="number" min="1" value={triggerConfig.hours || "48"}
                 onChange={(e) => setTriggerConfig({ hours: e.target.value })}
                 className="w-24 bg-background border border-border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none" />
-              <span className="text-xs text-muted-foreground">horas sem aprovacao</span>
+              <span className="text-xs text-muted-foreground">horas sem aprovação</span>
             </div>
           </div>
         );
@@ -154,12 +154,12 @@ export default function AutomationsPage() {
       case "budget_threshold":
         return (
           <div className="space-y-1.5">
-            <label className="text-[10px] text-muted-foreground">Percentual Critico (%)</label>
+            <label className="text-[10px] text-muted-foreground">Percentual Crítico (%)</label>
             <div className="flex items-center gap-2">
               <input type="number" min="50" max="100" value={triggerConfig.percent || "90"}
                 onChange={(e) => setTriggerConfig({ percent: e.target.value })}
                 className="w-24 bg-background border border-border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none" />
-              <span className="text-xs text-muted-foreground">% do orcamento mensal</span>
+              <span className="text-xs text-muted-foreground">% do orçamento mensal</span>
             </div>
           </div>
         );
@@ -170,7 +170,7 @@ export default function AutomationsPage() {
             <label className="text-[10px] text-muted-foreground">SLA por Fase do Onboarding</label>
             {ONBOARDING_PHASES.map((phase) => (
               <div key={phase.id} className="flex items-center gap-3 p-3 rounded-xl bg-background border border-border">
-                <span className="text-lg shrink-0">{phase.icon}</span>
+                <phase.icon size={16} className="text-muted-foreground shrink-0" aria-hidden />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-foreground">{phase.label}</p>
                   <p className="text-[9px] text-muted-foreground">{phase.description}</p>
@@ -185,7 +185,7 @@ export default function AutomationsPage() {
               </div>
             ))}
             <p className="text-[9px] text-muted-foreground px-1">
-              Notificacao enviada ao CS + Manager quando qualquer fase ultrapassar o limite.
+              Notificação enviada ao CS + Manager quando qualquer fase ultrapassar o limite.
             </p>
           </div>
         );
@@ -319,7 +319,7 @@ export default function AutomationsPage() {
                   <div className="flex items-center gap-1 shrink-0">
                     <button onClick={() => openEdit(rule)}
                       className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-brand hover:bg-brand/10 transition-all"
-                      title="Editar parametros">
+                      title="Editar parâmetros">
                       <Settings2 size={14} />
                     </button>
                     <button onClick={() => toggleAutomationRule(rule.id)}
@@ -337,7 +337,7 @@ export default function AutomationsPage() {
                         </button>
                         <button onClick={() => setConfirmDelete(null)}
                           className="px-2 py-1 rounded-lg text-[10px] text-muted-foreground hover:text-foreground">
-                          Nao
+                          Não
                         </button>
                       </div>
                     ) : (
@@ -369,7 +369,7 @@ export default function AutomationsPage() {
                     {editingRule ? "Editar Regra" : "Nova Regra"}
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {editingRule ? "Ajuste os parametros de SLA" : "Configure gatilho, SLA e acao"}
+                    {editingRule ? "Ajuste os parâmetros de SLA" : "Configure gatilho, SLA e ação"}
                   </p>
                 </div>
                 <button onClick={() => { setShowCreate(false); setEditingRule(null); }}
@@ -388,7 +388,7 @@ export default function AutomationsPage() {
                     autoFocus />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-muted-foreground">Descricao</label>
+                  <label className="text-[10px] text-muted-foreground">Descrição</label>
                   <input value={description} onChange={(e) => setDescription(e.target.value)}
                     placeholder="O que essa regra monitora?"
                     className="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none transition-all" />
@@ -423,7 +423,7 @@ export default function AutomationsPage() {
 
               {/* Action */}
               <div className="space-y-1.5">
-                <label className="text-[10px] text-muted-foreground">Acao</label>
+                <label className="text-[10px] text-muted-foreground">Ação</label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(Object.entries(ACTION_CONFIG) as [AutomationAction, typeof ACTION_CONFIG[AutomationAction]][]).map(([key, cfg]) => {
                     const Icon = cfg.icon;
@@ -454,7 +454,7 @@ export default function AutomationsPage() {
                 <div className="space-y-1.5">
                   <label className="text-[10px] text-muted-foreground">Mensagem</label>
                   <input value={actionConfig.message || ""} onChange={(e) => setActionConfig((prev) => ({ ...prev, message: e.target.value }))}
-                    placeholder="Texto da notificacao"
+                    placeholder="Texto da notificação"
                     className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none" />
                 </div>
               </div>
@@ -468,7 +468,7 @@ export default function AutomationsPage() {
               </button>
               <button onClick={handleSave} disabled={!name.trim()}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-primary transition-all disabled:opacity-30">
-                <Save size={12} /> {editingRule ? "Salvar Alteracoes" : "Criar Regra"}
+                <Save size={12} /> {editingRule ? "Salvar Alterações" : "Criar Regra"}
               </button>
             </div>
           </div>

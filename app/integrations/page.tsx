@@ -11,13 +11,8 @@ import {
 } from "lucide-react";
 import { useMetaConnection } from "@/lib/meta/useMetaAds";
 
-// Ícone sóbrio (lucide) para cada integração — substitui os emojis do catálogo.
-const INTEGRATION_ICONS: Record<string, LucideIcon> = {
-  "📘": Megaphone, "🔍": Search, "📊": BarChart3, "📸": Camera, "🎵": Music2,
-  "💬": MessagesSquare, "📁": Folder, "📅": Calendar, "📝": NotebookPen, "⚡": Zap,
-};
-function IntegrationIcon({ icon, size = 20 }: { icon: string; size?: number }) {
-  const Icon = INTEGRATION_ICONS[icon] ?? Plug;
+// Ícone sóbrio (lucide) para cada integração.
+function IntegrationIcon({ icon: Icon = Plug, size = 20 }: { icon?: LucideIcon; size?: number }) {
   return <Icon size={size} strokeWidth={1.7} aria-hidden />;
 }
 
@@ -33,7 +28,7 @@ interface IntegrationDef {
   id: string;
   name: string;
   description: string;
-  icon: string;
+  icon: LucideIcon;
   category: CategoryKey;
   permissions: string[];
   isMeta?: boolean;
@@ -76,7 +71,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "meta",
     name: "Meta Ads (Facebook/Instagram)",
     description: "Campanhas, métricas e insights em tempo real",
-    icon: "📘",
+    icon: Megaphone,
     category: "ads",
     permissions: ["Leitura de campanhas e métricas", "Gerenciamento de contas de anúncios", "Acesso a insights de performance"],
     isMeta: true,
@@ -85,7 +80,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "google-ads",
     name: "Google Ads",
     description: "Campanhas de Search, Display e YouTube",
-    icon: "🔍",
+    icon: Search,
     category: "ads",
     permissions: ["Leitura de campanhas ativas", "Acesso a métricas de custo e conversão", "Gerenciamento de públicos"],
   },
@@ -93,7 +88,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "google-analytics",
     name: "Google Analytics",
     description: "Tráfego do site e conversões",
-    icon: "📊",
+    icon: BarChart3,
     category: "ads",
     permissions: ["Leitura de dados de tráfego", "Acesso a relatórios de conversão", "Dados de audiência e comportamento"],
   },
@@ -102,7 +97,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "instagram-api",
     name: "Instagram Graph API",
     description: "Métricas de perfil e posts orgânicos",
-    icon: "📸",
+    icon: Camera,
     category: "social",
     permissions: ["Leitura de métricas do perfil", "Acesso a insights de posts", "Dados de engajamento orgânico"],
   },
@@ -110,7 +105,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "tiktok",
     name: "TikTok Ads",
     description: "Campanhas e métricas TikTok",
-    icon: "🎵",
+    icon: Music2,
     category: "social",
     permissions: ["Leitura de campanhas TikTok", "Acesso a métricas de vídeo", "Dados de audiência"],
   },
@@ -118,7 +113,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "whatsapp",
     name: "WhatsApp Business API",
     description: "Enviar e receber mensagens de clientes",
-    icon: "💬",
+    icon: MessagesSquare,
     category: "social",
     permissions: ["Envio de mensagens via template", "Recebimento de mensagens de clientes", "Acesso ao catálogo de produtos", "Gerenciamento de contatos"],
   },
@@ -127,7 +122,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "google-drive",
     name: "Google Drive",
     description: "Sincronizar pastas de clientes automaticamente",
-    icon: "📁",
+    icon: Folder,
     category: "produtividade",
     permissions: ["Criar e gerenciar pastas", "Upload e download de arquivos", "Compartilhamento de documentos", "Acesso a Google Docs e Sheets"],
   },
@@ -135,7 +130,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "google-calendar",
     name: "Google Calendar",
     description: "Sincronizar eventos e deadlines",
-    icon: "📅",
+    icon: Calendar,
     category: "produtividade",
     permissions: ["Criar e editar eventos", "Leitura de calendários", "Notificações de deadlines", "Sincronização bidirecional"],
   },
@@ -143,7 +138,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "notion",
     name: "Notion",
     description: "Importar/exportar tarefas e docs",
-    icon: "📝",
+    icon: NotebookPen,
     category: "produtividade",
     permissions: ["Leitura de databases e páginas", "Criação de tarefas", "Sincronização de documentos", "Acesso a templates"],
   },
@@ -151,7 +146,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "slack",
     name: "Slack / Discord",
     description: "Notificações em canais de equipe",
-    icon: "💬",
+    icon: MessagesSquare,
     category: "produtividade",
     permissions: ["Envio de notificações", "Criação de canais", "Acesso a mensagens", "Integração com bots"],
   },
@@ -160,7 +155,7 @@ const INTEGRATIONS: IntegrationDef[] = [
     id: "zapier",
     name: "Zapier / Webhooks",
     description: "Automações e integrações customizadas",
-    icon: "⚡",
+    icon: Zap,
     category: "automacao",
     permissions: ["Disparo de webhooks", "Recebimento de triggers", "Acesso a dados de clientes", "Automação de workflows"],
   },

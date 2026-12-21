@@ -48,7 +48,7 @@ export default function ClientNPS({ clientId, currentUser }: Props) {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[10px] text-muted-foreground">Satisfacao:</span>
+      <span className="text-[10px] text-muted-foreground">Satisfação:</span>
       <div className="flex gap-0.5">
         {[1, 2, 3, 4, 5].map((v) => (
           <button key={v} onClick={() => rate(v)} onMouseEnter={() => setHover(v)} onMouseLeave={() => setHover(null)}

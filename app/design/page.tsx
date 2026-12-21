@@ -12,7 +12,7 @@ import {
   Palette, Filter, Clock, CheckCircle, Loader, Paperclip, X,
   AlertTriangle, Zap, LayoutList, Columns3, Upload, Download,
   ImageIcon, Eye, ChevronDown, User, Users, FileText, FileWarning, FolderOpen,
-  ExternalLink, BarChart2, Plus, Calendar, ArrowRight, XCircle,
+  ExternalLink, BarChart2, Plus, Calendar, ArrowRight, XCircle, Check,
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRole } from "@/lib/context/RoleContext";
@@ -28,7 +28,7 @@ import DeleteConfirmModal from "@/components/DeleteConfirmModal";
 
 const DESIGNER_COLUMNS = [
   { id: "queue",     title: "Fila / Pra Fazer",           color: "bg-muted-foreground/60",   statuses: ["ideas", "script"] },
-  { id: "doing",     title: "Em Producao",                color: "bg-brand",    statuses: ["in_production"] },
+  { id: "doing",     title: "Em Produção",                color: "bg-brand",    statuses: ["in_production"] },
   { id: "blocked",   title: "Bloqueado / Devolvido",      color: "bg-lone-danger",    statuses: ["blocked"] },
   { id: "delivered", title: "Aprovação",                  color: "bg-lone-success",  statuses: ["approval", "client_approval", "scheduled", "published"] },
 ];
@@ -44,10 +44,10 @@ const DESIGNER_COL_TO_STATUS: Record<string, string> = {
 const BLOCK_REASONS = [
   "Falta de dados / briefing incompleto",
   "Texto/copy muito longo ou inadequado",
-  "Referencia visual ruim ou ausente",
-  "Aguardando aprovacao previa",
-  "Assets do cliente nao recebidos",
-  "Formato/dimensao indefinido",
+  "Referência visual ruim ou ausente",
+  "Aguardando aprovação prévia",
+  "Assets do cliente não recebidos",
+  "Formato/dimensão indefinido",
 ];
 
 // ── Design request columns ───────────────────────────────────────────────────
@@ -605,7 +605,7 @@ export default function DesignPage() {
                 tab === "history" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Clock size={13} /> Historico
+              <Clock size={13} /> Histórico
             </button>
           </div>
         </div>
@@ -811,7 +811,7 @@ export default function DesignPage() {
                             )}
                             {item.requestedByTraffic && (
                               <span className="text-[9px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 font-medium flex items-center gap-0.5">
-                                <Zap size={8} /> TRAFEGO
+                                <Zap size={8} /> TRÁFEGO
                               </span>
                             )}
                           </div>
@@ -1092,7 +1092,7 @@ export default function DesignPage() {
       {/* ═══ HISTORY TAB ═══ */}
       {tab === "history" && (
         <div className="px-6 pb-6 space-y-4 animate-fade-in">
-          <p className="text-xs text-muted-foreground">Cards entregues e aprovados — historico completo de producao.</p>
+          <p className="text-xs text-muted-foreground">Cards entregues e aprovados — histórico completo de produção.</p>
           <div className="space-y-2">
             {myContentCards
               .filter((c) => c.designerDeliveredAt || c.status === "published" || c.status === "scheduled")
@@ -1148,7 +1148,7 @@ export default function DesignPage() {
             {myContentCards.filter((c) => c.designerDeliveredAt || c.status === "published").length === 0 && (
               <div className="text-center py-12">
                 <Clock size={24} className="text-muted-foreground mx-auto mb-3" />
-                <p className="text-xs text-muted-foreground">Nenhuma entrega no historico ainda.</p>
+                <p className="text-xs text-muted-foreground">Nenhuma entrega no histórico ainda.</p>
               </div>
             )}
           </div>
@@ -1236,7 +1236,7 @@ export default function DesignPage() {
                   pushNotification(
                     "sla",
                     "Arte Devolvida pelo Designer",
-                    `"${blockingCard.title}" (${blockingCard.clientName}) — Motivo: ${blockReason}. Ajuste necessario.`,
+                    `"${blockingCard.title}" (${blockingCard.clientName}) — Motivo: ${blockReason}. Ajuste necessário.`,
                     blockingCard.clientId
                   );
                   // Audio ping
@@ -1268,8 +1268,8 @@ export default function DesignPage() {
                   "Briefing incompleto",
                   "Aguardando assets do cliente",
                   "Fila sobrecarregada",
-                  "Refacao pendente (aguardando feedback)",
-                  "Problema tecnico",
+                  "Refação pendente (aguardando feedback)",
+                  "Problema técnico",
                   "Outro",
                 ].map((reason) => (
                   <button
@@ -1355,13 +1355,13 @@ export default function DesignPage() {
                 return (
                   <div className={`p-3 rounded-lg border ${score >= 75 ? "bg-emerald-500/[0.04] border-emerald-500/[0.1]" : score >= 50 ? "bg-amber-500/[0.04] border-amber-500/[0.1]" : "bg-red-500/[0.04] border-red-500/[0.1]"}`}>
                     <div className="flex items-center justify-between mb-2">
-                      <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">Saude do Briefing</p>
+                      <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">Saúde do Briefing</p>
                       <span className={`text-xs font-bold ${score >= 75 ? "text-emerald-700 dark:text-emerald-400" : score >= 50 ? "text-amber-700 dark:text-amber-400" : "text-red-700 dark:text-red-400"}`}>{score}%</span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {checks.map((c) => (
                         <span key={c.label} className={`text-[9px] px-2 py-0.5 rounded-full border ${c.ok ? "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20" : "text-red-700 dark:text-red-400 bg-red-500/10 border-red-500/20"}`}>
-                          {c.ok ? "✓" : "✗"} {c.label}
+                          {c.ok ? <Check size={9} className="inline -mt-px" aria-hidden /> : <X size={9} className="inline -mt-px" aria-hidden />} {c.label}
                         </span>
                       ))}
                     </div>
@@ -1632,7 +1632,7 @@ function RequestsView({
             className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-1.5 outline-none focus:border-primary"
           >
             <option value="all">Prioridade: Todas</option>
-            <option value="critical">Critica</option>
+            <option value="critical">Crítica</option>
             <option value="high">Alta</option>
             <option value="medium">Media</option>
             <option value="low">Baixa</option>
@@ -1693,8 +1693,8 @@ function RequestsView({
               </div>
               <div className="flex items-center gap-1.5 pt-1.5 border-t border-border">
                 {currentUser && item.requestedBy === currentUser ? (
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-brand/10 text-brand border border-brand/20 font-medium flex-1 text-center">
-                    ⚡ Auto-iniciada
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-brand/10 text-brand border border-brand/20 font-medium flex-1 inline-flex items-center justify-center gap-1">
+                    <Zap size={9} aria-hidden /> Auto-iniciada
                   </span>
                 ) : (
                   <p className="text-[10px] text-muted-foreground flex-1">por {item.requestedBy}</p>
@@ -1741,7 +1741,7 @@ function RequestsView({
                       <span className="text-xs text-muted-foreground">{req.format}</span>
                       <span className="text-muted-foreground/50">·</span>
                       {currentUser && req.requestedBy === currentUser ? (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-brand/10 text-brand border border-brand/20 font-medium">⚡ Auto-iniciada</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-brand/10 text-brand border border-brand/20 font-medium inline-flex items-center gap-1"><Zap size={9} aria-hidden /> Auto-iniciada</span>
                       ) : (
                         <span className="text-xs text-muted-foreground">por {req.requestedBy}</span>
                       )}
@@ -2001,7 +2001,7 @@ function ClientDrawer({
                 </button>
               ) : (
                 <div className="flex items-center gap-1">
-                  {briefingSaved && <span className="text-[10px] text-emerald-700 dark:text-emerald-400">✓ Salvo</span>}
+                  {briefingSaved && <span className="text-[10px] text-lone-success inline-flex items-center gap-1"><Check size={10} aria-hidden /> Salvo</span>}
                   <button
                     onClick={() => {
                       setEditingBriefing(false);
@@ -2054,7 +2054,7 @@ function ClientDrawer({
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-muted-foreground mb-1 block">Briefing da campanha (temporario)</label>
+                    <label className="text-[10px] text-muted-foreground mb-1 block">Briefing da campanha (temporário)</label>
                     <MarkdownEditor
                       value={briefingForm.campaignBriefing}
                       onChange={(v) => setBriefingForm((p) => ({ ...p, campaignBriefing: v }))}

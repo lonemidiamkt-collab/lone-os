@@ -584,7 +584,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-brand">Abrir Drive — {cl.name}</p>
-                  <p className="text-[10px] text-muted-foreground">Acesse logos, fotos e arquivos em alta resolucao</p>
+                  <p className="text-[10px] text-muted-foreground">Acesse logos, fotos e arquivos em alta resolução</p>
                 </div>
               </a>
             </div>
@@ -620,7 +620,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
           {/* Designer sees "Enviar Arte" instead */}
           {role === "designer" && !card.designerDeliveredAt && (
             <span className="mr-auto text-xs text-brand flex items-center gap-1.5">
-              <Upload size={12} /> Use o botao "Enviar Arte" no kanban
+              <Upload size={12} /> Use o botão "Enviar Arte" no kanban
             </span>
           )}
           {role !== "designer" && card.designRequestId && !card.designerDeliveredAt && (
@@ -648,7 +648,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
             className={`flex items-center gap-2 ${saved ? "bg-primary hover:bg-primary" : ""}`}
           >
             <Save size={14} />
-            {saved ? "Salvo!" : "Salvar alteracoes"}
+            {saved ? "Salvo!" : "Salvar alterações"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -300,7 +300,7 @@ export function useOKRMetrics(dbTargets?: Record<string, number>): OKRMetrics {
           current: Math.round(roas * 10) / 10,
           target: t("roas", 4.0), unit: "x", isReal: roasIsReal,
           source: metaConnected ? "Meta API" : "Mock Data",
-          error: !metaConnected ? "Aguardando conexao Meta Ads" : undefined,
+          error: !metaConnected ? "Aguardando conexão com o Meta Ads" : undefined,
         },
         investmentExecuted: {
           current: Math.round(investPct), target: t("investment_pct", 95), unit: "%",
@@ -313,7 +313,7 @@ export function useOKRMetrics(dbTargets?: Record<string, number>): OKRMetrics {
       },
       social: {
         postsDelivered: { current: postsDelivered, target: t("posts_delivered", 96), unit: "posts", isReal: true, source: "ContentCards" },
-        engagementRate: { current: npsAvg > 0 ? npsAvg : 3.1, target: t("engagement_rate", 3.5), unit: "%", isReal: npsAvg > 0, source: npsAvg > 0 ? "Client NPS" : "Instagram Graph API (nao conectado)" },
+        engagementRate: { current: npsAvg > 0 ? npsAvg : 3.1, target: t("engagement_rate", 3.5), unit: "%", isReal: npsAvg > 0, source: npsAvg > 0 ? "Client NPS" : "Instagram Graph API (não conectado)" },
         deliverySLA: {
           current: slaIsReal ? Math.round(avgSLAHours) : 42,
           target: t("delivery_sla", 48), unit: "horas",
@@ -331,7 +331,7 @@ export function useOKRMetrics(dbTargets?: Record<string, number>): OKRMetrics {
           target: t("delivery_time", 48), unit: "h",
           isReal: designIsReal, source: designIsReal ? "ContentCards" : "Simulado",
         },
-        satisfaction: { current: npsAvg > 0 ? npsAvg : 4.2, target: t("satisfaction", 4.5), unit: "/5", isReal: npsAvg > 0, source: npsAvg > 0 ? "Client NPS" : "Survey (nao integrado)" },
+        satisfaction: { current: npsAvg > 0 ? npsAvg : 4.2, target: t("satisfaction", 4.5), unit: "/5", isReal: npsAvg > 0, source: npsAvg > 0 ? "Client NPS" : "Pesquisa de satisfação (não integrada)" },
       },
       audit,
     };

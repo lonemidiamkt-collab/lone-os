@@ -152,7 +152,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       const { data } = await supabase.from("interaction_logs").select("*").eq("client_id", client.id).order("logged_at", { ascending: false }).limit(20);
       if (data) setInteractions(data.map((r) => ({ id: r.id, type: r.type, summary: r.summary || "", loggedBy: r.logged_by, loggedAt: r.logged_at })));
     } catch {
-      setSaveError("Erro ao registrar interacao.");
+      setSaveError("Erro ao registrar interação.");
     }
     setSaving(false);
   };
@@ -243,7 +243,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
             {avgROI >= 0 ? <ArrowUp size={18} className="text-lone-success" /> : <ArrowDown size={18} className="text-lone-danger" />}
           </div>
           <div>
-            <p className="text-[10px] text-muted-foreground">ROI Medio</p>
+            <p className="text-[10px] text-muted-foreground">ROI Médio</p>
             <p className={`text-lg font-bold ${avgROI >= 100 ? "text-lone-success" : avgROI >= 0 ? "text-foreground" : "text-lone-danger"}`}>{avgROI}%</p>
           </div>
         </div>
@@ -262,7 +262,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       {daysSinceInteraction !== null && daysSinceInteraction > 15 && (
         <div className="rounded-xl border border-red-500/20 bg-red-500/[0.03] p-3 flex items-center gap-2">
           <AlertTriangle size={14} className="text-lone-danger shrink-0" />
-          <p className="text-xs text-lone-danger">Cliente sem interacao ha <span className="font-bold">{daysSinceInteraction} dias</span> — Risco de churn</p>
+          <p className="text-xs text-lone-danger">Cliente sem interação há <span className="font-bold">{daysSinceInteraction} dias</span> — Risco de churn</p>
         </div>
       )}
 
@@ -274,7 +274,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
         </button>
         <button onClick={() => setShowAddInteraction(true)}
           className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface text-foreground text-xs font-medium hover:bg-muted/30 border border-border transition-colors">
-          <MessageCircle size={12} /> Registrar Interacao
+          <MessageCircle size={12} /> Registrar Interação
         </button>
       </div>
 
@@ -317,7 +317,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       {/* Financial history table */}
       {records.length > 0 && (
         <div className="card space-y-3">
-          <h3 className="text-sm font-semibold text-foreground">Historico Mensal</h3>
+          <h3 className="text-sm font-semibold text-foreground">Histórico Mensal</h3>
           <div className="space-y-1">
             {records.map((r) => {
               const ann = annotations.find((a) => a.month === r.month);
@@ -349,18 +349,18 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       <div className="card space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <MessageCircle size={14} className="text-brand" /> Historico de Interacoes
+            <MessageCircle size={14} className="text-brand" /> Histórico de Interações
           </h3>
           {daysSinceInteraction !== null && (
             <span className={`text-[10px] px-2 py-0.5 rounded border ${
               daysSinceInteraction <= 7 ? "text-lone-success bg-emerald-500/10 border-emerald-500/20" :
               daysSinceInteraction <= 15 ? "text-lone-warning bg-amber-500/10 border-amber-500/20" :
               "text-lone-danger bg-red-500/10 border-red-500/20"
-            }`}>Ultima: {daysSinceInteraction}d atras</span>
+            }`}>Última: {daysSinceInteraction}d atrás</span>
           )}
         </div>
         {interactions.length === 0 ? (
-          <p className="text-xs text-muted-foreground text-center py-4">Nenhuma interacao registrada</p>
+          <p className="text-xs text-muted-foreground text-center py-4">Nenhuma interação registrada</p>
         ) : (
           <div className="space-y-1">
             {interactions.slice(0, 8).map((i) => (
@@ -387,7 +387,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
             </div>
             <div className="p-5 space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs text-muted-foreground">Mes</label>
+                <label className="text-xs text-muted-foreground">Mês</label>
                 <input type="month" value={form.month} onChange={(e) => setForm((p) => ({ ...p, month: e.target.value }))}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
               </div>
@@ -411,7 +411,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
                 </div>
               )}
               <div className="space-y-1.5">
-                <label className="text-xs text-muted-foreground">Estrategia / Observacao</label>
+                <label className="text-xs text-muted-foreground">Estratégia / Observação</label>
                 <textarea value={form.strategyNote} onChange={(e) => setForm((p) => ({ ...p, strategyNote: e.target.value }))}
                   rows={2} placeholder="Ex: Campanha de Black Friday gerou pico de vendas..."
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50 resize-none" />
@@ -433,7 +433,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setShowAddInteraction(false)}>
           <div className="bg-card border border-border rounded-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-border flex items-center justify-between">
-              <h3 className="font-semibold text-foreground text-sm">Registrar Interacao</h3>
+              <h3 className="font-semibold text-foreground text-sm">Registrar Interação</h3>
               <button onClick={() => setShowAddInteraction(false)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
             </div>
             <div className="p-5 space-y-4">

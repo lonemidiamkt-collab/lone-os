@@ -21,7 +21,7 @@ import {
   WeeklyAttention,
   ClientStatusList,
 } from "@/components/dashboard-v2";
-import { Plus, FileText, Inbox } from "lucide-react";
+import { Plus, FileText, Inbox, AlertTriangle, Clock, CheckCircle, Star } from "lucide-react";
 import React from "react";
 
 // hex = valor no tema escuro (principal). O swatch usa a CSS var, então acompanha o tema ativo.
@@ -162,17 +162,17 @@ export default function TokensContent() {
             <AlertBanner tone="danger"
               title="3 clientes em risco crítico"
               description="Calabria Decorações, Iron Fox e Elace glass sem interação há mais de 7 dias."
-              icon={<span className="text-lone-danger text-[14px]">⚠</span>}
+              icon={<AlertTriangle size={14} className="text-lone-danger" />}
               action={{ label: "Ver clientes", onClick: () => {} }} />
             <AlertBanner tone="warning"
               title="7 clientes sem post esta semana"
               description="Posts agendados estão atrasados. Verifique o calendário editorial."
-              icon={<span className="text-lone-warning text-[14px]">⏱</span>}
+              icon={<Clock size={14} className="text-lone-warning" />}
               action={{ label: "Ver calendário", onClick: () => {} }} />
             <AlertBanner tone="success"
               title="Backup do dia confirmado"
               description="loneos_20260519_0300.dump.gz · 3.7MB · PostgreSQL"
-              icon={<span className="text-lone-success text-[14px]">✓</span>} />
+              icon={<CheckCircle size={14} className="text-lone-success" />} />
             <AlertBanner tone="info"
               title="Novo cliente em onboarding"
               description="Atlas inc acabou de ser cadastrado. Complete o briefing para a equipe."
@@ -211,7 +211,7 @@ export default function TokensContent() {
               <div className="flex flex-wrap gap-2">
                 <PillBadge tone="success" icon={<span>●</span>}>Online</PillBadge>
                 <PillBadge tone="danger"  icon={<span>▲</span>}>Urgente</PillBadge>
-                <PillBadge tone="brand"   icon={<span>★</span>} size="md">Premium</PillBadge>
+                <PillBadge tone="brand"   icon={<Star size={10} />} size="md">Premium</PillBadge>
               </div>
             </div>
           </div>

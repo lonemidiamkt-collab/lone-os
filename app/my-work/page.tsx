@@ -265,8 +265,8 @@ function TaskRow({ task }: { task: Task }) {
   const updateTask = useOperationalStore((s) => s.updateTask);
   const statusConfig: Record<string, { label: string; color: string }> = {
     pending: { label: "Aguardando", color: "text-muted-foreground bg-muted border-border" },
-    in_progress: { label: "Em Execucao", color: "text-brand bg-brand/10 border-brand/20" },
-    review: { label: "Validacao", color: "text-lone-warning bg-amber-500/10 border-amber-500/20" },
+    in_progress: { label: "Em Execução", color: "text-brand bg-brand/10 border-brand/20" },
+    review: { label: "Validação", color: "text-lone-warning bg-amber-500/10 border-amber-500/20" },
     done: { label: "Entregue", color: "text-lone-success bg-emerald-500/10 border-emerald-500/20" },
   };
   const s = statusConfig[task.status] ?? statusConfig.pending;

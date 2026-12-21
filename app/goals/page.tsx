@@ -16,6 +16,7 @@ import { useSnapshots, type Delta } from "@/lib/hooks/useSnapshots";
 import { useOKRData } from "@/lib/hooks/useOKRData";
 import { useRole } from "@/lib/context/RoleContext";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { prepareCloneForCapture, resolvedBackground } from "@/lib/pdfColorFix";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface OKR {
@@ -55,32 +56,56 @@ const STATUS_CONFIG = {
 
 const MONTHS = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 
+
+// ─── Formatação de números exibidos ─────────────────────────────────────────
+const NUM_FMT = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+/** Número em pt-BR com no máx. 1 casa decimal; NaN/Infinity → "—". */
+function fmtNum(n: number | null | undefined): string {
+  return typeof n === "number" && Number.isFinite(n) ? NUM_FMT.format(n) : "—";
+}
+/** Valor + unidade: "12 posts", "3 dias", "87,5%", "3,7x", "4,2/5". */
+function fmtUnit(n: number | null | undefined, unit?: string): string {
+  if (typeof n !== "number" || !Number.isFinite(n)) return "—";
+  const v = NUM_FMT.format(n);
+  if (!unit) return v;
+  if (unit === "%" || unit === "x" || unit.startsWith("/")) return `${v}${unit}`;
+  return `${v} ${unit}`;
+}
+/** Percentual exibido; NaN/Infinity → "—". */
+function fmtPct(n: number | null | undefined): string {
+  return typeof n === "number" && Number.isFinite(n) ? `${NUM_FMT.format(n)}%` : "—";
+}
+/** Largura segura (0–100) para barras de progresso. */
+function barPct(n: number): number {
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
+}
+
 // ─── Current Data ───────────────────────────────────────────────────────────
 // Goals are dynamically generated from real team members
-const ROLE_LABELS: Record<string, string> = { traffic: "Trafego", social: "Social", designer: "Design", manager: "Gerente", admin: "Admin" };
+const ROLE_LABELS: Record<string, string> = { traffic: "Tráfego", social: "Social", designer: "Design", manager: "Gerente", admin: "Admin" };
 const ROLE_GOALS: Record<string, string> = {
   traffic: "Otimizar ROAS e reduzir CPA",
   social: "Meta de posts entregues no prazo",
   designer: "Todas entregas em < 48h",
-  manager: "Gestao operacional eficiente",
-  admin: "Supervisao geral",
+  manager: "Gestão operacional eficiente",
+  admin: "Supervisão geral",
 };
 
 const TEAM_OKRS_CURRENT: TeamOKRs[] = [
-  { team: "Trafego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
-    { id: "tr-1", title: "ROAS medio > 4.0", target: 4.0, current: 3.7, unit: "x", status: "at_risk" },
+  { team: "Tráfego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
+    { id: "tr-1", title: "ROAS médio > 4", target: 4.0, current: 3.7, unit: "x", status: "at_risk" },
     { id: "tr-2", title: "Investimento executado > 95%", target: 95, current: 88, unit: "%", status: "at_risk" },
-    { id: "tr-3", title: "Novos leads/mes > 500", target: 500, current: 420, unit: "leads", status: "at_risk" },
+    { id: "tr-3", title: "Novos leads/mês > 500", target: 500, current: 420, unit: "leads", status: "at_risk" },
   ]},
   { team: "Social Media", icon: Instagram, color: "var(--chart-3)", okrs: [
-    { id: "so-1", title: "Posts entregues/mes > 96", target: 96, current: 78, unit: "posts", status: "off_track" },
-    { id: "so-2", title: "Engajamento medio > 3.5%", target: 3.5, current: 3.1, unit: "%", status: "at_risk" },
+    { id: "so-1", title: "Posts entregues/mês > 96", target: 96, current: 78, unit: "posts", status: "off_track" },
+    { id: "so-2", title: "Engajamento médio > 3,5%", target: 3.5, current: 3.1, unit: "%", status: "at_risk" },
     { id: "so-3", title: "SLA de entrega < 48h", target: 48, current: 42, unit: "horas", status: "on_track" },
   ]},
   { team: "Design", icon: Palette, color: "var(--lone-warning)", okrs: [
     { id: "de-1", title: "Pedidos no prazo > 90%", target: 90, current: 85, unit: "%", status: "at_risk" },
-    { id: "de-2", title: "Tempo medio < 3 dias", target: 3, current: 2.8, unit: "dias", status: "on_track" },
-    { id: "de-3", title: "Satisfacao > 4.5/5", target: 4.5, current: 4.2, unit: "/5", status: "on_track" },
+    { id: "de-2", title: "Tempo médio < 3 dias", target: 3, current: 2.8, unit: "dias", status: "on_track" },
+    { id: "de-3", title: "Satisfação > 4,5/5", target: 4.5, current: 4.2, unit: "/5", status: "on_track" },
   ]},
 ];
 
@@ -93,20 +118,20 @@ function generateSnapshot(month: number, variance: number, teamMembersList: Arra
   };
 
   const teamOkrs: TeamOKRs[] = [
-    { team: "Trafego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
-      { id: "tr-1", title: "ROAS medio > 4.0", target: 4.0, current: +(3.2 + v * 0.5).toFixed(1), unit: "x", status: status(3.2 + v * 0.5, 4.0) },
+    { team: "Tráfego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
+      { id: "tr-1", title: "ROAS médio > 4", target: 4.0, current: +(3.2 + v * 0.5).toFixed(1), unit: "x", status: status(3.2 + v * 0.5, 4.0) },
       { id: "tr-2", title: "Investimento executado > 95%", target: 95, current: Math.round(78 + v * 10), unit: "%", status: status(78 + v * 10, 95) },
-      { id: "tr-3", title: "Novos leads/mes > 500", target: 500, current: Math.round(320 + v * 100), unit: "leads", status: status(320 + v * 100, 500) },
+      { id: "tr-3", title: "Novos leads/mês > 500", target: 500, current: Math.round(320 + v * 100), unit: "leads", status: status(320 + v * 100, 500) },
     ]},
     { team: "Social Media", icon: Instagram, color: "var(--chart-3)", okrs: [
-      { id: "so-1", title: "Posts entregues/mes > 96", target: 96, current: Math.round(60 + v * 18), unit: "posts", status: status(60 + v * 18, 96) },
-      { id: "so-2", title: "Engajamento medio > 3.5%", target: 3.5, current: +(2.6 + v * 0.5).toFixed(1), unit: "%", status: status(2.6 + v * 0.5, 3.5) },
+      { id: "so-1", title: "Posts entregues/mês > 96", target: 96, current: Math.round(60 + v * 18), unit: "posts", status: status(60 + v * 18, 96) },
+      { id: "so-2", title: "Engajamento médio > 3,5%", target: 3.5, current: +(2.6 + v * 0.5).toFixed(1), unit: "%", status: status(2.6 + v * 0.5, 3.5) },
       { id: "so-3", title: "SLA de entrega < 48h", target: 48, current: Math.round(55 - v * 13), unit: "horas", status: status(55 - v * 13, 48, true) },
     ]},
     { team: "Design", icon: Palette, color: "var(--lone-warning)", okrs: [
       { id: "de-1", title: "Pedidos no prazo > 90%", target: 90, current: Math.round(75 + v * 10), unit: "%", status: status(75 + v * 10, 90) },
-      { id: "de-2", title: "Tempo medio < 3 dias", target: 3, current: +(3.5 - v * 0.7).toFixed(1), unit: "dias", status: status(3.5 - v * 0.7, 3, true) },
-      { id: "de-3", title: "Satisfacao > 4.5/5", target: 4.5, current: +(3.8 + v * 0.4).toFixed(1), unit: "/5", status: status(3.8 + v * 0.4, 4.5) },
+      { id: "de-2", title: "Tempo médio < 3 dias", target: 3, current: +(3.5 - v * 0.7).toFixed(1), unit: "dias", status: status(3.5 - v * 0.7, 3, true) },
+      { id: "de-3", title: "Satisfação > 4,5/5", target: 4.5, current: +(3.8 + v * 0.4).toFixed(1), unit: "/5", status: status(3.8 + v * 0.4, 4.5) },
     ]},
   ];
 
@@ -211,7 +236,7 @@ export default function GoalsPage() {
   // Company OKRs (always from real data via hook)
   const companyOkrs = useMemo<OKR[]>(() => [
     kpiToOkr("co-1", "Reduzir churn para < 5%", metrics.company.churnRate, true),
-    kpiToOkr("co-2", "Atingir NPS > 8.5", metrics.company.nps),
+    kpiToOkr("co-2", "Atingir NPS > 8,5", metrics.company.nps),
   ], [metrics.company]);
 
   // Generate monthly snapshots using real team data
@@ -249,20 +274,20 @@ export default function GoalsPage() {
 
   // Real team OKRs for "atual" view
   const realTeamOkrs = useMemo<TeamOKRs[]>(() => [
-    { team: "Trafego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
-      kpiToOkr("tr-1", "ROAS medio > 4.0", metrics.traffic.roas),
+    { team: "Tráfego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
+      kpiToOkr("tr-1", "ROAS médio > 4", metrics.traffic.roas),
       kpiToOkr("tr-2", "Investimento executado > 95%", metrics.traffic.investmentExecuted),
-      kpiToOkr("tr-3", "Novos leads/mes > 500", metrics.traffic.leadsPerMonth),
+      kpiToOkr("tr-3", "Novos leads/mês > 500", metrics.traffic.leadsPerMonth),
     ]},
     { team: "Social Media", icon: Instagram, color: "var(--chart-3)", okrs: [
-      kpiToOkr("so-1", "Posts entregues/mes > 96", metrics.social.postsDelivered),
-      kpiToOkr("so-2", "Engajamento medio > 3.5%", metrics.social.engagementRate),
+      kpiToOkr("so-1", "Posts entregues/mês > 96", metrics.social.postsDelivered),
+      kpiToOkr("so-2", "Engajamento médio > 3,5%", metrics.social.engagementRate),
       kpiToOkr("so-3", "SLA de entrega < 48h", metrics.social.deliverySLA, true),
     ]},
     { team: "Design", icon: Palette, color: "var(--lone-warning)", okrs: [
       kpiToOkr("de-1", "Pedidos no prazo > 90%", metrics.design.onTimeDelivery),
-      kpiToOkr("de-2", "Tempo medio < 3 dias", metrics.design.avgDeliveryTime, true),
-      kpiToOkr("de-3", "Satisfacao > 4.5/5", metrics.design.satisfaction),
+      kpiToOkr("de-2", "Tempo médio < 3 dias", metrics.design.avgDeliveryTime, true),
+      kpiToOkr("de-3", "Satisfação > 4,5/5", metrics.design.satisfaction),
     ]},
   ], [metrics.traffic, metrics.social, metrics.design]);
 
@@ -308,8 +333,10 @@ export default function GoalsPage() {
   }, [timeView, selectedMonth, selectedQuarter, companyOkrs, realTeamOkrs, teamMembers, MONTHLY_SNAPSHOTS, getQuarterSnapshot, getYTDSnapshot]);
 
   const getProgress = useCallback((okr: OKR) => {
-    if (okr.title.includes("<")) return Math.min(100, Math.round((okr.target / Math.max(okr.current, 0.01)) * 100));
-    return Math.min(100, Math.round((okr.current / okr.target) * 100));
+    const raw = okr.title.includes("<")
+      ? (okr.target / Math.max(okr.current, 0.01)) * 100
+      : (okr.current / okr.target) * 100;
+    return Number.isFinite(raw) ? Math.min(100, Math.round(raw)) : 0;
   }, []);
 
   const overallProgress = useMemo(() => {
@@ -324,7 +351,7 @@ export default function GoalsPage() {
       case "mensal": return `${MONTHS[selectedMonth]} 2026`;
       case "trimestral": return `Q${selectedQuarter + 1} 2026`;
       case "ytd": return "Jan — Abr 2026";
-      default: return "Visao Atual";
+      default: return "Visão Atual";
     }
   }, [timeView, selectedMonth, selectedQuarter]);
 
@@ -348,13 +375,25 @@ export default function GoalsPage() {
       const html2canvas = h2cModule.default ?? h2cModule;
       const jspdfModule = await import("jspdf");
       const JsPDF = jspdfModule.jsPDF ?? jspdfModule.default;
-      const canvas = await html2canvas(el, { backgroundColor: "#000000", scale: 2, useCORS: true, logging: false });
+      // Fundo azul-marinho no tema escuro; no claro, o fundo da própria página
+      const isDark = document.documentElement.classList.contains("dark");
+      const canvas = await html2canvas(el, {
+        backgroundColor: isDark ? "#14213D" : resolvedBackground(document.body, "#ffffff"),
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        // html2canvas 1.4 não entende oklch()/color-mix() do tema: converte para rgb no clone
+        // e congela a animação de entrada (senão o conteúdo sai com opacidade 0)
+        onclone: (doc: Document) => prepareCloneForCapture(doc),
+      });
       const imgData = canvas.toDataURL("image/png");
       const w = canvas.width / 2;
       const h = canvas.height / 2;
       const pdf = new JsPDF({ orientation: w > h ? "landscape" : "portrait", unit: "px", format: [w, h] });
       pdf.addImage(imgData, "PNG", 0, 0, w, h);
-      pdf.save(`OKRs_${periodLabel.replace(/\s/g, "_")}.pdf`);
+      // Nome do arquivo sem acentos (alguns navegadores trocam por "download")
+      const fileLabel = periodLabel.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      pdf.save(`OKRs_${fileLabel}.pdf`);
     } catch (err) {
       console.error("[Lone OS] PDF export failed:", err);
       alert("Erro ao gerar PDF: " + (err instanceof Error ? err.message : "Erro desconhecido"));
@@ -524,7 +563,7 @@ export default function GoalsPage() {
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all"
               >
                 <Download size={13} />
-                Relatorio
+                Relatório
               </button>
               {showExportMenu && (
                 <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl p-1.5 z-50 w-52 animate-fade-in shadow-xl">
@@ -541,7 +580,7 @@ export default function GoalsPage() {
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted hover:text-foreground transition-all"
                   >
                     <Monitor size={13} className="text-brand" />
-                    Modo Apresentacao
+                    Modo Apresentação
                   </button>
                 </div>
               )}
@@ -568,12 +607,12 @@ export default function GoalsPage() {
               <h2 className="text-sm font-semibold text-foreground">
                 Progresso Geral — {periodLabel}
               </h2>
-              <span className="text-2xl font-bold text-brand tabular-nums">{overallProgress}%</span>
+              <span className="text-2xl font-bold text-brand tabular-nums">{fmtPct(overallProgress)}</span>
             </div>
             <div className="w-full h-3 rounded-full bg-card overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-brand to-brand transition-all duration-700"
-                style={{ width: `${overallProgress}%` }}
+                style={{ width: `${barPct(overallProgress)}%` }}
               />
             </div>
           </div>
@@ -599,8 +638,8 @@ export default function GoalsPage() {
                       </span>
                     </div>
                     <div className="flex items-end gap-2 mb-2">
-                      <span className="text-2xl font-bold text-foreground tabular-nums">{okr.current}{okr.unit}</span>
-                      <span className="text-xs text-muted-foreground mb-1">/ {okr.target}{okr.unit}</span>
+                      <span className="text-2xl font-bold text-foreground tabular-nums">{fmtUnit(okr.current, okr.unit)}</span>
+                      <span className="text-xs text-muted-foreground mb-1">/ {fmtUnit(okr.target, okr.unit)}</span>
                       <SimTag isReal={okr.isReal} source={okr.source} />
                     </div>
                     {okr.error && (
@@ -611,10 +650,10 @@ export default function GoalsPage() {
                         className={`h-full rounded-full transition-all duration-500 ${
                           progress >= 80 ? "bg-emerald-500" : progress >= 60 ? "bg-amber-500" : "bg-red-500"
                         }`}
-                        style={{ width: `${progress}%` }}
+                        style={{ width: `${barPct(progress)}%` }}
                       />
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-1 text-right">{progress}%</p>
+                    <p className="text-[10px] text-muted-foreground mt-1 text-right">{fmtPct(progress)}</p>
                   </div>
                 );
               })}
@@ -639,7 +678,7 @@ export default function GoalsPage() {
                       </div>
                       <div className="flex-1">
                         <h3 className="text-sm font-semibold text-foreground">{team.team}</h3>
-                        <p className="text-[10px] text-muted-foreground">Progresso: {teamProgress}%</p>
+                        <p className="text-[10px] text-muted-foreground">Progresso: {fmtPct(teamProgress)}</p>
                       </div>
                     </div>
                     <div className="space-y-3">
@@ -657,13 +696,13 @@ export default function GoalsPage() {
                             </div>
                             <div className="flex items-center gap-2">
                               <div className="flex-1 h-1.5 rounded-full bg-card overflow-hidden">
-                                <div className="h-full rounded-full transition-all duration-500" style={{ width: `${progress}%`, backgroundColor: team.color }} />
+                                <div className="h-full rounded-full transition-all duration-500" style={{ width: `${barPct(progress)}%`, backgroundColor: team.color }} />
                               </div>
-                              <span className="text-[10px] text-muted-foreground w-8 text-right tabular-nums">{progress}%</span>
+                              <span className="text-[10px] text-muted-foreground w-9 text-right tabular-nums">{fmtPct(progress)}</span>
                             </div>
                             <div className="flex items-center justify-between mt-0.5">
-                              <span className="text-[9px] text-muted-foreground">Atual: {okr.current}{okr.unit}</span>
-                              <span className="text-[9px] text-muted-foreground">Meta: {okr.target}{okr.unit}</span>
+                              <span className="text-[9px] text-muted-foreground">Atual: {fmtUnit(okr.current, okr.unit)}</span>
+                              <span className="text-[9px] text-muted-foreground">Meta: {fmtUnit(okr.target, okr.unit)}</span>
                             </div>
                           </div>
                         );
@@ -680,7 +719,7 @@ export default function GoalsPage() {
             <div className="card p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
                 <TrendingUp size={14} className="text-brand" />
-                Evolucao de OKRs (%) — {periodLabel}
+                Evolução de OKRs (%) — {periodLabel}
               </h3>
               <div className={presentationMode ? "h-[350px]" : "h-[250px]"}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -692,7 +731,7 @@ export default function GoalsPage() {
                       contentStyle={{ backgroundColor: "var(--lone-bg-elevated)", border: "1px solid var(--lone-border-strong)", borderRadius: "12px", fontSize: "12px" }}
                       labelStyle={{ color: "var(--lone-text-primary)" }}
                     />
-                    <Line type="monotone" dataKey="trafego" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} name="Trafego" />
+                    <Line type="monotone" dataKey="trafego" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} name="Tráfego" />
                     <Line type="monotone" dataKey="social" stroke="var(--chart-3)" strokeWidth={2} dot={{ r: 3 }} name="Social" />
                     <Line type="monotone" dataKey="design" stroke="var(--lone-warning)" strokeWidth={2} dot={{ r: 3 }} name="Design" />
                   </LineChart>
@@ -700,7 +739,7 @@ export default function GoalsPage() {
               </div>
               <div className="flex items-center justify-center gap-6 mt-2">
                 {[
-                  { key: "trafego", color: "var(--chart-1)", label: "Trafego" },
+                  { key: "trafego", color: "var(--chart-1)", label: "Tráfego" },
                   { key: "social", color: "var(--chart-3)", label: "Social" },
                   { key: "design", color: "var(--lone-warning)", label: "Design" },
                 ].map((l) => (
@@ -740,10 +779,10 @@ export default function GoalsPage() {
                             className={`h-full rounded-full transition-all duration-500 ${
                               person.progress >= 80 ? "bg-emerald-500" : person.progress >= 60 ? "bg-amber-500" : "bg-red-500"
                             }`}
-                            style={{ width: `${person.progress}%` }}
+                            style={{ width: `${barPct(person.progress)}%` }}
                           />
                         </div>
-                        <span className="text-[10px] text-muted-foreground w-8 text-right tabular-nums">{person.progress}%</span>
+                        <span className="text-[10px] text-muted-foreground w-9 text-right tabular-nums">{fmtPct(person.progress)}</span>
                       </div>
                     </div>
                   );
@@ -760,8 +799,8 @@ export default function GoalsPage() {
             <div className="flex items-center gap-3">
               <div className="flex items-center bg-muted rounded-xl p-0.5 border border-border">
                 {([
-                  { key: "strategy" as const, label: "Cockpit Estrategico", icon: Target },
-                  { key: "operations" as const, label: "Chao de Fabrica", icon: Activity },
+                  { key: "strategy" as const, label: "Cockpit Estratégico", icon: Target },
+                  { key: "operations" as const, label: "Chão de Fábrica", icon: Activity },
                 ]).map((tab) => {
                   const Icon = tab.icon;
                   return (
@@ -779,7 +818,7 @@ export default function GoalsPage() {
               <div className="h-5 w-px bg-white/[0.06]" />
               <button onClick={saveCurrentSnapshot}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-medium text-muted-foreground hover:text-foreground border border-white/[0.06] hover:border-white/[0.1] transition-all"
-                title="Salvar snapshot do periodo atual">
+                title="Salvar snapshot do período atual">
                 <Download size={11} /> Salvar Snapshot
               </button>
               {previousSnapshot && (
@@ -835,7 +874,7 @@ export default function GoalsPage() {
                   {/* Suggestion */}
                   <div className="mt-3 p-3 rounded-xl bg-brand/[0.04] border border-brand/[0.08]">
                     <p className="text-[10px] text-brand uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
-                      <Zap size={10} /> Recomendacao
+                      <Zap size={10} /> Recomendação
                     </p>
                     <p className="text-xs text-foreground">{feedback.suggestion}</p>
                   </div>
@@ -880,7 +919,7 @@ export default function GoalsPage() {
               <div className="space-y-3">
                 <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
                   <TrendingUp size={12} className="text-brand" />
-                  Evolucao vs Periodo Anterior ({previousSnapshot?.period ?? "—"})
+                  Evolução vs Período Anterior ({previousSnapshot?.period ?? "—"})
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {deltas.map((d) => (
@@ -888,24 +927,24 @@ export default function GoalsPage() {
                       <p className="text-[10px] text-muted-foreground mb-1">{d.label}</p>
                       <div className="flex items-end gap-2">
                         <span className="text-lg font-bold text-foreground tabular-nums">
-                          {d.current}{d.unit !== "pts" ? d.unit : ""}
+                          {d.unit !== "pts" ? fmtUnit(d.current, d.unit) : fmtNum(d.current)}
                         </span>
-                        {d.direction !== "stable" && (
+                        {d.direction !== "stable" && Number.isFinite(d.delta) && (
                           <span className={`flex items-center gap-0.5 text-[11px] font-medium mb-0.5 ${
                             d.isGood ? "text-lone-success" : d.severity === "critical" ? "text-lone-danger" : "text-lone-warning"
                           }`}>
                             {d.direction === "up" ? <ArrowUp size={10} /> : <ArrowDown size={10} />}
-                            {Math.abs(d.delta).toFixed(1)}%
+                            {fmtPct(Math.abs(d.delta))}
                           </span>
                         )}
-                        {d.direction === "stable" && (
-                          <span className="text-[11px] text-muted-foreground mb-0.5">estavel</span>
+                        {d.direction === "stable" && Number.isFinite(d.delta) && (
+                          <span className="text-[11px] text-muted-foreground mb-0.5">estável</span>
                         )}
                       </div>
                       <div className="mt-2 h-1 rounded-full bg-card overflow-hidden">
                         <div className={`h-full rounded-full transition-all duration-700 ${
                           d.isGood ? "bg-emerald-500" : d.severity === "critical" ? "bg-red-500" : "bg-amber-500"
-                        }`} style={{ width: `${Math.min(100, Math.max(5, 50 + d.delta))}%` }} />
+                        }`} style={{ width: `${Number.isFinite(d.delta) ? Math.min(100, Math.max(5, 50 + d.delta)) : 50}%` }} />
                       </div>
                     </div>
                   ))}
@@ -917,7 +956,7 @@ export default function GoalsPage() {
             {activeLayer === "operations" && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { label: "Posts Publicados", value: currentSnapshot.postsPublished, target: currentSnapshot.postsTarget, unit: `/${currentSnapshot.postsTarget}`, icon: Instagram },
+                  { label: "Posts Publicados", value: currentSnapshot.postsPublished, target: currentSnapshot.postsTarget, unit: `/${fmtNum(currentSnapshot.postsTarget)}`, icon: Instagram },
                   { label: "SLA Compliance", value: currentSnapshot.slaCompliancePct, target: 85, unit: "%", icon: Clock },
                   { label: "Design no Prazo", value: currentSnapshot.designOnTimePct, target: 90, unit: "%", icon: Palette },
                   { label: "Tasks Vencidas", value: currentSnapshot.tasksOverdue, target: 0, unit: "", icon: AlertTriangle },
@@ -932,7 +971,7 @@ export default function GoalsPage() {
                       </div>
                       <div className="flex items-end gap-1.5">
                         <span className={`text-2xl font-bold tabular-nums ${isGood ? "text-foreground" : "text-lone-warning"}`}>
-                          {kpi.value}
+                          {fmtNum(kpi.value)}
                         </span>
                         <span className="text-xs text-muted-foreground mb-0.5">{kpi.unit}</span>
                       </div>
@@ -940,7 +979,7 @@ export default function GoalsPage() {
                         <div className="mt-3 h-1.5 rounded-full bg-card overflow-hidden">
                           <div className={`h-full rounded-full transition-all duration-700 ${
                             isGood ? "bg-primary" : "bg-amber-500"
-                          }`} style={{ width: `${Math.min(100, (kpi.value / kpi.target) * 100)}%` }} />
+                          }`} style={{ width: `${barPct(kpi.target > 0 ? (kpi.value / kpi.target) * 100 : 0)}%` }} />
                         </div>
                       )}
                     </div>
@@ -984,7 +1023,7 @@ export default function GoalsPage() {
             <div className="p-5 space-y-6">
               {["company", "traffic", "social", "design"].map((team) => {
                 const teamOkrs = okrData.byTeam(team);
-                const teamLabel = team === "company" ? "Empresa" : team === "traffic" ? "Trafego Pago" : team === "social" ? "Social Media" : "Design";
+                const teamLabel = team === "company" ? "Empresa" : team === "traffic" ? "Tráfego Pago" : team === "social" ? "Social Media" : "Design";
                 return (
                   <div key={team} className="space-y-3">
                     <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{teamLabel}</p>
@@ -1013,12 +1052,12 @@ export default function GoalsPage() {
                           ) : (
                             <button onClick={() => setEditingTarget({ id: okr.id, value: String(okr.target) })}
                               className="text-xs text-foreground hover:text-brand flex items-center gap-1 transition-colors">
-                              {okr.target} {okr.unit} <Pencil size={8} className="text-muted-foreground" />
+                              {fmtUnit(okr.target, okr.unit)} <Pencil size={8} className="text-muted-foreground" />
                             </button>
                           )}
                           <span className="text-[10px] text-muted-foreground ml-auto">
                             Atual: <span className={`font-medium ${okr.status === "on_track" ? "text-lone-success" : okr.status === "at_risk" ? "text-lone-warning" : "text-lone-danger"}`}>
-                              {okr.currentValue} {okr.unit}
+                              {fmtUnit(okr.currentValue, okr.unit)}
                             </span>
                           </span>
                         </div>
@@ -1026,7 +1065,7 @@ export default function GoalsPage() {
                         <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                           <div className={`h-full rounded-full transition-all ${
                             okr.status === "on_track" ? "bg-emerald-500" : okr.status === "at_risk" ? "bg-amber-500" : "bg-red-500"
-                          }`} style={{ width: `${Math.min(100, okr.target > 0 ? (okr.currentValue / okr.target) * 100 : 0)}%` }} />
+                          }`} style={{ width: `${barPct(okr.target > 0 ? (okr.currentValue / okr.target) * 100 : 0)}%` }} />
                         </div>
                         {okr.autoCalculated && <p className="text-[9px] text-muted-foreground">Auto-calculado do sistema</p>}
                       </div>

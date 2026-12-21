@@ -30,7 +30,7 @@ import type { Client, Task, TrafficMonthlyReport, AdCampaign, AdAccount, ClientI
 import { mockAdAccounts, mockAdCampaigns } from "@/lib/mockData";
 import { useTeamMembers } from "@/lib/hooks/useTeamMembers";
 import { useMetaConnection, fetchAdAccounts, fetchCampaignInsights, fetchAccountDemographics, TokenExpiredError } from "@/lib/meta/useMetaAds";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import { exportReportAsPdf } from "@/lib/exportPdf";
 import { exportTrafficReportPdf, exportClientReportPdf, buildTrafficReportData, exportAllTrafficReportsZip } from "@/lib/exportTrafficPdf";
@@ -46,7 +46,7 @@ const STATUS_COLUMNS = [
 
 const TASK_COLUMNS = [
   { id: "pending", title: "Pendente", color: "bg-muted-foreground/50" },
-  { id: "in_progress", title: "Em Execucao", color: "bg-brand" },
+  { id: "in_progress", title: "Em Execução", color: "bg-brand" },
   { id: "review", title: "Validacao", color: "bg-lone-warning" },
   { id: "done", title: "Concluido", color: "bg-lone-success" },
 ];
@@ -149,7 +149,7 @@ export default function TrafficPage() {
   const [showDesignModal, setShowDesignModal] = useState(false);
   const { currentUser, role } = useRole();
   const isAdmin = role === "admin" || role === "manager";
-  const { pendingTab, setPendingTab, setCurrentTab } = useNav();
+  const { pendingTab, setPendingTab, setCurrentTab, secondaryOpen } = useNav();
   const [activeTab, setActiveTab] = useState<TabType>("rotina");
 
   // Consume pendingTab from secondary sidebar navigation
@@ -199,18 +199,18 @@ export default function TrafficPage() {
   const [showContentRequest, setShowContentRequest] = useState(false);
 
   const tabs: { key: TabType; label: string; icon?: React.ReactNode }[] = [
-    { key: "rotina", label: "Rotina Diaria", icon: <ClipboardCheck size={14} /> },
+    { key: "rotina", label: "Rotina Diária", icon: <ClipboardCheck size={14} /> },
     { key: "status", label: "Status Clientes" },
     { key: "kanban", label: "Kanban Tarefas" },
-    { key: "relatorios", label: "Relatorios Mensais", icon: <BarChart2 size={14} /> },
-    { key: "report", label: "Analise" },
-    { key: "anuncios", label: "Anuncios", icon: <Megaphone size={14} /> },
+    { key: "relatorios", label: "Relatórios Mensais", icon: <BarChart2 size={14} /> },
+    { key: "report", label: "Análise" },
+    { key: "anuncios", label: "Anúncios", icon: <Megaphone size={14} /> },
     { key: "investimento", label: "Controle de Investimento", icon: <Wallet size={14} /> },
   ];
 
   return (
     <div className="flex flex-col flex-1 overflow-auto">
-      <Header title="Trafego Pago" subtitle="Gestao de performance e campanhas" />
+      <Header title="Tráfego Pago" subtitle="Gestão de performance e campanhas" />
 
       <div className="p-6 space-y-6 animate-fade-in">
         <DefesaAlertBanner />
@@ -267,7 +267,8 @@ export default function TrafficPage() {
 
         {/* Tabs */}
         <div>
-          <div className="flex gap-1 mb-5 border-b border-border overflow-x-auto">
+          {/* Abas internas: no desktop o painel secundário da sidebar já mostra estas opções */}
+          <div className={`flex gap-1 mb-5 border-b border-border overflow-x-auto ${secondaryOpen ? "lg:hidden" : ""}`}>
             {tabs.map((tab) => (
               <button
                 key={tab.key}
@@ -1042,6 +1043,140 @@ function RoutineTab({
     return diff > 0 && diff <= 48;
   });
 
+  // ── Rotina em tabela: uma linha por cliente, uma coluna por rotina ──
+  type RoutineKind = "support" | "report" | "analysis" | "feedback";
+  type CellState = "done" | "today" | "late" | "upcoming";
+  const [routineFilter, setRoutineFilter] = useState<"all" | "pending">("all");
+  const [routineSearch, setRoutineSearch] = useState("");
+  const [noteEditor, setNoteEditor] = useState<{ clientId: string; kind: "analysis" | "feedback" } | null>(null);
+
+  // Dia da semana em que cada rotina semanal vence (1=seg, 3=qua, 5=sex). Domingo conta como fim da semana.
+  const weekdayIndex = dayOfWeek === 0 ? 7 : dayOfWeek;
+  const DUE_DAY: Record<RoutineKind, number | null> = { support: null, report: 1, analysis: 3, feedback: 5 };
+  const doneSets: Record<RoutineKind, Set<string>> = {
+    support: supportDone,
+    report: reportsDone,
+    analysis: analysisDone,
+    feedback: feedbackDone,
+  };
+  const cellState = (kind: RoutineKind, clientId: string): CellState => {
+    if (doneSets[kind].has(clientId)) return "done";
+    const due = DUE_DAY[kind];
+    if (due === null || due === weekdayIndex) return "today";
+    return weekdayIndex > due ? "late" : "upcoming";
+  };
+  const doneCheck = (kind: RoutineKind, clientId: string) =>
+    (kind === "support" ? todayChecks : weekChecks).find((c) => c.clientId === clientId && c.type === kind);
+
+  const ROUTINE_COLUMNS: { kind: RoutineKind; label: string; cadence: string; action: string; icon: typeof MessageCircle }[] = [
+    { kind: "support",  label: "Suporte",   cadence: "Diário",       action: "Marcar suporte",      icon: MessageCircle },
+    { kind: "report",   label: "Relatório", cadence: "Segunda",      action: "Entregar relatório",  icon: FileText },
+    { kind: "analysis", label: "Check-in",  cadence: "Quarta",       action: "Registrar check-in",  icon: BarChart2 },
+    { kind: "feedback", label: "Feedback",  cadence: "Sexta",        action: "Registrar feedback",  icon: Star },
+  ];
+
+  const runAction = (kind: RoutineKind, client: Client) => {
+    if (kind === "support") return handleSupport(client);
+    if (kind === "report") return handleReport(client);
+    // Check-in e feedback pedem uma nota: abre o editor da linha
+    setNoteEditor((cur) => (cur && cur.clientId === client.id && cur.kind === kind ? null : { clientId: client.id, kind }));
+  };
+  const submitNote = (client: Client) => {
+    if (!noteEditor) return;
+    if (noteEditor.kind === "analysis") handleAnalysis(client);
+    else handleFeedback(client);
+    setNoteEditor(null);
+  };
+
+  const rowHasPending = (clientId: string) =>
+    ROUTINE_COLUMNS.some((col) => {
+      const s = cellState(col.kind, clientId);
+      return s === "today" || s === "late";
+    });
+  const searchTerm = routineSearch.trim().toLowerCase();
+  const routineRows = activeClients.filter((c) => {
+    if (searchTerm && !c.name.toLowerCase().includes(searchTerm)) return false;
+    if (routineFilter === "pending" && !rowHasPending(c.id)) return false;
+    return true;
+  });
+  const pendingRowsCount = activeClients.filter((c) => rowHasPending(c.id)).length;
+  const columnCount = (kind: RoutineKind) => activeClients.filter((c) => doneSets[kind].has(c.id)).length;
+
+  const renderCell = (kind: RoutineKind, client: Client, compact = false) => {
+    const col = ROUTINE_COLUMNS.find((c) => c.kind === kind)!;
+    const state = cellState(kind, client.id);
+    if (state === "done") {
+      const chk = doneCheck(kind, client.id);
+      const detail = [chk?.completedBy, chk?.note].filter(Boolean).join(" · ");
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground min-w-0" title={detail || undefined}>
+          <Check size={13} className="text-lone-success shrink-0" />
+          <span className="truncate">{compact ? col.label : "Feito"}{!compact && chk?.note ? ` · ${chk.note}` : ""}</span>
+        </span>
+      );
+    }
+    const isOpen = noteEditor?.clientId === client.id && noteEditor.kind === kind;
+    const tone =
+      state === "late"
+        ? "border-lone-danger/30 bg-lone-danger/10 text-lone-danger hover:bg-lone-danger/15"
+        : state === "today"
+          ? "border-brand/30 bg-brand/10 text-brand hover:bg-brand/20"
+          : "border-border text-muted-foreground hover:text-foreground hover:bg-accent";
+    const Icon = col.icon;
+    return (
+      <div className="flex flex-col items-start gap-0.5 min-w-0">
+        <button
+          onClick={() => runAction(kind, client)}
+          title={state === "late" ? `${col.action} (atrasado)` : state === "today" ? `${col.action} (hoje)` : `${col.action} (vence ${col.cadence.toLowerCase()})`}
+          aria-expanded={kind === "analysis" || kind === "feedback" ? isOpen : undefined}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${tone} ${isOpen ? "ring-1 ring-brand/40" : ""}`}
+        >
+          <Icon size={12} className="shrink-0" />
+          {compact ? col.label : col.action}
+        </button>
+        {state === "late" && <span className="text-[11px] text-lone-danger">Atrasado</span>}
+      </div>
+    );
+  };
+
+  const renderNoteEditor = (client: Client) => {
+    if (!noteEditor || noteEditor.clientId !== client.id) return null;
+    const isAnalysis = noteEditor.kind === "analysis";
+    const value = (isAnalysis ? analysisNote : feedbackNote)[client.id] || "";
+    const setValue = (v: string) =>
+      isAnalysis
+        ? setAnalysisNote((p) => ({ ...p, [client.id]: v }))
+        : setFeedbackNote((p) => ({ ...p, [client.id]: v }));
+    return (
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">
+          {isAnalysis
+            ? "Check-in de meio de semana: como está a performance dos anúncios até agora? Algum ajuste necessário?"
+            : "Feedback semanal: resultados, problemas encontrados, ações tomadas e plano para a próxima semana."}
+        </p>
+        <textarea
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={isAnalysis ? "Ex.: CPC subiu 10%, ajustei a segmentação..." : "Descreva: resultados da semana, problemas, ações tomadas, plano para a próxima semana..."}
+          rows={isAnalysis ? 2 : 3}
+          className="w-full bg-muted rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none resize-none border border-border focus:border-brand/40"
+        />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => submitNote(client)}
+            className="text-xs py-1.5 px-3 rounded-lg border border-brand/30 bg-brand/10 text-brand font-medium hover:bg-brand/20 transition-colors"
+          >
+            {isAnalysis ? "Registrar check-in" : "Registrar feedback"}
+          </button>
+          <button onClick={() => setNoteEditor(null)} className="text-xs py-1.5 px-3 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="animate-fade-in space-y-6">
       {/* AI Daily Briefing */}
@@ -1131,7 +1266,7 @@ function RoutineTab({
               <div className="flex items-center gap-2 mb-2">
                 <Calendar size={16} className="text-brand" />
                 <h3 className="text-sm font-semibold text-brand">
-                  {dueSoonTasks.length} tarefa(s) vencem em ate 48h
+                  {dueSoonTasks.length} tarefa(s) vencem em até 48h
                 </h3>
               </div>
               <div className="space-y-1.5">
@@ -1148,184 +1283,164 @@ function RoutineTab({
         </div>
       )}
 
-      {/* Daily Progress */}
-      <div className="card border border-border">
-        <div className="flex items-center justify-between mb-4">
-          <div>
+      {/* Rotina da semana: uma linha por cliente, uma coluna por rotina */}
+      <div className="card border border-border p-0 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-3 px-4 md:px-5 py-4 border-b border-border">
+          <div className="min-w-0 mr-auto">
             <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <ClipboardCheck size={16} className="text-primary" />
-              Suporte Diario nos Grupos
+              <ClipboardCheck size={16} className="text-brand" />
+              Rotina da semana
             </h3>
-            <p className="text-xs text-muted-foreground mt-1">Marque conforme enviar suporte no grupo de cada cliente hoje.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Suporte diário nos grupos · relatório na segunda · check-in na quarta · feedback na sexta
+            </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-2xl font-bold text-foreground">{supportCompleted.length}/{activeClients.length}</p>
-              <p className="text-xs text-muted-foreground">clientes atendidos</p>
-            </div>
-            <div className="w-14 h-14 rounded-full border-4 border-muted flex items-center justify-center relative">
-              <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 36 36">
-                <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" className="text-muted" strokeWidth="3" />
-                <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" className="text-primary" strokeWidth="3" strokeDasharray={`${supportPct} ${100 - supportPct}`} strokeLinecap="round" />
-              </svg>
-              <span className="text-xs font-bold text-primary">{supportPct}%</span>
-            </div>
+          <div className="relative w-full sm:w-56">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={routineSearch}
+              onChange={(e) => setRoutineSearch(e.target.value)}
+              placeholder="Buscar cliente"
+              className="w-full bg-muted border border-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-brand/40"
+            />
           </div>
-        </div>
-
-        {/* Pending */}
-        {supportPending.length > 0 && (
-          <div className="space-y-2 mb-4">
-            <p className="text-xs font-medium text-muted-foreground">Pendentes ({supportPending.length})</p>
-            {supportPending.map((client) => (
-              <div key={client.id} className="flex items-center gap-3 bg-background border border-border rounded-lg px-3 py-2.5">
-                <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold ${
-                  client.status === "at_risk" ? "bg-red-500/20 text-lone-danger" : "bg-primary/20 text-primary"
-                }`}>
-                  {client.name[0]}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">{client.name}</p>
-                  <p className="text-xs text-muted-foreground">{client.assignedTraffic}</p>
-                </div>
-                <button
-                  onClick={() => handleSupport(client)}
-                  className="text-xs py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/30 bg-brand/10 text-brand font-medium hover:bg-brand/20 transition-colors"
-                >
-                  <MessageCircle size={12} />
-                  Marcar Suporte
-                </button>
-              </div>
+          <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
+            {([
+              { key: "all", label: `Todos (${activeClients.length})` },
+              { key: "pending", label: `Pendentes (${pendingRowsCount})` },
+            ] as const).map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setRoutineFilter(f.key)}
+                className={`text-xs px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                  routineFilter === f.key ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {f.label}
+              </button>
             ))}
           </div>
-        )}
+        </div>
 
-        {/* Completed */}
-        {supportCompleted.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-primary">Concluidos ({supportCompleted.length})</p>
-            {supportCompleted.map((client) => (
-              <div key={client.id} className="flex items-center gap-3 bg-primary/5 border border-primary/10 rounded-lg px-3 py-2">
-                <Check size={14} className="text-primary shrink-0" />
-                <span className="text-sm text-muted-foreground">{client.name}</span>
-                <span className="text-xs text-muted-foreground ml-auto">
-                  {todayChecks.find((c) => c.clientId === client.id && c.type === "support")?.completedBy}
-                </span>
+        {/* Contadores por coluna (também visíveis no mobile) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border border-b border-border md:hidden">
+          {ROUTINE_COLUMNS.map((col) => {
+            const done = columnCount(col.kind);
+            const pct = activeClients.length > 0 ? (done / activeClients.length) * 100 : 100;
+            return (
+              <div key={col.kind} className="bg-card px-4 py-2.5">
+                <p className="text-[11px] text-muted-foreground">{col.label} · {col.cadence.toLowerCase()}</p>
+                <p className="text-sm font-semibold text-foreground tabular-nums">{done}/{activeClients.length}</p>
+                <div className="mt-1 h-1 rounded-full bg-muted overflow-hidden">
+                  <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
+                </div>
               </div>
-            ))}
+            );
+          })}
+        </div>
+
+        {routineRows.length === 0 ? (
+          <div className="px-5 py-10 text-center text-sm text-muted-foreground">
+            {routineFilter === "pending" && !searchTerm
+              ? "Nenhuma pendência na rotina de hoje."
+              : "Nenhum cliente encontrado."}
           </div>
+        ) : (
+          <>
+            {/* Desktop / tablet: tabela */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left font-medium text-xs text-muted-foreground px-5 py-3 min-w-[200px]">Cliente</th>
+                    {ROUTINE_COLUMNS.map((col) => {
+                      const done = columnCount(col.kind);
+                      const pct = activeClients.length > 0 ? (done / activeClients.length) * 100 : 100;
+                      const isToday = DUE_DAY[col.kind] === null || DUE_DAY[col.kind] === weekdayIndex;
+                      return (
+                        <th key={col.kind} className="text-left font-medium px-3 py-3 min-w-[170px]">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xs text-foreground">{col.label}</span>
+                            <span className="text-xs text-muted-foreground tabular-nums">{done}/{activeClients.length}</span>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <div className="h-1 w-16 rounded-full bg-muted overflow-hidden">
+                              <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className={`text-[11px] font-normal ${isToday ? "text-brand" : "text-muted-foreground"}`}>
+                              {isToday && col.kind !== "support" ? "Hoje" : col.cadence}
+                            </span>
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {routineRows.map((client) => {
+                    const editorOpen = noteEditor?.clientId === client.id;
+                    return (
+                      <Fragment key={client.id}>
+                        <tr className={`${editorOpen ? "" : "border-b border-border"} last:border-b-0 hover:bg-accent/40 transition-colors`}>
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
+                                client.status === "at_risk" ? "bg-lone-danger/15 text-lone-danger" : "bg-brand/10 text-brand"
+                              }`}>
+                                {client.name[0]}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground truncate">{client.name}</p>
+                                <p className="text-xs text-muted-foreground truncate">{client.assignedTraffic}</p>
+                              </div>
+                            </div>
+                          </td>
+                          {ROUTINE_COLUMNS.map((col) => (
+                            <td key={col.kind} className="px-3 py-3 align-middle max-w-[220px]">
+                              {renderCell(col.kind, client)}
+                            </td>
+                          ))}
+                        </tr>
+                        {editorOpen && (
+                          <tr className="border-b border-border bg-muted/30">
+                            <td colSpan={5} className="px-5 py-3">
+                              <div className="max-w-2xl md:ml-10">{renderNoteEditor(client)}</div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile: cards por cliente */}
+            <div className="md:hidden divide-y divide-border">
+              {routineRows.map((client) => (
+                <div key={client.id} className="px-4 py-3.5 space-y-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
+                      client.status === "at_risk" ? "bg-lone-danger/15 text-lone-danger" : "bg-brand/10 text-brand"
+                    }`}>
+                      {client.name[0]}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">{client.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{client.assignedTraffic}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                    {ROUTINE_COLUMNS.map((col) => (
+                      <div key={col.kind} className="min-w-0">{renderCell(col.kind, client, true)}</div>
+                    ))}
+                  </div>
+                  {renderNoteEditor(client)}
+                </div>
+              ))}
+            </div>
+          </>
         )}
-      </div>
-
-      {/* Weekly: Monday Reports */}
-      <div className="card border border-border">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <FileText size={16} className={isMonday ? "text-primary" : "text-muted-foreground"} />
-          <h3 className="font-semibold text-foreground">Relatorios Semanais</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">Toda segunda-feira</span>
-          {isMonday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {activeClients.map((client) => {
-            const done = reportsDone.has(client.id);
-            return (
-              <div key={client.id} className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 border ${
-                done ? "bg-primary/5 border-primary/10" : "bg-background border-border"
-              }`}>
-                {done ? <Check size={14} className="text-primary shrink-0" /> : <button onClick={() => handleReport(client)} className="w-5 h-5 rounded border border-border shrink-0 hover:border-brand transition-all flex items-center justify-center" />}
-                <span className={`text-sm flex-1 ${done ? "text-muted-foreground" : "text-foreground"}`}>{client.name}</span>
-                {!done && (
-                  <button onClick={() => handleReport(client)} className="text-xs text-primary hover:underline">Entregar</button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Weekly: Wednesday Quick Check-in */}
-      <div className="card border border-border">
-        <div className="flex flex-wrap items-center gap-2 mb-2">
-          <BarChart2 size={16} className={isWednesday ? "text-primary" : "text-muted-foreground"} />
-          <h3 className="font-semibold text-foreground">Check-in de Meio de Semana</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">Toda quarta-feira</span>
-          {isWednesday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
-        </div>
-        <p className="text-xs text-muted-foreground mb-3">Analise rapida: como esta a performance dos anuncios ate agora? Algum ajuste necessario?</p>
-        <div className="space-y-2">
-          {activeClients.map((client) => {
-            const done = analysisDone.has(client.id);
-            return (
-              <div key={client.id} className={`rounded-lg px-3 py-2.5 border ${
-                done ? "bg-primary/5 border-primary/10" : "bg-background border-border"
-              }`}>
-                <div className="flex items-center gap-2.5">
-                  {done ? <Check size={14} className="text-primary shrink-0" /> : <button onClick={() => handleAnalysis(client)} className="w-5 h-5 rounded border border-border shrink-0 hover:border-brand transition-all flex items-center justify-center" />}
-                  <span className={`text-sm flex-1 ${done ? "text-muted-foreground" : "text-foreground"}`}>{client.name}</span>
-                  {done && (
-                    <span className="text-xs text-muted-foreground truncate max-w-[200px]">
-                      {weekChecks.find((c) => c.clientId === client.id && c.type === "analysis")?.note || "Sem nota"}
-                    </span>
-                  )}
-                </div>
-                {!done && (
-                  <div className="flex items-center gap-2 mt-2 ml-6">
-                    <input
-                      value={analysisNote[client.id] || ""}
-                      onChange={(e) => setAnalysisNote((p) => ({ ...p, [client.id]: e.target.value }))}
-                      placeholder="Ex: CPC subiu 10%, ajustei segmentacao..."
-                      className="flex-1 bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none"
-                    />
-                    <button onClick={() => handleAnalysis(client)} className="text-xs text-primary hover:underline whitespace-nowrap">Registrar</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Weekly: Friday Deep Feedback */}
-      <div className="card border border-border">
-        <div className="flex flex-wrap items-center gap-2 mb-2">
-          <Star size={16} className={isFriday ? "text-primary" : "text-muted-foreground"} />
-          <h3 className="font-semibold text-foreground">Feedback Semanal Profundo</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">Toda sexta-feira</span>
-          {isFriday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
-        </div>
-        <p className="text-xs text-muted-foreground mb-3">Feedback completo da semana: resultados, problemas encontrados, acoes tomadas e planejamento para proxima semana.</p>
-        <div className="space-y-2">
-          {activeClients.map((client) => {
-            const done = feedbackDone.has(client.id);
-            return (
-              <div key={client.id} className={`rounded-lg px-3 py-2.5 border ${
-                done ? "bg-primary/5 border-primary/10" : "bg-background border-border"
-              }`}>
-                <div className="flex items-center gap-2.5">
-                  {done ? <Check size={14} className="text-primary shrink-0" /> : <button onClick={() => handleFeedback(client)} className="w-5 h-5 rounded border border-border shrink-0 hover:border-brand transition-all flex items-center justify-center" />}
-                  <span className={`text-sm flex-1 ${done ? "text-muted-foreground" : "text-foreground"}`}>{client.name}</span>
-                  {done && (
-                    <span className="text-xs text-muted-foreground truncate max-w-[250px]">
-                      {weekChecks.find((c) => c.clientId === client.id && c.type === "feedback")?.note || "Sem nota"}
-                    </span>
-                  )}
-                </div>
-                {!done && (
-                  <div className="mt-2 ml-6 space-y-2">
-                    <textarea
-                      value={feedbackNote[client.id] || ""}
-                      onChange={(e) => setFeedbackNote((p) => ({ ...p, [client.id]: e.target.value }))}
-                      placeholder="Descreva: resultados da semana, problemas, acoes tomadas, plano para proxima semana..."
-                      rows={3}
-                      className="w-full bg-muted rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none resize-none"
-                    />
-                    <button onClick={() => handleFeedback(client)} className="text-xs py-1.5 px-3 rounded-lg border border-brand/30 bg-brand/10 text-brand font-medium hover:bg-brand/20 transition-colors">Registrar Feedback</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

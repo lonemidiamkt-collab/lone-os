@@ -32,7 +32,7 @@ const MEETING_TYPES = [
   { value: "alinhamento", label: "Alinhamento", icon: "📋" },
   { value: "kickoff", label: "Kickoff", icon: "🚀" },
   { value: "resultado", label: "Resultado", icon: "📊" },
-  { value: "estrategia", label: "Estrategia", icon: "🎯" },
+  { value: "estrategia", label: "Estratégia", icon: "🎯" },
 ];
 
 export default function MeetingScheduler({ client, currentUser }: Props) {
@@ -152,7 +152,7 @@ export default function MeetingScheduler({ client, currentUser }: Props) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-          <Calendar size={14} className="text-brand" /> Reunioes
+          <Calendar size={14} className="text-brand" /> Reuniões
         </h3>
         <button onClick={() => setShowForm(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 text-brand text-xs font-medium hover:bg-brand/20 border border-brand/20">
@@ -163,7 +163,7 @@ export default function MeetingScheduler({ client, currentUser }: Props) {
       {/* Upcoming */}
       {upcoming.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Proximas</p>
+          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Próximas</p>
           {upcoming.map((m) => {
             const d = new Date(m.startAt);
             const typeInfo = MEETING_TYPES.find((t) => t.value === m.meetingType);
@@ -216,7 +216,7 @@ export default function MeetingScheduler({ client, currentUser }: Props) {
       )}
 
       {meetings.length === 0 && !showForm && (
-        <p className="text-xs text-muted-foreground text-center py-6">Nenhuma reuniao agendada</p>
+        <p className="text-xs text-muted-foreground text-center py-6">Nenhuma reunião agendada</p>
       )}
 
       {/* Form Modal */}
@@ -224,7 +224,7 @@ export default function MeetingScheduler({ client, currentUser }: Props) {
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
           <div className="bg-card border border-border rounded-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-border flex items-center justify-between">
-              <h3 className="font-semibold text-foreground text-sm">Agendar Reuniao</h3>
+              <h3 className="font-semibold text-foreground text-sm">Agendar Reunião</h3>
               <button onClick={() => setShowForm(false)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
             </div>
             <div className="p-5 space-y-4">
@@ -247,7 +247,7 @@ export default function MeetingScheduler({ client, currentUser }: Props) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-muted-foreground">Titulo</label>
+                <label className="text-xs text-muted-foreground">Título</label>
                 <input value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
                   placeholder={`${MEETING_TYPES.find((t) => t.value === form.type)?.label} — ${client.nomeFantasia || client.name}`}
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
@@ -260,7 +260,7 @@ export default function MeetingScheduler({ client, currentUser }: Props) {
                     className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">Inicio</label>
+                  <label className="text-xs text-muted-foreground">Início</label>
                   <input type="time" value={form.startTime} onChange={(e) => setForm((p) => ({ ...p, startTime: e.target.value }))}
                     className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
                 </div>
@@ -274,14 +274,14 @@ export default function MeetingScheduler({ client, currentUser }: Props) {
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground">Local / Link</label>
                 <input value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
-                  placeholder="Google Meet, Zoom, Escritorio..."
+                  placeholder="Google Meet, Zoom, Escritório..."
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-muted-foreground">Observacoes</label>
+                <label className="text-xs text-muted-foreground">Observações</label>
                 <textarea value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  rows={2} placeholder="Pauta, topicos, preparacao..."
+                  rows={2} placeholder="Pauta, tópicos, preparação..."
                   className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50 resize-none" />
               </div>
             </div>

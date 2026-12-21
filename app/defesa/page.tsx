@@ -216,8 +216,8 @@ export default function DefesaAtivaPage() {
                         <span className="flex items-center gap-1"><Clock size={10} /> {formatDate(a.detected_at)}</span>
                       </div>
                       {a.acknowledged_at && (
-                        <p className="text-[10px] text-lone-success mt-1">
-                          ✓ Resolvido por {a.acknowledged_by} em {formatDate(a.acknowledged_at)}
+                        <p className="text-[10px] text-lone-success mt-1 flex items-center gap-1">
+                          <Check size={10} aria-hidden /> Resolvido por {a.acknowledged_by} em {formatDate(a.acknowledged_at)}
                         </p>
                       )}
                     </div>

@@ -93,8 +93,8 @@ const TYPE_ICONS: Record<EventType, typeof FileText> = {
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   pending: "Aguardando",
-  in_progress: "Em Execucao",
-  review: "Validacao",
+  in_progress: "Em Execução",
+  review: "Validação",
   done: "Entregue",
 };
 
@@ -303,8 +303,8 @@ export default function CalendarPage() {
     contentCards.forEach((card) => {
       if (!card.dueDate) return;
       const designTag = card.designerDeliveredAt
-        ? (card.socialConfirmedAt ? "✓ Arte confirmada" : "⬆ Arte entregue")
-        : card.designRequestId ? "⏳ Aguardando design" : "";
+        ? (card.socialConfirmedAt ? "Arte confirmada" : "Arte entregue")
+        : card.designRequestId ? "Aguardando design" : "";
       events.push({
         id: `c-${card.id}`,
         type: "content",
@@ -371,7 +371,7 @@ export default function CalendarPage() {
         clientName: rem.clientName || "",
         date: rem.date,
         color: TYPE_COLORS.reminder,
-        detail: rem.done ? "✓ Concluído" : (rem.time ? `às ${rem.time}` : "Lembrete"),
+        detail: rem.done ? "Concluído" : (rem.time ? `às ${rem.time}` : "Lembrete"),
         raw: rem,
       });
     });
@@ -819,7 +819,7 @@ export default function CalendarPage() {
                               onDragStart={(e) => handleDragStart(e, remEvent)}
                               onDragEnd={handleDragEnd}
                               onClick={(e) => { e.stopPropagation(); toggleReminder(rem.id); }}
-                              title={`${rem.done ? "✓ " : ""}${rem.title}${rem.time ? ` às ${rem.time}` : ""} — arraste para reagendar`}
+                              title={`${rem.done ? "Concluído: " : ""}${rem.title}${rem.time ? ` às ${rem.time}` : ""} — arraste para reagendar`}
                               className={`w-[18px] h-[18px] rounded-md flex items-center justify-center transition-all cursor-grab active:cursor-grabbing ${
                                 rem.done
                                   ? "bg-emerald-500/15 border border-emerald-500/30"
