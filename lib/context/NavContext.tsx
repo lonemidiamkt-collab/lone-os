@@ -4,12 +4,12 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 /** Largura da barra principal em cada estado — quem posiciona algo à direita dela usa isto. */
 export const SIDEBAR_W = 72;
-export const SIDEBAR_W_EXPANDED = 200;
+export const SIDEBAR_W_EXPANDED = 232;
 
 interface NavContextValue {
   secondaryOpen: boolean;
   setSecondaryOpen: (v: boolean) => void;
-  /** Menu principal com os nomes à mostra (200px) em vez de só ícones (72px). */
+  /** Menu com os nomes à mostra (232px, o padrão) em vez de só ícones (72px). */
   sidebarExpanded: boolean;
   setSidebarExpanded: (v: boolean) => void;
   /** Tab to navigate to on the next page render — consumed by the page */
@@ -44,13 +44,16 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
 
   // Começa fechado nos dois lados (servidor e cliente) e só então lê a preferência — ler o
   // localStorage direto no useState quebraria a hidratação do Next.
-  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  // Menu único (dez/2026): com os nomes é o padrão; só fica recolhido para quem recolheu. Chave nova —
+  // a antiga guardava "0" para todo mundo, que era o padrão do rail de ícones.
+  const [sidebarExpanded, setSidebarExpandedState] = useState(true);
   useEffect(() => {
-    try { if (localStorage.getItem("lone:sidebar-expanded") === "1") setSidebarExpanded(true); } catch { /* modo privado */ }
+    try { if (localStorage.getItem("lone:menu-recolhido") === "1") setSidebarExpandedState(false); } catch { /* modo privado */ }
   }, []);
-  useEffect(() => {
-    try { localStorage.setItem("lone:sidebar-expanded", sidebarExpanded ? "1" : "0"); } catch { /* modo privado */ }
-  }, [sidebarExpanded]);
+  const setSidebarExpanded = (v: boolean) => {
+    setSidebarExpandedState(v);
+    try { localStorage.setItem("lone:menu-recolhido", v ? "0" : "1"); } catch { /* modo privado */ }
+  };
 
   return (
     <NavContext.Provider value={{ secondaryOpen, setSecondaryOpen, sidebarExpanded, setSidebarExpanded, pendingTab, setPendingTab, currentTab, setCurrentTab, mobileOpen, setMobileOpen }}>

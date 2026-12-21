@@ -387,16 +387,9 @@ describe("menu — painel secundário", () => {
     expect(grupoTemPainel(menuDoPapel("admin").find((x) => x.id === "comercial")!)).toBe(true);
   });
 
-  it("painel ancorado nas mesmas rotas em que o AppShell reserva espaço", () => {
+  it("menu único: o AppShell não reserva espaço para painel secundário", () => {
     const shell = readFileSync(path.resolve(__dirname, "../components/AppShell.tsx"), "utf8");
-    if (!/ROTAS_COM_PAINEL_FIXO/.test(shell)) {
-      const m = shell.match(/SECONDARY_ROUTES\s*=\s*\[([^\]]*)\]/);
-      expect(m).not.toBeNull();
-      const rotas = [...m![1].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
-      expect(rotas).toEqual([...ROTAS_COM_PAINEL_FIXO].sort());
-    }
-    expect(temPainelFixo("/traffic/budgets")).toBe(true);
-    expect(temPainelFixo("/my-work")).toBe(false);
+    expect(shell).not.toMatch(/ROTAS_COM_PAINEL_FIXO|SECONDARY_ROUTES|secondaryOpen/);
   });
 });
 

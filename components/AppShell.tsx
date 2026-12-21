@@ -11,7 +11,6 @@ import { useContentStore } from "@/stores/useContentStore";
 import { useOperationalStore } from "@/stores/useOperationalStore";
 import { useTrafficStore } from "@/stores/useTrafficStore";
 import Sidebar from "@/components/Sidebar";
-import { ROTAS_COM_PAINEL_FIXO } from "@/lib/navegacao/menu";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import LoginScreen from "@/components/LoginScreen";
 import ReentrarSessao from "@/components/ReentrarSessao";
@@ -28,7 +27,6 @@ import KeyboardShortcuts from "@/components/KeyboardShortcuts";
 import OnboardingTour from "@/components/OnboardingTour";
 import SessionTimeout from "@/components/SessionTimeout";
 
-// Routes that have a secondary sidebar (240px extra)
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, hydrated, sessaoInterrompida } = useRole();
@@ -52,7 +50,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
 function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { secondaryOpen, sidebarExpanded, mobileOpen, setMobileOpen } = useNav();
+  const { sidebarExpanded, mobileOpen, setMobileOpen } = useNav();
 
   // Meta token expiry check is handled by useMetaConnection (Supabase-backed)
 
@@ -104,17 +102,8 @@ function MainLayout({ children }: { children: React.ReactNode }) {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", conferir); window.removeEventListener("focus", conferir); };
   }, [atualizarEquipe]);
 
-  // Secondary sidebar is 240px; primary is 72px (200px com o menu expandido)
-  const hasSecondaryRoute = ROTAS_COM_PAINEL_FIXO.some(
-    (r) => pathname === r || pathname.startsWith(r + "/")
-  );
-  const showSecondary = hasSecondaryRoute && secondaryOpen;
-
-  // Recuo do conteúdo = barra principal + painel secundário (quando aberto). As 4 combinações estão
-  // escritas por extenso porque o Tailwind lê as classes no código-fonte — string montada não gera CSS.
-  const contentOffset = sidebarExpanded
-    ? (showSecondary ? "lg:pl-[440px]" : "lg:pl-[200px]")
-    : (showSecondary ? "lg:pl-[312px]" : "lg:pl-[72px]");
+  // Menu único (dez/2026): sem painel secundário, o recuo é só o da barra — 232px com os nomes, 72px recolhida.
+  const contentOffset = sidebarExpanded ? "lg:pl-[232px]" : "lg:pl-[72px]";
 
   return (
     <div className="flex min-h-screen bg-transparent relative">
@@ -130,7 +119,7 @@ function MainLayout({ children }: { children: React.ReactNode }) {
         <Menu size={18} className="text-primary-foreground" />
       </button>
 
-      {/* Double Sidebar */}
+      {/* Menu lateral (uma coluna) */}
       <Sidebar />
 
       <NotificationCenter semBotao />

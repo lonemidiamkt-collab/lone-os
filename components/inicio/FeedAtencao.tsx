@@ -1,13 +1,14 @@
 "use client";
 
-// components/inicio/FeedAtencao.tsx — o feed ÚNICO de atenção do Início, agrupado por gravidade.
+// components/inicio/FeedAtencao.tsx — o feed ÚNICO de atenção do Início: o item mais grave em destaque
+// ("Comece por aqui") e o resto numa lista por gravidade (abas) e setor (filtro).
 // Um item por (cliente, problema), com uma ação. Os itens chegam prontos de /api/inicio/atencao.
 
 import { useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
-  AlertOctagon, AlertTriangle, Building2, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, Handshake, Info, KeyRound,
+  AlertOctagon, AlertTriangle, Building2, CheckCircle2, ChevronRight, ClipboardCheck, Handshake, Info, KeyRound,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import EmptyState from "@/components/ui/EmptyState";
@@ -17,7 +18,6 @@ import { estiloDasIniciais, iniciais } from "@/lib/notificacoes/visual";
 import type { Area, ItemAtencao, Severidade } from "@/lib/inicio/tipos";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
-const POR_GRUPO = 5;
 
 const GRUPO: Record<Severidade, { titulo: string; dica: string; barra: string; texto: string; Icone: typeof Info }> = {
   critical: { titulo: "Agir hoje", dica: "Cliente, prazo ou verba em jogo agora", barra: "bg-lone-danger", texto: "text-lone-danger", Icone: AlertOctagon },
@@ -86,53 +86,6 @@ function Linha({ item, i }: { item: ItemAtencao; i: number }) {
   );
 }
 
-function Grupo({ sev, itens, abertoDeInicio }: { sev: Severidade; itens: ItemAtencao[]; abertoDeInicio: boolean }) {
-  const [aberto, setAberto] = useState(abertoDeInicio);
-  const [todos, setTodos] = useState(false);
-  const g = GRUPO[sev];
-  const visiveis = todos ? itens : itens.slice(0, POR_GRUPO);
-  return (
-    <section aria-labelledby={`grupo-${sev}`}>
-      <button
-        type="button"
-        onClick={() => setAberto((v) => !v)}
-        aria-expanded={aberto}
-        className="mb-2 flex w-full items-center gap-2 rounded-lg py-1 text-left"
-      >
-        <g.Icone size={15} className={g.texto} aria-hidden />
-        <h3 id={`grupo-${sev}`} className="text-lone-h2 tracking-tight text-foreground">{g.titulo}</h3>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-lone-caption tabular-nums text-muted-foreground">{itens.length}</span>
-        <span className="hidden text-lone-caption text-muted-foreground sm:inline">{g.dica}</span>
-        <ChevronDown size={15} className={cn("ml-auto text-muted-foreground transition-transform", !aberto && "-rotate-90")} aria-hidden />
-      </button>
-      <AnimatePresence initial={false}>
-        {aberto && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: EASE }}
-            className="overflow-hidden"
-          >
-            <ul className="space-y-2">
-              {visiveis.map((it, i) => <Linha key={it.id} item={it} i={i} />)}
-            </ul>
-            {itens.length > POR_GRUPO && (
-              <button
-                type="button"
-                onClick={() => setTodos((v) => !v)}
-                className="mt-2 text-xs font-medium text-primary hover:underline"
-              >
-                {todos ? "Mostrar menos" : `Ver mais ${itens.length - POR_GRUPO}`}
-              </button>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </section>
-  );
-}
-
 export function FeedAtencaoSkeleton({ linhas = 4 }: { linhas?: number }) {
   return (
     <div className="space-y-2" aria-busy="true" aria-label="Carregando o que precisa de atenção">
@@ -142,20 +95,128 @@ export function FeedAtencaoSkeleton({ linhas = 4 }: { linhas?: number }) {
   );
 }
 
+// ── O topo: "comece por aqui" ──────────────────────────────────
+// Dez/2026 (Raio-X): a tela abre numa decisão, não num relatório. O primeiro item mais grave vira um
+// cartão grande com UM botão azul; o resto fica na lista, cada um com a sua ação.
+function ComecePorAqui({ item }: { item: ItemAtencao }) {
+  const g = GRUPO[item.severidade];
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/[0.14] via-primary/[0.05] to-transparent p-5">
+      <p className="mb-3 flex items-center gap-2 text-lone-eyebrow uppercase text-lone-brand-soft">
+        <span className={cn("h-1.5 w-1.5 rounded-full", g.barra)} aria-hidden />
+        Comece por aqui
+      </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <Rosto item={item} />
+          <div className="min-w-0">
+            <p className="text-[17px] font-semibold leading-snug tracking-tight text-foreground">{item.titulo}</p>
+            <p className="mt-1 text-lone-caption text-muted-foreground">
+              <span className="font-medium text-foreground/80">{item.cliente?.nome ?? item.sujeito}</span>
+              <span aria-hidden> · </span>{AREA[item.area]}<span aria-hidden> · </span>{item.motivo}
+            </p>
+          </div>
+        </div>
+        <Link
+          href={item.acao.href}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-[10px] bg-[#2b3cff] px-4 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[filter] hover:brightness-110 sm:self-center"
+        >
+          {item.acao.label}
+          <ChevronRight size={15} aria-hidden />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+const ORDEM: readonly Severidade[] = ["critical", "warning", "info"];
+
 export default function FeedAtencao({ itens, vazio }: { itens: ItemAtencao[]; vazio: { titulo: string; subtitulo: string } }) {
+  const por = (s: Severidade) => itens.filter((i) => i.severidade === s);
+  const primeiraAba = ORDEM.find((s) => por(s).length > 0) ?? "critical";
+  const [aba, setAba] = useState<Severidade>(primeiraAba);
+  const [area, setArea] = useState<Area | "todas">("todas");
+
   if (itens.length === 0) {
     return <EmptyState icon={<CheckCircle2 size={20} />} title={vazio.titulo} subtitle={vazio.subtitulo} />;
   }
-  const por = (s: Severidade) => itens.filter((i) => i.severidade === s);
-  const urgentes = por("critical").length + por("warning").length;
+
+  const primeiro = itens.find((i) => i.severidade === primeiraAba)!;
+  const daAba = por(aba).filter((i) => i.id !== primeiro.id);
+  // Filtro por setor: só aparece quando a lista mistura áreas (a gestão vê todas; quem executa, quase sempre uma).
+  const areas = [...new Set(daAba.map((i) => i.area))];
+  const lista = area === "todas" ? daAba : daAba.filter((i) => i.area === area);
+
   return (
-    <div className="space-y-5">
-      {(["critical", "warning", "info"] as const).map((s) => {
-        const lista = por(s);
-        if (!lista.length) return null;
-        // "Acompanhar" começa fechado quando há coisa mais urgente — não disputa a atenção.
-        return <Grupo key={s} sev={s} itens={lista} abertoDeInicio={s !== "info" || urgentes === 0} />;
-      })}
+    <div className="space-y-4">
+      <ComecePorAqui item={primeiro} />
+
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Segmentado: Agir hoje · Esta semana · Acompanhar — uma lista de cada vez. */}
+        <div role="tablist" aria-label="Gravidade" className="inline-flex rounded-xl border border-border bg-card/60 p-1">
+          {ORDEM.map((s) => {
+            const n = por(s).length;
+            const sel = aba === s;
+            const g = GRUPO[s];
+            return (
+              <button
+                key={s}
+                role="tab"
+                aria-selected={sel}
+                onClick={() => { setAba(s); setArea("todas"); }}
+                disabled={n === 0}
+                className={cn(
+                  "inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-colors disabled:opacity-40",
+                  sel ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span className={cn("h-1.5 w-1.5 rounded-full", g.barra)} aria-hidden />
+                {g.titulo}
+                <span className={cn("tabular-nums text-[11px]", sel ? "text-foreground/70" : "text-muted-foreground")}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+        {areas.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["todas", ...areas] as const).map((a) => (
+              <button
+                key={a}
+                onClick={() => setArea(a)}
+                className={cn(
+                  "h-7 rounded-full border px-2.5 text-[12px] transition-colors",
+                  area === a ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {a === "todas" ? "Todas" : AREA[a]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <p className="text-lone-caption text-muted-foreground">{GRUPO[aba].dica}</p>
+      {lista.length === 0
+        ? <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-lone-caption text-muted-foreground">Nada mais aqui.</p>
+        : <ListaPaginada key={`${aba}-${area}`} itens={lista} />}
+    </div>
+  );
+}
+
+function ListaPaginada({ itens }: { itens: ItemAtencao[] }) {
+  const [todos, setTodos] = useState(false);
+  const POR_PAGINA = 8;
+  const visiveis = todos ? itens : itens.slice(0, POR_PAGINA);
+  return (
+    <div>
+      <ul className="space-y-2">
+        {visiveis.map((it, i) => <Linha key={it.id} item={it} i={i} />)}
+      </ul>
+      {itens.length > POR_PAGINA && (
+        <button type="button" onClick={() => setTodos((v) => !v)} className="mt-2 text-xs font-medium text-primary hover:underline">
+          {todos ? "Mostrar menos" : `Ver mais ${itens.length - POR_PAGINA}`}
+        </button>
+      )}
     </div>
   );
 }

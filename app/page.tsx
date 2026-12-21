@@ -80,10 +80,19 @@ export default function InicioPage() {
     <section aria-labelledby="titulo-atencao">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="mb-1 text-lone-eyebrow uppercase text-muted-foreground">Atenção</p>
-          <h2 id="titulo-atencao" className="text-lone-h2 tracking-tight text-foreground">
-            {gestao ? "O que precisa de atenção na carteira" : "O que precisa de atenção nos seus clientes"}
+          <p className="mb-1 text-lone-eyebrow uppercase text-muted-foreground">Agora</p>
+          <h2 id="titulo-atencao" className="text-[22px] font-semibold leading-tight tracking-tight text-foreground">
+            {dados && itens.length > 0
+              ? `${itens.filter((i) => i.severidade === "critical").length || itens.length} ${gestao ? "coisas pedindo você na carteira" : "coisas pedindo você hoje"}`
+              : gestao ? "O que precisa de atenção na carteira" : "O que precisa de atenção nos seus clientes"}
           </h2>
+          {/* Fonte que falhou vira uma linha discreta aqui, não uma faixa no topo da tela. */}
+          {dados && dados.falhas.length > 0 && (
+            <p className="mt-1 flex items-center gap-1.5 text-lone-caption text-lone-warning">
+              <AlertTriangle size={12} className="shrink-0" aria-hidden />
+              Não consegui ler {dados.falhas.join(", ")}; a lista pode estar incompleta.
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -108,7 +117,7 @@ export default function InicioPage() {
       <Header title="Início" subtitle={`${saudacao()}${primeiroNome ? `, ${primeiroNome}` : ""} · ${hojeExtenso()}`} />
 
       <MotionConfig reducedMotion="user">
-        <div className="animate-fade-in space-y-6 p-4 sm:p-6">
+        <div className="animate-fade-in space-y-5 p-4 sm:p-6">
           <PlatformUpdatesWidget />
 
           {erro && (
@@ -121,12 +130,6 @@ export default function InicioPage() {
             </div>
           )}
 
-          {dados && dados.falhas.length > 0 && (
-            <p className="flex items-start gap-2 rounded-xl border border-lone-warning-border bg-lone-warning-bg px-4 py-3 text-lone-caption text-lone-warning">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
-              Não consegui ler {dados.falhas.join(", ")}. O que aparece abaixo pode estar incompleto.
-            </p>
-          )}
 
           {gestao ? (
             <div className="grid gap-6 xl:grid-cols-3">
@@ -141,8 +144,9 @@ export default function InicioPage() {
             </div>
           ) : (
             <>
-              {dados ? <ResumoDoPapel r={dados.resumo} /> : !erro && <ResumoSkeleton />}
+              {/* Dez/2026: o que fazer agora vem primeiro; o resumo do dia (números e fila) vem depois. */}
               {mostrarAtencao && atencao}
+              {dados ? <ResumoDoPapel r={dados.resumo} /> : !erro && <ResumoSkeleton />}
             </>
           )}
         </div>
