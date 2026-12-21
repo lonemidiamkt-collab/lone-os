@@ -21,17 +21,17 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
       >
         <div>
           {eyebrow && (
-            <p className="text-lone-eyebrow text-lone-text-tertiary mb-1 tracking-[1.5px] font-inter">
+            <p className="text-[10px] leading-[1.4] font-medium text-lone-text-tertiary mb-1 tracking-[1.5px] font-inter">
               {eyebrow}
             </p>
           )}
           {title && (
-            <h1 className="text-lone-h1 font-inter font-medium text-lone-text-primary leading-tight">
+            <h1 className="text-[22px] font-inter font-medium text-lone-text-primary leading-tight">
               {title}
             </h1>
           )}
           {subtitle && (
-            <p className="text-lone-body font-inter text-lone-text-secondary mt-0.5">
+            <p className="text-[13px] leading-normal font-inter text-lone-text-secondary mt-0.5">
               {subtitle}
             </p>
           )}
@@ -40,12 +40,12 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
         {(userName || dateLabel) && (
           <div className="text-right shrink-0">
             {userName && (
-              <p className="text-lone-body font-inter font-medium text-lone-text-primary">
+              <p className="text-[13px] leading-normal font-inter font-medium text-lone-text-primary">
                 {userName}
               </p>
             )}
             {dateLabel && (
-              <p className="text-lone-caption font-inter text-lone-text-tertiary mt-0.5">
+              <p className="text-[11px] leading-[1.4] font-inter text-lone-text-tertiary mt-0.5">
                 {dateLabel}
               </p>
             )}

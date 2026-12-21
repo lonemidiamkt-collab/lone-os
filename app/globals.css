@@ -27,12 +27,12 @@
   :root {
     /* ══ CREME (tema claro) — creme no fundo, azul-marinho na tinta ══
        Paleta base: Azul-marinho #14213D · Creme #F4EDE0             */
-    --background: 0.948 0.019 83.1;          /* #F4EDE0 */
+    --background: 0.970 0.007 268.5;
     --foreground: 0.252 0.056 264;           /* #14213D */
 
-    --card: 0.980 0.010 87.5;                /* #FBF8F1 */
+    --card: 1 0 0;
     --card-foreground: 0.252 0.056 264;
-    --popover: 0.994 0.007 88.6;             /* #FFFDF8 */
+    --popover: 1 0 0;
     --popover-foreground: 0.252 0.056 264;
 
     /* primary = preenchimento de CTA. No creme, o botão é azul-marinho. */
@@ -42,13 +42,13 @@
     /* brand = destaque de texto/link/realce (azul Lone ajustado ao fundo) */
     --brand: 0.440 0.188 265.2;              /* #1E44B8 */
 
-    --secondary: 0.921 0.023 84.6;           /* #ECE4D4 */
+    --secondary: 0.945 0.012 264.5;
     --secondary-foreground: 0.397 0.052 266.8;
 
-    --muted: 0.921 0.023 84.6;
-    --muted-foreground: 0.532 0.036 267.6;   /* #636C82 */
+    --muted: 0.945 0.012 264.5;
+    --muted-foreground: 0.513 0.042 264.8;
 
-    --accent: 0.909 0.026 84.6;              /* #E9E0CE */
+    --accent: 0.926 0.015 260.7;
     --accent-foreground: 0.252 0.056 264;
 
     --destructive: 0.557 0.182 28.2;
@@ -63,7 +63,7 @@
     --sidebar-accent-foreground: 0.948 0.019 83.1;
 
     /* ── Valores completos (alpha embutido / sem modificador) ── */
-    --card-solid: oklch(0.980 0.010 87.5);
+    --card-solid: oklch(1 0 0);
     --border: oklch(0.252 0.056 264 / 0.13);
     --border-glow: oklch(0.252 0.056 264 / 0.24);
     --input: oklch(0.252 0.056 264 / 0.10);
@@ -89,16 +89,16 @@
     --glow-primary-strong: oklch(0.252 0.056 264 / 0.08);
 
     /* ── Design System v2 — tokens lone-* (CREME) ─────────────── */
-    --lone-bg-primary:  #F4EDE0;
-    --lone-bg-card:     #FBF8F1;
-    --lone-bg-elevated: #FFFDF8;
+    --lone-bg-primary:  #F3F5FA;
+    --lone-bg-card:     #FFFFFF;
+    --lone-bg-elevated: #FFFFFF;
 
     --lone-border-default: rgba(20, 33, 61, 0.13);
     --lone-border-strong:  rgba(20, 33, 61, 0.24);
 
     --lone-text-primary:   #14213D;
     --lone-text-secondary: #3A4663;
-    --lone-text-tertiary:  #636C82;
+    --lone-text-tertiary:  #5B6780;
     --lone-text-disabled:  #9A9FAB;
 
     --lone-brand-primary:  #14213D;
@@ -130,13 +130,13 @@
      Azul-marinho nas superfícies, creme na tinta e nos CTAs.
      ──────────────────────────────────────────────────────────── */
   .dark {
-    --background: 0.199 0.043 264.6;         /* #0C1529 */
-    --foreground: 0.948 0.019 83.1;          /* #F4EDE0 */
+    --background: 0.252 0.056 264;
+    --foreground: 0.958 0.009 264.5;
 
-    --card: 0.252 0.056 264;                 /* #14213D */
-    --card-foreground: 0.948 0.019 83.1;
-    --popover: 0.289 0.064 263.4;            /* #1A2A4B */
-    --popover-foreground: 0.948 0.019 83.1;
+    --card: 0.296 0.071 264.8;
+    --card-foreground: 0.958 0.009 264.5;
+    --popover: 0.328 0.077 264.7;
+    --popover-foreground: 0.958 0.009 264.5;
 
     /* primary = preenchimento de CTA. No marinho, o botão é creme. */
     --primary: 0.948 0.019 83.1;
@@ -144,31 +144,31 @@
 
     --brand: 0.787 0.107 268.6;              /* #9DB7FF */
 
-    --secondary: 0.235 0.053 264.1;          /* #111D37 */
-    --secondary-foreground: 0.821 0.012 84.6;
+    --secondary: 0.280 0.068 264.9;
+    --secondary-foreground: 0.844 0.022 265.7;
 
-    --muted: 0.235 0.053 264.1;
-    --muted-foreground: 0.690 0.032 269;     /* #939BB0 */
+    --muted: 0.280 0.068 264.9;
+    --muted-foreground: 0.714 0.039 265;
 
-    --accent: 0.289 0.062 263.9;             /* #1B2A4A */
-    --accent-foreground: 0.948 0.019 83.1;
+    --accent: 0.347 0.080 263.9;
+    --accent-foreground: 0.958 0.009 264.5;
 
     --destructive: 0.626 0.193 23;
     --destructive-foreground: 1 0 0;
 
-    --sidebar: 0.184 0.037 264;              /* #0A1223 */
-    --sidebar-foreground: 0.821 0.012 84.6;
+    --sidebar: 0.226 0.050 264.2;
+    --sidebar-foreground: 0.844 0.022 265.7;
     --sidebar-primary: 0.948 0.019 83.1;
     --sidebar-primary-foreground: 0.252 0.056 264;
-    --sidebar-accent: 0.252 0.056 264;
-    --sidebar-accent-foreground: 0.948 0.019 83.1;
+    --sidebar-accent: 0.296 0.071 264.8;
+    --sidebar-accent-foreground: 0.958 0.009 264.5;
 
-    --card-solid: oklch(0.252 0.056 264);
-    --border: oklch(0.948 0.019 83.1 / 0.10);
-    --border-glow: oklch(0.948 0.019 83.1 / 0.20);
-    --input: oklch(0.948 0.019 83.1 / 0.09);
+    --card-solid: oklch(0.296 0.071 264.8);
+    --border: oklch(0.958 0.009 264.5 / 0.10);
+    --border-glow: oklch(0.958 0.009 264.5 / 0.20);
+    --input: oklch(0.958 0.009 264.5 / 0.09);
     --ring: oklch(0.787 0.107 268.6);
-    --sidebar-border: oklch(0.948 0.019 83.1 / 0.07);
+    --sidebar-border: oklch(0.958 0.009 264.5 / 0.07);
     --sidebar-ring: oklch(0.787 0.107 268.6);
     --shadow-card: 0 1px 0 oklch(0.948 0.019 83.1 / 0.03) inset, 0 12px 32px -16px oklch(0 0 0 / 0.55);
 
@@ -182,17 +182,17 @@
     --glow-primary-strong: oklch(0.948 0.019 83.1 / 0.08);
 
     /* ── Design System v2 — tokens lone-* (MARINHO) ──────────── */
-    --lone-bg-primary:  #0C1529;
-    --lone-bg-card:     #14213D;
-    --lone-bg-elevated: #1A2A4B;
+    --lone-bg-primary:  #14213D;
+    --lone-bg-card:     #1B2B50;
+    --lone-bg-elevated: #21335C;
 
-    --lone-border-default: rgba(244, 237, 224, 0.10);
-    --lone-border-strong:  rgba(244, 237, 224, 0.20);
+    --lone-border-default: rgba(238, 241, 247, 0.10);
+    --lone-border-strong:  rgba(238, 241, 247, 0.20);
 
-    --lone-text-primary:   #F4EDE0;
-    --lone-text-secondary: #C8C4BC;
-    --lone-text-tertiary:  #939BB0;
-    --lone-text-disabled:  #6C7690;
+    --lone-text-primary:   #EEF1F7;
+    --lone-text-secondary: #C5CCDB;
+    --lone-text-tertiary:  #97A3BC;
+    --lone-text-disabled:  #6E7B98;
 
     --lone-brand-primary:  #F4EDE0;
     --lone-brand-soft:     #9DB7FF;
@@ -226,44 +226,116 @@
   }
   .dark * { scrollbar-color: oklch(0.948 0.019 83.1 / 0.12) transparent; }
 
+  /* ─── Escopo "sobre marinho" ─────────────────────────────────
+     Superfícies que são azul-marinho nos DOIS temas (sidebar, faixas
+     de destaque). Dentro delas os tokens assumem os valores do tema
+     escuro, então `text-foreground`, `text-muted-foreground`,
+     `bg-accent`, `border-border` etc. continuam legíveis no tema claro.
+     ──────────────────────────────────────────────────────────── */
+  .on-navy {
+    --foreground: 0.958 0.009 264.5;
+    --card-foreground: 0.958 0.009 264.5;
+    --popover-foreground: 0.958 0.009 264.5;
+    --muted-foreground: 0.740 0.030 266;
+    --primary: 0.948 0.019 83.1;
+    --primary-foreground: 0.252 0.056 264;
+    --brand: 0.787 0.107 268.6;
+    --muted: 0.300 0.060 264;
+    --secondary: 0.300 0.060 264;
+    --secondary-foreground: 0.821 0.012 84.6;
+    --accent: 0.320 0.064 263.9;
+    --accent-foreground: 0.958 0.009 264.5;
+    --border: oklch(0.958 0.009 264.5 / 0.10);
+    --border-glow: oklch(0.958 0.009 264.5 / 0.20);
+    --input: oklch(0.958 0.009 264.5 / 0.09);
+    --ring: oklch(0.787 0.107 268.6);
+    --lone-danger: #F2817C;
+    --lone-warning: #F0B55A;
+    --lone-success: #6FD3A0;
+    --lone-info: #9DB7FF;
+    color: oklch(var(--foreground));
+  }
+
   /* ─── Rede de segurança (transição) ──────────────────────────
-     Telas ainda não convertidas usam a paleta zinc escura (custom).
-     No LIGHT mode (html sem .dark) remapeamos backgrounds/bordas
-     literais que sobraram para os tokens, evitando blocos escuros.
+     Telas ainda não convertidas usam classes literais pensadas para
+     fundo escuro (zinc-9xx, white/alpha, *-400). A escala zinc do
+     tailwind.config agora é azul-marinho (950 #14213D → 50 #EEF1F7);
+     no tema CLARO (html sem .dark) remapeamos o que sobrou para os
+     tokens, evitando blocos marinho soltos e texto pastel ilegível.
      `text-white` fica de fora (quebraria texto sobre botão colorido).
      ──────────────────────────────────────────────────────────── */
-  html:not(.dark) .bg-black { background-color: oklch(var(--background)) !important; }
-  html:not(.dark) .bg-black\/50 { background-color: rgba(0,0,0,0.1) !important; }
-  html:not(.dark) .bg-black\/60 { background-color: rgba(0,0,0,0.12) !important; }
-  html:not(.dark) .bg-black\/70 { background-color: rgba(0,0,0,0.18) !important; }
-  html:not(.dark) .bg-black\/80 { background-color: rgba(0,0,0,0.22) !important; }
+  /* Fundos escuros → superfícies claras */
+  html:not(.dark) .bg-black,
   html:not(.dark) .bg-zinc-950 { background-color: oklch(var(--background)) !important; }
   html:not(.dark) .bg-zinc-900 { background-color: oklch(var(--secondary)) !important; }
-  html:not(.dark) .bg-zinc-900\/80,html:not(.dark) .bg-zinc-900\/50,html:not(.dark) .bg-zinc-900\/30 { background-color: rgba(236,228,212,0.6) !important; }
+  html:not(.dark) .bg-zinc-900\/80,html:not(.dark) .bg-zinc-900\/50,html:not(.dark) .bg-zinc-900\/30,
+  html:not(.dark) .bg-zinc-950\/50 { background-color: oklch(var(--secondary) / 0.6) !important; }
   html:not(.dark) .bg-zinc-800 { background-color: oklch(var(--muted)) !important; }
-  html:not(.dark) .bg-zinc-800\/30,html:not(.dark) .bg-zinc-800\/50 { background-color: rgba(0,0,0,0.03) !important; }
-  html:not(.dark) .bg-zinc-700 { background-color: #D9CFBB !important; }
+  html:not(.dark) .bg-zinc-800\/30,html:not(.dark) .bg-zinc-800\/50 { background-color: oklch(var(--foreground) / 0.04) !important; }
+  html:not(.dark) .bg-zinc-700 { background-color: #D5DBE7 !important; }
+  html:not(.dark) .bg-zinc-700\/50,html:not(.dark) .bg-zinc-600\/20 { background-color: oklch(var(--foreground) / 0.08) !important; }
+  html:not(.dark) .hover\:bg-zinc-800:hover,html:not(.dark) .hover\:bg-zinc-900:hover,
+  html:not(.dark) .hover\:bg-zinc-800\/50:hover,html:not(.dark) .hover\:bg-zinc-900\/30:hover { background-color: oklch(var(--accent)) !important; }
+  /* Scrims de modal: véu azul-marinho (não cinza) */
+  html:not(.dark) .bg-black\/50,html:not(.dark) .bg-black\/60 { background-color: rgba(20,33,61,0.32) !important; }
+  html:not(.dark) .bg-black\/70,html:not(.dark) .bg-black\/75 { background-color: rgba(20,33,61,0.40) !important; }
+  html:not(.dark) .bg-black\/80,html:not(.dark) .bg-black\/90 { background-color: rgba(20,33,61,0.50) !important; }
+  /* Véus brancos translúcidos (realce sobre escuro) → véu marinho */
+  html:not(.dark) .bg-white\/\[0\.02\],html:not(.dark) .bg-white\/\[0\.03\],html:not(.dark) .bg-white\/\[0\.04\] { background-color: rgba(20,33,61,0.035) !important; }
+  html:not(.dark) .bg-white\/\[0\.06\],html:not(.dark) .bg-white\/5,html:not(.dark) .bg-white\/10 { background-color: rgba(20,33,61,0.06) !important; }
+  html:not(.dark) .hover\:bg-white\/5:hover,html:not(.dark) .hover\:bg-white\/\[0\.02\]:hover,
+  html:not(.dark) .hover\:bg-white\/\[0\.04\]:hover { background-color: rgba(20,33,61,0.06) !important; }
+  html:not(.dark) .border-white\/\[0\.04\],html:not(.dark) .border-white\/\[0\.06\],
+  html:not(.dark) .border-white\/\[0\.08\],html:not(.dark) .border-white\/10 { border-color: var(--border) !important; }
+  html:not(.dark) .hover\:border-white\/\[0\.1\]:hover,html:not(.dark) .hover\:border-white\/\[0\.12\]:hover { border-color: var(--border-glow) !important; }
+  /* Texto zinc (claro sobre escuro) → tinta marinho */
+  html:not(.dark) .text-zinc-100,html:not(.dark) .text-zinc-200 { color: #14213D !important; }
   html:not(.dark) .text-zinc-300 { color: #2A3552 !important; }
   html:not(.dark) .text-zinc-400 { color: #3A4663 !important; }
   html:not(.dark) .text-zinc-500 { color: #636C82 !important; }
   html:not(.dark) .text-zinc-600 { color: #8A91A2 !important; }
-  html:not(.dark) .text-zinc-700 { color: #B9B4A8 !important; }
-  html:not(.dark) .border-zinc-600,html:not(.dark) .border-zinc-700,html:not(.dark) .border-zinc-800,html:not(.dark) .border-zinc-900 { border-color: var(--border) !important; }
-  html:not(.dark) .hover\:bg-zinc-800:hover,html:not(.dark) .hover\:bg-zinc-900:hover { background-color: oklch(var(--muted)) !important; }
-  html:not(.dark) .hover\:text-zinc-300:hover,html:not(.dark) .hover\:text-zinc-400:hover { color: #2A3552 !important; }
+  html:not(.dark) .text-zinc-700 { color: #B4BCCB !important; }
+  html:not(.dark) .hover\:text-zinc-200:hover,html:not(.dark) .hover\:text-zinc-300:hover,html:not(.dark) .hover\:text-zinc-400:hover { color: #14213D !important; }
+  html:not(.dark) .border-zinc-600,html:not(.dark) .border-zinc-700,html:not(.dark) .border-zinc-800,html:not(.dark) .border-zinc-900,
+  html:not(.dark) .border-zinc-700\/50,html:not(.dark) .border-zinc-700\/40,html:not(.dark) .border-zinc-800\/50,html:not(.dark) .border-zinc-800\/30 { border-color: var(--border) !important; }
   html:not(.dark) .divide-zinc-800 > * + *,html:not(.dark) .divide-zinc-700 > * + * { border-color: var(--border) !important; }
   html:not(.dark) .ring-zinc-800,html:not(.dark) .ring-zinc-700 { --tw-ring-color: var(--border) !important; }
   html:not(.dark) .placeholder\:text-zinc-600::placeholder,html:not(.dark) .placeholder\:text-zinc-500::placeholder { color: #8A91A2 !important; }
+  /* Cores de estado em tom pastel (-300/-400) somem no fundo claro → versões de tinta.
+     Sem !important: variantes `dark:`/hover específicas continuam valendo. */
+  html:not(.dark) .text-red-300,html:not(.dark) .text-red-400,html:not(.dark) .text-rose-300,html:not(.dark) .text-rose-400,
+  html:not(.dark) .hover\:text-red-300:hover,html:not(.dark) .hover\:text-red-400:hover { color: var(--lone-danger); }
+  html:not(.dark) .text-amber-300,html:not(.dark) .text-amber-400,html:not(.dark) .text-yellow-300,html:not(.dark) .text-yellow-400,
+  html:not(.dark) .hover\:text-amber-400:hover { color: var(--lone-warning); }
+  html:not(.dark) .text-orange-300,html:not(.dark) .text-orange-400 { color: #B4530F; }
+  html:not(.dark) .text-emerald-300,html:not(.dark) .text-emerald-400,html:not(.dark) .text-green-300,html:not(.dark) .text-green-400,
+  html:not(.dark) .hover\:text-emerald-300:hover,html:not(.dark) .hover\:text-emerald-400:hover { color: var(--lone-success); }
+  html:not(.dark) .text-blue-300,html:not(.dark) .text-blue-400,html:not(.dark) .text-sky-400,html:not(.dark) .text-indigo-300,html:not(.dark) .text-indigo-400 { color: var(--lone-info); }
+  html:not(.dark) .text-cyan-300,html:not(.dark) .text-cyan-400,html:not(.dark) .text-teal-300,html:not(.dark) .text-teal-400 { color: #0F6E7A; }
+  html:not(.dark) .text-purple-300,html:not(.dark) .text-purple-400,html:not(.dark) .text-violet-300,html:not(.dark) .text-violet-400 { color: #6B3FB5; }
+  html:not(.dark) .text-pink-200,html:not(.dark) .text-pink-300,html:not(.dark) .text-pink-400,html:not(.dark) .text-rose-200 { color: #B0306E; }
+  /* Dentro de uma superfície marinho os pastéis voltam ao normal */
+  html:not(.dark) .on-navy .text-red-400,html:not(.dark) .on-navy .hover\:text-red-400:hover { color: #F2817C; }
+
+  .dark body {
+    background-image:
+      radial-gradient(1200px 600px at 20% -10%, oklch(0.45 0.13 264 / 0.28), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, oklch(0.42 0.12 262 / 0.16), transparent 60%);
+    background-attachment: fixed; /* --page-glow */
+  }
 
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -0.006em;
+    text-rendering: optimizeLegibility;
   }
+  h1, h2, h3 { letter-spacing: -0.015em; }
+  ::selection { background: oklch(var(--brand) / 0.28); color: oklch(var(--foreground)); }
 
-  /* ─── Focus Ring ─── */
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius); }
-  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /* ─── Focus Ring — fino, na cor de realce, sem alterar o raio do elemento ─── */
+  :focus-visible { outline: 2px solid oklch(var(--brand) / 0.7); outline-offset: 2px; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline-width: 1.5px; outline-offset: 1px; }
   :focus:not(:focus-visible) { outline: none; }
 }
 
@@ -304,7 +376,7 @@
   .card-active { border-color: oklch(var(--brand) / 0.45) !important; }
 
   /* ─── BADGE ──────────────────────────────────────────────── */
-  .badge { @apply inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium tracking-normal; }
+  .badge { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium tracking-normal leading-5; }
 
   /* ─── BUTTONS — Solid, no glow, no gradient ─────────────── */
   .btn-primary {
@@ -314,8 +386,8 @@
     border: none;
     transition: all 0.15s ease;
   }
-  .btn-primary:hover { background: oklch(var(--primary) / 0.88); transform: translateY(-1px); }
-  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:hover { background: oklch(var(--primary) / 0.88); }
+  .btn-primary:active { transform: scale(0.985); }
   .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
 
   .btn-ghost {
@@ -327,14 +399,14 @@
   .btn-outline {
     @apply px-4 py-2 rounded-xl text-sm font-medium;
     background: transparent; color: oklch(var(--foreground));
-    border: 0.5px solid var(--border-glow);
+    border: 1px solid var(--border-glow);
     transition: all 0.15s ease;
   }
   .btn-outline:hover { background: oklch(var(--accent)); border-color: var(--border-glow); }
 
   /* ─── TAGS ──────────────────────────────────────────────── */
   .tag-premium { @apply text-brand bg-brand/[0.10] border-brand/[0.20]; }
-  .tag-risk    { @apply text-red-400 bg-red-500/[0.08] border-red-500/[0.12]; }
+  .tag-risk    { color: var(--lone-danger); background-color: var(--lone-danger-bg); border-color: var(--lone-danger-border); }
   .tag-matcon  { @apply text-muted-foreground border-border; background-color: oklch(var(--muted)); }
 
   /* ─── LED STATUS — smaller, no heavy glow ───────────────── */
@@ -345,22 +417,22 @@
 
   /* ─── ATTENTION LEVELS ─────────────────────────────────── */
   .level-low      { @apply text-muted-foreground border-border; background-color: oklch(var(--muted)); }
-  .level-medium   { @apply text-amber-400 bg-amber-500/[0.08] border-amber-500/[0.12]; }
+  .level-medium   { color: var(--lone-warning); background-color: var(--lone-warning-bg); border-color: var(--lone-warning-border); }
   .level-high     { @apply text-brand bg-brand/[0.10] border-brand/[0.20]; }
-  .level-critical { @apply text-red-400 bg-red-500/[0.08] border-red-500/[0.12]; }
+  .level-critical { color: var(--lone-danger); background-color: var(--lone-danger-bg); border-color: var(--lone-danger-border); }
 
   /* ─── INPUT — solid background, no blur ─────────────────── */
   .input-glass {
     @apply w-full rounded-xl px-4 py-3 text-sm outline-none;
     background: oklch(var(--muted));
-    border: 0.5px solid var(--border);
+    border: 1px solid var(--border);
     color: oklch(var(--foreground));
-    transition: border-color 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .input-glass::placeholder { color: oklch(var(--muted-foreground)); }
   .input-glass:hover { border-color: var(--border-glow); }
-  .input-glass:focus { border-color: oklch(var(--brand)); }
-  .input-glass:disabled { opacity: 0.3; cursor: not-allowed; }
+  .input-glass:focus { border-color: oklch(var(--brand) / 0.7); box-shadow: 0 0 0 3px oklch(var(--brand) / 0.12); outline: none; }
+  .input-glass:disabled { opacity: 0.45; cursor: not-allowed; }
 
   /* ─── METRIC CARD — subtle top line ─────────────────────── */
   .metric-card {
@@ -378,15 +450,15 @@
 
   /* ─── KPI STATES — border color only, no shadow ─────────── */
   .kpi-good { border-color: oklch(var(--brand) / 0.3); }
-  .kpi-warning { border-color: rgba(245, 158, 11, 0.2); }
-  .kpi-danger { border-color: rgba(239, 68, 68, 0.25); animation: pulse-border 3s ease-in-out infinite; }
+  .kpi-warning { border-color: var(--lone-warning-border); }
+  .kpi-danger { border-color: var(--lone-danger-border); }
 
   /* ─── HOVER — border only ───────────────────────────────── */
   .glow-hover { transition: border-color 0.15s ease; }
   .glow-hover:hover { border-color: var(--border-glow); }
 
   /* ─── GLASS — solid, no blur ────────────────────────────── */
-  .glass { background: oklch(var(--card)); border: 0.5px solid var(--border); }
+  .glass { background: oklch(var(--card)); border: 1px solid var(--border); }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -416,6 +488,8 @@
   .animate-slide-in-right { animation: slideInRight 0.25s ease; }
   .animate-shake { animation: shake 0.4s ease; }
 
+  .font-jetbrains { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
   .text-glow { /* removed — no glow in sober mode */ }
 
   .bg-grid {
@@ -439,10 +513,10 @@
    ═══════════════════════════════════════════════════════════ */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.18); }
-.dark ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); }
-.dark ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
+::-webkit-scrollbar-thumb { background: rgba(20,33,61,0.16); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(20,33,61,0.28); }
+.dark ::-webkit-scrollbar-thumb, .on-navy ::-webkit-scrollbar-thumb { background: rgba(238,241,247,0.12); }
+.dark ::-webkit-scrollbar-thumb:hover, .on-navy ::-webkit-scrollbar-thumb:hover { background: rgba(238,241,247,0.24); }
 
 /* Utility: ocultar scrollbar mantendo scroll funcional (portal tabs) */
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

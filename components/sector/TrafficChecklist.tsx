@@ -81,7 +81,7 @@ export default function TrafficChecklist({ clients, currentUser }: Props) {
       </div>
 
       {doneChecks === totalChecks && totalChecks > 0 && (
-        <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 text-xs text-emerald-400 flex items-center gap-1.5">
+        <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 text-xs text-lone-success flex items-center gap-1.5">
           <Check size={12} /> Todos os clientes verificados hoje
         </div>
       )}
@@ -102,7 +102,7 @@ export default function TrafficChecklist({ clients, currentUser }: Props) {
                   </button>
                 ))}
               </div>
-              {done < 4 && <AlertTriangle size={10} className="text-amber-400 shrink-0" />}
+              {done < 4 && <AlertTriangle size={10} className="text-lone-warning shrink-0" />}
             </div>
           );
         })}

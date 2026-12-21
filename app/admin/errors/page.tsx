@@ -45,8 +45,8 @@ export default function AdminErrorsPage() {
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6 animate-fade-in">
       <div className="flex items-center gap-3">
-        <AlertTriangle size={20} className="text-yellow-500" />
-        <h1 className="text-xl font-bold">Monitoramento de Erros — Sentry</h1>
+        <AlertTriangle size={20} className="text-lone-warning" />
+        <h1 className="text-xl font-semibold">Monitoramento de Erros — Sentry</h1>
       </div>
 
       <div className="grid gap-3">
@@ -56,21 +56,20 @@ export default function AdminErrorsPage() {
             href={link.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-start justify-between gap-4 p-4 rounded-xl border hover:opacity-80 transition-opacity"
-            style={{ background: "#16161D", borderColor: "#1E1E2A" }}
+            className="flex items-start justify-between gap-4 p-4 rounded-xl border border-border bg-card hover:bg-accent transition-colors"
           >
             <div>
-              <p className="font-semibold text-sm text-white">{link.label}</p>
-              <p className="text-xs mt-0.5" style={{ color: "#6B7280" }}>{link.desc}</p>
+              <p className="font-semibold text-sm text-foreground">{link.label}</p>
+              <p className="text-xs mt-0.5 text-muted-foreground">{link.desc}</p>
             </div>
-            <ExternalLink size={14} className="shrink-0 mt-0.5" style={{ color: "#6B7280" }} />
+            <ExternalLink size={14} className="shrink-0 mt-0.5 text-muted-foreground" />
           </a>
         ))}
       </div>
 
-      <div className="rounded-xl border p-4 space-y-2" style={{ background: "#16161D", borderColor: "#1E1E2A" }}>
+      <div className="rounded-xl border border-border bg-card p-4 space-y-2">
         <div className="flex items-center gap-2 mb-3">
-          <Tag size={14} style={{ color: "#0d4af5" }} />
+          <Tag size={14} className="text-brand" />
           <p className="text-sm font-semibold">Tags disponíveis para filtrar</p>
         </div>
         {[
@@ -79,16 +78,15 @@ export default function AdminErrorsPage() {
           { tag: "cron_endpoint:true", desc: "Erros em /api/system/generate-snapshots" },
         ].map(({ tag, desc }) => (
           <div key={tag} className="flex items-start gap-3">
-            <code className="text-xs px-2 py-0.5 rounded shrink-0" style={{ background: "#0f0f1a", color: "#0d4af5" }}>{tag}</code>
-            <p className="text-xs" style={{ color: "#9CA3AF" }}>{desc}</p>
+            <code className="text-xs px-2 py-0.5 rounded shrink-0 bg-muted text-brand">{tag}</code>
+            <p className="text-xs text-muted-foreground">{desc}</p>
           </div>
         ))}
       </div>
 
       <a
         href={`/docs/SENTRY.md`}
-        className="flex items-center gap-2 text-xs"
-        style={{ color: "#6B7280" }}
+        className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
       >
         <BookOpen size={12} />
         Documentação completa em docs/SENTRY.md

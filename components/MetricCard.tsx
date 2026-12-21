@@ -22,8 +22,8 @@ export default function MetricCard({
   sub,
   trend,
   trendValue,
-  iconColor = "text-primary",
-  iconBg = "bg-primary/10",
+  iconColor = "text-brand",
+  iconBg = "bg-brand/10",
   href,
   onClick,
 }: MetricCardProps) {
@@ -34,22 +34,22 @@ export default function MetricCard({
       {...wrapperProps as any}
       className={cn(
         "relative rounded-xl border border-border bg-card p-5 transition-all duration-200 w-full text-left",
-        (href || onClick) && "cursor-pointer hover:border-border/60",
+        (href || onClick) && "cursor-pointer hover:bg-accent/40",
       )}
     >
       <div className="flex items-start gap-4">
         <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center shrink-0", iconBg)}>
-          <Icon size={20} className={iconColor} />
+          <Icon size={18} strokeWidth={1.8} className={iconColor} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
-          <p className="text-[26px] font-bold text-foreground mt-0.5 leading-none tracking-tight">{value}</p>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="text-[26px] font-semibold text-foreground mt-1 leading-none tracking-tight tabular-nums">{value}</p>
           {(sub || trendValue) && (
             <div className="flex items-center gap-2 mt-1.5">
               {trendValue && (
                 <span className={cn(
                   "text-xs font-medium",
-                  trend === "up"      && "text-primary",
+                  trend === "up"      && "text-lone-success",
                   trend === "down"    && "text-destructive",
                   trend === "neutral" && "text-muted-foreground",
                 )}>

@@ -56,6 +56,15 @@ const STATUS_FILTER_CONFIG = [
   { key: "onboarding", label: "Onboarding" },
 ];
 
+// Só apresentação: datas ISO dos avisos viram "21/12 · 09:00"; qualquer outro texto passa direto.
+function fmtNoticeDate(value?: string): string {
+  if (!value) return "";
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return value;
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return value;
+  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " ·");
+}
+
 // ── Notice Form (Admin/Manager only) ──
 function NoticeFormBlock() {
   const notices = useOperationalStore((s) => s.notices);
@@ -88,21 +97,21 @@ function NoticeFormBlock() {
   return (
     <div className="card">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-semibold text-foreground flex items-center gap-2">
+        <h3 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
           <Megaphone size={15} className="text-muted-foreground" />
           Avisos da Empresa
         </h3>
         {(role === "admin" || role === "manager") && (
           <button
             onClick={() => setShowForm(!showForm)}
-            className="text-xs text-primary hover:text-foreground transition-colors flex items-center gap-1"
+            className="text-xs font-medium text-brand hover:text-foreground transition-colors flex items-center gap-1"
           >
             + Novo Aviso
           </button>
         )}
       </div>
       {showForm && (role === "admin" || role === "manager") && (
-        <div className="mb-3 p-3 bg-primary/10 border border-primary/20 rounded-xl space-y-2">
+        <div className="mb-3 p-3 bg-muted/60 border border-border rounded-xl space-y-2">
           <input
             value={form.title}
             onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
@@ -141,9 +150,9 @@ function NoticeFormBlock() {
                 type="checkbox"
                 checked={form.urgent}
                 onChange={(e) => setForm((p) => ({ ...p, urgent: e.target.checked }))}
-                className="w-3.5 h-3.5 accent-red-400"
+                className="w-3.5 h-3.5 accent-[var(--lone-danger)]"
               />
-              <span className="text-xs text-red-500">Urgente</span>
+              <span className="text-xs text-lone-danger">Urgente</span>
             </label>
             <div className="flex items-center gap-2">
               {formSuccess && <span className="text-xs text-brand font-medium flex items-center gap-1"><CheckCircle2 size={12} /> Publicado!</span>}
@@ -158,22 +167,23 @@ function NoticeFormBlock() {
           <p className="text-xs text-muted-foreground/70 text-center py-5">Nenhum aviso. Tudo sob controle.</p>
         )}
         {notices.slice(0, 8).map((notice) => {
-          const catIcon = notice.category === "meeting" ? "📅" : notice.category === "deadline" ? "⏰" : notice.category === "reminder" ? "🔔" : "";
+          const catIcon = notice.category === "meeting" ? "Reunião" : notice.category === "deadline" ? "Prazo" : notice.category === "reminder" ? "Lembrete" : "";
           return (
-            <div key={notice.id} className={`p-3 rounded-lg border text-sm ${
-              notice.urgent ? "bg-red-500/10 border-red-500/20"
-              : notice.category === "meeting" ? "bg-blue-500/5 border-brand/20"
-              : "bg-muted border-transparent"
+            <div key={notice.id} className={`p-3 rounded-lg border border-border border-l-2 bg-muted/50 text-sm ${
+              notice.urgent ? "border-l-lone-danger"
+              : notice.category === "meeting" ? "border-l-brand"
+              : "border-l-border"
             }`}>
               <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {catIcon && <span className="text-xs">{catIcon}</span>}
-                  <p className={`font-medium text-xs ${notice.urgent ? "text-red-500" : "text-foreground"}`}>{notice.title}</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-medium text-[13px] text-foreground">{notice.title}</p>
+                  {notice.urgent && <span className="text-[10px] font-medium text-lone-danger bg-lone-danger/10 px-1.5 py-0.5 rounded">Urgente</span>}
+                  {catIcon && <span className="text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{catIcon}</span>}
                 </div>
                 {(role === "admin" || role === "manager") && (
                   <button
                     onClick={() => { if (window.confirm("Tem certeza que deseja excluir este aviso?")) deleteNotice(notice.id); }}
-                    className="text-muted-foreground/50 hover:text-red-500 transition-colors shrink-0 p-0.5"
+                    className="text-muted-foreground/60 hover:text-lone-danger transition-colors shrink-0 p-0.5"
                   >
                     <X size={12} />
                   </button>
@@ -181,9 +191,9 @@ function NoticeFormBlock() {
               </div>
               {notice.body && <p className="text-muted-foreground text-xs mt-0.5">{notice.body}</p>}
               <div className="flex items-center gap-2 mt-1">
-                <p className="text-muted-foreground/50 text-xs">por {notice.createdBy} · {notice.createdAt}</p>
+                <p className="text-muted-foreground/70 text-[11px]">por {notice.createdBy} · {fmtNoticeDate(notice.createdAt)}</p>
                 {notice.scheduledAt && (
-                  <span className="text-xs text-brand bg-brand/10 px-1.5 py-0.5 rounded">
+                  <span className="text-[11px] text-brand bg-brand/10 px-1.5 py-0.5 rounded">
                     {new Date(notice.scheduledAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                   </span>
                 )}
@@ -277,8 +287,8 @@ function EmployeeDashboard() {
   return (
     <>
       {/* Greeting */}
-      <div className="bg-gradient-to-r from-brand/10 to-transparent border border-brand/20 rounded-2xl p-5">
-        <h2 className="text-lg font-bold text-foreground">
+      <div className="card !p-5">
+        <h2 className="text-xl font-semibold text-foreground tracking-tight">
           {greeting}, {currentUser.split(" ")[0]}!
         </h2>
         <p className="text-sm text-muted-foreground mt-1">
@@ -295,8 +305,8 @@ function EmployeeDashboard() {
           label="Tarefas Pendentes"
           value={myTasks.length}
           sub={`${myCompletedTasks.length} concluídas`}
-          iconColor="text-primary"
-          iconBg="bg-primary/10"
+          iconColor="text-brand"
+          iconBg="bg-brand/10"
           href="/calendar"
         />
         <MetricCard
@@ -311,12 +321,12 @@ function EmployeeDashboard() {
         {role === "social" && (
           <>
             <MetricCard icon={Instagram} label="Publicados" value={performance.published} sub="este mês" iconColor="text-brand" iconBg="bg-brand/10" href="/social" />
-            <MetricCard icon={FileText} label="No Pipeline" value={performance.inPipeline} sub="cards em andamento" iconColor="text-primary" iconBg="bg-primary/10" href="/social" />
+            <MetricCard icon={FileText} label="No Pipeline" value={performance.inPipeline} sub="cards em andamento" iconColor="text-brand" iconBg="bg-brand/10" href="/social" />
           </>
         )}
         {role === "traffic" && (
           <>
-            <MetricCard icon={Users} label="Meus Clientes" value={myClients.filter((c) => c.status !== "onboarding").length} sub="em operação" iconColor="text-primary" iconBg="bg-primary/10" href="/clients" />
+            <MetricCard icon={Users} label="Meus Clientes" value={myClients.filter((c) => c.status !== "onboarding").length} sub="em operação" iconColor="text-brand" iconBg="bg-brand/10" href="/clients" />
             <MetricCard
               icon={Zap}
               label="Suporte Hoje"
@@ -331,7 +341,7 @@ function EmployeeDashboard() {
         {role === "designer" && (
           <>
             <MetricCard icon={Palette} label="Na Fila" value={myDesignRequests.filter((r) => r.status === "queued").length} sub="pedidos aguardando" iconColor="text-brand" iconBg="bg-brand/10" href="/design" />
-            <MetricCard icon={Activity} label="Em Produção" value={myDesignRequests.filter((r) => r.status === "in_progress").length} sub="fazendo agora" iconColor="text-primary" iconBg="bg-primary/10" href="/design" />
+            <MetricCard icon={Activity} label="Em Produção" value={myDesignRequests.filter((r) => r.status === "in_progress").length} sub="fazendo agora" iconColor="text-brand" iconBg="bg-brand/10" href="/design" />
           </>
         )}
       </div>
@@ -353,7 +363,7 @@ function EmployeeDashboard() {
         <div className="xl:col-span-2 card">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <Target size={16} className="text-primary" />
+              <Target size={16} className="text-muted-foreground" />
               Minhas Tarefas
             </h3>
             <span className="text-xs text-muted-foreground">{myTasks.length} pendentes</span>
@@ -370,16 +380,16 @@ function EmployeeDashboard() {
             {myTasks.slice(0, 8).map((task) => (
               <div key={task.id} className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors">
                 <span className={`w-2 h-2 rounded-full shrink-0 mt-1.5 ${
-                  task.priority === "critical" ? "bg-red-500" :
-                  task.priority === "high" ? "bg-primary/90" :
-                  task.priority === "medium" ? "bg-blue-500" : "bg-zinc-500"
+                  task.priority === "critical" ? "bg-lone-danger" :
+                  task.priority === "high" ? "bg-lone-warning" :
+                  task.priority === "medium" ? "bg-brand" : "bg-zinc-500"
                 }`} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-foreground">{task.title}</p>
                   <div className="flex items-center gap-2 mt-1">
                     <span className="text-[10px] text-muted-foreground">{task.clientName}</span>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded ${
-                      task.status === "in_progress" ? "bg-primary/10 text-primary" :
+                      task.status === "in_progress" ? "bg-brand/10 text-brand" :
                       task.status === "review" ? "bg-brand/10 text-brand" :
                       "bg-muted text-muted-foreground"
                     }`}>
@@ -407,14 +417,14 @@ function EmployeeDashboard() {
                 <circle cx="50" cy="50" r="40" fill="none" stroke="oklch(var(--muted))" strokeWidth="8" />
                 <circle
                   cx="50" cy="50" r="40" fill="none"
-                  stroke={performance.rate >= 80 ? "#22c55e" : performance.rate >= 50 ? "#eab308" : "#ef4444"}
+                  stroke={performance.rate >= 80 ? "var(--lone-success)" : performance.rate >= 50 ? "var(--lone-warning)" : "var(--lone-danger)"}
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={`${performance.rate * 2.51} 251`}
                 />
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-xl font-black text-foreground">{performance.rate}%</span>
+                <span className="text-xl font-semibold text-foreground tabular-nums">{performance.rate}%</span>
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -428,7 +438,7 @@ function EmployeeDashboard() {
           {/* My Recent Activity */}
           <div className="card">
             <h3 className="font-semibold text-foreground flex items-center gap-2 mb-3 text-sm">
-              <Activity size={14} className="text-primary" />
+              <Activity size={14} className="text-muted-foreground" />
               Minha Atividade
             </h3>
             <div className="space-y-2">
@@ -451,7 +461,7 @@ function EmployeeDashboard() {
         <div className="card">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold text-foreground text-sm">Meus Clientes</h3>
-            <Link href="/clients" className="text-xs text-primary hover:underline flex items-center gap-1">
+            <Link href="/clients" className="text-xs text-brand hover:underline flex items-center gap-1">
               Ver todos <ChevronRight size={10} />
             </Link>
           </div>
@@ -537,7 +547,7 @@ function AdminDashboard() {
   return (
     <>
       {/* KPI Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <KPICard label="Clientes Ativos" value={activeClients.length} caption="em operação" tone="default" accent icon={<Users size={12} />} onClick={() => router.push("/clients")} />
         <KPICard label="Em Risco" value={atRiskClients.length} caption="precisam atenção" tone={atRiskClients.length > 0 ? "danger" : "default"} accent icon={<AlertTriangle size={12} />} onClick={() => setStatusFilter("at_risk")} />
         <KPICard label="Onboarding" value={onboardingClients.length} caption="novos clientes" tone={onboardingClients.length > 0 ? "warning" : "default"} accent icon={<UserPlus size={12} />} onClick={() => router.push("/clients?filter=onboarding")} />
@@ -555,11 +565,11 @@ function AdminDashboard() {
 
       {/* Onboarding pendente */}
       {onboardingClients.length > 0 && (
-        <Link href="/clients/pending" className="block rounded-xl border border-lone-brand/20 bg-lone-brand/[0.03] p-4 hover:bg-lone-brand/[0.06] transition-all group">
+        <Link href="/clients/pending" className="block rounded-xl border border-border bg-card p-4 hover:bg-accent/40 transition-all group">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-lone-brand/15 flex items-center justify-center">
-                <UserPlus size={18} className="text-lone-brand" aria-hidden="true" />
+              <div className="w-9 h-9 rounded-lg bg-brand/10 flex items-center justify-center">
+                <UserPlus size={18} className="text-brand" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-lone-body font-inter font-medium text-lone-text-primary">
@@ -571,7 +581,7 @@ function AdminDashboard() {
                 </p>
               </div>
             </div>
-            <ChevronRight size={16} className="text-lone-text-disabled group-hover:text-lone-brand transition-colors" aria-hidden="true" />
+            <ChevronRight size={16} className="text-lone-text-disabled group-hover:text-foreground transition-colors" aria-hidden="true" />
           </div>
         </Link>
       )}
@@ -591,7 +601,7 @@ function AdminDashboard() {
       />
 
       {/* Health Radar + Smart Alerts */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 empty:hidden">
         <ClientHealthRadar />
         <SmartAlerts />
       </div>
@@ -643,7 +653,7 @@ function AdminDashboard() {
         </div>
         <div className="rounded-xl border border-lone-border bg-lone-bg-card p-4">
           <h3 className="text-lone-h2 font-inter font-medium text-lone-text-primary flex items-center gap-2 mb-3">
-            <AlertTriangle size={14} className="text-lone-brand" aria-hidden="true" />
+            <AlertTriangle size={14} className="text-lone-warning" aria-hidden="true" />
             Tarefas Urgentes
           </h3>
           <div className="space-y-2">
@@ -656,7 +666,7 @@ function AdminDashboard() {
                     onClick={() => updateTask(task.id, { status: task.status === "done" ? "pending" : "done" })}
                     className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
                       task.status === "done"
-                        ? "bg-lone-brand border-lone-brand text-white"
+                        ? "bg-primary border-primary text-primary-foreground"
                         : "border-lone-border hover:border-lone-brand"
                     }`}
                     aria-label={task.status === "done" ? "Marcar como pendente" : "Marcar como concluída"}
@@ -733,7 +743,7 @@ export default function DashboardPage() {
         subtitle={isAdmin ? "Visão 360° da operação" : `Painel de ${currentUser.split(" ")[0]}`}
       />
 
-      <div className="p-6 space-y-6 animate-fade-in">
+      <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 animate-fade-in">
         {/* Platform updates widget — aparece quando tem novidade nao lida */}
         <PlatformUpdatesWidget />
         {isAdmin && <SystemAlertBanner />}
@@ -743,12 +753,12 @@ export default function DashboardPage() {
         {notices.filter((n) => n.urgent).length > 0 && (
           <div className="space-y-2">
             {notices.filter((n) => n.urgent).slice(0, 2).map((n) => (
-              <div key={n.id} className="flex items-start gap-3 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3">
-                <Megaphone size={15} className="text-red-500 shrink-0 mt-0.5" />
+              <div key={n.id} className="flex items-start gap-3 bg-card border border-border border-l-2 border-l-lone-danger rounded-xl px-4 py-3">
+                <Megaphone size={15} className="text-lone-danger shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-red-500">{n.title}</p>
-                  {n.body && <p className="text-xs text-red-500/80 mt-0.5">{n.body}</p>}
-                  <p className="text-xs text-muted-foreground/50 mt-1">por {n.createdBy} · {n.createdAt}</p>
+                  <p className="text-sm font-semibold text-foreground">{n.title}</p>
+                  {n.body && <p className="text-xs text-muted-foreground mt-0.5">{n.body}</p>}
+                  <p className="text-[11px] text-muted-foreground/70 mt-1">por {n.createdBy} · {fmtNoticeDate(n.createdAt)}</p>
                 </div>
               </div>
             ))}

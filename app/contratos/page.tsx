@@ -156,10 +156,10 @@ export default function ContratosGlobalPage() {
   };
 
   const statusBadge = (c: Row): { label: string; cls: string; icon: typeof CheckCircle } => {
-    if (c.signed_at) return { label: "Assinado", cls: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20", icon: FileCheck2 };
-    if (c.status === "expired") return { label: "Vencido", cls: "bg-red-500/10 text-red-400 border-red-500/20", icon: AlertTriangle };
+    if (c.signed_at) return { label: "Assinado", cls: "bg-emerald-500/10 text-lone-success border-emerald-500/20", icon: FileCheck2 };
+    if (c.status === "expired") return { label: "Vencido", cls: "bg-red-500/10 text-lone-danger border-red-500/20", icon: AlertTriangle };
     if (c.status === "active") return { label: "Ativo", cls: "bg-brand/10 text-brand border-brand/20", icon: CheckCircle };
-    return { label: "Pendente", cls: "bg-amber-500/10 text-amber-400 border-amber-500/20", icon: Clock };
+    return { label: "Pendente", cls: "bg-amber-500/10 text-lone-warning border-amber-500/20", icon: Clock };
   };
 
   const filteredContracts = useMemo(() => contracts, [contracts]);
@@ -192,9 +192,9 @@ export default function ContratosGlobalPage() {
         {summary && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <SummaryCard label="Total" value={summary.total} color="text-foreground" />
-            <SummaryCard label="Assinados" value={summary.signed} color="text-emerald-400" />
-            <SummaryCard label="Pendentes" value={summary.pending} color="text-amber-400" />
-            <SummaryCard label="Vencidos" value={summary.expired} color="text-red-400" />
+            <SummaryCard label="Assinados" value={summary.signed} color="text-lone-success" />
+            <SummaryCard label="Pendentes" value={summary.pending} color="text-lone-warning" />
+            <SummaryCard label="Vencidos" value={summary.expired} color="text-lone-danger" />
           </div>
         )}
 
@@ -232,9 +232,9 @@ export default function ContratosGlobalPage() {
 
         {err && (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 flex items-start gap-2">
-            <AlertTriangle size={14} className="text-red-400 mt-0.5 shrink-0" />
-            <p className="text-xs text-red-400 flex-1">{err}</p>
-            <button onClick={() => setErr("")} className="text-red-400/50 hover:text-red-400"><X size={12} /></button>
+            <AlertTriangle size={14} className="text-lone-danger mt-0.5 shrink-0" />
+            <p className="text-xs text-lone-danger flex-1">{err}</p>
+            <button onClick={() => setErr("")} className="text-red-400/50 hover:text-lone-danger"><X size={12} /></button>
           </div>
         )}
 
@@ -306,7 +306,7 @@ export default function ContratosGlobalPage() {
                               </button>
                             ) : (
                               <button onClick={() => handleUpload(c.id)} disabled={uploadingId === c.id}
-                                className="flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 text-[10px] hover:bg-emerald-500/20 border border-emerald-500/20 disabled:opacity-50">
+                                className="flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500/10 text-lone-success text-[10px] hover:bg-emerald-500/20 border border-emerald-500/20 disabled:opacity-50">
                                 {uploadingId === c.id ? <Loader2 size={10} className="animate-spin" /> : <Upload size={10} />}
                                 {uploadingId === c.id ? "Enviando" : "Upload"}
                               </button>

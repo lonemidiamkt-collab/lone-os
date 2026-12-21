@@ -3,6 +3,7 @@
 // TODO: substituir MOCK_DATA pela busca real no Supabase via token.
 
 import type { Metadata } from "next";
+import { Trophy } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Relatório — Lone Mídia",
@@ -103,9 +104,9 @@ function smoothPath(pts: [number, number][]): string {
 }
 
 function deltaColor(direction: KpiEntry["direction"]): string {
-  if (direction === "positive") return "#22C55E";
-  if (direction === "negative") return "#EF4444";
-  return "#6B7280";
+  if (direction === "positive") return "var(--lone-success)";
+  if (direction === "negative") return "var(--lone-danger)";
+  return "oklch(var(--muted-foreground))";
 }
 
 function deltaArrow(pct: number): string {
@@ -113,9 +114,9 @@ function deltaArrow(pct: number): string {
 }
 
 function perfColor(p: ReportData["winning_set"]["performance"]): string {
-  if (p === "good") return "#22C55E";
-  if (p === "warn") return "#EAB308";
-  return "#EF4444";
+  if (p === "good") return "var(--lone-success)";
+  if (p === "warn") return "var(--lone-warning)";
+  return "var(--lone-danger)";
 }
 
 // ─── Componentes ──────────────────────────────────────────────────────────────
@@ -138,38 +139,38 @@ function Chart({ chart }: { chart: ReportData["chart"] }) {
     >
       <defs>
         <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%"   stopColor="#2B3CFF" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#2B3CFF" stopOpacity="0" />
+          <stop offset="0%"   stopColor="oklch(var(--brand))" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="oklch(var(--brand))" stopOpacity="0" />
         </linearGradient>
       </defs>
 
       {/* Grade */}
       {[40, 100, 160, 220].map((y) => (
         <line key={y} x1="84" y1={y} x2="790" y2={y}
-              stroke="#1A1F33" strokeWidth="1" strokeDasharray="3,5" />
+              stroke="var(--border)" strokeWidth="1" strokeDasharray="3,5" />
       ))}
 
       {/* Rótulos Y */}
       {[["30", 43], ["20", 103], ["10", 163]].map(([lbl, y]) => (
-        <text key={lbl} x="76" y={y} fill="#6B7280" fontSize="11"
+        <text key={lbl} x="76" y={y} fill="oklch(var(--muted-foreground))" fontSize="11"
               textAnchor="end" dominantBaseline="middle">{lbl}</text>
       ))}
 
       {/* Área + curva */}
       <path d={area} fill="url(#ag)" stroke="none" />
-      <path d={line} fill="none" stroke="#2B3CFF"
+      <path d={line} fill="none" stroke="oklch(var(--brand))"
             strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
 
       {/* Pontos */}
       {pts.map(([x, y], i) =>
         i === chart.peak_index
-          ? <circle key={i} cx={x} cy={y} r="6" fill="white" stroke="#2B3CFF" strokeWidth="3" />
-          : <circle key={i} cx={x} cy={y} r="4" fill="#2B3CFF" />
+          ? <circle key={i} cx={x} cy={y} r="6" fill="oklch(var(--card))" stroke="oklch(var(--brand))" strokeWidth="3" />
+          : <circle key={i} cx={x} cy={y} r="4" fill="oklch(var(--brand))" />
       )}
 
       {/* Tooltip do pico */}
-      <rect x={px - 30} y={py - 36} width="60" height="22" rx="11" fill="#2B3CFF" />
-      <text x={px} y={py - 21} fill="white" fontSize="11" fontWeight="700"
+      <rect x={px - 30} y={py - 36} width="60" height="22" rx="11" fill="oklch(var(--brand))" />
+      <text x={px} y={py - 21} fill="oklch(var(--background))" fontSize="11" fontWeight="700"
             textAnchor="middle" dominantBaseline="middle">
         {chart.values[chart.peak_index]} msgs
       </text>
@@ -177,7 +178,7 @@ function Chart({ chart }: { chart: ReportData["chart"] }) {
       {/* Labels X */}
       {chart.days.map((day, i) => (
         <text key={i} x={XS[i]} y="252"
-              fill={i === chart.peak_index ? "#2B3CFF" : "#8b91a1"}
+              fill={i === chart.peak_index ? "oklch(var(--brand))" : "oklch(var(--muted-foreground))"}
               fontSize="12"
               fontWeight={i === chart.peak_index ? "700" : "400"}
               textAnchor="middle">
@@ -198,20 +199,20 @@ function Donut({ female_pct, male_pct }: ReportData["gender"]) {
       <svg width="120" height="120" viewBox="0 0 140 140"
            role="img" aria-label="Distribuição por gênero">
         <title>Distribuição por gênero</title>
-        <circle cx="70" cy="70" r={R} fill="none" stroke="#2D3445" strokeWidth="22" />
-        <circle cx="70" cy="70" r={R} fill="none" stroke="#2B3CFF" strokeWidth="22"
+        <circle cx="70" cy="70" r={R} fill="none" stroke="oklch(var(--muted-foreground) / 0.3)" strokeWidth="22" />
+        <circle cx="70" cy="70" r={R} fill="none" stroke="oklch(var(--brand))" strokeWidth="22"
                 transform="rotate(-90 70 70)"
                 strokeDasharray={`${arc.toFixed(1)} ${circ.toFixed(1)}`} />
       </svg>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {[
-          { color: "#2B3CFF", label: "Mulheres", pct: female_pct },
-          { color: "#2D3445", label: "Homens",   pct: male_pct   },
+          { color: "oklch(var(--brand))", label: "Mulheres", pct: female_pct },
+          { color: "oklch(var(--muted-foreground) / 0.3)", label: "Homens",   pct: male_pct   },
         ].map(({ color, label, pct }) => (
           <div key={label} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
             <span style={{ width: 10, height: 10, borderRadius: "50%", background: color, flexShrink: 0 }} aria-hidden="true" />
-            <span style={{ color: "#6B7280", flex: 1 }}>{label}</span>
-            <span style={{ fontWeight: 700, color: "#0B0E1E" }}>{pct}%</span>
+            <span style={{ color: "oklch(var(--muted-foreground))", flex: 1 }}>{label}</span>
+            <span style={{ fontWeight: 600, color: "oklch(var(--foreground))" }}>{pct}%</span>
           </div>
         ))}
       </div>
@@ -227,11 +228,11 @@ function AgeBars({ ranges }: { ranges: ReportData["age_ranges"] }) {
         const w = ((pct / maxPct) * 96).toFixed(1);
         return (
           <div key={label} style={{ display: "grid", gridTemplateColumns: "56px 1fr 44px", alignItems: "center", gap: 10, fontSize: 12 }}>
-            <span style={{ color: "#6B7280" }}>{label}</span>
-            <div style={{ background: "#EDEFF3", height: 8, borderRadius: 6, overflow: "hidden" }} aria-hidden="true">
-              <div style={{ width: `${w}%`, height: "100%", borderRadius: 6, background: "#2B3CFF" }} />
+            <span style={{ color: "oklch(var(--muted-foreground))" }}>{label}</span>
+            <div style={{ background: "oklch(var(--muted))", height: 8, borderRadius: 6, overflow: "hidden" }} aria-hidden="true">
+              <div style={{ width: `${w}%`, height: "100%", borderRadius: 6, background: "oklch(var(--brand))" }} />
             </div>
-            <span style={{ fontWeight: 700, textAlign: "right", color: "#0B0E1E" }}>{pct}%</span>
+            <span style={{ fontWeight: 600, textAlign: "right", color: "oklch(var(--foreground))" }}>{pct}%</span>
           </div>
         );
       })}
@@ -267,8 +268,8 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
         .rp-root {
           height: 100vh; overflow: hidden;
-          background: #060814; color: #fff;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+          background: oklch(var(--background)); color: oklch(var(--foreground));
+          font-family: inherit;
           font-size: 14px; line-height: 1.4;
           display: flex; flex-direction: column;
         }
@@ -276,46 +277,46 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
         .rp-header {
           display: flex; align-items: center; justify-content: space-between;
           padding: 0 28px; height: 60px; flex-shrink: 0;
-          border-bottom: 1px solid #1A1F33;
+          border-bottom: 1px solid var(--border);
         }
         .rp-logo { display: flex; align-items: center; gap: 10px; }
         .rp-logo-icon {
-          width: 42px; height: 42px; background: #2B3CFF; border-radius: 8px;
+          width: 36px; height: 36px; background: oklch(var(--primary)); border-radius: 8px;
           display: flex; align-items: center; justify-content: center;
-          font-size: 22px; font-weight: 900; font-style: italic; color: #fff; flex-shrink: 0;
+          font-size: 18px; font-weight: 800; font-style: italic; color: oklch(var(--primary-foreground)); flex-shrink: 0;
         }
-        .rp-logo-name { font-size: 14px; font-weight: 800; letter-spacing: 2.5px; }
+        .rp-logo-name { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; }
         .rp-hdr-client { text-align: right; }
         .rp-hdr-name   { font-size: 13px; font-weight: 700; }
-        .rp-hdr-period { font-size: 11px; color: #6B7280; margin-top: 2px; }
+        .rp-hdr-period { font-size: 11px; color: oklch(var(--muted-foreground)); margin-top: 2px; }
         /* ── Hero ── */
         .rp-hero {
           display: flex; align-items: center; justify-content: space-between;
-          padding: 13px 28px; border-bottom: 1px solid #1A1F33;
+          padding: 13px 28px; border-bottom: 1px solid var(--border);
           flex-shrink: 0; gap: 24px;
         }
         .rp-label-blue {
-          font-size: 11px; font-weight: 700; letter-spacing: 2px;
-          color: #2B3CFF; text-transform: uppercase; margin-bottom: 3px;
+          font-size: 12px; font-weight: 500; letter-spacing: 0;
+          color: oklch(var(--muted-foreground)); margin-bottom: 3px;
         }
         .rp-hero-title {
-          font-size: 36px; font-weight: 800; letter-spacing: -1px;
+          font-size: 34px; font-weight: 600; letter-spacing: -0.8px;
           line-height: 1.1; margin-bottom: 3px;
         }
-        .rp-hero-sub  { font-size: 13px; color: #8b91a1; }
-        .rp-hero-msg  { font-size: 13px; color: #8b91a1; font-style: italic; margin-top: 4px; }
+        .rp-hero-sub  { font-size: 13px; color: oklch(var(--muted-foreground)); }
+        .rp-hero-msg  { font-size: 13px; color: oklch(var(--muted-foreground)); font-style: italic; margin-top: 4px; }
         /* ── KPIs ── */
         .rp-kpi-row { display: flex; gap: 10px; flex-shrink: 0; }
         .rp-kpi {
-          background: #0B0E1E; border: 1px solid #1A1F33;
+          background: oklch(var(--card)); border: 1px solid var(--border);
           border-radius: 9px; padding: 11px 15px; min-width: 142px;
         }
-        .rp-kpi.first { border-left: 3px solid #2B3CFF; }
-        .rp-kpi-lbl   { font-size: 10px; color: #8b91a1; margin-bottom: 3px; }
-        .rp-kpi-val   { font-size: 21px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1; }
-        .rp-kpi-delta { font-size: 10px; margin-top: 3px; display: flex; align-items: center; gap: 3px; }
+        .rp-kpi.first { border-color: oklch(var(--brand) / 0.45); }
+        .rp-kpi-lbl   { font-size: 11px; color: oklch(var(--muted-foreground)); margin-bottom: 4px; }
+        .rp-kpi-val   { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; line-height: 1.1; }
+        .rp-kpi-delta { font-size: 11px; margin-top: 3px; display: flex; align-items: center; gap: 3px; }
         .rp-kpi-num   { font-weight: 700; }
-        .rp-kpi-aux   { color: #6B7280; }
+        .rp-kpi-aux   { color: oklch(var(--muted-foreground)); }
         /* ── Grid ── */
         .rp-grid {
           display: grid; grid-template-columns: 1.55fr 1fr;
@@ -335,84 +336,84 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
           display: flex; align-items: flex-end;
           justify-content: space-between; flex-shrink: 0;
         }
-        .rp-sec-title { font-size: 17px; font-weight: 700; margin-top: 2px; }
+        .rp-sec-title { font-size: 17px; font-weight: 600; margin-top: 2px; }
         .rp-pill {
-          background: #0B0E1E; border: 1px solid #1A1F33;
+          background: oklch(var(--card)); border: 1px solid var(--border);
           border-radius: 999px; padding: 5px 13px;
-          font-size: 11px; color: #8b91a1;
+          font-size: 11px; color: oklch(var(--muted-foreground));
           display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0;
         }
         .rp-pill-dot {
           width: 8px; height: 8px; border-radius: 50%;
-          background: #2B3CFF; flex-shrink: 0;
+          background: oklch(var(--brand)); flex-shrink: 0;
         }
         /* ── Chart card ── */
         .rp-chart-card {
-          background: #0B0E1E; border: 1px solid #1A1F33;
+          background: oklch(var(--card)); border: 1px solid var(--border);
           border-radius: 12px; padding: 16px 20px;
           flex: 1; min-height: 0; overflow: hidden;
           display: flex; align-items: stretch;
         }
         /* ── Bottom cards ── */
         .rp-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-shrink: 0; }
-        .rp-card   { background: #0B0E1E; border: 1px solid #1A1F33; border-radius: 10px; padding: 13px 15px; }
+        .rp-card   { background: oklch(var(--card)); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
         .rp-winner-top { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 9px; }
         .rp-winner-icon {
-          width: 28px; height: 28px; background: rgba(43,60,255,.12);
+          width: 28px; height: 28px; background: oklch(var(--brand) / 0.12); color: oklch(var(--brand));
           border-radius: 6px; display: flex; align-items: center;
           justify-content: center; font-size: 14px; flex-shrink: 0;
         }
         .rp-winner-tag {
-          font-size: 9.5px; font-weight: 700; letter-spacing: 2px;
-          color: #2B3CFF; text-transform: uppercase; line-height: 1.35;
+          font-size: 12px; font-weight: 500;
+          color: oklch(var(--muted-foreground)); line-height: 1.35; align-self: center;
         }
         .rp-winner-name { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-        .rp-winner-cpa  { font-size: 12px; color: #8b91a1; display: flex; align-items: center; gap: 6px; }
+        .rp-winner-cpa  { font-size: 12px; color: oklch(var(--muted-foreground)); display: flex; align-items: center; gap: 6px; }
         .rp-perf-dot    { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
         .rp-sum-lbl     { margin-bottom: 6px; }
         .rp-sum-item {
           display: flex; justify-content: space-between; align-items: center;
-          padding: 6px 0; border-bottom: 1px solid #1A1F33; font-size: 12px;
+          padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px;
           list-style: none;
         }
         .rp-sum-item:last-child { border-bottom: none; padding-bottom: 0; }
-        .rp-sum-item-lbl { color: #8b91a1; }
+        .rp-sum-item-lbl { color: oklch(var(--muted-foreground)); }
         .rp-sum-item-val { font-weight: 700; }
         /* ── Demo card ── */
         .rp-demo {
-          background: #fff; color: #0B0E1E;
-          border-radius: 12px; padding: 18px 20px;
+          background: oklch(var(--card)); color: oklch(var(--foreground));
+          border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px;
           flex: 1; min-height: 0; overflow: hidden;
           display: flex; flex-direction: column; gap: 14px;
         }
         .rp-demo-lbl {
-          font-size: 10px; font-weight: 700; letter-spacing: 2px;
-          color: #8b91a1; text-transform: uppercase; margin-bottom: 8px;
+          font-size: 12px; font-weight: 500;
+          color: oklch(var(--muted-foreground)); margin-bottom: 10px;
         }
         /* ── Footer ── */
         .rp-footer {
-          border-top: 1px solid #1A1F33; padding: 10px 28px; flex-shrink: 0;
+          border-top: 1px solid var(--border); padding: 10px 28px; flex-shrink: 0;
           display: grid; grid-template-columns: 1fr auto 1fr;
           align-items: center; gap: 16px;
         }
-        .rp-f-meta    { font-size: 11px; color: #6B7280; }
-        .rp-f-meta-sm { font-size: 10px; color: #6B7280; }
+        .rp-f-meta    { font-size: 11px; color: oklch(var(--muted-foreground)); }
+        .rp-f-meta-sm { font-size: 10px; color: oklch(var(--muted-foreground)); }
         .rp-f-center  { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
         .rp-f-logo    {
-          width: 24px; height: 24px; background: #2B3CFF; border-radius: 5px;
+          width: 24px; height: 24px; background: oklch(var(--primary)); border-radius: 5px;
           display: flex; align-items: center; justify-content: center;
-          font-size: 13px; font-weight: 900; font-style: italic; color: #fff; flex-shrink: 0;
+          font-size: 13px; font-weight: 800; font-style: italic; color: oklch(var(--primary-foreground)); flex-shrink: 0;
         }
         .rp-f-logo-name { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
         .rp-f-right  { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
-        .rp-f-client { font-size: 11px; color: #6B7280; }
+        .rp-f-client { font-size: 11px; color: oklch(var(--muted-foreground)); }
         .rp-btn-wa {
           display: flex; align-items: center; gap: 6px;
-          padding: 7px 15px; background: #0B0E1E; border: 1px solid #1A1F33;
-          border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff;
+          padding: 7px 15px; background: oklch(var(--card)); border: 1px solid var(--border);
+          border-radius: 999px; font-size: 12px; font-weight: 600; color: oklch(var(--foreground));
           text-decoration: none;
         }
-        .rp-wa-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink: 0; }
+        .rp-wa-dot { width: 8px; height: 8px; border-radius: 50%; background: #25D366; flex-shrink: 0; }
         /* ── Mobile ── */
         @media (max-width: 768px) {
           .rp-root    { height: auto; overflow: auto; font-size: 12px; }
@@ -449,7 +450,7 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
         {/* ── Hero + KPIs ── */}
         <section className="rp-hero" aria-label="Resumo do período">
           <div>
-            <div className="rp-label-blue">RESULTADO SEMANAL</div>
+            <div className="rp-label-blue">Resultado semanal</div>
             <h1 className="rp-hero-title">{D.client.name}</h1>
             <p className="rp-hero-sub">Resultado dos seus anúncios no período selecionado</p>
             {D.manager_message && (
@@ -483,8 +484,8 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
           <div className="rp-col-l">
             <div className="rp-sec-hdr">
               <div>
-                <div className="rp-label-blue">EVOLUÇÃO</div>
-                <div className="rp-sec-title">Mensagens por Dia</div>
+                <div className="rp-label-blue">Evolução</div>
+                <div className="rp-sec-title">Mensagens por dia</div>
               </div>
               <div className="rp-pill">
                 <span className="rp-pill-dot" aria-hidden="true" />
@@ -500,8 +501,8 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
             <div className="rp-bottom">
               <article className="rp-card" aria-label="Conjunto com melhor resultado">
                 <div className="rp-winner-top">
-                  <div className="rp-winner-icon" aria-hidden="true">🏆</div>
-                  <div className="rp-winner-tag">CONJUNTO COM MELHOR RESULTADO</div>
+                  <div className="rp-winner-icon" aria-hidden="true"><Trophy size={15} strokeWidth={1.8} /></div>
+                  <div className="rp-winner-tag">Conjunto com melhor resultado</div>
                 </div>
                 <div className="rp-winner-name">{D.winning_set.name}</div>
                 <div className="rp-winner-cpa">
@@ -513,7 +514,7 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
               </article>
 
               <article className="rp-card" aria-label="Resumo do período">
-                <div className="rp-label-blue rp-sum-lbl">RESUMO DO PERÍODO</div>
+                <div className="rp-label-blue rp-sum-lbl">Resumo do período</div>
                 <ul style={{ listStyle: "none" }}>
                   {[
                     ["Cliques no link",     D.summary.clicks],
@@ -534,18 +535,18 @@ export default async function RelatorioPub({ params }: { params: Promise<{ token
           <div className="rp-col-r">
             <div className="rp-sec-hdr">
               <div>
-                <div className="rp-label-blue">PÚBLICO ALCANÇADO</div>
-                <div className="rp-sec-title">Dados Demográficos</div>
+                <div className="rp-label-blue">Público alcançado</div>
+                <div className="rp-sec-title">Dados demográficos</div>
               </div>
             </div>
 
             <div className="rp-demo" role="region" aria-label="Dados demográficos">
               <div>
-                <div className="rp-demo-lbl">GÊNERO</div>
+                <div className="rp-demo-lbl">Gênero</div>
                 <Donut {...D.gender} />
               </div>
               <div>
-                <div className="rp-demo-lbl">FAIXA ETÁRIA</div>
+                <div className="rp-demo-lbl">Faixa etária</div>
                 <AgeBars ranges={D.age_ranges} />
               </div>
             </div>

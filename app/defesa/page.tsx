@@ -39,9 +39,9 @@ interface Summary {
 type FilterStatus = "unack" | "ack" | "all";
 
 const SEVERITY_CONFIG = {
-  critical: { label: "Crítico", color: "text-red-400", bg: "bg-red-500/10", border: "border-red-500/30", icon: ShieldAlert },
-  high: { label: "Alto", color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/30", icon: AlertTriangle },
-  medium: { label: "Médio", color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/30", icon: AlertTriangle },
+  critical: { label: "Crítico", color: "text-lone-danger", bg: "bg-red-500/10", border: "border-red-500/30", icon: ShieldAlert },
+  high: { label: "Alto", color: "text-orange-600 dark:text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/30", icon: AlertTriangle },
+  medium: { label: "Médio", color: "text-lone-warning", bg: "bg-amber-500/10", border: "border-amber-500/30", icon: AlertTriangle },
 };
 
 function formatDate(iso: string): string {
@@ -154,9 +154,9 @@ export default function DefesaAtivaPage() {
         {summary && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <SumCard label="Ativos" value={summary.unack_total} color="text-foreground" />
-            <SumCard label="Crítico" value={summary.unack_critical} color="text-red-400" />
-            <SumCard label="Alto" value={summary.unack_high} color="text-orange-400" />
-            <SumCard label="Resolvidos" value={summary.ack_total} color="text-emerald-400" />
+            <SumCard label="Crítico" value={summary.unack_critical} color="text-lone-danger" />
+            <SumCard label="Alto" value={summary.unack_high} color="text-orange-600 dark:text-orange-400" />
+            <SumCard label="Resolvidos" value={summary.ack_total} color="text-lone-success" />
           </div>
         )}
 
@@ -171,7 +171,7 @@ export default function DefesaAtivaPage() {
 
         {err && (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3">
-            <p className="text-xs text-red-400">{err}</p>
+            <p className="text-xs text-lone-danger">{err}</p>
           </div>
         )}
 
@@ -179,7 +179,7 @@ export default function DefesaAtivaPage() {
           <div className="flex justify-center py-16"><Loader2 size={20} className="text-brand animate-spin" /></div>
         ) : alerts.length === 0 ? (
           <div className="text-center py-16 space-y-2">
-            <CheckCircle size={32} className="text-emerald-500/60 mx-auto" />
+            <CheckCircle size={32} className="text-lone-success/60 mx-auto" />
             <p className="text-sm text-foreground">Nenhum alerta {filter === "unack" ? "ativo" : filter === "ack" ? "resolvido" : ""}.</p>
             <p className="text-xs text-muted-foreground">Todas as contas estão dentro do esperado.</p>
           </div>
@@ -193,7 +193,7 @@ export default function DefesaAtivaPage() {
 
               return (
                 <div key={a.id} className={`rounded-xl border ${cfg.border} ${cfg.bg} p-4 ${a.acknowledged_at ? "opacity-60" : ""}`}>
-                  <div className="flex items-start gap-3">
+                  <div className="flex flex-wrap sm:flex-nowrap items-start gap-3">
                     <div className={`${cfg.color} mt-0.5 shrink-0`}><Icon size={18} /></div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -201,10 +201,10 @@ export default function DefesaAtivaPage() {
                         <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border ${cfg.border} ${cfg.color}`}>
                           {cfg.label}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-500/10 text-muted-foreground border border-zinc-500/20">
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border">
                           {metricLabel(a.metric)}
                         </span>
-                        <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${trendDown ? "bg-red-500/10 text-red-400" : "bg-orange-500/10 text-orange-400"} border ${trendDown ? "border-red-500/20" : "border-orange-500/20"}`}>
+                        <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${trendDown ? "bg-red-500/10 text-lone-danger" : "bg-orange-500/10 text-orange-600 dark:text-orange-400"} border ${trendDown ? "border-red-500/20" : "border-orange-500/20"}`}>
                           {trendDown ? <TrendingDown size={10} /> : <TrendingUp size={10} />}
                           {a.percent_change >= 0 ? "+" : ""}{a.percent_change.toFixed(0)}%
                         </span>
@@ -216,19 +216,19 @@ export default function DefesaAtivaPage() {
                         <span className="flex items-center gap-1"><Clock size={10} /> {formatDate(a.detected_at)}</span>
                       </div>
                       {a.acknowledged_at && (
-                        <p className="text-[10px] text-emerald-500 mt-1">
+                        <p className="text-[10px] text-lone-success mt-1">
                           ✓ Resolvido por {a.acknowledged_by} em {formatDate(a.acknowledged_at)}
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-col items-end gap-2 shrink-0">
+                    <div className="flex flex-row-reverse sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 w-full sm:w-auto pl-[30px] sm:pl-0">
                       <Link href={`/clients/${a.client_id}`}
                         className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
                         Ver cliente <ChevronRight size={12} />
                       </Link>
                       {!a.acknowledged_at && (
                         <button onClick={() => acknowledge(a.id)} disabled={ackingId === a.id}
-                          className="flex items-center gap-1 px-3 py-1 rounded bg-emerald-500/10 text-emerald-400 text-[11px] hover:bg-emerald-500/20 border border-emerald-500/20 disabled:opacity-50">
+                          className="flex items-center gap-1 px-3 py-1 rounded bg-emerald-500/10 text-lone-success text-[11px] hover:bg-emerald-500/20 border border-emerald-500/20 disabled:opacity-50">
                           {ackingId === a.id ? <Loader2 size={10} className="animate-spin" /> : <Check size={10} />}
                           Marcar resolvido
                         </button>

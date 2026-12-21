@@ -127,7 +127,7 @@ export default function AutomationsPage() {
       case "client_status_change":
         return (
           <div className="space-y-1.5">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Risco</label>
+            <label className="text-[10px] text-muted-foreground">Tipo de Risco</label>
             <select
               value={triggerConfig.status || "at_risk"}
               onChange={(e) => setTriggerConfig({ status: e.target.value })}
@@ -141,7 +141,7 @@ export default function AutomationsPage() {
       case "content_approval_pending":
         return (
           <div className="space-y-1.5">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">SLA de Aprovacao (horas)</label>
+            <label className="text-[10px] text-muted-foreground">SLA de Aprovacao (horas)</label>
             <div className="flex items-center gap-2">
               <input type="number" min="1" value={triggerConfig.hours || "48"}
                 onChange={(e) => setTriggerConfig({ hours: e.target.value })}
@@ -154,7 +154,7 @@ export default function AutomationsPage() {
       case "budget_threshold":
         return (
           <div className="space-y-1.5">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Percentual Critico (%)</label>
+            <label className="text-[10px] text-muted-foreground">Percentual Critico (%)</label>
             <div className="flex items-center gap-2">
               <input type="number" min="50" max="100" value={triggerConfig.percent || "90"}
                 onChange={(e) => setTriggerConfig({ percent: e.target.value })}
@@ -167,7 +167,7 @@ export default function AutomationsPage() {
       case "onboarding_stalled":
         return (
           <div className="space-y-3">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider">SLA por Fase do Onboarding</label>
+            <label className="text-[10px] text-muted-foreground">SLA por Fase do Onboarding</label>
             {ONBOARDING_PHASES.map((phase) => (
               <div key={phase.id} className="flex items-center gap-3 p-3 rounded-xl bg-background border border-border">
                 <span className="text-lg shrink-0">{phase.icon}</span>
@@ -197,19 +197,19 @@ export default function AutomationsPage() {
 
   return (
     <div className="p-6 space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      {/* Header — pr-12 reserva o espaço do sino fixo do AppShell */}
+      <div className="flex items-center justify-between gap-4 pr-12">
         <div>
           <h1 className="text-xl font-bold text-foreground flex items-center gap-3">
             <Zap size={22} className="text-brand" />
-            Automacoes & SLAs
+            Automações & SLAs
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Regras de negocio automaticas com SLAs editaveis
+            Regras de negócio automáticas com SLAs editáveis
           </p>
         </div>
         <button onClick={openCreate}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary transition-all">
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-all">
           <Plus size={16} /> Nova Regra
         </button>
       </div>
@@ -218,8 +218,8 @@ export default function AutomationsPage() {
       <div className="grid grid-cols-3 gap-4">
         {[
           { value: automationRules.length, label: "Total de regras", icon: Zap, color: "text-brand", bg: "bg-brand/10" },
-          { value: activeCount, label: "Regras ativas", icon: Power, color: "text-emerald-400", bg: "bg-emerald-500/10" },
-          { value: totalTriggers, label: "Vezes disparadas", icon: Activity, color: "text-amber-400", bg: "bg-amber-500/10" },
+          { value: activeCount, label: "Regras ativas", icon: Power, color: "text-lone-success", bg: "bg-emerald-500/10" },
+          { value: totalTriggers, label: "Vezes disparadas", icon: Activity, color: "text-lone-warning", bg: "bg-amber-500/10" },
         ].map((stat) => {
           const Icon = stat.icon;
           return (
@@ -228,7 +228,7 @@ export default function AutomationsPage() {
                 <Icon size={18} className={stat.color} />
               </div>
               <div>
-                <p className={`text-2xl font-bold ${stat.color} tabular-nums`}>{stat.value}</p>
+                <p className="text-2xl font-semibold text-foreground tabular-nums">{stat.value}</p>
                 <p className="text-xs text-muted-foreground">{stat.label}</p>
               </div>
             </div>
@@ -245,11 +245,11 @@ export default function AutomationsPage() {
 
         {automationRules.length === 0 ? (
           <div className="card text-center py-12">
-            <div className="w-14 h-14 rounded-2xl bg-zinc-900/50 flex items-center justify-center mx-auto mb-4">
+            <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-4">
               <Zap size={24} strokeWidth={1.2} className="text-muted-foreground" />
             </div>
             <p className="text-sm text-muted-foreground">Nenhuma regra configurada</p>
-            <p className="text-xs text-muted-foreground mt-1">O silencio antes da automacao.</p>
+            <p className="text-xs text-muted-foreground mt-1">Crie a primeira regra para automatizar alertas e SLAs.</p>
             <button onClick={openCreate} className="mt-4 text-xs text-brand hover:underline">
               Criar primeira regra
             </button>
@@ -276,7 +276,7 @@ export default function AutomationsPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold text-foreground text-sm">{rule.name}</h3>
                         {rule.enabled ? (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Ativa</span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-lone-success border border-emerald-500/20">Ativa</span>
                         ) : (
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">Inativa</span>
                         )}
@@ -324,7 +324,7 @@ export default function AutomationsPage() {
                     </button>
                     <button onClick={() => toggleAutomationRule(rule.id)}
                       className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                        rule.enabled ? "text-emerald-400 hover:bg-emerald-500/10" : "text-muted-foreground hover:bg-muted"
+                        rule.enabled ? "text-lone-success hover:bg-emerald-500/10" : "text-muted-foreground hover:bg-muted"
                       }`}
                       title={rule.enabled ? "Desativar" : "Ativar"}>
                       {rule.enabled ? <Power size={15} /> : <PowerOff size={15} />}
@@ -332,7 +332,7 @@ export default function AutomationsPage() {
                     {confirmDelete === rule.id ? (
                       <div className="flex items-center gap-1">
                         <button onClick={() => handleDelete(rule.id)}
-                          className="px-2 py-1 rounded-lg text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20">
+                          className="px-2 py-1 rounded-lg text-[10px] bg-red-500/10 text-lone-danger border border-red-500/20 hover:bg-red-500/20">
                           Sim
                         </button>
                         <button onClick={() => setConfirmDelete(null)}
@@ -342,7 +342,7 @@ export default function AutomationsPage() {
                       </div>
                     ) : (
                       <button onClick={() => setConfirmDelete(rule.id)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-all"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-lone-danger hover:bg-red-500/10 transition-all"
                         title="Excluir">
                         <Trash2 size={14} />
                       </button>
@@ -359,9 +359,8 @@ export default function AutomationsPage() {
       {showCreate && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => { setShowCreate(false); setEditingRule(null); }} />
-          <div className="relative w-full max-w-lg mx-4 bg-background border border-border rounded-2xl shadow-[0_8px_40px_rgba(0,0,0,0.5)] animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="h-px w-full bg-gradient-to-r from-transparent via-brand/30 to-transparent shrink-0" />
-
+          <div className="relative w-full max-w-lg mx-4 bg-background border border-border rounded-2xl shadow-2xl animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
+            
             <div className="p-6 space-y-5 overflow-y-auto flex-1">
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -374,7 +373,7 @@ export default function AutomationsPage() {
                   </p>
                 </div>
                 <button onClick={() => { setShowCreate(false); setEditingRule(null); }}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/5">
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent">
                   <X size={16} />
                 </button>
               </div>
@@ -382,14 +381,14 @@ export default function AutomationsPage() {
               {/* Name + Description */}
               <div className="grid grid-cols-1 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Nome da Regra</label>
+                  <label className="text-[10px] text-muted-foreground">Nome da Regra</label>
                   <input value={name} onChange={(e) => setName(e.target.value)}
                     placeholder="Ex: SLA de Onboarding (7 Dias)"
                     className="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none transition-all"
                     autoFocus />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Descricao</label>
+                  <label className="text-[10px] text-muted-foreground">Descricao</label>
                   <input value={description} onChange={(e) => setDescription(e.target.value)}
                     placeholder="O que essa regra monitora?"
                     className="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none transition-all" />
@@ -398,7 +397,7 @@ export default function AutomationsPage() {
 
               {/* Trigger selector */}
               <div className="space-y-1.5">
-                <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Gatilho</label>
+                <label className="text-[10px] text-muted-foreground">Gatilho</label>
                 <div className="grid grid-cols-1 gap-1.5">
                   {(Object.entries(TRIGGER_CONFIG) as [AutomationTrigger, typeof TRIGGER_CONFIG[AutomationTrigger]][]).map(([key, cfg]) => {
                     const Icon = cfg.icon;
@@ -424,7 +423,7 @@ export default function AutomationsPage() {
 
               {/* Action */}
               <div className="space-y-1.5">
-                <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Acao</label>
+                <label className="text-[10px] text-muted-foreground">Acao</label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(Object.entries(ACTION_CONFIG) as [AutomationAction, typeof ACTION_CONFIG[AutomationAction]][]).map(([key, cfg]) => {
                     const Icon = cfg.icon;
@@ -445,7 +444,7 @@ export default function AutomationsPage() {
               {/* Action config */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Notificar quem</label>
+                  <label className="text-[10px] text-muted-foreground">Notificar quem</label>
                   <select value={actionConfig.target || "manager"}
                     onChange={(e) => setActionConfig((prev) => ({ ...prev, target: e.target.value }))}
                     className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none">
@@ -453,7 +452,7 @@ export default function AutomationsPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Mensagem</label>
+                  <label className="text-[10px] text-muted-foreground">Mensagem</label>
                   <input value={actionConfig.message || ""} onChange={(e) => setActionConfig((prev) => ({ ...prev, message: e.target.value }))}
                     placeholder="Texto da notificacao"
                     className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none" />
@@ -464,7 +463,7 @@ export default function AutomationsPage() {
             {/* Footer */}
             <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
               <button onClick={() => { setShowCreate(false); setEditingRule(null); }}
-                className="px-4 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all">
+                className="px-4 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
                 Cancelar
               </button>
               <button onClick={handleSave} disabled={!name.trim()}

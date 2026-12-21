@@ -65,7 +65,7 @@ export default function KPICard({
         // Base
         "relative flex flex-col gap-2 rounded-xl border bg-card px-4 py-5 transition-colors duration-150",
         // Border padrão
-        emphasis ? "border-primary/40" : "border-border",
+        emphasis ? "border-brand/40" : "border-border",
         // Border esquerda azul quando emphasis
         emphasis && "before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-l-xl before:bg-primary",
         // Hover somente se clicável

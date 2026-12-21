@@ -231,7 +231,7 @@ export default function EditClientModal({ client, onClose }: Props) {
                 ]).map((opt) => (
                   <button key={opt.value} type="button" onClick={() => set("serviceType", opt.value)}
                     className={`flex items-center gap-2 p-2.5 rounded-lg border text-left transition-all text-xs ${
-                      form.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06] text-white" : "border-white/[0.06] text-muted-foreground hover:border-white/[0.12]"
+                      form.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06] text-foreground" : "border-border text-muted-foreground hover:border-brand/30"
                     }`}>
                     <span>{opt.icon}</span> {opt.label}
                   </button>
@@ -291,7 +291,7 @@ export default function EditClientModal({ client, onClose }: Props) {
             <div className="space-y-4 animate-fade-in">
               {/* Conta de Anúncio Meta — apenas admin/manager */}
               {isAdmin && (
-                <div className="rounded-lg border border-[#1e2a3a] bg-[#0a0f1a] p-3 space-y-2">
+                <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
                   <p className="text-[10px] text-brand uppercase tracking-wider flex items-center gap-1.5">
                     <Facebook size={10} /> Conta de Anúncio Meta (Portal de Resultados)
                   </p>

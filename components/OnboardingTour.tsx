@@ -158,9 +158,9 @@ export default function OnboardingTour() {
 
       {/* Tooltip */}
       <div className={`absolute ${getTooltipPosition()} w-full max-w-md mx-4`}>
-        <div className="bg-card border border-border rounded-2xl overflow-hidden animate-fade-in">
+        <div className="bg-popover border border-border rounded-2xl overflow-hidden shadow-2xl animate-fade-in">
           {/* Top glow */}
-          <div className="h-px w-full bg-gradient-to-r from-transparent via-brand/60 to-transparent" />
+          <div className="h-0.5 w-full bg-brand/60" />
 
           <div className="p-6">
             {/* Icon + Close */}
@@ -170,14 +170,14 @@ export default function OnboardingTour() {
               </div>
               <button
                 onClick={skip}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
               >
                 <X size={16} />
               </button>
             </div>
 
             {/* Content */}
-            <h2 className="text-lg font-bold text-foreground mb-2">{current.title}</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground mb-2">{current.title}</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">{current.description}</p>
 
             {/* Progress dots */}
@@ -202,7 +202,7 @@ export default function OnboardingTour() {
                 {!isFirst && (
                   <button
                     onClick={prev}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
                   >
                     <ChevronLeft size={14} /> Anterior
                   </button>
@@ -219,9 +219,9 @@ export default function OnboardingTour() {
                 )}
                 <button
                   onClick={next}
-                  className="flex items-center gap-1 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-brand/80 transition-all"
+                  className="flex items-center gap-1 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-all"
                 >
-                  {isLast ? "Comecar!" : "Proximo"} <ChevronRight size={14} />
+                  {isLast ? "Começar" : "Próximo"} <ChevronRight size={14} />
                 </button>
               </div>
             </div>

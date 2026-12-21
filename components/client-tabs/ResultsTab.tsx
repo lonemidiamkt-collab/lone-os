@@ -194,7 +194,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
   const lastInteraction = interactions[0];
   const daysSinceInteraction = lastInteraction ? Math.ceil((Date.now() - new Date(lastInteraction.loggedAt).getTime()) / 86400000) : null;
 
-  if (loading) return <div className="flex justify-center py-10"><Loader2 size={20} className="text-primary animate-spin" /></div>;
+  if (loading) return <div className="flex justify-center py-10"><Loader2 size={20} className="text-brand animate-spin" /></div>;
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -203,22 +203,22 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
         {/* TTV */}
         <div className={`card flex items-center gap-3 ${waitingTTV ? "border-amber-500/20" : "border-border"}`}>
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${waitingTTV ? "bg-amber-500/10" : "bg-emerald-500/15"}`}>
-            {waitingTTV ? <Zap size={18} className="text-amber-400" /> : <Check size={18} className="text-emerald-500" />}
+            {waitingTTV ? <Zap size={18} className="text-lone-warning" /> : <Check size={18} className="text-lone-success" />}
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground">Time to Value</p>
             {waitingTTV ? (
-              <p className="text-lg font-bold text-amber-400">{daysSinceJoin}d</p>
+              <p className="text-lg font-bold text-lone-warning">{daysSinceJoin}d</p>
             ) : (
-              <p className="text-lg font-bold text-emerald-400">{ttvDays}d</p>
+              <p className="text-lg font-bold text-lone-success">{ttvDays}d</p>
             )}
           </div>
         </div>
 
         {/* Total Investment */}
         <div className="card flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-            <DollarSign size={18} className="text-primary" />
+          <div className="w-10 h-10 rounded-xl bg-brand/10 flex items-center justify-center">
+            <DollarSign size={18} className="text-brand" />
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground">Investimento Total</p>
@@ -229,7 +229,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
         {/* Total Revenue */}
         <div className="card flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center">
-            <TrendingUp size={18} className="text-emerald-500" />
+            <TrendingUp size={18} className="text-lone-success" />
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground">Faturamento Total</p>
@@ -239,12 +239,12 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
 
         {/* ROI */}
         <div className={`card flex items-center gap-3 ${avgROI < 0 ? "border-red-500/20" : ""}`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${avgROI >= 100 ? "bg-emerald-500/15" : avgROI >= 0 ? "bg-primary/10" : "bg-red-500/10"}`}>
-            {avgROI >= 0 ? <ArrowUp size={18} className="text-emerald-500" /> : <ArrowDown size={18} className="text-red-500" />}
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${avgROI >= 100 ? "bg-emerald-500/15" : avgROI >= 0 ? "bg-brand/10" : "bg-red-500/10"}`}>
+            {avgROI >= 0 ? <ArrowUp size={18} className="text-lone-success" /> : <ArrowDown size={18} className="text-lone-danger" />}
           </div>
           <div>
             <p className="text-[10px] text-muted-foreground">ROI Medio</p>
-            <p className={`text-lg font-bold ${avgROI >= 100 ? "text-emerald-400" : avgROI >= 0 ? "text-foreground" : "text-red-400"}`}>{avgROI}%</p>
+            <p className={`text-lg font-bold ${avgROI >= 100 ? "text-lone-success" : avgROI >= 0 ? "text-foreground" : "text-lone-danger"}`}>{avgROI}%</p>
           </div>
         </div>
       </div>
@@ -252,7 +252,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       {/* Aha! Moment button */}
       {waitingTTV && isAdmin && (
         <button onClick={handleAhaMoment} disabled={ahaSaving}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-brand to-brand text-white text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
           {ahaSaving ? <Loader2 size={16} className="animate-spin" /> : <Star size={16} />}
           {ahaSaving ? "Registrando..." : `Aha! Momento — Marcar Primeiro Resultado (${daysSinceJoin} dias)`}
         </button>
@@ -261,15 +261,15 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       {/* Frequency alert */}
       {daysSinceInteraction !== null && daysSinceInteraction > 15 && (
         <div className="rounded-xl border border-red-500/20 bg-red-500/[0.03] p-3 flex items-center gap-2">
-          <AlertTriangle size={14} className="text-red-400 shrink-0" />
-          <p className="text-xs text-red-400">Cliente sem interacao ha <span className="font-bold">{daysSinceInteraction} dias</span> — Risco de churn</p>
+          <AlertTriangle size={14} className="text-lone-danger shrink-0" />
+          <p className="text-xs text-lone-danger">Cliente sem interacao ha <span className="font-bold">{daysSinceInteraction} dias</span> — Risco de churn</p>
         </div>
       )}
 
       {/* Actions */}
       <div className="flex items-center gap-2">
         <button onClick={() => setShowAddRecord(true)}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 border border-primary/20 transition-colors">
+          className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-brand/10 text-brand text-xs font-medium hover:bg-brand/20 border border-brand/20 transition-colors">
           <DollarSign size={12} /> Inserir Faturamento
         </button>
         <button onClick={() => setShowAddInteraction(true)}
@@ -281,9 +281,9 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       {/* Error feedback */}
       {saveError && (
         <div className="rounded-xl border border-red-500/20 bg-red-500/[0.03] p-3 flex items-center gap-2">
-          <AlertTriangle size={14} className="text-red-400 shrink-0" />
-          <p className="text-xs text-red-400">{saveError}</p>
-          <button onClick={() => setSaveError("")} className="ml-auto text-red-400/50 hover:text-red-400"><X size={12} /></button>
+          <AlertTriangle size={14} className="text-lone-danger shrink-0" />
+          <p className="text-xs text-lone-danger">{saveError}</p>
+          <button onClick={() => setSaveError("")} className="ml-auto text-red-400/50 hover:text-lone-danger"><X size={12} /></button>
         </div>
       )}
 
@@ -291,23 +291,23 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       {records.length > 0 && (
         <div className="card space-y-3">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <TrendingUp size={14} className="text-primary" /> Investimento vs Faturamento
+            <TrendingUp size={14} className="text-brand" /> Investimento vs Faturamento
           </h3>
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e1e2a" />
-                <XAxis dataKey="month" tick={{ fill: "#71717a", fontSize: 11 }} axisLine={{ stroke: "#1e1e2a" }} />
-                <YAxis tick={{ fill: "#71717a", fontSize: 11 }} axisLine={{ stroke: "#1e1e2a" }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="month" tick={{ fill: "var(--lone-text-tertiary)", fontSize: 11 }} axisLine={{ stroke: "var(--border)" }} />
+                <YAxis tick={{ fill: "var(--lone-text-tertiary)", fontSize: 11 }} axisLine={{ stroke: "var(--border)" }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: "#1a1a24", border: "1px solid #1e1e2a", borderRadius: 12, fontSize: 12 }}
-                  labelStyle={{ color: "#71717a" }}
+                  contentStyle={{ backgroundColor: "var(--lone-bg-elevated)", color: "var(--lone-text-primary)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12 }}
+                  labelStyle={{ color: "var(--lone-text-tertiary)" }}
                   formatter={(v, name) => [formatCurrency(Number(v)), String(name)]}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <ReferenceLine y={0} stroke="#1e1e2a" />
-                <Line type="monotone" dataKey="Investimento" stroke="#0d4af5" strokeWidth={2} dot={{ fill: "#0d4af5", r: 4 }} />
-                <Line type="monotone" dataKey="Faturamento" stroke="#10b981" strokeWidth={2} dot={{ fill: "#10b981", r: 4 }} />
+                <ReferenceLine y={0} stroke="var(--border)" />
+                <Line type="monotone" dataKey="Investimento" stroke="var(--chart-1)" strokeWidth={2} dot={{ fill: "var(--chart-1)", r: 4 }} />
+                <Line type="monotone" dataKey="Faturamento" stroke="var(--lone-success)" strokeWidth={2} dot={{ fill: "var(--lone-success)", r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -326,9 +326,9 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
                   <span className="text-xs text-muted-foreground w-16 shrink-0 font-mono">{r.month}</span>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-4 text-xs">
-                      <span className="text-primary">Inv: {formatCurrency(r.investment)}</span>
-                      <span className="text-emerald-400">Fat: {formatCurrency(r.revenue)}</span>
-                      <span className={`font-medium ${r.roi !== null && r.roi >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                      <span className="text-brand">Inv: {formatCurrency(r.investment)}</span>
+                      <span className="text-lone-success">Fat: {formatCurrency(r.revenue)}</span>
+                      <span className={`font-medium ${r.roi !== null && r.roi >= 0 ? "text-lone-success" : "text-lone-danger"}`}>
                         ROI: {r.roi !== null ? `${r.roi}%` : "—"}
                       </span>
                     </div>
@@ -349,13 +349,13 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       <div className="card space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <MessageCircle size={14} className="text-primary" /> Historico de Interacoes
+            <MessageCircle size={14} className="text-brand" /> Historico de Interacoes
           </h3>
           {daysSinceInteraction !== null && (
             <span className={`text-[10px] px-2 py-0.5 rounded border ${
-              daysSinceInteraction <= 7 ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" :
-              daysSinceInteraction <= 15 ? "text-amber-400 bg-amber-500/10 border-amber-500/20" :
-              "text-red-400 bg-red-500/10 border-red-500/20"
+              daysSinceInteraction <= 7 ? "text-lone-success bg-emerald-500/10 border-emerald-500/20" :
+              daysSinceInteraction <= 15 ? "text-lone-warning bg-amber-500/10 border-amber-500/20" :
+              "text-lone-danger bg-red-500/10 border-red-500/20"
             }`}>Ultima: {daysSinceInteraction}d atras</span>
           )}
         </div>
@@ -367,7 +367,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
               <div key={i.id} className="flex items-start gap-2 py-1.5 text-xs">
                 <span className="text-muted-foreground shrink-0 w-20 font-mono">{new Date(i.loggedAt).toLocaleDateString("pt-BR")}</span>
                 <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] ${
-                  i.type === "alinhamento" ? "bg-primary/10 text-primary" : i.type === "suporte" ? "bg-amber-500/10 text-amber-400" : "bg-zinc-500/10 text-muted-foreground"
+                  i.type === "alinhamento" ? "bg-brand/10 text-brand" : i.type === "suporte" ? "bg-amber-500/10 text-lone-warning" : "bg-muted text-muted-foreground"
                 }`}>{i.type}</span>
                 <span className="text-foreground">{i.summary}</span>
                 <span className="text-muted-foreground ml-auto shrink-0">{i.loggedBy}</span>
@@ -383,29 +383,29 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
           <div className="bg-card border border-border rounded-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-border flex items-center justify-between">
               <h3 className="font-semibold text-foreground text-sm">Inserir Faturamento Mensal</h3>
-              <button onClick={() => setShowAddRecord(false)} className="text-muted-foreground hover:text-white"><X size={16} /></button>
+              <button onClick={() => setShowAddRecord(false)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
             </div>
             <div className="p-5 space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground">Mes</label>
                 <input type="month" value={form.month} onChange={(e) => setForm((p) => ({ ...p, month: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary/50" />
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs text-muted-foreground">Investimento (R$)</label>
                   <input type="number" value={form.investment} onChange={(e) => setForm((p) => ({ ...p, investment: e.target.value }))}
-                    placeholder="0.00" className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary/50" />
+                    placeholder="0.00" className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs text-muted-foreground">Faturamento (R$)</label>
                   <input type="number" value={form.revenue} onChange={(e) => setForm((p) => ({ ...p, revenue: e.target.value }))}
-                    placeholder="0.00" className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary/50" />
+                    placeholder="0.00" className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
                 </div>
               </div>
               {form.investment && form.revenue && Number(form.investment) > 0 && (
                 <div className={`rounded-lg p-3 text-center ${calcROI(Number(form.revenue), Number(form.investment))! >= 0 ? "bg-emerald-500/10 border border-emerald-500/20" : "bg-red-500/10 border border-red-500/20"}`}>
-                  <p className={`text-lg font-bold ${calcROI(Number(form.revenue), Number(form.investment))! >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                  <p className={`text-lg font-bold ${calcROI(Number(form.revenue), Number(form.investment))! >= 0 ? "text-lone-success" : "text-lone-danger"}`}>
                     ROI: {calcROI(Number(form.revenue), Number(form.investment))}%
                   </p>
                 </div>
@@ -414,13 +414,13 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
                 <label className="text-xs text-muted-foreground">Estrategia / Observacao</label>
                 <textarea value={form.strategyNote} onChange={(e) => setForm((p) => ({ ...p, strategyNote: e.target.value }))}
                   rows={2} placeholder="Ex: Campanha de Black Friday gerou pico de vendas..."
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary/50 resize-none" />
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50 resize-none" />
               </div>
             </div>
             <div className="p-5 border-t border-border flex gap-2">
               <button onClick={() => setShowAddRecord(false)} className="btn-ghost flex-1 text-sm border border-border">Cancelar</button>
               <button onClick={handleAddRecord} disabled={saving || !form.investment}
-                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/80 text-white text-sm font-medium disabled:opacity-50">
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium disabled:opacity-50">
                 {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Salvar
               </button>
             </div>
@@ -434,7 +434,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
           <div className="bg-card border border-border rounded-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-border flex items-center justify-between">
               <h3 className="font-semibold text-foreground text-sm">Registrar Interacao</h3>
-              <button onClick={() => setShowAddInteraction(false)} className="text-muted-foreground hover:text-white"><X size={16} /></button>
+              <button onClick={() => setShowAddInteraction(false)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
             </div>
             <div className="p-5 space-y-4">
               <div className="space-y-1.5">
@@ -443,7 +443,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
                   {[{ v: "alinhamento", l: "Alinhamento" }, { v: "suporte", l: "Suporte" }, { v: "feedback", l: "Feedback" }].map((o) => (
                     <button key={o.v} onClick={() => setInteractionForm((p) => ({ ...p, type: o.v }))}
                       className={`flex-1 py-2 rounded-lg border text-xs transition-all ${
-                        interactionForm.type === o.v ? "border-primary/50 bg-primary/10 text-white" : "border-border text-muted-foreground"
+                        interactionForm.type === o.v ? "border-brand/50 bg-brand/10 text-foreground" : "border-border text-muted-foreground"
                       }`}>{o.l}</button>
                   ))}
                 </div>
@@ -452,13 +452,13 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
                 <label className="text-xs text-muted-foreground">Resumo</label>
                 <textarea value={interactionForm.summary} onChange={(e) => setInteractionForm((p) => ({ ...p, summary: e.target.value }))}
                   rows={3} placeholder="O que foi discutido ou resolvido..."
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary/50 resize-none" />
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50 resize-none" />
               </div>
             </div>
             <div className="p-5 border-t border-border flex gap-2">
               <button onClick={() => setShowAddInteraction(false)} className="btn-ghost flex-1 text-sm border border-border">Cancelar</button>
               <button onClick={handleAddInteraction} disabled={saving || !interactionForm.summary.trim()}
-                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/80 text-white text-sm font-medium disabled:opacity-50">
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium disabled:opacity-50">
                 {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Registrar
               </button>
             </div>

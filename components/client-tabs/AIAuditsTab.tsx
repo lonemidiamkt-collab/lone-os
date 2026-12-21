@@ -27,10 +27,10 @@ interface Audit {
 }
 
 const STATUS_CONFIG = {
-  otimo:   { color: "text-emerald-400", bg: "bg-emerald-500/[0.08]", border: "border-emerald-500/30", label: "Ótimo" },
+  otimo:   { color: "text-lone-success", bg: "bg-emerald-500/[0.08]", border: "border-emerald-500/30", label: "Ótimo" },
   bom:     { color: "text-brand", bg: "bg-brand/[0.08]", border: "border-brand/30", label: "Bom" },
-  atencao: { color: "text-amber-400", bg: "bg-amber-500/[0.08]", border: "border-amber-500/30", label: "Atenção" },
-  critico: { color: "text-red-400", bg: "bg-red-500/[0.08]", border: "border-red-500/30", label: "Crítico" },
+  atencao: { color: "text-lone-warning", bg: "bg-amber-500/[0.08]", border: "border-amber-500/30", label: "Atenção" },
+  critico: { color: "text-lone-danger", bg: "bg-red-500/[0.08]", border: "border-red-500/30", label: "Crítico" },
 };
 
 const INSIGHT_ICONS = {
@@ -41,9 +41,9 @@ const INSIGHT_ICONS = {
 };
 
 const INSIGHT_COLORS = {
-  positivo: "text-emerald-400",
-  alerta: "text-amber-400",
-  critico: "text-red-400",
+  positivo: "text-lone-success",
+  alerta: "text-lone-warning",
+  critico: "text-lone-danger",
   sugestao: "text-brand",
 };
 
@@ -92,7 +92,7 @@ export default function AIAuditsTab({ clientId, isAdmin }: Props) {
   if (loading) {
     return (
       <div className="card flex items-center justify-center py-12 animate-fade-in">
-        <Loader2 size={20} className="text-primary animate-spin" />
+        <Loader2 size={20} className="text-brand animate-spin" />
       </div>
     );
   }
@@ -100,8 +100,8 @@ export default function AIAuditsTab({ clientId, isAdmin }: Props) {
   if (audits.length === 0) {
     return (
       <div className="card text-center py-16 animate-fade-in">
-        <div className="w-12 h-12 mx-auto rounded-xl bg-primary/10 flex items-center justify-center mb-3">
-          <Brain size={22} className="text-primary" />
+        <div className="w-12 h-12 mx-auto rounded-xl bg-brand/10 flex items-center justify-center mb-3">
+          <Brain size={22} className="text-brand" />
         </div>
         <p className="text-sm font-medium text-foreground">Nenhuma análise gerada ainda</p>
         <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
@@ -116,10 +116,10 @@ export default function AIAuditsTab({ clientId, isAdmin }: Props) {
   return (
     <div className="space-y-5 animate-fade-in">
       {/* ── Header explicativo ── */}
-      <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/[0.05] to-transparent p-5">
+      <div className="rounded-xl border border-brand/20 bg-gradient-to-br from-brand/[0.05] to-transparent p-5">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
-            <Brain size={18} className="text-primary" />
+          <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
+            <Brain size={18} className="text-brand" />
           </div>
           <div className="flex-1">
             <p className="text-sm font-semibold text-foreground">Lone AI — Análise de Performance</p>
@@ -131,7 +131,7 @@ export default function AIAuditsTab({ clientId, isAdmin }: Props) {
           {isAdmin && (
             <button
               onClick={loadAudits}
-              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1 shrink-0"
+              className="text-xs text-muted-foreground hover:text-brand flex items-center gap-1 shrink-0"
               title="Recarregar"
             >
               <RefreshCw size={11} /> Atualizar
@@ -157,7 +157,7 @@ export default function AIAuditsTab({ clientId, isAdmin }: Props) {
               onClick={() => setExpandedId(expandedId === audit.id ? null : audit.id)}
               className="w-full text-left"
             >
-              <div className="card hover:border-primary/30 transition-colors">
+              <div className="card hover:border-brand/30 transition-colors">
                 <div className="flex items-center gap-3">
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${audit.status ? STATUS_CONFIG[audit.status].bg : "bg-muted"}`}>
                     <Brain size={14} className={audit.status ? STATUS_CONFIG[audit.status].color : "text-muted-foreground"} />

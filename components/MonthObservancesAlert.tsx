@@ -18,13 +18,13 @@ interface ObservanceFromApi {
 const MONTHS_PT = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
 const CATEGORY_VISUAL: Record<HolidayCategory, { color: string; bg: string; border: string; label: string; Icon: typeof Flag }> = {
-  national:        { color: "text-amber-300", bg: "bg-amber-500/10", border: "border-amber-500/20", label: "Feriado nacional", Icon: Flag },
-  estadual:        { color: "text-orange-300", bg: "bg-orange-500/10", border: "border-orange-500/20", label: "Feriado estadual", Icon: Flag },
-  municipal:       { color: "text-lime-300", bg: "bg-lime-500/10", border: "border-lime-500/20", label: "Feriado municipal", Icon: Flag },
-  comercial:       { color: "text-pink-300", bg: "bg-pink-500/10", border: "border-pink-500/20", label: "Comercial", Icon: Heart },
-  cultural:        { color: "text-purple-300", bg: "bg-purple-500/10", border: "border-purple-500/20", label: "Cultural", Icon: Sparkles },
-  awareness_month: { color: "text-rose-300", bg: "bg-rose-500/10", border: "border-rose-500/20", label: "Awareness", Icon: Heart },
-  profissao:       { color: "text-cyan-300", bg: "bg-cyan-500/10", border: "border-cyan-500/20", label: "Profissão", Icon: Sparkles },
+  national:        { color: "text-amber-700 dark:text-amber-300", bg: "bg-amber-500/10", border: "border-amber-500/20", label: "Feriado nacional", Icon: Flag },
+  estadual:        { color: "text-orange-700 dark:text-orange-300", bg: "bg-orange-500/10", border: "border-orange-500/20", label: "Feriado estadual", Icon: Flag },
+  municipal:       { color: "text-lime-700 dark:text-lime-300", bg: "bg-lime-500/10", border: "border-lime-500/20", label: "Feriado municipal", Icon: Flag },
+  comercial:       { color: "text-pink-700 dark:text-pink-300", bg: "bg-pink-500/10", border: "border-pink-500/20", label: "Comercial", Icon: Heart },
+  cultural:        { color: "text-purple-700 dark:text-purple-300", bg: "bg-purple-500/10", border: "border-purple-500/20", label: "Cultural", Icon: Sparkles },
+  awareness_month: { color: "text-rose-700 dark:text-rose-300", bg: "bg-rose-500/10", border: "border-rose-500/20", label: "Awareness", Icon: Heart },
+  profissao:       { color: "text-cyan-700 dark:text-cyan-300", bg: "bg-cyan-500/10", border: "border-cyan-500/20", label: "Profissão", Icon: Sparkles },
 };
 
 interface Props {
@@ -116,7 +116,7 @@ export default function MonthObservancesAlert({ year, month, nichos = [], uf, ci
 
   if (compact) {
     return (
-      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 mb-4">
+      <div className="rounded-xl border border-border bg-card p-3 mb-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{headerTitle}</span>
           {awarenessMonths.map((o) => {
@@ -144,7 +144,7 @@ export default function MonthObservancesAlert({ year, month, nichos = [], uf, ci
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 mb-4">
+    <div className="rounded-xl border border-border bg-card p-4 mb-4">
       <div className="flex items-center gap-2 mb-3">
         <Sparkles size={14} className="text-brand" />
         <h3 className="text-sm font-semibold text-foreground">{headerTitle}</h3>
@@ -172,10 +172,10 @@ export default function MonthObservancesAlert({ year, month, nichos = [], uf, ci
             const v = CATEGORY_VISUAL[o.category];
             const day = parseInt(o.date.slice(8, 10), 10);
             return (
-              <div key={`${o.date}-${o.name}`} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md ${v.bg} border ${v.border}`}>
-                <span className={`${v.color} text-base font-bold w-6 text-center shrink-0`}>{String(day).padStart(2, "0")}</span>
+              <div key={`${o.date}-${o.name}`} className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-muted/60 border border-border">
+                <span className={`${v.color} text-sm font-semibold tabular-nums w-6 text-center shrink-0`}>{String(day).padStart(2, "0")}</span>
                 <v.Icon size={11} className={`${v.color} shrink-0`} />
-                <span className={`text-xs ${v.color} truncate`}>{o.name}</span>
+                <span className="text-xs text-foreground truncate" title={v.label}>{o.name}</span>
               </div>
             );
           })}

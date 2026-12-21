@@ -58,11 +58,11 @@ const WeeklyAttention = React.forwardRef<HTMLDivElement, WeeklyAttentionProps>(
               )}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--lone-warning)] shrink-0" aria-hidden="true" />
-              <span className="text-lone-body font-inter text-lone-text-primary group-hover:text-lone-text-primary">
+              <span className="text-[13px] leading-normal font-inter text-lone-text-primary group-hover:text-lone-text-primary">
                 {client.name}
               </span>
               {client.industry && (
-                <span className="text-lone-caption font-inter text-lone-text-tertiary hidden sm:inline">
+                <span className="text-[11px] leading-[1.4] font-inter text-lone-text-tertiary hidden sm:inline">
                   {client.industry}
                 </span>
               )}

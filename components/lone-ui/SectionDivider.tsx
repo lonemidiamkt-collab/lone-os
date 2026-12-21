@@ -15,7 +15,7 @@ const SectionDivider = React.forwardRef<HTMLDivElement, SectionDividerProps>(
         {...props}
       >
         {/* Eyebrow label */}
-        <span className="text-lone-eyebrow font-inter font-medium uppercase tracking-[1.5px] text-lone-text-tertiary shrink-0 leading-none">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-lone-text-tertiary shrink-0 leading-none">
           {label}
         </span>
 

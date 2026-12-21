@@ -23,10 +23,10 @@ interface AnalysisResult {
 }
 
 const STATUS_CONFIG = {
-  otimo:   { color: "text-emerald-400", bg: "bg-emerald-500/[0.08]", border: "border-emerald-500/[0.15]", label: "Otimo" },
+  otimo:   { color: "text-lone-success", bg: "bg-emerald-500/[0.08]", border: "border-emerald-500/[0.15]", label: "Otimo" },
   bom:     { color: "text-brand", bg: "bg-brand/[0.08]", border: "border-brand/[0.15]", label: "Bom" },
-  atencao: { color: "text-amber-400", bg: "bg-amber-500/[0.08]", border: "border-amber-500/[0.15]", label: "Atencao" },
-  critico: { color: "text-red-400", bg: "bg-red-500/[0.08]", border: "border-red-500/[0.15]", label: "Critico" },
+  atencao: { color: "text-lone-warning", bg: "bg-amber-500/[0.08]", border: "border-amber-500/[0.15]", label: "Atencao" },
+  critico: { color: "text-lone-danger", bg: "bg-red-500/[0.08]", border: "border-red-500/[0.15]", label: "Critico" },
 };
 
 const INSIGHT_ICONS = {
@@ -37,9 +37,9 @@ const INSIGHT_ICONS = {
 };
 
 const INSIGHT_COLORS = {
-  positivo: "text-emerald-400",
-  alerta: "text-amber-400",
-  critico: "text-red-400",
+  positivo: "text-lone-success",
+  alerta: "text-lone-warning",
+  critico: "text-lone-danger",
   sugestao: "text-brand",
 };
 
@@ -129,11 +129,11 @@ export default function AdsInsightCard({ clientName, clientId, campaigns, period
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-red-500/10 flex items-center justify-center">
-              <AlertCircle size={18} className="text-red-400" />
+              <AlertCircle size={18} className="text-lone-danger" />
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground">Erro na analise</h3>
-              <p className="text-[10px] text-red-400">{error}</p>
+              <p className="text-[10px] text-lone-danger">{error}</p>
             </div>
           </div>
           <button onClick={analyze}

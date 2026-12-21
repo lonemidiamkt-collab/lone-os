@@ -54,12 +54,12 @@ export default function ClientNPS({ clientId, currentUser }: Props) {
           <button key={v} onClick={() => rate(v)} onMouseEnter={() => setHover(v)} onMouseLeave={() => setHover(null)}
             disabled={saving}
             className="transition-transform hover:scale-110">
-            <Star size={14} className={`transition-colors ${(hover ?? score ?? 0) >= v ? "text-amber-400 fill-amber-400" : "text-muted-foreground"}`} />
+            <Star size={14} className={`transition-colors ${(hover ?? score ?? 0) >= v ? "text-lone-warning fill-amber-400" : "text-muted-foreground"}`} />
           </button>
         ))}
       </div>
       {saving && <Loader2 size={10} className="text-muted-foreground animate-spin" />}
-      {saved && <span className="text-[10px] text-emerald-400">Salvo</span>}
+      {saved && <span className="text-[10px] text-lone-success">Salvo</span>}
     </div>
   );
 }

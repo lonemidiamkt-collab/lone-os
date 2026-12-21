@@ -8,7 +8,7 @@ import type { Notice } from "@/lib/types";
 const CATEGORY_CONFIG: Record<string, { icon: typeof Bell; color: string; bg: string; label: string }> = {
   general:  { icon: Megaphone,      color: "text-brand", bg: "bg-brand/10", label: "Aviso" },
   meeting:  { icon: Calendar,       color: "text-brand",  bg: "bg-brand/10",  label: "Reunião" },
-  deadline: { icon: AlertTriangle,  color: "text-red-500",   bg: "bg-red-500/10",   label: "Prazo" },
+  deadline: { icon: AlertTriangle,  color: "text-lone-warning", bg: "bg-lone-warning/10", label: "Prazo" },
   reminder: { icon: Clock,          color: "text-brand", bg: "bg-brand/10", label: "Lembrete" },
 };
 
@@ -158,7 +158,7 @@ export default function ScheduledNoticePopup() {
   if (popups.length === 0) return null;
 
   return (
-    <div className="fixed top-20 right-4 z-[110] flex flex-col gap-3 pointer-events-none" style={{ maxWidth: 420 }}>
+    <div className="fixed top-20 right-4 z-[110] flex flex-col gap-2 pointer-events-none w-[calc(100vw-2rem)]" style={{ maxWidth: 380 }}>
       {popups.map((popup) => {
         const config = CATEGORY_CONFIG[popup.notice.category ?? "general"] ?? CATEGORY_CONFIG.general;
         const Icon = config.icon;
@@ -169,10 +169,8 @@ export default function ScheduledNoticePopup() {
         return (
           <div
             key={popup.notice.id}
-            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-2xl border shadow-2xl backdrop-blur-xl transition-all duration-300 ${
-              popup.notice.urgent
-                ? "bg-red-500/10 border-red-500/30"
-                : "bg-card/95 border-border/50"
+            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl bg-popover border border-border border-l-2 shadow-[0_16px_40px_-16px_rgba(12,21,41,0.5)] transition-all duration-300 ${
+              popup.notice.urgent ? "border-l-lone-danger" : "border-l-brand"
             } ${
               popup.dismissing
                 ? "opacity-0 translate-x-8 scale-95"
@@ -182,14 +180,17 @@ export default function ScheduledNoticePopup() {
             {/* Pulsing icon */}
             <div className={`w-10 h-10 rounded-xl ${config.bg} flex items-center justify-center shrink-0 relative`}>
               <Icon size={18} className={config.color} />
-              <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full bg-primary animate-pulse`} />
+              {popup.notice.urgent && <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-lone-danger ring-2 ring-popover" />}
             </div>
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-0.5">
-                <span className={`text-[10px] uppercase tracking-wider font-bold ${config.color}`}>
+                <span className={`text-[11px] font-semibold ${config.color}`}>
                   {config.label}
                 </span>
+                {popup.notice.urgent && (
+                  <span className="text-[10px] font-medium text-lone-danger bg-lone-danger/10 px-1.5 py-0.5 rounded">Urgente</span>
+                )}
                 {scheduledTime && (
                   <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                     {scheduledTime}
@@ -204,7 +205,7 @@ export default function ScheduledNoticePopup() {
                   {popup.notice.body}
                 </p>
               )}
-              <p className="text-[10px] text-muted-foreground/50 mt-1.5">
+              <p className="text-[11px] text-muted-foreground/70 mt-1.5">
                 por {popup.notice.createdBy}
               </p>
             </div>

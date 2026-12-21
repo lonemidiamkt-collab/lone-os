@@ -282,38 +282,41 @@ export default function Sidebar() {
       {/* Mobile backdrop */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+          className="lg:hidden fixed inset-0 z-[104] bg-black/60 backdrop-blur-[2px]"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       <aside className={cn(
-        "fixed left-0 top-0 bottom-0 z-50 flex flex-col justify-between py-5 bg-sidebar transition-all duration-[400ms]",
+        "on-navy fixed left-0 top-0 bottom-0 z-[110] flex flex-col justify-between py-5 bg-sidebar border-r border-sidebar-border transition-all duration-[400ms]",
         "ease-[cubic-bezier(0.16,1,0.3,1)]",
         expanded ? "w-[200px] items-start px-3" : "w-[72px] items-center",
         mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       )}>
-        {/* Right-edge — ultra subtle gradient border */}
-        <div className="absolute top-0 right-0 bottom-0 w-px bg-gradient-to-b from-transparent via-white/[0.04] to-transparent pointer-events-none" />
-
-        {/* Logo */}
-        <Link href="/" className="group shrink-0">
-          <div className="w-10 h-10 rounded-2xl bg-background flex items-center justify-center group-hover:scale-[1.02] transition-all duration-300 overflow-hidden">
-            <Logo className="w-6 h-6" priority />
+        {/* Logo — símbolo branco direto sobre o azul-marinho (sem moldura) */}
+        <Link href="/" className={cn("group shrink-0 flex items-center gap-2.5", expanded && "px-1")} title="Lone OS">
+          <div className="w-10 h-10 flex items-center justify-center group-hover:scale-[1.05] transition-transform duration-300">
+            <Logo className="w-9 h-9" priority white />
           </div>
+          {expanded && (
+            <span className="leading-none">
+              <span className="block text-[13px] font-semibold tracking-tight text-foreground">Lone OS</span>
+              <span className="block text-[10px] text-muted-foreground mt-1">Lone Mídia</span>
+            </span>
+          )}
         </Link>
 
         {/* Expand/Collapse toggle */}
         <button
           onClick={() => setExpanded(!expanded)}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04] transition-all mt-2 mb-1 shrink-0"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] transition-all mt-2 mb-1 shrink-0"
           title={expanded ? "Recolher menu" : "Expandir menu"}
         >
           {expanded ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
         </button>
 
         {/* Nav icons */}
-        <nav className={cn("flex flex-col gap-0.5 flex-1 justify-center", expanded ? "w-full" : "items-center")}>
+        <nav className={cn("flex flex-col gap-0.5 flex-1 min-h-0 w-full overflow-y-auto no-scrollbar py-1 [&>*:first-child]:mt-auto [&>*:last-child]:mb-auto", !expanded && "items-center")}>
           {visibleItems.map((item) => {
             const isPage    = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             const isSection = activePrimary === item.href && secondaryOpen;
@@ -324,30 +327,30 @@ export default function Sidebar() {
                 onClick={() => handlePrimaryClick(item)}
                 title={expanded ? undefined : item.label}
                 className={cn(
-                  "relative rounded-xl flex items-center transition-all duration-200 ease-out group",
+                  "relative shrink-0 rounded-xl flex items-center transition-all duration-200 ease-out group",
                   expanded ? "w-full gap-3 px-3 h-10" : "w-10 h-10 justify-center",
                   isPage
-                    ? "text-foreground"
+                    ? "text-foreground bg-foreground/[0.12]"
                     : isSection
-                    ? "text-primary bg-primary/[0.08]"
-                    : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04]"
+                    ? "text-foreground bg-foreground/[0.06]"
+                    : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06]"
                 )}
               >
-                <Icon size={17} strokeWidth={isPage ? 2.3 : 1.7} className="shrink-0" />
+                <Icon size={17} strokeWidth={isPage ? 2.1 : 1.7} className="shrink-0" />
                 {expanded && (
-                  <span className={`text-xs font-medium truncate ${isPage ? "text-foreground" : "text-muted-foreground"}`}>
+                  <span className={`text-[13px] truncate ${isPage ? "font-semibold text-foreground" : "font-medium text-muted-foreground group-hover:text-foreground"}`}>
                     {item.label}
                   </span>
                 )}
 
-                {/* Active page: blue pill on right edge */}
+                {/* Página ativa: filete de realce na borda esquerda */}
                 {isPage && (
-                  <span className="absolute right-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-primary  -mr-px" />
+                  <span className={cn("absolute top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-brand", expanded ? "left-0" : "-left-4")} />
                 )}
 
                 {/* Pulse dot for Design when there are queued requests */}
                 {item.href === "/design" && designQueued > 0 && !isPage && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-primary  animate-pulse" />
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-brand ring-2 ring-sidebar" />
                 )}
               </button>
             );
@@ -355,10 +358,10 @@ export default function Sidebar() {
         </nav>
 
         {/* Bottom controls */}
-        <div className="flex flex-col items-center gap-1 shrink-0">
+        <div className={cn("flex items-center gap-1 shrink-0", expanded ? "flex-row flex-wrap w-full px-1" : "flex-col")}>
           <button
             onClick={toggleTheme}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04] transition-all"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] transition-all"
             title={theme === "dark" ? "Modo claro" : "Modo escuro"}
           >
             {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
@@ -369,8 +372,8 @@ export default function Sidebar() {
             className={cn(
               "w-9 h-9 rounded-xl flex items-center justify-center transition-all",
               pathname === "/settings"
-                ? "text-primary bg-primary/10"
-                : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04]"
+                ? "text-foreground bg-foreground/[0.12]"
+                : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06]"
             )}
             title="Configurações"
           >
@@ -379,14 +382,14 @@ export default function Sidebar() {
 
           <button
             onClick={logout}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-500/5 transition-all"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-lone-danger hover:bg-lone-danger/5 transition-all"
             title="Sair"
           >
             <LogOut size={15} />
           </button>
 
           {/* Avatar */}
-          <MedievalAvatar type={getUserAvatar(currentProfile.id)} size={36} className="mt-1" />
+          <MedievalAvatar type={getUserAvatar(currentProfile.id)} size={36} className={expanded ? "ml-auto" : "mt-1"} />
         </div>
       </aside>
 
@@ -395,7 +398,7 @@ export default function Sidebar() {
       ═══════════════════════════════════════════════════════════ */}
       <aside
         className={cn(
-          "fixed left-[72px] top-0 bottom-0 z-40 w-[240px] bg-sidebar border-r border-sidebar-border flex flex-col",
+          "on-navy fixed left-[72px] top-0 bottom-0 z-[105] w-[240px] bg-sidebar border-r border-sidebar-border flex flex-col",
           "transition-all duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform",
           secondaryOpen && secondaryConfig
             ? "translate-x-0 opacity-100"
@@ -403,14 +406,12 @@ export default function Sidebar() {
           !mobileOpen && "max-lg:-translate-x-full max-lg:opacity-0 max-lg:pointer-events-none"
         )}
       >
-        {/* Top micro-glow */}
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/[0.04] to-transparent pointer-events-none" />
 
         {secondaryConfig && (
           <>
             {/* Secondary header */}
             <div className="flex items-center justify-between px-4 pt-6 pb-4">
-              <span className="text-[11px] font-semibold text-muted-foreground tracking-tight">
+              <span className="text-sm font-semibold text-foreground tracking-tight">
                 {secondaryConfig.title}
               </span>
               <button
@@ -423,14 +424,14 @@ export default function Sidebar() {
             </div>
 
             {/* Separator */}
-            <div className="h-px bg-foreground/[0.04] mx-3 mb-3" />
+            <div className="h-px bg-foreground/[0.08] mx-4 mb-3" />
 
             {/* Sections */}
             <nav className="flex-1 overflow-y-auto px-2 pb-4 space-y-0.5">
               {secondaryConfig.sections.map((section, si) => (
                 <div key={si} className={si > 0 ? "pt-4" : ""}>
                   {section.title && (
-                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.08em] px-2 pb-2">
+                    <p className="text-[10px] font-semibold text-muted-foreground/80 uppercase tracking-[0.1em] px-2.5 pb-2">
                       {section.title}
                     </p>
                   )}
@@ -449,27 +450,27 @@ export default function Sidebar() {
                         key={ii}
                         onClick={() => handleSecondaryItemClick(item)}
                         className={cn(
-                          "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150 ease-out group",
+                          "relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-150 ease-out group",
                           isActive
-                            ? "bg-foreground/[0.06] text-foreground"
-                            : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.03]"
+                            ? "bg-foreground/[0.10] text-foreground"
+                            : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.05]"
                         )}
                       >
                         {/* Active left accent */}
                         {isActive && (
-                          <span className="absolute left-2 w-[2.5px] h-4 rounded-full bg-primary " />
+                          <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-full bg-brand" />
                         )}
 
                         <Icon
-                          size={13}
+                          size={14}
                           strokeWidth={1.8}
                           className={cn(
                             "shrink-0 transition-colors",
-                            isActive ? "text-primary" : "text-muted-foreground group-hover:text-muted-foreground"
+                            isActive ? "text-brand" : "text-muted-foreground group-hover:text-foreground"
                           )}
                         />
 
-                        <span className="text-[13px] font-medium flex-1 leading-none truncate">
+                        <span className={cn("text-[13px] flex-1 leading-none truncate", isActive ? "font-semibold" : "font-medium")}>
                           {item.label}
                         </span>
 
@@ -478,8 +479,8 @@ export default function Sidebar() {
                             className={cn(
                               "text-[10px] font-semibold rounded-md px-1.5 py-0.5 min-w-[20px] text-center tabular-nums shrink-0",
                               isActive
-                                ? "bg-primary/20 text-primary"
-                                : "bg-muted text-muted-foreground"
+                                ? "bg-brand/20 text-brand"
+                                : "bg-foreground/[0.08] text-muted-foreground"
                             )}
                           >
                             {badge}
@@ -493,20 +494,18 @@ export default function Sidebar() {
             </nav>
 
             {/* Footer — user info */}
-            <div className="px-3 py-3 border-t border-white/[0.04]">
+            <div className="px-3 py-3 border-t border-sidebar-border">
               <div className="flex items-center gap-2.5 px-2 py-2 rounded-lg hover:bg-foreground/[0.03] transition-colors cursor-default">
                 <MedievalAvatar type={getUserAvatar(currentProfile.id)} size={28} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-semibold text-foreground truncate leading-none">{currentProfile.name}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wide mt-0.5">{roleLabel}</p>
+                  <p className="text-xs font-semibold text-foreground truncate leading-none">{currentProfile.name}</p>
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-none">{roleLabel}</p>
                 </div>
               </div>
             </div>
           </>
         )}
 
-        {/* Right micro-glow */}
-        <div className="absolute top-0 right-0 bottom-0 w-px bg-gradient-to-b from-transparent via-primary/[0.08] to-transparent pointer-events-none" />
       </aside>
     </>
   );

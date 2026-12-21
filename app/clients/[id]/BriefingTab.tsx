@@ -32,7 +32,7 @@ function Field({ label, value }: { label: string; value: string | null | undefin
   if (!value) return null;
   return (
     <div className="mb-3">
-      <p className="text-xs font-medium text-primary mb-1">{label}</p>
+      <p className="text-xs font-medium text-brand mb-1">{label}</p>
       <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{value}</p>
     </div>
   );
@@ -42,7 +42,7 @@ function ListField({ label, items }: { label: string; items: string[] }) {
   if (!items.length) return null;
   return (
     <div className="mb-3">
-      <p className="text-xs font-medium text-primary mb-1">{label}</p>
+      <p className="text-xs font-medium text-brand mb-1">{label}</p>
       <ul className="space-y-0.5">
         {items.map((item, i) => (
           <li key={i} className="text-sm text-foreground flex gap-2">
@@ -59,7 +59,7 @@ function BoolBadge({ label, value }: { label: string; value: boolean | null | un
   if (value === null || value === undefined) return null;
   return (
     <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full mr-2 mb-1 ${
-      value ? "bg-emerald-500/10 text-emerald-400" : "bg-zinc-500/10 text-muted-foreground"
+      value ? "bg-emerald-500/10 text-lone-success" : "bg-muted text-muted-foreground"
     }`}>
       {value ? "✓" : "✗"} {label}
     </span>
@@ -67,7 +67,7 @@ function BoolBadge({ label, value }: { label: string; value: boolean | null | un
 }
 
 function CompletenessBar({ pct }: { pct: number }) {
-  const color = pct >= 70 ? "bg-emerald-500" : pct >= 40 ? "bg-amber-500" : "bg-zinc-500";
+  const color = pct >= 70 ? "bg-emerald-500" : pct >= 40 ? "bg-amber-500" : "bg-muted-foreground/70";
   return (
     <div className="flex items-center gap-3 mb-5 p-3 bg-muted/40 rounded-xl border border-border">
       <div className="flex-1 h-2 bg-border rounded-full overflow-hidden">
@@ -276,7 +276,7 @@ export default function BriefingTab({ clientId }: { clientId: string }) {
         value={form[field]}
         onChange={set(field)}
         placeholder={placeholder}
-        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/50 resize-none"
+        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-brand/50 resize-none"
       />
     );
     const inp = (field: keyof FormState, placeholder = "") => (
@@ -285,14 +285,14 @@ export default function BriefingTab({ clientId }: { clientId: string }) {
         value={form[field]}
         onChange={set(field)}
         placeholder={placeholder}
-        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/50"
+        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-brand/50"
       />
     );
     const sel = (field: keyof FormState, options: { value: string; label: string }[]) => (
       <select
         value={form[field]}
         onChange={set(field)}
-        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50"
+        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -331,7 +331,7 @@ export default function BriefingTab({ clientId }: { clientId: string }) {
         </div>
 
         {saveError && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-400">
+          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-lone-danger">
             {saveError}
           </div>
         )}
@@ -483,12 +483,12 @@ export default function BriefingTab({ clientId }: { clientId: string }) {
               <Section title="Voz e Tom">
                 <div className="flex flex-wrap mb-3">
                   {briefing.tom_voz && (
-                    <span className="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary mr-2 mb-1 capitalize">
+                    <span className="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-brand/10 text-brand mr-2 mb-1 capitalize">
                       Tom: {briefing.tom_voz}
                     </span>
                   )}
                   {briefing.pessoa_verbal && (
-                    <span className="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary mr-2 mb-1">
+                    <span className="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-brand/10 text-brand mr-2 mb-1">
                       Pessoa: {briefing.pessoa_verbal.replace("_", " ")}
                     </span>
                   )}

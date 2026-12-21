@@ -6,11 +6,11 @@ import { X, Bell, AlertTriangle, FileText, Activity, Settings, CheckCircle, Zap 
 import type { AppNotification } from "@/lib/types";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string; accent: string }> = {
-  sla:     { icon: AlertTriangle, color: "text-red-400",    accent: "border-l-red-500" },
+  sla:     { icon: AlertTriangle, color: "text-lone-danger", accent: "border-l-lone-danger" },
   status:  { icon: Activity,      color: "text-brand",  accent: "border-l-brand" },
   content: { icon: FileText,      color: "text-brand",  accent: "border-l-brand" },
   checkin: { icon: Bell,          color: "text-brand",  accent: "border-l-brand" },
-  system:  { icon: Settings,      color: "text-muted-foreground",   accent: "border-l-zinc-600" },
+  system:  { icon: Settings,      color: "text-muted-foreground",   accent: "border-l-border" },
 };
 
 const CRITICAL_TYPES = new Set(["sla"]);
@@ -163,30 +163,23 @@ export default function NotificationToast() {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl border-l-2 ${config.accent} transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl bg-popover border border-border border-l-2 shadow-[0_16px_40px_-16px_rgba(12,21,41,0.5)] ${toast.isCritical ? "border-l-lone-danger" : config.accent} transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               toast.dismissing
                 ? "opacity-0 translate-x-12 scale-95"
                 : "opacity-100 translate-x-0 scale-100 animate-slide-up"
             }`}
-            style={{
-              transitionDelay: `${i * 50}ms`,
-              background: "rgba(0, 0, 0, 0.85)",
-              backdropFilter: "blur(20px)",
-              WebkitBackdropFilter: "blur(20px)",
-              border: "0.5px solid rgba(255,255,255,0.06)",
-              borderLeftWidth: "2px",
-            }}
+            style={{ transitionDelay: `${i * 50}ms` }}
           >
             <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-              toast.isCritical ? "bg-red-500/10" : "bg-white/[0.04]"
+              toast.isCritical ? "bg-lone-danger/10" : "bg-muted"
             }`}>
-              <Icon size={14} className={toast.isCritical ? "text-red-400" : config.color} />
+              <Icon size={14} className={toast.isCritical ? "text-lone-danger" : config.color} />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[12px] font-semibold text-foreground leading-tight">
                 {toast.title}
                 {toast.count > 1 && (
-                  <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-muted-foreground font-medium">
+                  <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">
                     {toast.count}x
                   </span>
                 )}

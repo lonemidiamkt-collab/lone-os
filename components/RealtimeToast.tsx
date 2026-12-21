@@ -58,11 +58,11 @@ export default function RealtimeToast() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[999] space-y-2 max-w-sm">
+    <div className="fixed bottom-6 right-6 z-[999] space-y-2 w-[calc(100vw-3rem)] max-w-sm">
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="bg-[#121214] border border-border rounded-xl p-4 shadow-2xl animate-slide-up"
+          className="bg-popover border border-border rounded-xl p-4 shadow-[0_16px_40px_-16px_rgba(12,21,41,0.5)] animate-slide-up"
         >
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center shrink-0 mt-0.5">
@@ -81,7 +81,7 @@ export default function RealtimeToast() {
                 </Link>
               )}
             </div>
-            <button onClick={() => dismissToast(toast.id)} className="text-muted-foreground hover:text-muted-foreground shrink-0">
+            <button onClick={() => dismissToast(toast.id)} className="text-muted-foreground hover:text-foreground shrink-0">
               <X size={14} />
             </button>
           </div>

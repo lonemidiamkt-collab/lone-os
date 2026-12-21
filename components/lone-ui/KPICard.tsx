@@ -17,10 +17,10 @@ const toneValue = cva("", {
   defaultVariants: { tone: "default" },
 });
 
-const toneAccent = cva("absolute inset-y-0 left-0 w-[3px] rounded-l-[10px]", {
+const toneAccent = cva("absolute inset-y-0 left-0 w-[2px]", {
   variants: {
     tone: {
-      default: "bg-lone-brand",
+      default: "bg-lone-info",
       danger:  "bg-lone-danger",
       warning: "bg-lone-warning",
       success: "bg-lone-success",
@@ -61,10 +61,10 @@ const KPICard = React.forwardRef<HTMLDivElement, KPICardProps>(
         onKeyDown={isClickable ? (e) => e.key === "Enter" && onClick?.() : undefined}
         className={cn(
           // Base
-          "relative flex flex-col gap-2 rounded-[10px] border p-[14px] transition-colors duration-150",
+          "relative flex flex-col gap-2.5 rounded-xl border p-4 text-left overflow-hidden transition-colors duration-150",
           "bg-lone-bg-card border-lone-border",
           // Clickable
-          isClickable && "cursor-pointer hover:border-lone-border-strong hover:bg-lone-bg-elevated",
+          isClickable && "cursor-pointer hover:border-lone-border-strong hover:bg-accent/30",
           className,
         )}
         {...props}
@@ -79,20 +79,20 @@ const KPICard = React.forwardRef<HTMLDivElement, KPICardProps>(
               {icon}
             </span>
           )}
-          <span className="text-lone-eyebrow font-inter font-medium uppercase tracking-[1.5px] text-lone-text-tertiary leading-none">
+          <span className="text-xs font-medium text-lone-text-tertiary leading-none">
             {label}
           </span>
         </div>
 
         {/* Value */}
-        <p className={cn("font-jetbrains font-medium leading-none tabular-nums", toneValue({ tone }))}
-           style={{ fontSize: "27px" }}>
+        <p className={cn("font-semibold leading-none tabular-nums tracking-tight", toneValue({ tone }))}
+           style={{ fontSize: "28px" }}>
           {value}
         </p>
 
         {/* Caption */}
         {caption && (
-          <p className="text-lone-caption font-inter text-lone-text-tertiary leading-none">
+          <p className="text-[11px] font-inter text-lone-text-tertiary leading-none">
             {caption}
           </p>
         )}

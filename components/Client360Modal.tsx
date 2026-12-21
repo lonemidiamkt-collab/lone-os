@@ -31,7 +31,7 @@ const HEALTH_CONFIG: Record<string, { label: string; icon: string; variant: "suc
 const MOOD_CONFIG = {
   happy:   { emoji: "😄", label: "Satisfeito", color: "text-brand" },
   neutral: { emoji: "😐", label: "Neutro",     color: "text-brand" },
-  angry:   { emoji: "😠", label: "Irritado",   color: "text-red-400" },
+  angry:   { emoji: "😠", label: "Irritado",   color: "text-lone-danger" },
 };
 
 const TONE_LABELS: Record<string, string> = {
@@ -63,7 +63,7 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
   const postsNow = client.postsThisMonth ?? 0;
   const postsGoal = client.postsGoal ?? 12;
   const postsPct = Math.min(100, Math.round((postsNow / postsGoal) * 100));
-  const postsColor = postsPct >= 80 ? "bg-primary" : postsPct >= 50 ? "bg-primary/90" : "bg-red-400";
+  const postsColor = postsPct >= 80 ? "bg-brand" : postsPct >= 50 ? "bg-brand/90" : "bg-red-400";
   const postsRemaining = postsGoal - postsNow;
 
   const obItems = onboarding[client.id] ?? [];
@@ -74,14 +74,14 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden p-0">
         <DialogHeader className="flex-row items-center gap-3 px-6 py-4 border-b border-border shrink-0 space-y-0">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-brand/20 flex items-center justify-center text-sm font-bold text-brand shrink-0">
             {client.name[0]}
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
               <DialogTitle>{client.name}</DialogTitle>
               <Badge variant={health.variant}>
-                {health.icon} {health.label}
+                {health.label}
               </Badge>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
@@ -99,7 +99,7 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
               key={t}
               onClick={() => setActiveTab(t)}
               className={`px-4 py-2.5 text-xs font-medium transition-colors border-b-2 -mb-px ${
-                activeTab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+                activeTab === t ? "border-brand text-brand" : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
               {t === "overview" ? "Visão Geral" : `Histórico (${(timeline[client.id] ?? []).length})`}
@@ -116,7 +116,7 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
                 (timeline[client.id] ?? []).map((entry) => (
                   <div key={entry.id} className="flex gap-3">
                     <div className="w-1.5 shrink-0 mt-1.5">
-                      <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-brand" />
                     </div>
                     <div className="flex-1 pb-3 border-b border-border last:border-0">
                       <div className="flex items-center gap-2 mb-0.5">
@@ -136,8 +136,8 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
             {/* Left column */}
             <div className="space-y-4">
               {/* Dossier */}
-              <Card className="p-4 bg-primary/10 border-primary/20">
-                <p className="text-xs font-medium text-primary mb-3">📋 Dossiê da Marca</p>
+              <Card className="p-4 bg-brand/10 border-brand/20">
+                <p className="text-xs font-medium text-brand mb-3">Dossiê da Marca</p>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">Nicho</span>
@@ -191,7 +191,7 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
                     <div className="space-y-1.5">
                       {fields.map((f) => (
                         <div key={f.key} className="flex items-center gap-2 text-xs">
-                          <span>{f.icon}</span>
+                          
                           <span className="text-muted-foreground">{f.label}</span>
                           <span className="text-foreground font-medium">{(access as unknown as Record<string, string>)[f.key]}</span>
                         </div>
@@ -214,13 +214,13 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
                     <div className="space-y-1.5">
                       {clientDRs.map((dr) => {
                         const statusCfg = dr.status === "done"
-                          ? { label: "Pronta", color: "text-primary" }
+                          ? { label: "Pronta", color: "text-brand" }
                           : dr.status === "in_progress"
                           ? { label: "Produzindo", color: "text-muted-foreground" }
                           : { label: "Na fila", color: "text-muted-foreground" };
                         return (
                           <div key={dr.id} className="flex items-center gap-2 text-xs">
-                            <span className={`w-1.5 h-1.5 rounded-full ${dr.status === "done" ? "bg-primary" : dr.status === "in_progress" ? "bg-zinc-400" : "bg-zinc-600"}`} />
+                            <span className={`w-1.5 h-1.5 rounded-full ${dr.status === "done" ? "bg-brand" : dr.status === "in_progress" ? "bg-muted-foreground/70" : "bg-muted-foreground/40"}`} />
                             <span className="text-foreground flex-1 truncate">{dr.title}</span>
                             <span className={statusCfg.color}>{statusCfg.label}</span>
                           </div>
@@ -272,7 +272,7 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
               <Card className="p-4">
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-xs font-medium text-muted-foreground">Posts do Mês</p>
-                  <span className={`text-lg font-bold ${postsPct >= 80 ? "text-brand" : postsPct >= 50 ? "text-brand" : "text-red-400"}`}>
+                  <span className={`text-lg font-bold ${postsPct >= 80 ? "text-brand" : postsPct >= 50 ? "text-brand" : "text-lone-danger"}`}>
                     {postsNow}/{postsGoal}
                   </span>
                 </div>
@@ -332,7 +332,7 @@ export default function Client360Modal({ client, onClose, onOpenIdeas, onOpenCam
         {/* Footer actions */}
         <div className="flex items-center gap-2 px-6 py-4 border-t border-border shrink-0">
           <Button variant="ghost" size="sm" onClick={onOpenIdeas} className="flex items-center gap-1.5">
-            <Sparkles size={13} className="text-primary" />
+            <Sparkles size={13} className="text-brand" />
             Pautas IA
           </Button>
           <Button variant="ghost" size="sm" onClick={onOpenCampaign} className="flex items-center gap-1.5">

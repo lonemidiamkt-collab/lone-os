@@ -161,16 +161,16 @@ export default function MyWorkPage() {
                 {myDesignReqs.map((req) => (
                   <div key={req.id} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 border border-border/50 hover:border-brand/20 transition-all">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${
-                      req.status === "queued" ? "bg-zinc-500" : req.status === "in_progress" ? "bg-primary" : "bg-emerald-500"
+                      req.status === "queued" ? "bg-muted-foreground/50" : req.status === "in_progress" ? "bg-brand" : "bg-emerald-500"
                     }`} />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-foreground truncate">{req.title}</p>
                       <p className="text-[10px] text-muted-foreground">{req.clientName} · {req.format}</p>
                     </div>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
-                      req.status === "queued" ? "text-muted-foreground bg-zinc-500/10 border-zinc-500/20" :
+                      req.status === "queued" ? "text-muted-foreground bg-muted border-border" :
                       req.status === "in_progress" ? "text-brand bg-brand/10 border-brand/20" :
-                      "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
+                      "text-lone-success bg-emerald-500/10 border-emerald-500/20"
                     }`}>
                       {req.status === "queued" ? "Na fila" : req.status === "in_progress" ? "Em progresso" : "Concluído"}
                     </span>
@@ -184,7 +184,7 @@ export default function MyWorkPage() {
           {(filter === "all" || filter === "approvals") && pendingApprovals.length > 0 && (
             <div className="card">
               <h3 className="font-semibold text-foreground text-sm mb-3 flex items-center gap-2">
-                <Eye size={14} className="text-amber-400" />
+                <Eye size={14} className="text-lone-warning" />
                 Aguardando Aprovação ({pendingApprovals.length})
               </h3>
               <div className="space-y-2">
@@ -264,10 +264,10 @@ export default function MyWorkPage() {
 function TaskRow({ task }: { task: Task }) {
   const updateTask = useOperationalStore((s) => s.updateTask);
   const statusConfig: Record<string, { label: string; color: string }> = {
-    pending: { label: "Aguardando", color: "text-muted-foreground bg-zinc-500/10 border-zinc-500/20" },
+    pending: { label: "Aguardando", color: "text-muted-foreground bg-muted border-border" },
     in_progress: { label: "Em Execucao", color: "text-brand bg-brand/10 border-brand/20" },
-    review: { label: "Validacao", color: "text-amber-400 bg-amber-500/10 border-amber-500/20" },
-    done: { label: "Entregue", color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" },
+    review: { label: "Validacao", color: "text-lone-warning bg-amber-500/10 border-amber-500/20" },
+    done: { label: "Entregue", color: "text-lone-success bg-emerald-500/10 border-emerald-500/20" },
   };
   const s = statusConfig[task.status] ?? statusConfig.pending;
   const timeMs = getLiveTimeSpentMs(task.workStartedAt, task.totalTimeSpentMs);
@@ -279,7 +279,7 @@ function TaskRow({ task }: { task: Task }) {
       <button
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); updateTask(task.id, { status: isDone ? "pending" : "done" }); }}
         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
-          isDone ? "bg-primary border-brand text-primary-foreground" : "border-border hover:border-brand"
+          isDone ? "bg-primary border-primary text-primary-foreground" : "border-border hover:border-brand"
         }`}
         title={isDone ? "Reabrir" : "Concluir"}
       >
@@ -345,7 +345,7 @@ function CardRow({ card, isApproval }: { card: ContentCard; isApproval?: boolean
         </div>
       </div>
       <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium shrink-0 ${
-        isApproval ? "text-amber-400 bg-amber-500/10 border-amber-500/20" :
+        isApproval ? "text-lone-warning bg-amber-500/10 border-amber-500/20" :
         "text-muted-foreground bg-muted border-border"
       }`}>
         {STATUS_LABELS[card.status] ?? card.status}

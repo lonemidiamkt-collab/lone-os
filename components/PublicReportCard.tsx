@@ -91,16 +91,16 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
         <Link2 size={14} className="text-brand" />
         <span className="text-xs font-700 text-foreground">Portal Público de Resultados</span>
         {active && (
-          <span className="ml-auto flex items-center gap-1 text-[10px] font-600 text-emerald-400">
+          <span className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-lone-success">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
             Ativo
           </span>
         )}
         {suspended && (
-          <span className="ml-auto text-[10px] font-600 text-yellow-400">Suspenso</span>
+          <span className="ml-auto text-[10px] font-semibold text-lone-warning">Suspenso</span>
         )}
         {revoked && (
-          <span className="ml-auto text-[10px] font-600 text-red-400">Revogado</span>
+          <span className="ml-auto text-[10px] font-semibold text-lone-danger">Revogado</span>
         )}
       </div>
 
@@ -114,7 +114,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
           <button
             onClick={() => call("generate-token")}
             disabled={state === "loading"}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-600 hover:bg-blue-600 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             <Link2 size={11} />
             {state === "loading" ? "Gerando…" : "Gerar link público"}
@@ -130,7 +130,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
             <span className="text-[11px] text-muted-foreground truncate flex-1 font-mono">{reportUrl}</span>
             <button onClick={copyUrl} title="Copiar URL"
               className="text-muted-foreground hover:text-brand transition-colors flex-shrink-0">
-              {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+              {copied ? <Check size={13} className="text-lone-success" /> : <Copy size={13} />}
             </button>
             {reportUrl && (
               <a href={reportUrl} target="_blank" rel="noopener noreferrer"
@@ -147,9 +147,9 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
           {/* Ações */}
           {state === "confirm_revoke" ? (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-red-400">Confirmar revogação?</span>
+              <span className="text-[11px] text-lone-danger">Confirmar revogação?</span>
               <button onClick={() => call("revoke")}
-                className="px-2.5 py-1 rounded-md bg-red-500/20 text-red-400 text-[11px] font-600 hover:bg-red-500/30 transition-colors">
+                className="px-2.5 py-1 rounded-md bg-red-500/20 text-lone-danger text-[11px] font-semibold hover:bg-red-500/30 transition-colors">
                 Sim, revogar
               </button>
               <button onClick={() => setState("idle")}
@@ -159,9 +159,9 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
             </div>
           ) : state === "confirm_rotate" ? (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-yellow-400">Gerar novo token? O link atual parará de funcionar.</span>
+              <span className="text-[11px] text-lone-warning">Gerar novo token? O link atual parará de funcionar.</span>
               <button onClick={() => call("rotate")}
-                className="px-2.5 py-1 rounded-md bg-yellow-500/20 text-yellow-400 text-[11px] font-600 hover:bg-yellow-500/30 transition-colors">
+                className="px-2.5 py-1 rounded-md bg-yellow-500/20 text-lone-warning text-[11px] font-semibold hover:bg-yellow-500/30 transition-colors">
                 Confirmar
               </button>
               <button onClick={() => setState("idle")}
@@ -173,7 +173,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
             <div className="flex items-center gap-2 flex-wrap">
               {waHref && (
                 <a href={waHref} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 text-[11px] font-600 hover:bg-emerald-500/20 transition-colors border border-emerald-500/20">
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-lone-success text-[11px] font-semibold hover:bg-emerald-500/20 transition-colors border border-emerald-500/20">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                   Copiar mensagem WhatsApp
                 </a>
@@ -184,7 +184,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
                 Rotacionar token
               </button>
               <button onClick={() => setState("confirm_revoke")} disabled={state === "loading"}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface text-red-400 text-[11px] hover:bg-red-500/10 border border-border transition-colors disabled:opacity-50">
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface text-lone-danger text-[11px] hover:bg-red-500/10 border border-border transition-colors disabled:opacity-50">
                 <X size={11} />
                 Revogar acesso
               </button>
@@ -200,7 +200,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
             Portal desativado em {revokedAt}. O link anterior não funciona mais.
           </p>
           <button onClick={() => call("generate-token")} disabled={state === "loading"}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-600 hover:bg-blue-600 transition-colors disabled:opacity-50">
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
             <Link2 size={11} />
             {state === "loading" ? "Gerando…" : "Reativar com novo link"}
           </button>
@@ -208,7 +208,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
       )}
 
       {error && (
-        <p className="text-[11px] text-red-400">{error}</p>
+        <p className="text-[11px] text-lone-danger">{error}</p>
       )}
     </div>
   );

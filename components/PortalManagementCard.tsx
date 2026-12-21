@@ -168,7 +168,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
         <ExternalLink size={14} className="text-brand" />
         <h3 className="font-semibold text-sm text-foreground">Portal do Cliente</h3>
         {active && (
-          <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-lone-success border border-emerald-500/20">
             Ativo desde {createdAt}
           </span>
         )}
@@ -184,7 +184,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
           <button
             onClick={() => callAction("generate-token")}
             disabled={uiState === "loading"}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             <Link2 size={13} />
             {uiState === "loading" ? "Gerando…" : "Ativar portal do cliente"}
@@ -210,10 +210,10 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
                 />
                 <button
                   onClick={copyUrl}
-                  className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-muted-foreground text-[11px] hover:text-foreground hover:border-primary/40 transition-colors"
+                  className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-muted-foreground text-[11px] hover:text-foreground hover:border-brand/40 transition-colors"
                 >
                   {copied
-                    ? <Check size={12} className="text-emerald-400" />
+                    ? <Check size={12} className="text-lone-success" />
                     : <Copy size={12} />}
                   {copied ? "Copiado!" : "Copiar"}
                 </button>
@@ -262,7 +262,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
                 placeholder="5521999999999"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
-                className="w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-brand/50"
               />
               <p className="text-[10px] text-muted-foreground">
                 Formato internacional sem + (ex: 5521999999999)
@@ -274,7 +274,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
                 <span className="flex items-center gap-1.5">
                   <MessageSquare size={11} /> Mensagem de boas-vindas
                 </span>
-                <span className={welcomeMsg.length > 250 ? "text-red-400" : "text-muted-foreground"}>
+                <span className={welcomeMsg.length > 250 ? "text-lone-danger" : "text-muted-foreground"}>
                   {welcomeMsg.length}/280
                 </span>
               </label>
@@ -284,7 +284,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
                 maxLength={280}
                 rows={3}
                 onChange={(e) => setWelcomeMsg(e.target.value)}
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 resize-none"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-brand/50 resize-none"
               />
             </div>
 
@@ -292,7 +292,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
               <button
                 onClick={saveSettings}
                 disabled={savingSettings}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
                 {savingSettings ? "Salvando…" : settingsSaved
                   ? <><Check size={12} /> Salvo!</>
@@ -305,7 +305,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
           <div className="pt-3 border-t border-border space-y-2.5">
             <button
               onClick={copyWhatsAppMessage}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-400 text-xs font-semibold hover:bg-emerald-500/20 transition-colors border border-emerald-500/20"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 text-lone-success text-xs font-semibold hover:bg-emerald-500/20 transition-colors border border-emerald-500/20"
             >
               {copiedWa
                 ? <><Check size={12} /> Copiado!</>
@@ -314,12 +314,12 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
 
             {uiState === "confirm_rotate" ? (
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] text-yellow-400">
+                <span className="text-[11px] text-lone-warning">
                   O link atual vai parar de funcionar. Confirmar?
                 </span>
                 <button
                   onClick={() => callAction("rotate")}
-                  className="px-2.5 py-1 rounded-md bg-yellow-500/20 text-yellow-400 text-[11px] font-semibold hover:bg-yellow-500/30 transition-colors"
+                  className="px-2.5 py-1 rounded-md bg-yellow-500/20 text-lone-warning text-[11px] font-semibold hover:bg-yellow-500/30 transition-colors"
                 >
                   Confirmar
                 </button>
@@ -332,12 +332,12 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
               </div>
             ) : uiState === "confirm_revoke" ? (
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] text-red-400">
+                <span className="text-[11px] text-lone-danger">
                   Isso desativa o portal. Tem certeza?
                 </span>
                 <button
                   onClick={() => callAction("revoke")}
-                  className="px-2.5 py-1 rounded-md bg-red-500/20 text-red-400 text-[11px] font-semibold hover:bg-red-500/30 transition-colors"
+                  className="px-2.5 py-1 rounded-md bg-red-500/20 text-lone-danger text-[11px] font-semibold hover:bg-red-500/30 transition-colors"
                 >
                   Sim, revogar
                 </button>
@@ -360,7 +360,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
                 <button
                   onClick={() => setUiState("confirm_revoke")}
                   disabled={uiState === "loading"}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface text-red-400 text-[11px] hover:bg-red-500/10 border border-border transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface text-lone-danger text-[11px] hover:bg-red-500/10 border border-border transition-colors disabled:opacity-50"
                 >
                   <X size={11} /> Revogar acesso
                 </button>
@@ -379,7 +379,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
           <button
             onClick={() => callAction("generate-token")}
             disabled={uiState === "loading"}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             <Link2 size={13} />
             {uiState === "loading" ? "Gerando…" : "Reativar com novo link"}
@@ -387,7 +387,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
         </div>
       )}
 
-      {error && <p className="text-[11px] text-red-400">{error}</p>}
+      {error && <p className="text-[11px] text-lone-danger">{error}</p>}
     </div>
   );
 }

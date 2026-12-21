@@ -24,7 +24,7 @@ export default function DriveButton({ driveLink, clientName, size = "sm", classN
           "group flex items-center gap-2 px-3 py-2 rounded-xl border transition-all duration-200",
           isValid
             ? "border-brand/20 bg-brand/[0.04] hover:border-brand/50 hover:bg-brand/[0.08] cursor-pointer"
-            : "border-zinc-800/50 bg-zinc-900/30 cursor-not-allowed opacity-50",
+            : "border-border bg-muted cursor-not-allowed opacity-50",
           className
         )}
       >
@@ -32,12 +32,12 @@ export default function DriveButton({ driveLink, clientName, size = "sm", classN
           "w-7 h-7 rounded-lg flex items-center justify-center transition-all",
           isValid
             ? "bg-brand/15"
-            : "bg-zinc-800/50"
+            : "bg-foreground/5"
         )}>
           <FolderOpen size={14} className={cn(
             "transition-all",
             isValid
-              ? "text-brand drop- group-hover:drop-"
+              ? "text-brand"
               : "text-muted-foreground"
           )} />
         </div>
@@ -66,14 +66,14 @@ export default function DriveButton({ driveLink, clientName, size = "sm", classN
         "group relative w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200",
         isValid
           ? "border border-brand/20 bg-brand/[0.06] hover:border-brand/50 hover:bg-brand/[0.12] cursor-pointer"
-          : "border border-zinc-800/40 bg-zinc-900/20 cursor-not-allowed",
+          : "border border-border bg-muted cursor-not-allowed",
         className
       )}
     >
       <FolderOpen size={14} className={cn(
         "transition-all",
         isValid
-          ? "text-brand drop- group-hover:drop-"
+          ? "text-brand"
           : "text-muted-foreground"
       )} />
     </button>

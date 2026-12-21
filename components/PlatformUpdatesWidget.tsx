@@ -55,7 +55,7 @@ export default function PlatformUpdatesWidget() {
   if (loading || dismissed || unread.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-brand/30 bg-gradient-to-br from-brand/[0.08] via-brand/[0.04] to-transparent p-5 animate-fade-in">
+    <div className="rounded-xl border border-border border-l-2 border-l-brand bg-card p-5 animate-fade-in">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center">
@@ -68,7 +68,7 @@ export default function PlatformUpdatesWidget() {
                 {unread.length} {unread.length === 1 ? "nova" : "novas"}
               </span>
             </p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Atualizações desde seu último acesso</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Atualizações desde seu último acesso</p>
           </div>
         </div>
         <button
@@ -82,17 +82,17 @@ export default function PlatformUpdatesWidget() {
 
       <div className="space-y-2">
         {unread.slice(0, 3).map((u) => (
-          <div key={u.id} className="flex items-start gap-3 p-3 rounded-lg bg-background/40 border border-border/50">
-            <span className="text-lg shrink-0 leading-none mt-0.5">{u.icon || "📦"}</span>
+          <div key={u.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+            {u.icon && <span className="text-base shrink-0 leading-none mt-0.5">{u.icon}</span>}
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-foreground">{u.title}</p>
+              <p className="text-[13px] font-medium text-foreground">{u.title}</p>
               <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed line-clamp-2">{u.description}</p>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/50">
+      <div className="flex items-center justify-between mt-4 pt-3 border-t border-border">
         {unread.length > 3 && (
           <p className="text-[10px] text-muted-foreground">+{unread.length - 3} outra{unread.length - 3 > 1 ? "s" : ""}</p>
         )}

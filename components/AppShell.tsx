@@ -27,10 +27,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (!hydrated) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center animate-pulse overflow-hidden">
-          <Logo className="w-6 h-6" priority />
-        </div>
+      <div className="min-h-screen bg-background dark:bg-transparent flex items-center justify-center">
+        <Logo className="w-12 h-12 animate-pulse" priority />
       </div>
     );
   }
@@ -54,23 +52,23 @@ function MainLayout({ children }: { children: React.ReactNode }) {
   const contentOffset = showSecondary ? "lg:pl-[312px]" : "lg:pl-[72px]";
 
   return (
-    <div className="flex min-h-screen bg-background relative">
+    <div className="flex min-h-screen bg-background dark:bg-transparent relative">
       {/* Ambient glows removed — sober premium aesthetic */}
 
       {/* Mobile hamburger */}
       <button
-        className="lg:hidden fixed top-4 left-4 z-30 w-10 h-10 rounded-xl bg-primary flex items-center justify-center"
+        className="lg:hidden fixed top-3 left-3 z-[101] w-10 h-10 rounded-xl bg-card border border-border flex items-center justify-center"
         aria-label="Abrir menu"
         onClick={() => setMobileOpen(!mobileOpen)}
       >
-        <Menu size={18} className="text-primary-foreground" />
+        <Menu size={18} className="text-foreground" />
       </button>
 
       {/* Double Sidebar */}
       <Sidebar />
 
       {/* Notification bell — fixed top-right */}
-      <div className="fixed top-4 right-4 z-30">
+      <div className="fixed top-3.5 right-4 lg:right-6 z-[120]">
         <NotificationCenter />
       </div>
 

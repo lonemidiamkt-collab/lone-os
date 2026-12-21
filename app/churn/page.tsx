@@ -24,10 +24,10 @@ interface Row {
 interface Summary { total: number; critical: number; high: number; attention: number; safe: number }
 
 const LEVEL_CONFIG = {
-  safe: { label: "Seguro", color: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20", bar: "bg-emerald-500" },
-  attention: { label: "Atenção", color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20", bar: "bg-amber-500" },
-  high: { label: "Alto", color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/20", bar: "bg-orange-500" },
-  critical: { label: "Crítico", color: "text-red-400", bg: "bg-red-500/10", border: "border-red-500/20", bar: "bg-red-500" },
+  safe: { label: "Seguro", color: "text-lone-success", bg: "bg-emerald-500/10", border: "border-emerald-500/20", bar: "bg-emerald-500" },
+  attention: { label: "Atenção", color: "text-lone-warning", bg: "bg-amber-500/10", border: "border-amber-500/20", bar: "bg-amber-500" },
+  high: { label: "Alto", color: "text-orange-600 dark:text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/20", bar: "bg-orange-500" },
+  critical: { label: "Crítico", color: "text-lone-danger", bg: "bg-red-500/10", border: "border-red-500/20", bar: "bg-red-500" },
 };
 
 function formatDate(iso: string | null): string {
@@ -119,17 +119,17 @@ export default function ChurnRiskPage() {
         {summary && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <SummaryCard label="Total" value={summary.total} color="text-foreground" />
-            <SummaryCard label="Crítico" value={summary.critical} color="text-red-400" />
-            <SummaryCard label="Alto" value={summary.high} color="text-orange-400" />
-            <SummaryCard label="Atenção" value={summary.attention} color="text-amber-400" />
-            <SummaryCard label="Seguro" value={summary.safe} color="text-emerald-400" />
+            <SummaryCard label="Crítico" value={summary.critical} color="text-lone-danger" />
+            <SummaryCard label="Alto" value={summary.high} color="text-orange-600 dark:text-orange-400" />
+            <SummaryCard label="Atenção" value={summary.attention} color="text-lone-warning" />
+            <SummaryCard label="Seguro" value={summary.safe} color="text-lone-success" />
           </div>
         )}
 
         {err && (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 flex items-start gap-2">
-            <AlertTriangle size={14} className="text-red-400 mt-0.5 shrink-0" />
-            <p className="text-xs text-red-400">{err}</p>
+            <AlertTriangle size={14} className="text-lone-danger mt-0.5 shrink-0" />
+            <p className="text-xs text-lone-danger">{err}</p>
           </div>
         )}
 
@@ -201,17 +201,17 @@ function ClientHealthCard({ client: c }: { client: Row }) {
               {cfg.label}
             </span>
             {trend === "up" && (
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">
+              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-red-500/10 text-lone-danger border border-red-500/20">
                 <TrendingUp size={10} /> Piorando 14d
               </span>
             )}
             {trend === "down" && (
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-lone-success border border-emerald-500/20">
                 <TrendingDown size={10} /> Melhorando 14d
               </span>
             )}
             {trend === "flat" && c.sparkline.length >= 2 && (
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-zinc-500/10 text-muted-foreground border border-zinc-500/20">
+              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border">
                 <Minus size={10} /> Estável
               </span>
             )}
@@ -268,7 +268,7 @@ function Sparkline({ points }: { points: SparkPoint[] }) {
     return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
   const last = points[points.length - 1];
-  const strokeColor = last.level === "critical" ? "#ef4444" : last.level === "high" ? "#f97316" : last.level === "attention" ? "#f59e0b" : "#10b981";
+  const strokeColor = last.level === "critical" ? "var(--lone-danger)" : last.level === "high" ? "#ea7a2a" : last.level === "attention" ? "var(--lone-warning)" : "var(--lone-success)";
 
   return (
     <svg width={w} height={h} className="shrink-0">

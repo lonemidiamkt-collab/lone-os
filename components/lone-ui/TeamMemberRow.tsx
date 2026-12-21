@@ -60,11 +60,11 @@ const TeamMemberRow = React.forwardRef<HTMLDivElement, TeamMemberRowProps>(
 
         {/* Name + role */}
         <div className="flex-1 min-w-0">
-          <p className="text-lone-body font-inter font-medium text-lone-text-primary leading-none truncate">
+          <p className="text-[13px] font-inter font-medium text-lone-text-primary leading-none truncate">
             {name}
           </p>
           {role && (
-            <p className="text-lone-caption font-inter text-lone-text-tertiary leading-none mt-0.5 truncate">
+            <p className="text-[11px] font-inter text-lone-text-tertiary leading-none mt-0.5 truncate">
               {role}
             </p>
           )}
@@ -76,7 +76,7 @@ const TeamMemberRow = React.forwardRef<HTMLDivElement, TeamMemberRowProps>(
             <p className={cn("text-[13px]", metricTone({ tone: metric.tone }))}>
               {metric.value}
             </p>
-            <p className="text-lone-caption font-inter text-lone-text-tertiary leading-none mt-0.5">
+            <p className="text-[11px] font-inter text-lone-text-tertiary leading-none mt-0.5">
               {metric.label}
             </p>
           </div>

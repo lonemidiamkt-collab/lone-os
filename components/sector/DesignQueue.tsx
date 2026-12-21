@@ -26,7 +26,7 @@ export default function DesignQueue({ requests, currentUser }: Props) {
     <div className="card space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-          <Palette size={14} className="text-primary" /> Fila de Prioridade
+          <Palette size={14} className="text-brand" /> Fila de Prioridade
         </h3>
         <span className="text-[10px] text-muted-foreground">{queued.length} na fila · {inProgress.length} em andamento</span>
       </div>
@@ -43,9 +43,9 @@ export default function DesignQueue({ requests, currentUser }: Props) {
                 <p className="text-[10px] text-muted-foreground">{r.clientName} · {r.format}</p>
               </div>
               <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
-                r.priority === "critical" ? "bg-red-500/10 text-red-400 border-red-500/20" :
-                r.priority === "high" ? "bg-amber-500/10 text-amber-400 border-amber-500/20" :
-                "bg-zinc-500/10 text-muted-foreground border-zinc-500/20"
+                r.priority === "critical" ? "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20" :
+                r.priority === "high" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20" :
+                "bg-muted text-muted-foreground border-border"
               }`}>{r.priority}</span>
               {r.deadline && (
                 <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">

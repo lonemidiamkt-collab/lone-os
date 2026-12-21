@@ -59,8 +59,8 @@ function DocUpload({ label, onUploaded, uploaded }: { label: string; onUploaded:
   if (uploaded) {
     return (
       <div className="flex items-center gap-2 p-2.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.03]">
-        <Check size={12} className="text-emerald-500 shrink-0" />
-        <span className="text-xs text-emerald-400 truncate">{label} enviado</span>
+        <Check size={12} className="text-lone-success shrink-0" />
+        <span className="text-xs text-lone-success truncate">{label} enviado</span>
       </div>
     );
   }
@@ -69,19 +69,19 @@ function DocUpload({ label, onUploaded, uploaded }: { label: string; onUploaded:
     <div className="space-y-1">
       <div className="flex gap-1.5">
         <button type="button" onClick={() => ref.current?.click()} disabled={uploading}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-white transition-all text-[11px]">
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-foreground transition-all text-[11px]">
           {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
           {uploading ? "Enviando..." : label}
         </button>
         <button type="button" disabled={uploading} onClick={() => {
           const input = document.createElement("input"); input.type = "file"; input.accept = "image/*"; input.capture = "environment";
           input.onchange = (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) handleFile(f); }; input.click();
-        }} className="px-3 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-white transition-all text-[11px]">
+        }} className="px-3 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-foreground transition-all text-[11px]">
           <Camera size={12} />
         </button>
       </div>
       <input ref={ref} type="file" accept="image/*,.pdf,.heic,.heif" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
-      {error && <p className="text-[10px] text-red-400">{error}</p>}
+      {error && <p className="text-[10px] text-lone-danger">{error}</p>}
     </div>
   );
 }
@@ -247,7 +247,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
             <p className="text-sm text-muted-foreground text-center">Envie para o cliente preencher dados e documentos.</p>
             <div className="w-full bg-card border border-border rounded-lg px-4 py-3 flex items-center gap-2">
               <input type="text" value={linkGenerated} readOnly className="flex-1 bg-transparent text-xs text-foreground outline-none truncate" onClick={(e) => (e.target as HTMLInputElement).select()} />
-              <button onClick={() => navigator.clipboard.writeText(linkGenerated)} className="text-xs text-brand hover:text-white transition-colors shrink-0 font-medium">Copiar</button>
+              <button onClick={() => navigator.clipboard.writeText(linkGenerated)} className="text-xs text-brand hover:text-foreground transition-colors shrink-0 font-medium">Copiar</button>
             </div>
             <div className="flex gap-2 w-full mt-2">
               <Button variant="ghost" onClick={() => { setLinkGenerated(null); onClose(); }} className="flex-1">Fechar</Button>
@@ -265,7 +265,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
       <Dialog open onOpenChange={() => {}}>
         <DialogContent className="max-w-md">
           <div className="flex flex-col items-center justify-center py-12 gap-4 animate-fade-in">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center"><Check size={32} className="text-emerald-500" /></div>
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center"><Check size={32} className="text-lone-success" /></div>
             <h2 className="text-lg font-semibold text-foreground">Cliente cadastrado!</h2>
             <p className="text-sm text-muted-foreground text-center">Preparando workspace e checklist de onboarding...</p>
             <div className="flex items-center gap-2 mt-2"><Loader2 size={14} className="text-brand animate-spin" /><span className="text-xs text-muted-foreground">Redirecionando...</span></div>
@@ -293,7 +293,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
         <div className="flex items-center gap-2">
           {PHASES.map((p, i) => (
             <div key={p.key} className="flex items-center gap-2 flex-1">
-              <button onClick={() => setPhase(p.key)} className={`flex items-center gap-1.5 text-[11px] font-medium transition-all ${currentIdx > i ? "text-emerald-400" : currentIdx === i ? "text-foreground" : "text-muted-foreground"}`}>
+              <button onClick={() => setPhase(p.key)} className={`flex items-center gap-1.5 text-[11px] font-medium transition-all ${currentIdx > i ? "text-lone-success" : currentIdx === i ? "text-foreground" : "text-muted-foreground"}`}>
                 <p.icon size={12} /> {p.label}
               </button>
               {i < PHASES.length - 1 && <div className={`flex-1 h-px ${currentIdx > i ? "bg-emerald-500/30" : "bg-muted"}`} />}
@@ -323,7 +323,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
                     {generatingLink ? <Loader2 size={14} className="text-brand animate-spin" /> : <ExternalLink size={14} className="text-brand" />}
                   </div>
                   <div className="flex-1">
-                    <p className="text-xs text-brand font-medium group-hover:text-white transition-colors">Gerar Link para Cliente Preencher</p>
+                    <p className="text-xs text-brand font-medium group-hover:text-foreground transition-colors">Gerar Link para Cliente Preencher</p>
                     <p className="text-[9px] text-muted-foreground">Cria rascunho + link de onboarding externo</p>
                   </div>
                 </button>
@@ -403,7 +403,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
               </div>
 
               {/* Document upload */}
-              <div className="pt-2 border-t border-white/[0.04] space-y-2">
+              <div className="pt-2 border-t border-border space-y-2">
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Documentos (opcional)</p>
                 <div className="grid grid-cols-2 gap-2">
                   <DocUpload label="Contrato Social" onUploaded={(url) => set("docContratoSocial", url)} uploaded={form.docContratoSocial} />
@@ -427,11 +427,11 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
                 {SERVICE_OPTIONS.map((opt) => (
                   <button key={opt.value} type="button" onClick={() => set("serviceType", opt.value)}
                     className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-left transition-all ${
-                      form.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
+                      form.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06]" : "border-border bg-muted/40 hover:border-brand/30"
                     }`}>
                     <span className="text-base">{opt.icon}</span>
                     <div className="min-w-0">
-                      <p className={`text-xs font-medium ${form.serviceType === opt.value ? "text-white" : "text-muted-foreground"}`}>{opt.label}</p>
+                      <p className={`text-xs font-medium ${form.serviceType === opt.value ? "text-foreground" : "text-muted-foreground"}`}>{opt.label}</p>
                       <p className="text-[9px] text-muted-foreground truncate">{opt.desc}</p>
                     </div>
                   </button>

@@ -121,19 +121,19 @@ export default function ContentIdeasModal({ client, onClose }: Props) {
         <DialogHeader className="flex-row items-start justify-between px-6 py-5 border-b border-border shrink-0 space-y-0">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <div className="w-7 h-7 rounded-lg bg-primary/20 flex items-center justify-center">
-                <Sparkles size={14} className="text-primary" />
+              <div className="w-7 h-7 rounded-lg bg-brand/20 flex items-center justify-center">
+                <Sparkles size={14} className="text-brand" />
               </div>
               <DialogTitle>Gerador de Pautas</DialogTitle>
             </div>
             <p className="text-xs text-muted-foreground">
-              Baseado no nicho e tom de voz de <span className="text-primary font-medium">{client.name}</span>
+              Baseado no nicho e tom de voz de <span className="text-brand font-medium">{client.name}</span>
             </p>
           </div>
           <div className="flex gap-1.5">
             <Badge variant="secondary">{client.industry}</Badge>
             {client.toneOfVoice && (
-              <Badge variant="secondary" className="text-primary border-primary/20 bg-primary/15">
+              <Badge variant="secondary" className="text-brand border-brand/20 bg-brand/15">
                 {TONE_LABELS[client.toneOfVoice]}
               </Badge>
             )}
@@ -150,7 +150,7 @@ export default function ContentIdeasModal({ client, onClose }: Props) {
             const Icon = style.icon;
             const isAdded = added.has(i);
             return (
-              <Card key={i} className="p-4 hover:border-primary/30 transition-colors">
+              <Card key={i} className="p-4 hover:border-brand/30 transition-colors">
                 <div className="flex items-start gap-3">
                   <span className="text-xs text-muted-foreground font-bold mt-0.5 w-5 shrink-0">
                     {String(i + 1).padStart(2, "0")}

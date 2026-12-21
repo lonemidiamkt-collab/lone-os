@@ -79,7 +79,7 @@ const TeamSection = React.forwardRef<HTMLDivElement, TeamSectionProps>(
               />
             ))}
             {socialTeam.length === 0 && (
-              <p className="text-lone-caption font-inter text-lone-text-disabled text-center py-4">
+              <p className="text-[11px] leading-[1.4] font-inter text-lone-text-disabled text-center py-4">
                 Nenhum membro
               </p>
             )}
@@ -112,7 +112,7 @@ const TeamSection = React.forwardRef<HTMLDivElement, TeamSectionProps>(
               />
             ))}
             {trafficTeam.length === 0 && (
-              <p className="text-lone-caption font-inter text-lone-text-disabled text-center py-4">
+              <p className="text-[11px] leading-[1.4] font-inter text-lone-text-disabled text-center py-4">
                 Nenhum membro
               </p>
             )}

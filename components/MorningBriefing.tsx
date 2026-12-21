@@ -124,11 +124,11 @@ export default function MorningBriefing({ clients }: Props) {
       {alerts && alerts.alerts.length > 0 && (
         <div className="card p-4 space-y-2">
           <div className="flex items-center gap-2">
-            <Shield size={14} className={criticalCount > 0 ? "text-red-400" : "text-amber-400"} />
+            <Shield size={14} className={criticalCount > 0 ? "text-lone-danger" : "text-lone-warning"} />
             <h3 className="text-xs font-semibold text-foreground">
               Alertas Criticos
               {criticalCount > 0 && (
-                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 font-bold">
+                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-lone-danger/10 text-lone-danger border border-lone-danger/20 font-bold">
                   {criticalCount} critico(s)
                 </span>
               )}
@@ -140,11 +140,11 @@ export default function MorningBriefing({ clients }: Props) {
               <div key={alert.id}
                 className={`flex items-start gap-2.5 p-2.5 rounded-lg ${
                   alert.severity === "critico"
-                    ? "bg-red-500/[0.04] border border-red-500/[0.1]"
-                    : "bg-amber-500/[0.04] border border-amber-500/[0.1]"
+                    ? "bg-lone-danger/[0.04] border border-lone-danger/[0.1]"
+                    : "bg-lone-warning/[0.04] border border-lone-warning/[0.1]"
                 }`}>
                 <AlertTriangle size={12} className={`mt-0.5 shrink-0 ${
-                  alert.severity === "critico" ? "text-red-400" : "text-amber-400"
+                  alert.severity === "critico" ? "text-lone-danger" : "text-lone-warning"
                 }`} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -172,7 +172,7 @@ export default function MorningBriefing({ clients }: Props) {
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Sun size={12} className="text-amber-400" />
+                <Sun size={12} className="text-lone-warning" />
                 Briefing do Dia
               </h3>
               <p className="text-[10px] text-muted-foreground">
@@ -183,15 +183,15 @@ export default function MorningBriefing({ clients }: Props) {
           <div className="flex items-center gap-1.5">
             {briefing && (
               <button onClick={() => setExpanded(!expanded)}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/[0.04] transition-all">
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
                 {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
             )}
             <button onClick={fetchBriefing} disabled={loading}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 briefing
-                  ? "text-muted-foreground border border-white/[0.06] hover:text-foreground hover:border-brand/30"
-                  : "bg-primary text-primary-foreground hover:bg-brand/80"
+                  ? "text-muted-foreground border border-border hover:text-foreground hover:border-brand/30"
+                  : "bg-primary text-primary-foreground hover:bg-primary/90"
               } disabled:opacity-30`}>
               {loading ? <Loader2 size={11} className="animate-spin" /> : briefing ? <RefreshCw size={11} /> : <Zap size={11} />}
               {loading ? "Analisando..." : briefing ? "Atualizar" : "Gerar Briefing"}
@@ -200,7 +200,7 @@ export default function MorningBriefing({ clients }: Props) {
         </div>
 
         {error && (
-          <p className="text-[11px] text-red-400 mt-2">{error}</p>
+          <p className="text-[11px] text-lone-danger mt-2">{error}</p>
         )}
 
         {briefing && expanded && (
@@ -214,11 +214,11 @@ export default function MorningBriefing({ clients }: Props) {
                 {briefing.urgent.map((item, i) => (
                   <div key={i} className={`flex items-start gap-2.5 p-3 rounded-xl ${
                     item.severity === "critico"
-                      ? "bg-red-500/[0.04] border border-red-500/[0.1]"
-                      : "bg-amber-500/[0.04] border border-amber-500/[0.1]"
+                      ? "bg-lone-danger/[0.04] border border-lone-danger/[0.1]"
+                      : "bg-lone-warning/[0.04] border border-lone-warning/[0.1]"
                   }`}>
                     <AlertTriangle size={13} className={`mt-0.5 shrink-0 ${
-                      item.severity === "critico" ? "text-red-400" : "text-amber-400"
+                      item.severity === "critico" ? "text-lone-danger" : "text-lone-warning"
                     }`} />
                     <div className="flex-1">
                       <p className="text-[11px] font-semibold text-foreground">
@@ -238,16 +238,16 @@ export default function MorningBriefing({ clients }: Props) {
             {/* Opportunities */}
             {briefing.opportunities.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[10px] text-emerald-400/70 uppercase tracking-wider font-semibold flex items-center gap-1">
+                <p className="text-[10px] text-lone-success/70 uppercase tracking-wider font-semibold flex items-center gap-1">
                   <TrendingUp size={10} /> Oportunidades
                 </p>
                 {briefing.opportunities.map((item, i) => (
-                  <div key={i} className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-500/[0.03] border border-emerald-500/[0.08]">
-                    <TrendingUp size={12} className="text-emerald-400 mt-0.5 shrink-0" />
+                  <div key={i} className="flex items-start gap-2.5 p-3 rounded-xl bg-lone-success/[0.03] border border-lone-success/[0.08]">
+                    <TrendingUp size={12} className="text-lone-success mt-0.5 shrink-0" />
                     <div>
                       <p className="text-[11px] font-medium text-foreground">
                         {item.client}
-                        <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-bold">{item.metric}</span>
+                        <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-lone-success/10 text-lone-success font-bold">{item.metric}</span>
                       </p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">{item.suggestion}</p>
                     </div>
@@ -262,7 +262,7 @@ export default function MorningBriefing({ clients }: Props) {
                 <CheckCircle size={10} className="text-muted-foreground" />
                 <span className="text-[10px] text-muted-foreground">Estavel:</span>
                 {briefing.stable.map((name, i) => (
-                  <span key={i} className="text-[10px] px-2 py-0.5 rounded-md bg-white/[0.03] text-muted-foreground border border-white/[0.04]">
+                  <span key={i} className="text-[10px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
                     {name}
                   </span>
                 ))}
@@ -270,7 +270,7 @@ export default function MorningBriefing({ clients }: Props) {
             )}
 
             {/* Summary */}
-            <p className="text-[11px] text-muted-foreground italic border-t border-white/[0.04] pt-3">
+            <p className="text-[11px] text-muted-foreground italic border-t border-border pt-3">
               {briefing.summary}
             </p>
 

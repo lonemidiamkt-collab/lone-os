@@ -6,9 +6,20 @@ import {
   Facebook, RefreshCw, Clock, X, Loader2, ChevronDown, ChevronUp,
   Copy, Check, Trash2, BarChart3, MessageSquare, FolderSync,
   Calendar, FileText, Hash, Zap, Globe, Smartphone, TrendingUp,
-  Settings2, Shield, Eye,
+  Settings2, Shield, Eye, Search, Camera, Music2, MessagesSquare, Folder,
+  NotebookPen, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { useMetaConnection } from "@/lib/meta/useMetaAds";
+
+// Ícone sóbrio (lucide) para cada integração — substitui os emojis do catálogo.
+const INTEGRATION_ICONS: Record<string, LucideIcon> = {
+  "📘": Megaphone, "🔍": Search, "📊": BarChart3, "📸": Camera, "🎵": Music2,
+  "💬": MessagesSquare, "📁": Folder, "📅": Calendar, "📝": NotebookPen, "⚡": Zap,
+};
+function IntegrationIcon({ icon, size = 20 }: { icon: string; size?: number }) {
+  const Icon = INTEGRATION_ICONS[icon] ?? Plug;
+  return <Icon size={size} strokeWidth={1.7} aria-hidden />;
+}
 
 /* ═══════════════════════════════════════════════════════════
    TYPES
@@ -406,10 +417,10 @@ export default function IntegrationsPage() {
   const connectedCount = INTEGRATIONS.filter((i) => getStatus(i.id) === "connected").length;
 
   const STATUS_CONFIG = {
-    connected:    { label: "Conectado",    color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20", icon: CheckCircle },
-    disconnected: { label: "Desconectado", color: "text-muted-foreground bg-zinc-500/10 border-zinc-500/20", icon: XCircle },
-    expired:      { label: "Expirado",     color: "text-amber-400 bg-amber-500/10 border-amber-500/20", icon: AlertTriangle },
-    coming_soon:  { label: "Em breve",     color: "text-muted-foreground bg-zinc-800/50 border-border", icon: Clock },
+    connected:    { label: "Conectado",    color: "text-lone-success bg-[var(--lone-success-bg)] border-[var(--lone-success-border)]", icon: CheckCircle },
+    disconnected: { label: "Desconectado", color: "text-muted-foreground bg-muted border-border", icon: XCircle },
+    expired:      { label: "Expirado",     color: "text-lone-warning bg-[var(--lone-warning-bg)] border-[var(--lone-warning-border)]", icon: AlertTriangle },
+    coming_soon:  { label: "Em breve",     color: "text-muted-foreground bg-muted border-border", icon: Clock },
   };
 
   return (
@@ -428,10 +439,10 @@ export default function IntegrationsPage() {
       {/* Stats */}
       <div className="flex items-center gap-4 flex-wrap">
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-          <CheckCircle size={12} className="text-emerald-400" />
-          <span className="text-xs text-emerald-400 font-medium">{connectedCount} ativa(s)</span>
+          <CheckCircle size={12} className="text-lone-success" />
+          <span className="text-xs text-lone-success font-medium">{connectedCount} ativa(s)</span>
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-500/10 border border-zinc-500/20">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted border border-border">
           <Plug size={12} className="text-muted-foreground" />
           <span className="text-xs text-muted-foreground font-medium">{INTEGRATIONS.length} disponíveis</span>
         </div>
@@ -489,8 +500,8 @@ export default function IntegrationsPage() {
               }`}
             >
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center text-2xl shrink-0">
-                  {integration.icon}
+                <div className="w-11 h-11 rounded-xl bg-muted border border-border flex items-center justify-center text-brand shrink-0">
+                  <IntegrationIcon icon={integration.icon} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5 flex-wrap">
@@ -515,7 +526,7 @@ export default function IntegrationsPage() {
                     {isMeta && meta.connected && meta.tokenExpired && (
                       <button
                         onClick={() => meta.connect()}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-400 text-xs font-medium border border-amber-500/20 hover:bg-amber-500/20 transition-all"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 text-lone-warning text-xs font-medium border border-amber-500/20 hover:bg-amber-500/20 transition-all"
                       >
                         <RefreshCw size={12} /> Reconectar
                       </button>
@@ -523,7 +534,7 @@ export default function IntegrationsPage() {
                     {isMeta && meta.connected && !meta.tokenExpired && (
                       <button
                         onClick={() => setDisconnectConfirm("meta")}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 text-lone-danger text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
                       >
                         <XCircle size={12} /> Desconectar
                       </button>
@@ -533,7 +544,7 @@ export default function IntegrationsPage() {
                     {!isMeta && status === "disconnected" && (
                       <button
                         onClick={() => handleConnect(integration)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-brand/80 transition-all"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-transparent text-foreground text-xs font-medium hover:bg-accent transition-colors"
                       >
                         <Plug size={12} /> Conectar
                       </button>
@@ -556,7 +567,7 @@ export default function IntegrationsPage() {
                         </button>
                         <button
                           onClick={() => setDisconnectConfirm(integration.id)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 text-lone-danger text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
                         >
                           <XCircle size={12} />
                         </button>
@@ -578,13 +589,13 @@ export default function IntegrationsPage() {
                 <div className="mt-4 pt-4 border-t border-border space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Conectado em</label>
+                      <label className="text-[10px] text-muted-foreground">Conectado em</label>
                       <p className="text-xs text-foreground mt-0.5">
                         {new Date(conn.connectedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
                     <div>
-                      <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Último sync</label>
+                      <label className="text-[10px] text-muted-foreground">Último sync</label>
                       <p className="text-xs text-foreground mt-0.5">
                         {new Date(conn.lastSync).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </p>
@@ -593,7 +604,7 @@ export default function IntegrationsPage() {
 
                   {/* Sync frequency */}
                   <div>
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Frequência de sync</label>
+                    <label className="text-[10px] text-muted-foreground">Frequência de sync</label>
                     <select
                       value={conn.syncFrequency}
                       onChange={(e) => handleSyncFrequencyChange(integration.id, e.target.value as SyncFrequency)}
@@ -607,7 +618,7 @@ export default function IntegrationsPage() {
 
                   {/* Webhook URL */}
                   <div>
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Webhook URL</label>
+                    <label className="text-[10px] text-muted-foreground">Webhook URL</label>
                     <div className="mt-1 flex items-center gap-2">
                       <code className="flex-1 bg-muted border border-border rounded-lg px-3 py-1.5 text-[10px] text-muted-foreground font-mono truncate">
                         {conn.webhookUrl}
@@ -617,7 +628,7 @@ export default function IntegrationsPage() {
                         className="shrink-0 p-1.5 rounded-lg bg-muted hover:bg-hover text-muted-foreground hover:text-foreground transition-all"
                         title="Copiar URL"
                       >
-                        {copiedUrl === conn.webhookUrl ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                        {copiedUrl === conn.webhookUrl ? <Check size={14} className="text-lone-success" /> : <Copy size={14} />}
                       </button>
                     </div>
                   </div>
@@ -625,7 +636,7 @@ export default function IntegrationsPage() {
                   {/* Disconnect button */}
                   <button
                     onClick={() => setDisconnectConfirm(integration.id)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all w-full justify-center"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 text-lone-danger text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all w-full justify-center"
                   >
                     <Trash2 size={12} /> Desconectar integração
                   </button>
@@ -653,7 +664,7 @@ export default function IntegrationsPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs text-foreground font-medium">{event.message}</span>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-                      event.status === "success" ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"
+                      event.status === "success" ? "bg-emerald-500/10 text-lone-success" : "bg-red-500/10 text-lone-danger"
                     }`}>
                       {event.status}
                     </span>
@@ -678,8 +689,8 @@ export default function IntegrationsPage() {
           <div className="bg-card border border-border rounded-2xl w-full max-w-md mx-4 shadow-2xl animate-slide-up">
             <div className="flex items-center justify-between p-5 border-b border-border">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center text-xl">
-                  {connectModal.icon}
+                <div className="w-10 h-10 rounded-xl bg-muted border border-border flex items-center justify-center text-brand">
+                  <IntegrationIcon icon={connectModal.icon} size={18} />
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">{connectModal.name}</h3>
@@ -729,7 +740,7 @@ export default function IntegrationsPage() {
               <button
                 onClick={handleAuthorize}
                 disabled={connectLoading}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-brand/80 transition-all disabled:opacity-70"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-all disabled:opacity-70"
               >
                 {connectLoading ? (
                   <>
@@ -754,7 +765,7 @@ export default function IntegrationsPage() {
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm mx-4 shadow-2xl animate-slide-up p-5 space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center">
-                <AlertTriangle size={20} className="text-red-400" />
+                <AlertTriangle size={20} className="text-lone-danger" />
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Desconectar integração?</h3>
@@ -776,7 +787,7 @@ export default function IntegrationsPage() {
               </button>
               <button
                 onClick={() => handleDisconnect(disconnectConfirm)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-500/10 text-lone-danger text-xs font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
               >
                 <Trash2 size={12} /> Desconectar
               </button>

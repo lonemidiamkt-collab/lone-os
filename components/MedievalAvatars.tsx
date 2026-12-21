@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type AvatarType = "knight" | "archer" | "mage" | "king" | "queen" | "shield" | "dragon" | "orc" | "rogue" | "smith" | "golem";
 
@@ -58,14 +58,23 @@ export const AVATAR_OPTIONS: { type: AvatarType; label: string; adminOnly?: bool
 export default function MedievalAvatar({ type, size = 40, className, glow = false }: AvatarProps) {
   const [imgError, setImgError] = useState(false);
   const src = AVATAR_IMAGES[type] ?? AVATAR_IMAGES.shield;
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // Se a imagem falhou ANTES da hidratação, o onError não dispara e o avatar
+  // ficava vazio. Confere o estado real do <img> ao montar / trocar de tipo.
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth === 0) setImgError(true);
+  }, [src]);
 
   return (
     <div
-      className={`relative rounded-xl overflow-hidden flex items-center justify-center transition-all ${className ?? ""}`}
-      style={{ width: size, height: size, background: "#0a0a0e" }}
+      className={`relative rounded-xl overflow-hidden flex items-center justify-center transition-all bg-muted ${className ?? ""}`}
+      style={{ width: size, height: size }}
     >
       {!imgError ? (
         <img
+          ref={imgRef}
           src={src}
           alt={type}
           width={size}
@@ -76,15 +85,15 @@ export default function MedievalAvatar({ type, size = 40, className, glow = fals
         />
       ) : (
         // Fallback: sober emoji on dark bg
-        <div className="w-full h-full flex items-center justify-center bg-card">
-          <span style={{ fontSize: size * 0.4 }}>
+        <div className="w-full h-full flex items-center justify-center bg-brand/15 text-brand font-semibold">
+          <span style={{ fontSize: size * 0.36, lineHeight: 1 }}>
             {AVATAR_FALLBACK[type]?.emoji ?? "LM"}
           </span>
         </div>
       )}
 
       {/* Subtle border */}
-      <div className="absolute inset-0 rounded-xl border border-white/[0.06] pointer-events-none" />
+      <div className="absolute inset-0 rounded-xl border border-border pointer-events-none" />
     </div>
   );
 }

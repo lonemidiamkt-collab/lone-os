@@ -56,14 +56,14 @@ export default function SobrePage() {
           <p className="text-xs text-muted-foreground">Atualizado em {today} · Banco de estudo do time</p>
           <button
             onClick={handlePrint}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted text-foreground border border-border hover:border-primary/30 text-xs font-medium transition-colors"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted text-foreground border border-border hover:border-brand/30 text-xs font-medium transition-colors"
           >
             <Printer size={12} /> Exportar PDF
           </button>
         </div>
 
         {/* Capa */}
-        <section className="rounded-2xl border border-border bg-gradient-to-br from-brand/[0.08] via-card to-card p-10 print:p-6 print:page-break-after-always">
+        <section className="rounded-2xl border border-border bg-card p-10 print:p-6 print:page-break-after-always">
           <div className="flex items-center gap-4 mb-6">
             <Logo className="w-14 h-14" priority />
             <div>
@@ -153,8 +153,8 @@ export default function SobrePage() {
                       <p className="text-sm font-semibold text-foreground">{u.title}</p>
                       <span className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${
                         u.category === "feature" ? "bg-brand/10 text-brand border border-brand/20" :
-                        u.category === "fix" ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" :
-                        u.category === "breaking" ? "bg-red-500/10 text-red-400 border border-red-500/20" :
+                        u.category === "fix" ? "bg-amber-500/10 text-lone-warning border border-amber-500/20" :
+                        u.category === "breaking" ? "bg-red-500/10 text-lone-danger border border-red-500/20" :
                         "bg-muted text-muted-foreground border border-border"
                       }`}>{u.category}</span>
                     </div>
@@ -173,7 +173,7 @@ export default function SobrePage() {
         {/* Roadmap — admin only */}
         {isAdmin && (
           <Section title="Roadmap" icon={Rocket}>
-            <div className="mb-3 flex items-center gap-2 text-[10px] text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-md px-2 py-1 w-fit print:hidden">
+            <div className="mb-3 flex items-center gap-2 text-[10px] text-lone-warning bg-amber-500/10 border border-amber-500/20 rounded-md px-2 py-1 w-fit print:hidden">
               <Lock size={10} /> Visível apenas para Admin / Manager
             </div>
             <p className="text-sm text-muted-foreground mb-4">O que vem a seguir.</p>
@@ -181,7 +181,7 @@ export default function SobrePage() {
               {ROADMAP.map((r) => (
                 <div key={r.title} className="flex items-start gap-3 p-4 rounded-lg border border-border bg-muted/40">
                   <div className={`w-2 h-2 rounded-full mt-2 shrink-0 ${
-                    r.status === "in_progress" ? "bg-amber-400" : r.status === "next" ? "bg-primary" : "bg-zinc-500"
+                    r.status === "in_progress" ? "bg-amber-400" : r.status === "next" ? "bg-brand" : "bg-muted-foreground/50"
                   }`} />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
@@ -246,7 +246,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div>
       <p className="text-2xl font-bold text-brand">{value}</p>
-      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
+      <p className="text-[10px] text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -266,7 +266,7 @@ function Section({ title, icon: Icon, children, id }: { title: string; icon: typ
 function InfoCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-muted/40 p-4 print:break-inside-avoid">
-      <p className="text-xs font-semibold text-brand uppercase tracking-wider mb-2">{title}</p>
+      <p className="text-xs font-semibold text-brand mb-2">{title}</p>
       <p className="text-sm text-foreground leading-relaxed">{children}</p>
     </div>
   );
@@ -301,7 +301,7 @@ function ModuleAccordion({ module: m, expanded, onToggle }: { module: Module; ex
           <p className="text-xs text-muted-foreground mt-0.5">{m.shortDesc}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[10px] text-muted-foreground uppercase tracking-wider hidden sm:inline">
+          <span className="text-[10px] text-muted-foreground hidden sm:inline">
             {expanded ? "Recolher" : "Abrir"}
           </span>
           {expanded ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
@@ -313,7 +313,7 @@ function ModuleAccordion({ module: m, expanded, onToggle }: { module: Module; ex
         <div data-accordion-content className="px-4 pb-5 space-y-5 border-t border-border/50 pt-4 animate-fade-in">
           {/* Quem usa */}
           <div className="flex items-center gap-2 text-[10px]">
-            <span className="text-muted-foreground uppercase tracking-wider">Quem usa:</span>
+            <span className="text-muted-foreground">Quem usa:</span>
             <span className="px-2 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 font-medium">
               {m.whoUses}
             </span>
@@ -322,8 +322,8 @@ function ModuleAccordion({ module: m, expanded, onToggle }: { module: Module; ex
           {/* Pra que serve */}
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <Lightbulb size={12} className="text-amber-400" />
-              <p className="text-[11px] font-semibold text-foreground uppercase tracking-wider">Pra que serve</p>
+              <Lightbulb size={12} className="text-lone-warning" />
+              <p className="text-[11px] font-semibold text-foreground">Pra que serve</p>
             </div>
             <p className="text-sm text-foreground leading-relaxed">{m.context}</p>
           </div>
@@ -332,7 +332,7 @@ function ModuleAccordion({ module: m, expanded, onToggle }: { module: Module; ex
           <div>
             <div className="flex items-center gap-2 mb-2">
               <PlayCircle size={12} className="text-brand" />
-              <p className="text-[11px] font-semibold text-foreground uppercase tracking-wider">Como funciona</p>
+              <p className="text-[11px] font-semibold text-foreground">Como funciona</p>
             </div>
             <ol className="space-y-2">
               {m.howItWorks.map((step, i) => (
@@ -350,7 +350,7 @@ function ModuleAccordion({ module: m, expanded, onToggle }: { module: Module; ex
           <div>
             <div className="flex items-center gap-2 mb-2">
               <Sparkles size={12} className="text-brand" />
-              <p className="text-[11px] font-semibold text-foreground uppercase tracking-wider">Principais features</p>
+              <p className="text-[11px] font-semibold text-foreground">Principais features</p>
             </div>
             <ul className="space-y-1.5">
               {m.features.map((f, i) => (
@@ -366,13 +366,13 @@ function ModuleAccordion({ module: m, expanded, onToggle }: { module: Module; ex
           {m.tips && m.tips.length > 0 && (
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <Lightbulb size={12} className="text-emerald-400" />
-                <p className="text-[11px] font-semibold text-foreground uppercase tracking-wider">Dicas práticas</p>
+                <Lightbulb size={12} className="text-lone-success" />
+                <p className="text-[11px] font-semibold text-foreground">Dicas práticas</p>
               </div>
               <ul className="space-y-1.5">
                 {m.tips.map((t, i) => (
-                  <li key={i} className="flex items-start gap-2 text-xs text-emerald-400/90 bg-emerald-500/[0.04] border border-emerald-500/15 rounded-lg p-2">
-                    <span className="shrink-0">💡</span>
+                  <li key={i} className="flex items-start gap-2 text-xs text-foreground bg-muted border border-border rounded-lg px-2.5 py-2">
+                    <Lightbulb size={12} className="shrink-0 mt-0.5 text-lone-success" />
                     <span className="leading-relaxed">{t}</span>
                   </li>
                 ))}
@@ -385,7 +385,7 @@ function ModuleAccordion({ module: m, expanded, onToggle }: { module: Module; ex
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <HelpCircle size={12} className="text-brand" />
-                <p className="text-[11px] font-semibold text-foreground uppercase tracking-wider">Perguntas frequentes</p>
+                <p className="text-[11px] font-semibold text-foreground">Perguntas frequentes</p>
               </div>
               <div className="space-y-2">
                 {m.faq.map((q, i) => (

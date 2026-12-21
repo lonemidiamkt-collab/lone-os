@@ -48,9 +48,9 @@ interface PeriodSnapshot {
 type TimeView = "atual" | "mensal" | "trimestral" | "ytd";
 
 const STATUS_CONFIG = {
-  on_track: { label: "No ritmo", color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20", icon: ArrowUp },
-  at_risk: { label: "Em risco", color: "text-amber-400 bg-amber-500/10 border-amber-500/20", icon: Minus },
-  off_track: { label: "Atrasado", color: "text-red-400 bg-red-500/10 border-red-500/20", icon: ArrowDown },
+  on_track: { label: "No ritmo", color: "text-lone-success bg-emerald-500/10 border-emerald-500/20", icon: ArrowUp },
+  at_risk: { label: "Em risco", color: "text-lone-warning bg-amber-500/10 border-amber-500/20", icon: Minus },
+  off_track: { label: "Atrasado", color: "text-lone-danger bg-red-500/10 border-red-500/20", icon: ArrowDown },
 };
 
 const MONTHS = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
@@ -67,17 +67,17 @@ const ROLE_GOALS: Record<string, string> = {
 };
 
 const TEAM_OKRS_CURRENT: TeamOKRs[] = [
-  { team: "Trafego Pago", icon: TrendingUp, color: "#0d4af5", okrs: [
+  { team: "Trafego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
     { id: "tr-1", title: "ROAS medio > 4.0", target: 4.0, current: 3.7, unit: "x", status: "at_risk" },
     { id: "tr-2", title: "Investimento executado > 95%", target: 95, current: 88, unit: "%", status: "at_risk" },
     { id: "tr-3", title: "Novos leads/mes > 500", target: 500, current: 420, unit: "leads", status: "at_risk" },
   ]},
-  { team: "Social Media", icon: Instagram, color: "#3b6ff5", okrs: [
+  { team: "Social Media", icon: Instagram, color: "var(--chart-3)", okrs: [
     { id: "so-1", title: "Posts entregues/mes > 96", target: 96, current: 78, unit: "posts", status: "off_track" },
     { id: "so-2", title: "Engajamento medio > 3.5%", target: 3.5, current: 3.1, unit: "%", status: "at_risk" },
     { id: "so-3", title: "SLA de entrega < 48h", target: 48, current: 42, unit: "horas", status: "on_track" },
   ]},
-  { team: "Design", icon: Palette, color: "#8b5cf6", okrs: [
+  { team: "Design", icon: Palette, color: "var(--lone-warning)", okrs: [
     { id: "de-1", title: "Pedidos no prazo > 90%", target: 90, current: 85, unit: "%", status: "at_risk" },
     { id: "de-2", title: "Tempo medio < 3 dias", target: 3, current: 2.8, unit: "dias", status: "on_track" },
     { id: "de-3", title: "Satisfacao > 4.5/5", target: 4.5, current: 4.2, unit: "/5", status: "on_track" },
@@ -93,17 +93,17 @@ function generateSnapshot(month: number, variance: number, teamMembersList: Arra
   };
 
   const teamOkrs: TeamOKRs[] = [
-    { team: "Trafego Pago", icon: TrendingUp, color: "#0d4af5", okrs: [
+    { team: "Trafego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
       { id: "tr-1", title: "ROAS medio > 4.0", target: 4.0, current: +(3.2 + v * 0.5).toFixed(1), unit: "x", status: status(3.2 + v * 0.5, 4.0) },
       { id: "tr-2", title: "Investimento executado > 95%", target: 95, current: Math.round(78 + v * 10), unit: "%", status: status(78 + v * 10, 95) },
       { id: "tr-3", title: "Novos leads/mes > 500", target: 500, current: Math.round(320 + v * 100), unit: "leads", status: status(320 + v * 100, 500) },
     ]},
-    { team: "Social Media", icon: Instagram, color: "#3b6ff5", okrs: [
+    { team: "Social Media", icon: Instagram, color: "var(--chart-3)", okrs: [
       { id: "so-1", title: "Posts entregues/mes > 96", target: 96, current: Math.round(60 + v * 18), unit: "posts", status: status(60 + v * 18, 96) },
       { id: "so-2", title: "Engajamento medio > 3.5%", target: 3.5, current: +(2.6 + v * 0.5).toFixed(1), unit: "%", status: status(2.6 + v * 0.5, 3.5) },
       { id: "so-3", title: "SLA de entrega < 48h", target: 48, current: Math.round(55 - v * 13), unit: "horas", status: status(55 - v * 13, 48, true) },
     ]},
-    { team: "Design", icon: Palette, color: "#8b5cf6", okrs: [
+    { team: "Design", icon: Palette, color: "var(--lone-warning)", okrs: [
       { id: "de-1", title: "Pedidos no prazo > 90%", target: 90, current: Math.round(75 + v * 10), unit: "%", status: status(75 + v * 10, 90) },
       { id: "de-2", title: "Tempo medio < 3 dias", target: 3, current: +(3.5 - v * 0.7).toFixed(1), unit: "dias", status: status(3.5 - v * 0.7, 3, true) },
       { id: "de-3", title: "Satisfacao > 4.5/5", target: 4.5, current: +(3.8 + v * 0.4).toFixed(1), unit: "/5", status: status(3.8 + v * 0.4, 4.5) },
@@ -163,7 +163,7 @@ function SimTag({ isReal, source }: { isReal?: boolean; source?: string }) {
   if (isReal !== false) return null;
   return (
     <span
-      className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400/80 border border-amber-500/15 ml-1.5 cursor-help"
+      className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning/80 border border-amber-500/15 ml-1.5 cursor-help"
       title={source ? `Fonte: ${source}` : "Dado simulado"}
     >
       Simulado
@@ -249,17 +249,17 @@ export default function GoalsPage() {
 
   // Real team OKRs for "atual" view
   const realTeamOkrs = useMemo<TeamOKRs[]>(() => [
-    { team: "Trafego Pago", icon: TrendingUp, color: "#0d4af5", okrs: [
+    { team: "Trafego Pago", icon: TrendingUp, color: "var(--chart-1)", okrs: [
       kpiToOkr("tr-1", "ROAS medio > 4.0", metrics.traffic.roas),
       kpiToOkr("tr-2", "Investimento executado > 95%", metrics.traffic.investmentExecuted),
       kpiToOkr("tr-3", "Novos leads/mes > 500", metrics.traffic.leadsPerMonth),
     ]},
-    { team: "Social Media", icon: Instagram, color: "#3b6ff5", okrs: [
+    { team: "Social Media", icon: Instagram, color: "var(--chart-3)", okrs: [
       kpiToOkr("so-1", "Posts entregues/mes > 96", metrics.social.postsDelivered),
       kpiToOkr("so-2", "Engajamento medio > 3.5%", metrics.social.engagementRate),
       kpiToOkr("so-3", "SLA de entrega < 48h", metrics.social.deliverySLA, true),
     ]},
-    { team: "Design", icon: Palette, color: "#8b5cf6", okrs: [
+    { team: "Design", icon: Palette, color: "var(--lone-warning)", okrs: [
       kpiToOkr("de-1", "Pedidos no prazo > 90%", metrics.design.onTimeDelivery),
       kpiToOkr("de-2", "Tempo medio < 3 dias", metrics.design.avgDeliveryTime, true),
       kpiToOkr("de-3", "Satisfacao > 4.5/5", metrics.design.satisfaction),
@@ -409,15 +409,15 @@ export default function GoalsPage() {
           const simCount = allOkrs.filter((o) => o.isReal === false).length;
           if (simCount === 0) return null;
           return (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-500/8 border border-amber-500/20 text-amber-400/80 text-xs">
-              <span className="text-amber-400">⚠</span>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-lone-warning/[0.08] border border-lone-warning/25 text-lone-warning text-xs">
+              <span className="text-lone-warning">⚠</span>
               <span><strong>{simCount}</strong> {simCount === 1 ? "métrica usa dado simulado" : "métricas usam dados simulados"} — as demais são calculadas em tempo real. Passe o mouse sobre <span className="bg-amber-500/15 px-1 rounded">Simulado</span> para ver a fonte.</span>
             </div>
           );
         })()}
 
         {/* ─── Header ──────────────────────────────────────────── */}
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-4">
             {!presentationMode && (
               <div className="w-10 h-10 rounded-xl bg-brand/10 flex items-center justify-center">
@@ -434,18 +434,18 @@ export default function GoalsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             {/* OKR Manager */}
             {isAdmin && (
               <button onClick={() => setShowOKRManager(!showOKRManager)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                  showOKRManager ? "bg-brand/10 text-brand border-brand/20" : "border-border text-muted-foreground hover:text-white"
+                  showOKRManager ? "bg-brand/10 text-brand border-brand/20" : "border-border text-muted-foreground hover:text-foreground"
                 }`}>
                 <Settings size={12} /> Gerenciar Metas
               </button>
             )}
             {/* Time View Selector */}
-            <div className="flex items-center bg-zinc-900/50 rounded-xl p-0.5 border border-zinc-800/50">
+            <div className="flex items-center bg-muted rounded-xl p-0.5 border border-border">
               {TIME_VIEWS.map((tv) => {
                 const Icon = tv.icon;
                 const active = timeView === tv.key;
@@ -471,13 +471,13 @@ export default function GoalsPage() {
               <div className="relative">
                 <button
                   onClick={() => setShowMonthPicker(!showMonthPicker)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900/50 border border-zinc-800/50 text-foreground hover:border-border transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted border border-border text-foreground hover:border-border transition-all"
                 >
                   {MONTHS[selectedMonth]}
                   <ChevronDown size={12} className="text-muted-foreground" />
                 </button>
                 {showMonthPicker && (
-                  <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl p-2 z-50 grid grid-cols-3 gap-1 animate-fade-in shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+                  <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl p-2 z-50 grid grid-cols-3 gap-1 animate-fade-in shadow-xl">
                     {MONTHS.map((m, i) => (
                       <button
                         key={m}
@@ -485,7 +485,7 @@ export default function GoalsPage() {
                         className={`px-3 py-1.5 rounded-lg text-xs transition-all ${
                           i === selectedMonth
                             ? "bg-primary text-primary-foreground"
-                            : "text-muted-foreground hover:text-white hover:bg-muted"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
                         }`}
                       >
                         {m}
@@ -527,18 +527,18 @@ export default function GoalsPage() {
                 Relatorio
               </button>
               {showExportMenu && (
-                <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl p-1.5 z-50 w-52 animate-fade-in shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+                <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl p-1.5 z-50 w-52 animate-fade-in shadow-xl">
                   <button
                     onClick={handleExportPDF}
                     disabled={exporting}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted hover:text-white transition-all disabled:opacity-40"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted hover:text-foreground transition-all disabled:opacity-40"
                   >
                     <Download size={13} className="text-brand" />
                     {exporting ? "Gerando..." : "Exportar PDF"}
                   </button>
                   <button
                     onClick={togglePresentation}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted hover:text-white transition-all"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted hover:text-foreground transition-all"
                   >
                     <Monitor size={13} className="text-brand" />
                     Modo Apresentacao
@@ -551,7 +551,7 @@ export default function GoalsPage() {
             {presentationMode && (
               <button
                 onClick={togglePresentation}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 transition-all"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-red-500/10 text-lone-danger border border-red-500/20 hover:bg-red-500/20 transition-all"
               >
                 <Minimize2 size={13} />
                 Sair
@@ -604,7 +604,7 @@ export default function GoalsPage() {
                       <SimTag isReal={okr.isReal} source={okr.source} />
                     </div>
                     {okr.error && (
-                      <p className="text-[10px] text-amber-400/70 mb-1">{okr.error}</p>
+                      <p className="text-[10px] text-lone-warning/70 mb-1">{okr.error}</p>
                     )}
                     <div className="w-full h-2 rounded-full bg-card overflow-hidden">
                       <div
@@ -634,7 +634,7 @@ export default function GoalsPage() {
                 return (
                   <div key={team.team} className="card p-4">
                     <div className="flex items-center gap-2 mb-4">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${team.color}15` }}>
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `color-mix(in srgb, ${team.color} 12%, transparent)` }}>
                         <TeamIcon size={16} style={{ color: team.color }} />
                       </div>
                       <div className="flex-1">
@@ -676,7 +676,7 @@ export default function GoalsPage() {
           </div>
 
           {/* Trend Chart + Individual Goals */}
-          <div className="grid grid-cols-1 xl:grid-cols-[1fr_400px] gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr_400px] gap-6 items-start">
             <div className="card p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
                 <TrendingUp size={14} className="text-brand" />
@@ -685,24 +685,24 @@ export default function GoalsPage() {
               <div className={presentationMode ? "h-[350px]" : "h-[250px]"}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={snapshot.trendData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1a1a1a" />
-                    <XAxis dataKey="label" tick={{ fill: "#71717a", fontSize: 11 }} axisLine={false} />
-                    <YAxis tick={{ fill: "#71717a", fontSize: 11 }} axisLine={false} domain={[40, 100]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--lone-border-default)" />
+                    <XAxis dataKey="label" tick={{ fill: "var(--lone-text-tertiary)", fontSize: 11 }} axisLine={false} />
+                    <YAxis tick={{ fill: "var(--lone-text-tertiary)", fontSize: 11 }} axisLine={false} domain={[40, 100]} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: "#111118", border: "1px solid #1e1e1e", borderRadius: "12px", fontSize: "12px" }}
-                      labelStyle={{ color: "#e8e8ec" }}
+                      contentStyle={{ backgroundColor: "var(--lone-bg-elevated)", border: "1px solid var(--lone-border-strong)", borderRadius: "12px", fontSize: "12px" }}
+                      labelStyle={{ color: "var(--lone-text-primary)" }}
                     />
-                    <Line type="monotone" dataKey="trafego" stroke="#0d4af5" strokeWidth={2} dot={{ r: 3 }} name="Trafego" />
-                    <Line type="monotone" dataKey="social" stroke="#3b6ff5" strokeWidth={2} dot={{ r: 3 }} name="Social" />
-                    <Line type="monotone" dataKey="design" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 3 }} name="Design" />
+                    <Line type="monotone" dataKey="trafego" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} name="Trafego" />
+                    <Line type="monotone" dataKey="social" stroke="var(--chart-3)" strokeWidth={2} dot={{ r: 3 }} name="Social" />
+                    <Line type="monotone" dataKey="design" stroke="var(--lone-warning)" strokeWidth={2} dot={{ r: 3 }} name="Design" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
               <div className="flex items-center justify-center gap-6 mt-2">
                 {[
-                  { key: "trafego", color: "#0d4af5", label: "Trafego" },
-                  { key: "social", color: "#3b6ff5", label: "Social" },
-                  { key: "design", color: "#8b5cf6", label: "Design" },
+                  { key: "trafego", color: "var(--chart-1)", label: "Trafego" },
+                  { key: "social", color: "var(--chart-3)", label: "Social" },
+                  { key: "design", color: "var(--lone-warning)", label: "Design" },
                 ].map((l) => (
                   <div key={l.key} className="flex items-center gap-1.5">
                     <span className="w-3 h-0.5 rounded" style={{ backgroundColor: l.color }} />
@@ -722,7 +722,7 @@ export default function GoalsPage() {
                   const cfg = STATUS_CONFIG[person.status];
                   const StatusIcon = cfg.icon;
                   return (
-                    <div key={person.name} className="p-3 rounded-xl bg-zinc-900/30 border border-zinc-800/30">
+                    <div key={person.name} className="p-3 rounded-xl bg-muted border border-border">
                       <div className="flex items-center justify-between mb-1.5">
                         <div>
                           <span className="text-xs font-semibold text-foreground">{person.name}</span>
@@ -758,7 +758,7 @@ export default function GoalsPage() {
           <div className="space-y-6 animate-fade-in">
             {/* Layer switcher */}
             <div className="flex items-center gap-3">
-              <div className="flex items-center bg-zinc-900/30 rounded-xl p-0.5 border border-white/[0.04]">
+              <div className="flex items-center bg-muted rounded-xl p-0.5 border border-border">
                 {([
                   { key: "strategy" as const, label: "Cockpit Estrategico", icon: Target },
                   { key: "operations" as const, label: "Chao de Fabrica", icon: Activity },
@@ -799,9 +799,9 @@ export default function GoalsPage() {
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="text-sm font-semibold text-foreground">Analista Virtual</h3>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium tabular-nums ${
-                      feedback.score >= 80 ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" :
-                      feedback.score >= 60 ? "text-amber-400 bg-amber-500/10 border-amber-500/20" :
-                      "text-red-400 bg-red-500/10 border-red-500/20"
+                      feedback.score >= 80 ? "text-lone-success bg-emerald-500/10 border-emerald-500/20" :
+                      feedback.score >= 60 ? "text-lone-warning bg-amber-500/10 border-amber-500/20" :
+                      "text-lone-danger bg-red-500/10 border-red-500/20"
                     }`}>
                       Score: {feedback.score}/100
                     </span>
@@ -812,7 +812,7 @@ export default function GoalsPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {feedback.highlights.length > 0 && (
                       <div className="space-y-1.5">
-                        <p className="text-[10px] text-emerald-400/70 uppercase tracking-wider font-semibold flex items-center gap-1">
+                        <p className="text-[10px] text-lone-success/70 uppercase tracking-wider font-semibold flex items-center gap-1">
                           <CheckCircle size={10} /> Destaques
                         </p>
                         {feedback.highlights.map((h, i) => (
@@ -822,7 +822,7 @@ export default function GoalsPage() {
                     )}
                     {feedback.bottlenecks.length > 0 && (
                       <div className="space-y-1.5">
-                        <p className="text-[10px] text-red-400/70 uppercase tracking-wider font-semibold flex items-center gap-1">
+                        <p className="text-[10px] text-lone-danger/70 uppercase tracking-wider font-semibold flex items-center gap-1">
                           <AlertTriangle size={10} /> Gargalos
                         </p>
                         {feedback.bottlenecks.map((b, i) => (
@@ -847,7 +847,7 @@ export default function GoalsPage() {
             {churnAlerts.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                  <Shield size={12} className="text-red-400" />
+                  <Shield size={12} className="text-lone-danger" />
                   Alertas Preditivos de Churn
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -863,7 +863,7 @@ export default function GoalsPage() {
                           alert.severity === "critical" ? "bg-red-400" : "bg-amber-400"
                         }`} />
                         <span className={`text-[10px] font-semibold ${
-                          alert.severity === "critical" ? "text-red-400" : "text-amber-400"
+                          alert.severity === "critical" ? "text-lone-danger" : "text-lone-warning"
                         }`}>
                           {alert.label}
                         </span>
@@ -892,7 +892,7 @@ export default function GoalsPage() {
                         </span>
                         {d.direction !== "stable" && (
                           <span className={`flex items-center gap-0.5 text-[11px] font-medium mb-0.5 ${
-                            d.isGood ? "text-emerald-400" : d.severity === "critical" ? "text-red-400" : "text-amber-400"
+                            d.isGood ? "text-lone-success" : d.severity === "critical" ? "text-lone-danger" : "text-lone-warning"
                           }`}>
                             {d.direction === "up" ? <ArrowUp size={10} /> : <ArrowDown size={10} />}
                             {Math.abs(d.delta).toFixed(1)}%
@@ -927,11 +927,11 @@ export default function GoalsPage() {
                   return (
                     <div key={kpi.label} className={`card p-5 ${!isGood ? "border-amber-500/[0.15]" : ""}`}>
                       <div className="flex items-center gap-2 mb-3">
-                        <Icon size={14} className={isGood ? "text-brand" : "text-amber-400"} />
+                        <Icon size={14} className={isGood ? "text-brand" : "text-lone-warning"} />
                         <span className="text-[10px] text-muted-foreground uppercase tracking-wider">{kpi.label}</span>
                       </div>
                       <div className="flex items-end gap-1.5">
-                        <span className={`text-2xl font-bold tabular-nums ${isGood ? "text-foreground" : "text-amber-400"}`}>
+                        <span className={`text-2xl font-bold tabular-nums ${isGood ? "text-foreground" : "text-lone-warning"}`}>
                           {kpi.value}
                         </span>
                         <span className="text-xs text-muted-foreground mb-0.5">{kpi.unit}</span>
@@ -964,7 +964,7 @@ export default function GoalsPage() {
       {showOKRManager && isAdmin && (
         <div className="fixed inset-0 z-50 bg-black/60 flex justify-end" onClick={() => setShowOKRManager(false)}>
           <div className="bg-card border-l border-border w-full max-w-md h-full overflow-auto animate-slide-in-right" onClick={(e) => e.stopPropagation()}>
-            <div className="sticky top-0 bg-card border-b border-border p-5 flex items-center justify-between z-10">
+            <div className="sticky top-0 bg-card border-b border-border p-5 pr-20 flex items-center justify-between z-10">
               <div>
                 <h2 className="font-semibold text-foreground text-sm">Gerenciar Metas</h2>
                 <p className="text-[10px] text-muted-foreground">{okrData.quarter} — {okrData.okrs.length} OKRs</p>
@@ -977,7 +977,7 @@ export default function GoalsPage() {
                   <option value="2026-Q3">2026 Q3</option>
                   <option value="2026-Q4">2026 Q4</option>
                 </select>
-                <button onClick={() => setShowOKRManager(false)} className="text-muted-foreground hover:text-white"><X size={16} /></button>
+                <button onClick={() => setShowOKRManager(false)} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
               </div>
             </div>
 
@@ -1008,7 +1008,7 @@ export default function GoalsPage() {
                                 }} />
                               <span className="text-[10px] text-muted-foreground">{okr.unit}</span>
                               <button onClick={() => { okrData.updateTarget(okr.id, Number(editingTarget.value)); setEditingTarget(null); }}
-                                className="text-emerald-400 hover:text-emerald-300"><Save size={10} /></button>
+                                className="text-lone-success hover:text-emerald-300"><Save size={10} /></button>
                             </div>
                           ) : (
                             <button onClick={() => setEditingTarget({ id: okr.id, value: String(okr.target) })}
@@ -1017,7 +1017,7 @@ export default function GoalsPage() {
                             </button>
                           )}
                           <span className="text-[10px] text-muted-foreground ml-auto">
-                            Atual: <span className={`font-medium ${okr.status === "on_track" ? "text-emerald-400" : okr.status === "at_risk" ? "text-amber-400" : "text-red-400"}`}>
+                            Atual: <span className={`font-medium ${okr.status === "on_track" ? "text-lone-success" : okr.status === "at_risk" ? "text-lone-warning" : "text-lone-danger"}`}>
                               {okr.currentValue} {okr.unit}
                             </span>
                           </span>

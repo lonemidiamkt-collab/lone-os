@@ -1,6 +1,17 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import type { AttentionLevel, Client, ClientStatus, Priority } from "./types";
+
+// Os tamanhos text-lone-* são font-size (não cor). Sem registrar aqui, o
+// tailwind-merge trata como cor e descarta o tamanho quando vem junto de
+// uma classe de cor de texto (ex.: cn("text-lone-caption", "text-brand")).
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [{ text: ["lone-hero", "lone-h1", "lone-h2", "lone-body", "lone-caption", "lone-eyebrow"] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

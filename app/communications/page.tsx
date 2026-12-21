@@ -14,9 +14,9 @@ import { getStatusColor, getStatusLabel } from "@/lib/utils";
 import type { Role } from "@/lib/types";
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: "text-primary bg-primary/15",
-  manager: "text-primary bg-primary/15",
-  traffic: "text-primary bg-primary/15",
+  admin: "text-brand bg-brand/15",
+  manager: "text-brand bg-brand/15",
+  traffic: "text-brand bg-brand/15",
   social: "text-muted-foreground bg-card",
   designer: "text-muted-foreground bg-card",
 };
@@ -115,14 +115,14 @@ export default function CommunicationsPage() {
               onClick={() => setMode("global")}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                 mode === "global"
-                  ? "bg-primary/20 text-primary"
+                  ? "bg-brand/20 text-brand"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
             >
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                mode === "global" ? "bg-primary/30" : "bg-muted"
+                mode === "global" ? "bg-brand/30" : "bg-muted"
               }`}>
-                <Globe size={15} className={mode === "global" ? "text-primary" : "text-muted-foreground"} />
+                <Globe size={15} className={mode === "global" ? "text-brand" : "text-muted-foreground"} />
               </div>
               <div className="flex-1 text-left">
                 <p className="leading-none">Chat Global</p>
@@ -149,7 +149,7 @@ export default function CommunicationsPage() {
             </div>
 
             <div className="px-2 py-2 space-y-0.5">
-              <p className="text-xs text-muted-foreground/50 px-2 pb-1 uppercase tracking-wider font-medium">
+              <p className="text-xs text-muted-foreground/50 px-2 pb-1 font-medium">
                 Chats por Cliente
               </p>
               {filteredClients.map((client) => {
@@ -162,12 +162,12 @@ export default function CommunicationsPage() {
                     onClick={() => setMode(client.id)}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all ${
                       isActive
-                        ? "bg-primary/15 text-foreground"
+                        ? "bg-brand/15 text-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted"
                     }`}
                   >
                     <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                      isActive ? "bg-primary/40 text-primary" : "bg-muted text-muted-foreground"
+                      isActive ? "bg-brand/40 text-brand" : "bg-muted text-muted-foreground"
                     }`}>
                       {client.name[0]}
                     </div>
@@ -193,8 +193,8 @@ export default function CommunicationsPage() {
           <div className="h-14 border-b border-border px-5 flex items-center gap-3 shrink-0">
             {mode === "global" ? (
               <>
-                <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
-                  <Globe size={16} className="text-primary" />
+                <div className="w-8 h-8 rounded-lg bg-brand/20 flex items-center justify-center">
+                  <Globe size={16} className="text-brand" />
                 </div>
                 <div className="flex-1">
                   <p className="text-sm font-semibold text-foreground">Chat Global</p>
@@ -203,7 +203,7 @@ export default function CommunicationsPage() {
               </>
             ) : selectedClient ? (
               <>
-                <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center text-sm font-bold text-primary">
+                <div className="w-8 h-8 rounded-lg bg-brand/20 flex items-center justify-center text-sm font-bold text-brand">
                   {selectedClient.name[0]}
                 </div>
                 <div className="flex-1">
@@ -231,7 +231,7 @@ export default function CommunicationsPage() {
             <button
               onClick={() => { setShowMessageSearch(!showMessageSearch); setMessageSearch(""); }}
               className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                showMessageSearch ? "bg-brand/10 text-brand" : "text-muted-foreground hover:text-foreground hover:bg-white/5"
+                showMessageSearch ? "bg-brand/10 text-brand" : "text-muted-foreground hover:text-foreground hover:bg-accent"
               }`}
               title="Buscar mensagens"
             >
@@ -293,7 +293,7 @@ export default function CommunicationsPage() {
               ? (messageSearch ? displayMessages : globalChat).map((msg) => {
                   const isMe = msg.user === currentUser;
                   const msgRole = "role" in msg ? (msg as any).role : "social";
-                  const roleStyle = ROLE_COLORS[msgRole] ?? "text-muted-foreground bg-zinc-600/20";
+                  const roleStyle = ROLE_COLORS[msgRole] ?? "text-muted-foreground bg-muted";
                   const isPinned = pinnedMessages.has(msg.id);
                   const hasReply = msg.text.startsWith("↩️ @");
                   const replyPart = hasReply ? msg.text.split("\n")[0] : null;
@@ -321,13 +321,13 @@ export default function CommunicationsPage() {
                         </div>
                       </div>
                       {replyPart && (
-                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-white/[0.02] border-l-2 border-brand/30 ${isMe ? "mr-1" : "ml-1"}`}>
+                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-muted border-l-2 border-brand/30 ${isMe ? "mr-1" : "ml-1"}`}>
                           {replyPart.replace("↩️ ", "")}
                         </div>
                       )}
                       <div className={`rounded-2xl px-4 py-2.5 text-sm max-w-[70%] whitespace-pre-wrap ${
                         isMe
-                          ? "bg-primary/30 text-primary rounded-tr-sm"
+                          ? "bg-brand/30 text-brand rounded-tr-sm"
                           : "bg-card border border-border text-foreground rounded-tl-sm"
                       }`}>
                         {mainText}
@@ -357,13 +357,13 @@ export default function CommunicationsPage() {
                         </div>
                       </div>
                       {replyPart && (
-                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-white/[0.02] border-l-2 border-brand/30 ${isMe ? "mr-1" : "ml-1"}`}>
+                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-muted border-l-2 border-brand/30 ${isMe ? "mr-1" : "ml-1"}`}>
                           {replyPart.replace("↩️ ", "")}
                         </div>
                       )}
                       <div className={`rounded-2xl px-4 py-2.5 text-sm max-w-[70%] whitespace-pre-wrap ${
                         isMe
-                          ? "bg-primary/30 text-primary rounded-tr-sm"
+                          ? "bg-brand/30 text-brand rounded-tr-sm"
                           : "bg-card border border-border text-foreground rounded-tl-sm"
                       }`}>
                         {mainText}
@@ -391,7 +391,7 @@ export default function CommunicationsPage() {
           {/* Input */}
           <div className="p-4 border-t border-border">
             <div className="flex gap-3 items-center">
-              <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+              <div className="w-7 h-7 rounded-full bg-brand/20 flex items-center justify-center text-xs font-bold text-brand shrink-0">
                 {currentUser[0]}
               </div>
               <input
@@ -406,7 +406,7 @@ export default function CommunicationsPage() {
                     ? `Mensagem sobre ${selectedClient.name}...`
                     : "Selecione um chat"
                 }
-                className="flex-1 bg-muted rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary"
+                className="flex-1 bg-muted rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand"
               />
               <button
                 onClick={handleSend}
@@ -428,9 +428,9 @@ export default function CommunicationsPage() {
         {selectedClient && (
           <div className="hidden lg:flex w-60 border-l border-border flex-col shrink-0">
             <div className="p-4 border-b border-border">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-3">Info do Cliente</p>
+              <p className="text-xs text-muted-foreground font-medium mb-3">Info do Cliente</p>
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-9 h-9 rounded-lg bg-primary/20 flex items-center justify-center text-sm font-bold text-primary">
+                <div className="w-9 h-9 rounded-lg bg-brand/20 flex items-center justify-center text-sm font-bold text-brand">
                   {selectedClient.name[0]}
                 </div>
                 <div>

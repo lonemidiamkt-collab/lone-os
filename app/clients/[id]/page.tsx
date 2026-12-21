@@ -51,14 +51,14 @@ import { exportReportAsPdf } from "@/lib/exportPdf";
 
 // ── Timeline helpers ─────────────────────────────────────────────────────────
 const TIMELINE_ICONS: Record<TimelineEntryType, { icon: React.ElementType; color: string; bg: string }> = {
-  chat:       { icon: MessageCircle,       color: "text-primary",  bg: "bg-primary/15" },
-  task:       { icon: CheckSquare,         color: "text-primary",   bg: "bg-primary/15" },
+  chat:       { icon: MessageCircle,       color: "text-brand",  bg: "bg-brand/15" },
+  task:       { icon: CheckSquare,         color: "text-brand",   bg: "bg-brand/15" },
   status:     { icon: Activity,            color: "text-muted-foreground",  bg: "bg-card" },
   content:    { icon: Instagram,           color: "text-muted-foreground",    bg: "bg-card" },
   design:     { icon: Star,               color: "text-muted-foreground",  bg: "bg-card" },
-  report:     { icon: BarChart2,           color: "text-primary",    bg: "bg-primary/15" },
-  manual:     { icon: PenLine,             color: "text-muted-foreground",    bg: "bg-zinc-600/20" },
-  onboarding: { icon: GitCommitHorizontal, color: "text-primary",    bg: "bg-primary/15" },
+  report:     { icon: BarChart2,           color: "text-brand",    bg: "bg-brand/15" },
+  manual:     { icon: PenLine,             color: "text-muted-foreground",    bg: "bg-muted" },
+  onboarding: { icon: GitCommitHorizontal, color: "text-brand",    bg: "bg-brand/15" },
   meeting:    { icon: User,               color: "text-muted-foreground",  bg: "bg-card" },
 };
 
@@ -70,10 +70,10 @@ const TONE_LABELS: Record<string, string> = {
 };
 
 const ASSET_TYPE_CONFIG: Record<CreativeAsset["type"], { label: string; color: string; icon: React.ElementType }> = {
-  reference:  { label: "Referência", color: "text-primary",   icon: ImageIcon },
+  reference:  { label: "Referência", color: "text-brand",   icon: ImageIcon },
   palette:    { label: "Paleta",     color: "text-muted-foreground",   icon: Palette },
   typography: { label: "Tipografia", color: "text-muted-foreground", icon: Mic },
-  logo:       { label: "Logo",       color: "text-primary",  icon: Star },
+  logo:       { label: "Logo",       color: "text-brand",  icon: Star },
 };
 
 const TABS = ["overview", "dados", "resultados", "analise-ia", "briefing", "contratos", "chat", "historico", "tasks", "content", "onboarding", "wallet", "reports", "portal"] as const;
@@ -405,8 +405,8 @@ export default function ClientDetailPage() {
   }
 
   const health = calcHealth(client);
-  const healthColor = health >= 70 ? "text-primary" : health >= 45 ? "text-muted-foreground" : "text-red-500";
-  const healthBar = health >= 70 ? "bg-primary" : health >= 45 ? "bg-zinc-500" : "bg-red-500";
+  const healthColor = health >= 70 ? "text-lone-success" : health >= 45 ? "text-lone-warning" : "text-lone-danger";
+  const healthBar = health >= 70 ? "bg-lone-success" : health >= 45 ? "bg-lone-warning" : "bg-lone-danger";
 
   const daysWithUs = Math.floor((Date.now() - new Date(client.joinDate).getTime()) / 86400000);
 
@@ -508,7 +508,7 @@ export default function ClientDetailPage() {
           </Link>
           <span className={`badge border ${getStatusColor(client.status)}`}>{getStatusLabel(client.status)}</span>
           {client.serviceType && client.serviceType !== "lone_growth" && (
-            <span className="badge border text-xs text-muted-foreground bg-zinc-800/50 border-border">
+            <span className="badge border text-xs text-muted-foreground bg-muted border-border">
               {client.serviceType === "assessoria_trafego" ? "Assessoria Trafego" :
                client.serviceType === "assessoria_social" ? "Assessoria Social" :
                client.serviceType === "assessoria_design" ? "Assessoria Design" : "Lone Growth"}
@@ -528,8 +528,8 @@ export default function ClientDetailPage() {
               <>
                 {onboardingLink ? (
                   <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-1.5">
-                    <Check size={12} className="text-emerald-500" />
-                    <span className="text-xs text-emerald-400">Link copiado!</span>
+                    <Check size={12} className="text-lone-success" />
+                    <span className="text-xs text-lone-success">Link copiado!</span>
                   </div>
                 ) : (
                   <button
@@ -543,21 +543,21 @@ export default function ClientDetailPage() {
                 )}
                 <button
                   onClick={() => setShowEditModal(true)}
-                  className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-primary/30 hover:text-primary"
+                  className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-brand/30 hover:text-brand"
                 >
                   <Pencil size={12} />
                   Editar
                 </button>
                 <button
                   onClick={() => { setShowDeleteModal(true); setDeletePassword(""); setDeleteError(""); }}
-                  className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-red-500/30 hover:text-red-400"
+                  className="btn-ghost text-xs flex items-center gap-1.5 border border-border hover:border-red-500/30 hover:text-lone-danger"
                 >
                   <Trash2 size={12} />
                 </button>
                 <select
                   value={client.status}
                   onChange={(e) => updateClientStatus(clientId, e.target.value as ClientStatus, currentUser)}
-                  className="bg-card border border-border text-xs text-foreground/80 rounded-lg px-2 py-1.5 outline-none focus:border-primary"
+                  className="bg-card border border-border text-xs text-foreground/80 rounded-lg px-2 py-1.5 outline-none focus:border-brand"
                 >
                   {statusOptions.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
@@ -571,23 +571,23 @@ export default function ClientDetailPage() {
         {/* KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
           <div className="card flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
-              <Calendar size={18} className="text-primary" />
+            <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center shrink-0">
+              <Calendar size={18} className="text-brand" />
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Dias conosco</p>
-              <p className="text-lg font-bold text-primary">{daysWithUs}d</p>
+              <p className="text-lg font-bold text-brand">{daysWithUs}d</p>
             </div>
           </div>
           <div className="card flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${client.status === "at_risk" ? "bg-red-500/10" : "bg-primary/15"}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${client.status === "at_risk" ? "bg-red-500/10" : "bg-brand/15"}`}>
               {client.status === "at_risk"
-                ? <AlertTriangle size={18} className="text-red-500" />
-                : <CheckCircle size={18} className="text-primary" />}
+                ? <AlertTriangle size={18} className="text-lone-danger" />
+                : <CheckCircle size={18} className="text-brand" />}
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Último post</p>
-              <p className={`text-lg font-bold ${client.lastPostDate && daysSince(client.lastPostDate) > 7 ? "text-red-500" : "text-primary"}`}>
+              <p className={`text-lg font-bold ${client.lastPostDate && daysSince(client.lastPostDate) > 7 ? "text-lone-danger" : "text-brand"}`}>
                 {client.lastPostDate ? `${daysSince(client.lastPostDate)}d atrás` : "—"}
               </p>
             </div>
@@ -636,21 +636,21 @@ export default function ClientDetailPage() {
                 onClick={() => setActiveTab(tab)}
                 className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap ${
                   activeTab === tab
-                    ? "border-primary text-primary"
+                    ? "border-brand text-brand"
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {TAB_LABELS[tab]}
                 {tab === "briefing" && hasBriefing && (
-                  <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-primary align-middle" />
+                  <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-brand align-middle" />
                 )}
                 {tab === "historico" && entries.length > 0 && (
-                  <span className="ml-1.5 text-xs bg-primary/20 text-primary px-1.5 py-0.5 rounded-full">
+                  <span className="ml-1.5 text-xs bg-brand/20 text-brand px-1.5 py-0.5 rounded-full">
                     {entries.length}
                   </span>
                 )}
                 {tab === "onboarding" && client.status === "onboarding" && obItems.length > 0 && (
-                  <span className="ml-1.5 text-xs bg-primary/15 text-primary px-1.5 py-0.5 rounded-full">
+                  <span className="ml-1.5 text-xs bg-brand/15 text-brand px-1.5 py-0.5 rounded-full">
                     {obProgress}%
                   </span>
                 )}
@@ -692,16 +692,16 @@ export default function ClientDetailPage() {
             <div className="space-y-5 animate-fade-in">
               {/* Dossier banner — always visible */}
               {(client.toneOfVoice || client.driveLink || client.instagramUser) && (
-                <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 flex flex-wrap gap-4 items-start">
+                <div className="bg-card border border-border rounded-xl p-4 flex flex-wrap gap-4 items-start">
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Dossiê da Marca</p>
                     <div className="flex flex-wrap gap-2">
                       <span className="text-xs bg-muted text-foreground/80 px-2 py-1 rounded-lg font-medium">
-                        📌 Nicho: {client.industry}
+                        Nicho: {client.industry}
                       </span>
                       {client.toneOfVoice && (
                         <span className="text-xs bg-muted text-foreground/80 px-2 py-1 rounded-lg font-medium">
-                          🗣 Tom: {TONE_LABELS[client.toneOfVoice]}
+                          Tom: {TONE_LABELS[client.toneOfVoice]}
                         </span>
                       )}
                       {client.instagramUser && (
@@ -712,7 +712,7 @@ export default function ClientDetailPage() {
                       )}
                       {client.driveLink && (
                         <a href={client.driveLink} target="_blank" rel="noreferrer"
-                          className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-lg font-medium border border-primary/20 flex items-center gap-1 hover:bg-primary/20 transition-colors">
+                          className="text-xs bg-brand/10 text-brand px-2 py-1 rounded-lg font-medium border border-brand/20 flex items-center gap-1 hover:bg-brand/20 transition-colors">
                           <LinkIcon size={10} />
                           Drive / Canva
                         </a>
@@ -725,13 +725,13 @@ export default function ClientDetailPage() {
               {/* ── Acesso rápido ao Briefing ─────────────────────────────────── */}
               <button
                 onClick={() => setActiveTab("briefing")}
-                className="w-full flex items-center justify-between p-4 rounded-xl border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors text-left group"
+                className="w-full flex items-center justify-between p-4 rounded-xl border border-border bg-card hover:border-brand/40 hover:bg-accent/40 transition-colors text-left group"
               >
                 <div>
-                  <p className="text-sm font-semibold text-primary">Briefing Estratégico</p>
+                  <p className="text-sm font-semibold text-foreground">Briefing Estratégico</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Posicionamento, ICP, dores, ganchos e CTAs do cliente</p>
                 </div>
-                <span className="text-primary text-lg group-hover:translate-x-1 transition-transform">→</span>
+                <span className="text-brand text-lg group-hover:translate-x-1 transition-transform">→</span>
               </button>
 
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -779,7 +779,7 @@ export default function ClientDetailPage() {
                   {showMetaPicker && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => { setShowMetaPicker(false); setMetaSearch(""); }} />
-                      <div className="absolute right-0 top-full mt-1 w-72 bg-card border border-border rounded-xl shadow-[0_12px_40px_rgba(0,0,0,0.6)] z-50 animate-fade-in overflow-hidden">
+                      <div className="absolute right-0 top-full mt-1 w-72 bg-card border border-border rounded-xl shadow-xl z-50 animate-fade-in overflow-hidden">
                         <div className="px-3 py-2.5 border-b border-border flex items-center justify-between">
                           <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                             {linkingAccount && <Loader2 size={10} className="animate-spin" />}
@@ -792,7 +792,7 @@ export default function ClientDetailPage() {
                                 setShowMetaPicker(false);
                                 setMetaSearch("");
                               }}
-                              className="text-[10px] text-red-400 hover:text-red-300 flex items-center gap-1 transition-colors"
+                              className="text-[10px] text-lone-danger hover:text-lone-danger flex items-center gap-1 transition-colors"
                             >
                               <Unlink size={10} />
                               Desvincular
@@ -806,7 +806,7 @@ export default function ClientDetailPage() {
                               value={metaSearch}
                               onChange={(e) => setMetaSearch(e.target.value)}
                               placeholder="Buscar conta..."
-                              className="w-full bg-muted border border-border rounded-lg px-3 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary/50"
+                              className="w-full bg-muted border border-border rounded-lg px-3 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-brand/50"
                               autoFocus
                             />
                           </div>
@@ -850,7 +850,7 @@ export default function ClientDetailPage() {
                                   } catch { /* ignora erro de rede */ }
                                   finally { setLinkingAccount(false); }
                                 }}
-                                className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-all hover:bg-primary/5 ${isSelected ? "bg-primary/10" : ""} disabled:opacity-50`}
+                                className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-all hover:bg-brand/5 ${isSelected ? "bg-brand/10" : ""} disabled:opacity-50`}
                               >
                                 <div className="w-6 h-6 rounded-md bg-[#1877F2]/10 flex items-center justify-center shrink-0">
                                   <Facebook size={11} className="text-[#1877F2]" />
@@ -859,7 +859,7 @@ export default function ClientDetailPage() {
                                   <p className="text-xs font-medium text-foreground truncate">{account.name}</p>
                                   <p className="text-[10px] text-muted-foreground">{account.account_id} {account.currency && `· ${account.currency}`}</p>
                                 </div>
-                                {isSelected && <Check size={13} className="text-primary shrink-0" />}
+                                {isSelected && <Check size={13} className="text-brand shrink-0" />}
                               </button>
                             );
                           })}
@@ -884,7 +884,7 @@ export default function ClientDetailPage() {
                   <h3 className="font-semibold text-foreground mb-4">Equipe Responsável</h3>
                   <div className="space-y-3">
                     {[
-                      { role: "Tráfego Pago", name: client.assignedTraffic, color: "text-primary", bg: "bg-primary/15", Icon: TrendingUp },
+                      { role: "Tráfego Pago", name: client.assignedTraffic, color: "text-brand", bg: "bg-brand/15", Icon: TrendingUp },
                       { role: "Social Media", name: client.assignedSocial, color: "text-muted-foreground", bg: "bg-card", Icon: Instagram },
                     ].map(({ role: r, name, color, bg, Icon }) => (
                       <div key={r} className="flex items-center gap-3">
@@ -937,10 +937,10 @@ export default function ClientDetailPage() {
                     const taskPct = totalTasks > 0 ? Math.round((tasksCompleted / totalTasks) * 100) : 0;
 
                     return [
-                      { label: "Posts Publicados", value: `${postsPublished}/${postsGoal}`, pct: postsPct, color: postsPct >= 80 ? "bg-primary" : postsPct >= 50 ? "bg-amber-500" : "bg-red-500" },
-                      { label: "Pipeline Ativo", value: `${cardsInPipeline}`, pct: Math.min(100, cardsInPipeline * 10), color: "bg-primary/90" },
-                      { label: "Tarefas Concluídas", value: `${tasksCompleted}/${totalTasks}`, pct: taskPct, color: taskPct >= 80 ? "bg-primary" : "bg-amber-500" },
-                      { label: "Engajamento", value: client.postsThisMonth ? `${client.postsThisMonth} posts` : "—", pct: Math.min(100, (client.postsThisMonth ?? 0) * 8), color: "bg-primary" },
+                      { label: "Posts Publicados", value: `${postsPublished}/${postsGoal}`, pct: postsPct, color: postsPct >= 80 ? "bg-brand" : postsPct >= 50 ? "bg-amber-500" : "bg-red-500" },
+                      { label: "Pipeline Ativo", value: `${cardsInPipeline}`, pct: Math.min(100, cardsInPipeline * 10), color: "bg-brand/90" },
+                      { label: "Tarefas Concluídas", value: `${tasksCompleted}/${totalTasks}`, pct: taskPct, color: taskPct >= 80 ? "bg-brand" : "bg-amber-500" },
+                      { label: "Engajamento", value: client.postsThisMonth ? `${client.postsThisMonth} posts` : "—", pct: Math.min(100, (client.postsThisMonth ?? 0) * 8), color: "bg-brand" },
                     ].map(({ label, value, pct, color }) => (
                       <div key={label} className="p-3 rounded-xl bg-muted/30 border border-border/50">
                         <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{label}</p>
@@ -958,9 +958,9 @@ export default function ClientDetailPage() {
               {client.status === "at_risk" && (
                 <div className="card border border-red-500/20">
                   <div className="flex items-center gap-2 mb-3">
-                    <ShieldAlert size={16} className="text-red-500" />
+                    <ShieldAlert size={16} className="text-lone-danger" />
                     <h3 className="font-semibold text-foreground text-sm">Observação de Crise</h3>
-                    <span className="text-xs text-red-500 bg-red-500/10 px-2 py-0.5 rounded-full border border-red-500/20">Obrigatório</span>
+                    <span className="text-xs text-lone-danger bg-red-500/10 px-2 py-0.5 rounded-full border border-red-500/20">Obrigatório</span>
                   </div>
                   <p className="text-xs text-muted-foreground mb-3">Por que este cliente está em status crítico? Registre para ter histórico antes de reuniões de retenção.</p>
                   {(crisisNotes[clientId] ?? []).length > 0 && (
@@ -992,7 +992,7 @@ export default function ClientDetailPage() {
                         addCrisisNote(clientId, crisisInput.trim(), currentUser);
                         setCrisisInput("");
                       }}
-                      className="px-4 py-2 bg-red-500/10 text-red-500 rounded-lg text-sm font-medium hover:bg-red-500/30 transition-colors"
+                      className="px-4 py-2 bg-red-500/10 text-lone-danger rounded-lg text-sm font-medium hover:bg-red-500/30 transition-colors"
                     >
                       Registrar
                     </button>
@@ -1004,12 +1004,12 @@ export default function ClientDetailPage() {
               <div className="card">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <Award size={16} className="text-primary" />
+                    <Award size={16} className="text-brand" />
                     <h3 className="font-semibold text-foreground text-sm">Prova Social</h3>
                   </div>
                   <button
                     onClick={() => setShowProofForm(!showProofForm)}
-                    className="text-xs text-primary hover:text-foreground transition-colors flex items-center gap-1"
+                    className="text-xs text-brand hover:text-foreground transition-colors flex items-center gap-1"
                   >
                     <Plus size={12} />
                     Extrair Resultado
@@ -1018,7 +1018,7 @@ export default function ClientDetailPage() {
                 <p className="text-xs text-muted-foreground mb-3">Registre métricas rápidas para enviar ao cliente como prova de valor.</p>
 
                 {showProofForm && (
-                  <div className="mb-4 p-4 bg-primary/5 border border-primary/15 rounded-xl space-y-3">
+                  <div className="mb-4 p-4 bg-brand/5 border border-brand/15 rounded-xl space-y-3">
                     <div className="grid grid-cols-3 gap-3">
                       {[
                         { lKey: "m1l", vKey: "m1v" },
@@ -1080,9 +1080,9 @@ export default function ClientDetailPage() {
 
                 <div className="space-y-3">
                   {(socialProofs[clientId] ?? []).map((sp) => (
-                    <div key={sp.id} className="bg-primary/5 border border-primary/15 rounded-xl p-4">
+                    <div key={sp.id} className="bg-brand/5 border border-brand/15 rounded-xl p-4">
                       <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-medium text-primary">{sp.period}</span>
+                        <span className="text-xs font-medium text-brand">{sp.period}</span>
                         <span className="text-xs text-muted-foreground">por {sp.createdBy} · {sp.createdAt}</span>
                       </div>
                       <div className="grid grid-cols-3 gap-3 text-center">
@@ -1092,7 +1092,7 @@ export default function ClientDetailPage() {
                           { label: sp.metric3Label, value: sp.metric3Value },
                         ].filter((m) => m.value).map((m) => (
                           <div key={m.label} className="bg-card rounded-lg p-3 border border-border">
-                            <p className="text-lg font-bold text-primary">{m.value}</p>
+                            <p className="text-lg font-bold text-brand">{m.value}</p>
                             <p className="text-xs text-muted-foreground mt-0.5">{m.label}</p>
                           </div>
                         ))}
@@ -1114,7 +1114,7 @@ export default function ClientDetailPage() {
               <WhatsAppTemplates client={client} />
               <div className="card flex flex-col" style={{ height: "500px" }}>
                 <div className="flex items-center gap-2 mb-4 pb-4 border-b border-border">
-                  <MessageSquare size={16} className="text-primary" />
+                  <MessageSquare size={16} className="text-brand" />
                   <h3 className="font-semibold text-foreground">Chat Interno — {client.name}</h3>
                   <span className="ml-auto text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
                     Cada mensagem é salva no histórico operacional
@@ -1130,7 +1130,7 @@ export default function ClientDetailPage() {
                       <span className="text-xs text-muted-foreground mb-1">{msg.user} · {msg.timestamp}</span>
                       <div className={`rounded-xl px-4 py-2.5 text-sm max-w-[80%] ${
                         msg.user === currentUser
-                          ? "bg-primary/30 text-primary"
+                          ? "bg-brand/20 text-foreground"
                           : "bg-muted text-foreground"
                       }`}>
                         {msg.text}
@@ -1146,7 +1146,7 @@ export default function ClientDetailPage() {
                     onChange={(e) => setChatInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSendChat()}
                     placeholder="Escreva para a equipe... (salvo automaticamente no histórico)"
-                    className="flex-1 bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary"
+                    className="flex-1 bg-muted border border-border rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand"
                   />
                   <button onClick={handleSendChat} className="btn-primary px-4 flex items-center gap-2">
                     <Send size={14} />
@@ -1158,8 +1158,8 @@ export default function ClientDetailPage() {
 
           {/* ── HISTÓRICO OPERACIONAL ─────────────────────────────────────────── */}
           {activeTab === "historico" && (
-            <div className="animate-fade-in max-w-2xl space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="animate-fade-in max-w-3xl space-y-4">
+              <div className="flex items-center justify-between gap-4">
                 <p className="text-sm text-muted-foreground">
                   Registro automático de tudo que acontece com este cliente.
                 </p>
@@ -1167,14 +1167,14 @@ export default function ClientDetailPage() {
                   <button
                     onClick={handleExportTimeline}
                     disabled={entries.length === 0}
-                    className="btn-ghost flex items-center gap-1.5 text-xs disabled:opacity-40"
+                    className="btn-ghost flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 disabled:opacity-40"
                   >
                     <Download size={13} />
                     Exportar CSV
                   </button>
                   <button
                     onClick={() => setShowNoteInput(!showNoteInput)}
-                    className="btn-ghost flex items-center gap-1.5 text-xs"
+                    className="btn-ghost flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0"
                   >
                     <PenLine size={13} />
                     Adicionar nota manual
@@ -1183,14 +1183,14 @@ export default function ClientDetailPage() {
               </div>
 
               {showNoteInput && (
-                <div className="card border border-primary/20 animate-fade-in">
+                <div className="card border border-brand/20 animate-fade-in">
                   <p className="text-xs text-muted-foreground mb-2">Nova nota manual no histórico</p>
                   <textarea
                     value={manualNote}
                     onChange={(e) => setManualNote(e.target.value)}
                     rows={2}
                     placeholder="Ex: Reunião com cliente — satisfeito com resultados, pediu ampliar budget..."
-                    className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary resize-none mb-3"
+                    className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand resize-none mb-3"
                   />
                   <div className="flex gap-2">
                     <button onClick={handleAddNote} className="btn-primary text-xs flex items-center gap-1.5">
@@ -1260,8 +1260,8 @@ export default function ClientDetailPage() {
                 <div key={task.id} className="card flex items-start gap-4">
                   <div className={`w-1 self-stretch rounded-full shrink-0 ${
                     task.priority === "critical" ? "bg-red-500" :
-                    task.priority === "high" ? "bg-zinc-500" :
-                    task.priority === "medium" ? "bg-primary" : "bg-zinc-600"
+                    task.priority === "high" ? "bg-muted-foreground/70" :
+                    task.priority === "medium" ? "bg-brand" : "bg-muted-foreground/40"
                   }`} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-3">
@@ -1269,10 +1269,10 @@ export default function ClientDetailPage() {
                       <div className="flex items-center gap-2 shrink-0">
                         <span className={`badge border text-xs ${getPriorityColor(task.priority)}`}>{getPriorityLabel(task.priority)}</span>
                         <span className={`badge text-xs ${
-                          task.status === "done" ? "bg-primary/15 text-primary" :
-                          task.status === "in_progress" ? "bg-primary/15 text-primary" :
+                          task.status === "done" ? "bg-brand/15 text-brand" :
+                          task.status === "in_progress" ? "bg-brand/15 text-brand" :
                           task.status === "review" ? "bg-card text-muted-foreground" :
-                          "bg-zinc-600/20 text-muted-foreground"
+                          "bg-muted text-muted-foreground"
                         }`}>
                           {task.status === "done" ? "Concluído" : task.status === "in_progress" ? "Em Execução" : task.status === "review" ? "Validação" : "Pendente"}
                         </span>
@@ -1306,12 +1306,12 @@ export default function ClientDetailPage() {
                       <span>SM: {card.socialMedia}</span>
                       {card.dueDate && <span className="flex items-center gap-1"><Calendar size={11} /> {card.dueDate}</span>}
                       <span className={`badge text-xs ${
-                        card.status === "published" ? "bg-primary/15 text-primary" :
-                        card.status === "scheduled" ? "bg-primary/15 text-primary" :
+                        card.status === "published" ? "bg-brand/15 text-brand" :
+                        card.status === "scheduled" ? "bg-brand/15 text-brand" :
                         card.status === "approval" ? "bg-card text-muted-foreground" :
-                        card.status === "in_production" ? "bg-primary/15 text-primary" :
-                        card.status === "script" ? "bg-primary/15 text-primary" :
-                        "bg-zinc-600/20 text-muted-foreground"
+                        card.status === "in_production" ? "bg-brand/15 text-brand" :
+                        card.status === "script" ? "bg-brand/15 text-brand" :
+                        "bg-muted text-muted-foreground"
                       }`}>
                         {card.status === "published" ? "Publicado" : card.status === "scheduled" ? "Agendado" : card.status === "approval" ? "Aprovação" : card.status === "in_production" ? "Em Produção" : card.status === "script" ? "Roteiro" : "Ideia"}
                       </span>
@@ -1342,17 +1342,17 @@ export default function ClientDetailPage() {
                       </div>
                       <span className="text-lg font-bold text-foreground tabular-nums">{obProgress}%</span>
                     </div>
-                    <div className="h-1.5 bg-card rounded-full overflow-hidden">
-                      <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${obProgress}%` }} />
+                    <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                      <div className="h-full bg-brand rounded-full transition-all duration-500" style={{ width: `${obProgress}%` }} />
                     </div>
                   </div>
 
                   {/* 3 department blocks */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {([
-                      { dept: "traffic", title: "Setup de Trafego", icon: "🛡️", member: client.assignedTraffic },
-                      { dept: "design", title: "Setup de Design", icon: "🎨", member: client.assignedDesigner },
-                      { dept: "social", title: "Setup de Social", icon: "📱", member: client.assignedSocial },
+                      { dept: "traffic", title: "Setup de Trafego", Icon: TrendingUp, member: client.assignedTraffic },
+                      { dept: "design", title: "Setup de Design", Icon: Palette, member: client.assignedDesigner },
+                      { dept: "social", title: "Setup de Social", Icon: Instagram, member: client.assignedSocial },
                     ] as const).map((block) => {
                       const deptItems = obItems.filter((it) => (it as any).department === block.dept || (!((it as any).department) && block.dept === "social"));
                       const deptDone = deptItems.filter((it) => it.completed).length;
@@ -1361,20 +1361,20 @@ export default function ClientDetailPage() {
                         <div key={block.dept} className="card space-y-3">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="text-lg">{block.icon}</span>
+                              <span className="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0"><block.Icon size={15} /></span>
                               <div>
                                 <h4 className="text-xs font-semibold text-foreground">{block.title}</h4>
                                 <p className="text-[10px] text-muted-foreground">{block.member || "Nao atribuido"}</p>
                               </div>
                             </div>
-                            <span className={`text-[10px] font-bold tabular-nums ${deptDone === deptTotal && deptTotal > 0 ? "text-emerald-400" : "text-muted-foreground"}`}>
+                            <span className={`text-[10px] font-bold tabular-nums ${deptDone === deptTotal && deptTotal > 0 ? "text-lone-success" : "text-muted-foreground"}`}>
                               {deptDone}/{deptTotal}
                             </span>
                           </div>
 
                           {/* Mini progress */}
-                          <div className="h-1 bg-card rounded-full overflow-hidden">
-                            <div className={`h-full rounded-full transition-all duration-500 ${deptDone === deptTotal && deptTotal > 0 ? "bg-emerald-500" : "bg-primary"}`}
+                          <div className="h-1 bg-muted rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full transition-all duration-500 ${deptDone === deptTotal && deptTotal > 0 ? "bg-lone-success" : "bg-brand"}`}
                               style={{ width: deptTotal > 0 ? `${(deptDone / deptTotal) * 100}%` : "0%" }} />
                           </div>
 
@@ -1383,13 +1383,13 @@ export default function ClientDetailPage() {
                             {deptItems.map((item) => (
                               <label key={item.id}
                                 className={`flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-all ${
-                                  item.completed ? "bg-zinc-900/50" : "hover:bg-zinc-900/30"
+                                  item.completed ? "bg-muted/50" : "hover:bg-accent/50"
                                 }`}>
                                 <button
                                   onClick={() => toggleOnboardingItem(clientId, item.id, currentUser)}
                                   className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
                                     item.completed
-                                      ? "bg-primary border-brand text-primary-foreground"
+                                      ? "bg-primary border-primary text-primary-foreground"
                                       : "border-border hover:border-brand"
                                   }`}>
                                   {item.completed && <CheckCircle size={10} />}
@@ -1411,13 +1411,13 @@ export default function ClientDetailPage() {
 
           {/* ── CREATIVE WALLET ──────────────────────────────────────────────── */}
           {activeTab === "wallet" && (
-            <div className="animate-fade-in space-y-5 max-w-3xl">
-              <div className="flex items-center justify-between">
+            <div className="animate-fade-in space-y-5 max-w-5xl">
+              <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div>
                   <h3 className="font-semibold text-foreground">Creative Wallet</h3>
                   <p className="text-xs text-muted-foreground mt-0.5">Banco de referências visuais, paleta de cores e tipografia da marca.</p>
                 </div>
-                <div className="flex gap-2 flex-wrap">
+                <div className="flex gap-2 flex-wrap items-center">
                   <button
                     onClick={() => setShowDesignReqForm(true)}
                     className="btn-primary text-xs flex items-center gap-1.5"
@@ -1427,7 +1427,7 @@ export default function ClientDetailPage() {
                   {(["reference", "palette", "typography", "logo"] as CreativeAsset["type"][]).map((type) => {
                     const cfg = ASSET_TYPE_CONFIG[type];
                     return (
-                      <label key={type} className={`btn-ghost text-xs flex items-center gap-1.5 cursor-pointer ${cfg.color}`}>
+                      <label key={type} className="btn-ghost text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap border border-border">
                         <Upload size={12} />
                         {cfg.label}
                         <input type="file" accept="image/*" className="hidden"
@@ -1440,7 +1440,7 @@ export default function ClientDetailPage() {
 
               {clientAssets.length === 0 && (
                 <div className="card text-center py-16 text-muted-foreground/50 border-2 border-dashed border-border">
-                  <ImageIcon size={32} className="mx-auto mb-3 text-gray-700" />
+                  <ImageIcon size={32} className="mx-auto mb-3 text-muted-foreground/40" />
                   <p className="text-sm">Nenhuma referência visual adicionada ainda.</p>
                   <p className="text-xs mt-1">Use os botões acima para fazer upload de imagens de inspiração, paletas e tipografias.</p>
                 </div>
@@ -1461,7 +1461,7 @@ export default function ClientDetailPage() {
                     </div>
                     <div className="grid grid-cols-2 xl:grid-cols-3 gap-3">
                       {assets.map((asset) => (
-                        <div key={asset.id} className="group relative rounded-xl overflow-hidden border border-border hover:border-primary/30 transition-colors bg-card">
+                        <div key={asset.id} className="group relative rounded-xl overflow-hidden border border-border hover:border-brand/30 transition-colors bg-card">
                           <div className="aspect-video w-full overflow-hidden bg-muted">
                             <img src={asset.url} alt={asset.label ?? type}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -1492,7 +1492,7 @@ export default function ClientDetailPage() {
                 const isGood = report.communicationHealth >= 4;
                 const isBad = report.communicationHealth <= 2;
                 return (
-                  <div key={report.id} className={`card border ${isBad ? "border-red-500/20" : isGood ? "border-primary/20" : "border-border"}`}>
+                  <div key={report.id} className={`card border ${isBad ? "border-red-500/20" : isGood ? "border-brand/20" : "border-border"}`}>
                     <div className="flex items-start justify-between gap-4 mb-4">
                       <div>
                         <p className="font-semibold text-foreground">Período: {report.period}</p>
@@ -1528,7 +1528,7 @@ export default function ClientDetailPage() {
                           <div key={label}>
                             <div className="flex gap-1 justify-center">
                               {[1,2,3,4,5].map((s) => (
-                                <span key={s} className={`w-4 h-4 rounded-sm ${s <= value ? (isBad ? "bg-red-500" : isGood ? "bg-primary" : "bg-zinc-500") : "bg-muted"}`} />
+                                <span key={s} className={`w-4 h-4 rounded-sm ${s <= value ? (isBad ? "bg-red-500" : isGood ? "bg-brand" : "bg-muted-foreground/70") : "bg-muted"}`} />
                               ))}
                             </div>
                             <p className="text-xs text-muted-foreground mt-1">{label}</p>
@@ -1538,15 +1538,15 @@ export default function ClientDetailPage() {
                     </div>
                     <div className="grid grid-cols-3 gap-4 text-sm">
                       <div>
-                        <p className="text-xs text-primary font-medium mb-1">Destaques</p>
+                        <p className="text-xs text-brand font-medium mb-1">Destaques</p>
                         <p className="text-foreground/80 leading-relaxed">{report.highlights}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-red-500 font-medium mb-1">Desafios</p>
+                        <p className="text-xs text-lone-danger font-medium mb-1">Desafios</p>
                         <p className="text-foreground/80 leading-relaxed">{report.challenges}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-primary font-medium mb-1">Próximos Passos</p>
+                        <p className="text-xs text-brand font-medium mb-1">Próximos Passos</p>
                         <p className="text-foreground/80 leading-relaxed">{report.nextSteps}</p>
                       </div>
                     </div>
@@ -1555,9 +1555,9 @@ export default function ClientDetailPage() {
               })}
 
               {/* New report form */}
-              <div className="card border border-primary/20">
+              <div className="card border border-brand/20">
                 <h4 className="font-semibold text-foreground mb-4 flex items-center gap-2">
-                  <FileText size={16} className="text-primary" />
+                  <FileText size={16} className="text-brand" />
                   Novo Relatório Quinzenal
                 </h4>
                 <form
@@ -1586,24 +1586,24 @@ export default function ClientDetailPage() {
                   }}
                   className="space-y-4"
                 >
-                  <input name="period" type="text" required placeholder="Período (ex: 16–31 Mar/2026)" className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary" />
+                  <input name="period" type="text" required placeholder="Período (ex: 16–31 Mar/2026)" className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand" />
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs text-muted-foreground block mb-1.5">Saúde da Comunicação (1–5)</label>
-                      <select name="commHealth" defaultValue={3} className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary border border-border">
+                      <select name="commHealth" defaultValue={3} className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:ring-1 focus:ring-brand border border-border">
                         {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
                       </select>
                     </div>
                     <div>
                       <label className="text-xs text-muted-foreground block mb-1.5">Engajamento do Cliente (1–5)</label>
-                      <select name="engagement" defaultValue={3} className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary border border-border">
+                      <select name="engagement" defaultValue={3} className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:ring-1 focus:ring-brand border border-border">
                         {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
                       </select>
                     </div>
                   </div>
-                  <textarea name="highlights" rows={2} required placeholder="Destaques do período..." className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary resize-none" />
-                  <textarea name="challenges" rows={2} placeholder="Desafios encontrados..." className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary resize-none" />
-                  <textarea name="nextSteps" rows={2} placeholder="Próximos passos..." className="w-full bg-muted rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary resize-none" />
+                  <textarea name="highlights" rows={2} required placeholder="Destaques do período..." className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand resize-none" />
+                  <textarea name="challenges" rows={2} placeholder="Desafios encontrados..." className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand resize-none" />
+                  <textarea name="nextSteps" rows={2} placeholder="Próximos passos..." className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand resize-none" />
                   <button type="submit" className="btn-primary flex items-center gap-2"><FileText size={14} /> Salvar Relatório</button>
                 </form>
               </div>
@@ -1628,20 +1628,20 @@ export default function ClientDetailPage() {
           <div className="bg-card border border-border rounded-2xl w-full max-w-md mx-4 shadow-2xl animate-fade-in" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-border">
               <h3 className="font-semibold text-foreground text-sm">Solicitar Design</h3>
-              <p className="text-xs text-primary mt-0.5">{client.name}</p>
+              <p className="text-xs text-brand mt-0.5">{client.name}</p>
             </div>
             <div className="p-5 space-y-3">
               <input
                 value={designReqForm.title}
                 onChange={(e) => setDesignReqForm((f) => ({ ...f, title: e.target.value }))}
                 placeholder="Título (ex: Banner promoção de verão)"
-                className="w-full bg-muted rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-primary"
+                className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-brand"
               />
               <div className="grid grid-cols-2 gap-3">
                 <select
                   value={designReqForm.format}
                   onChange={(e) => setDesignReqForm((f) => ({ ...f, format: e.target.value }))}
-                  className="bg-muted rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary"
+                  className="bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-brand"
                 >
                   <option>Post Feed</option>
                   <option>Story</option>
@@ -1653,7 +1653,7 @@ export default function ClientDetailPage() {
                 <select
                   value={designReqForm.priority}
                   onChange={(e) => setDesignReqForm((f) => ({ ...f, priority: e.target.value as typeof designReqForm.priority }))}
-                  className="bg-muted rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary"
+                  className="bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-brand"
                 >
                   <option value="low">Baixa</option>
                   <option value="medium">Média</option>
@@ -1665,7 +1665,7 @@ export default function ClientDetailPage() {
                 type="date"
                 value={designReqForm.deadline}
                 onChange={(e) => setDesignReqForm((f) => ({ ...f, deadline: e.target.value }))}
-                className="w-full bg-muted rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary"
+                className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-brand"
               />
               <MarkdownEditor
                 value={designReqForm.briefing}
@@ -1715,7 +1715,7 @@ export default function ClientDetailPage() {
           <div className="bg-card border border-border rounded-xl p-6 max-w-sm w-full space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-500/15 flex items-center justify-center">
-                <Trash2 size={18} className="text-red-500" />
+                <Trash2 size={18} className="text-lone-danger" />
               </div>
               <div>
                 <h3 className="font-semibold text-foreground text-sm">Excluir Cliente</h3>
@@ -1723,7 +1723,7 @@ export default function ClientDetailPage() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Todos os dados de <span className="text-white font-medium">{companyName}</span> serao removidos permanentemente. Digite a senha para confirmar.
+              Todos os dados de <span className="text-foreground font-medium">{companyName}</span> serao removidos permanentemente. Digite a senha para confirmar.
             </p>
             <input
               type="password"
@@ -1734,11 +1734,11 @@ export default function ClientDetailPage() {
               autoFocus
               onKeyDown={(e) => { if (e.key === "Enter") handleDeleteClient(); }}
             />
-            {deleteError && <p className="text-xs text-red-400">{deleteError}</p>}
+            {deleteError && <p className="text-xs text-lone-danger">{deleteError}</p>}
             <div className="flex gap-2">
               <button onClick={() => setShowDeleteModal(false)} className="btn-ghost flex-1 text-sm border border-border">Cancelar</button>
               <button onClick={handleDeleteClient} disabled={deleting || !deletePassword}
-                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-red-500/15 text-red-400 text-sm font-medium hover:bg-red-500/25 transition-colors border border-red-500/20 disabled:opacity-50">
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-red-500/15 text-lone-danger text-sm font-medium hover:bg-red-500/25 transition-colors border border-red-500/20 disabled:opacity-50">
                 {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 Excluir
               </button>

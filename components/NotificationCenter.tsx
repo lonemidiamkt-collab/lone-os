@@ -5,10 +5,10 @@ import { Bell, X, CheckCheck, AlertTriangle, Activity, FileText, Settings, Clock
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string; bg: string }> = {
-  sla:     { icon: AlertTriangle, color: "text-red-400",   bg: "bg-red-500/[0.08]" },
-  status:  { icon: Activity,      color: "text-primary", bg: "bg-primary/[0.08]" },
-  content: { icon: FileText,      color: "text-primary", bg: "bg-primary/[0.08]" },
-  checkin: { icon: Clock,         color: "text-primary", bg: "bg-primary/[0.08]" },
+  sla:     { icon: AlertTriangle, color: "text-lone-danger", bg: "bg-lone-danger/10" },
+  status:  { icon: Activity,      color: "text-brand", bg: "bg-brand/10" },
+  content: { icon: FileText,      color: "text-brand", bg: "bg-brand/10" },
+  checkin: { icon: Clock,         color: "text-brand", bg: "bg-brand/10" },
   system:  { icon: Settings,      color: "text-muted-foreground",  bg: "bg-foreground/[0.03]" },
 };
 
@@ -35,12 +35,12 @@ export default function NotificationCenter() {
       {/* Bell trigger */}
       <button
         onClick={() => setOpen(!open)}
-        className="relative w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04] transition-all"
-        title="Notificacoes"
+        className="relative w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+        title="Notificações"
       >
         <Bell size={17} strokeWidth={1.8} />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center animate-pulse">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center ring-2 ring-background">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
@@ -49,23 +49,17 @@ export default function NotificationCenter() {
       {/* Drawer */}
       {open && (
         <>
-          <div className="fixed inset-0 z-[150]" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-[150] bg-black/50" onClick={() => setOpen(false)} />
           <div
-            className="fixed top-0 right-0 bottom-0 z-[151] w-[380px] max-w-[90vw] flex flex-col animate-slide-in-right"
-            style={{
-              background: "rgba(0, 0, 0, 0.92)",
-              backdropFilter: "blur(24px)",
-              WebkitBackdropFilter: "blur(24px)",
-              borderLeft: "0.5px solid rgba(255,255,255,0.04)",
-            }}
+            className="fixed top-0 right-0 bottom-0 z-[151] w-[380px] max-w-[90vw] flex flex-col animate-slide-in-right bg-popover border-l border-border shadow-[-24px_0_48px_-24px_rgba(12,21,41,0.45)]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.04]">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <Bell size={15} className="text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">Notificacoes</h2>
+                <Bell size={15} className="text-muted-foreground" />
+                <h2 className="text-sm font-semibold text-foreground">Notificações</h2>
                 {unreadCount > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-bold tabular-nums">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-brand/15 text-brand font-semibold tabular-nums">
                     {unreadCount}
                   </span>
                 )}
@@ -73,7 +67,7 @@ export default function NotificationCenter() {
               <div className="flex items-center gap-1">
                 {unreadCount > 0 && (
                   <button onClick={markAllNotificationsRead}
-                    className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/[0.05] transition-all"
+                    className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
                     title="Marcar todas como lidas">
                     <CheckCheck size={12} /> Lidas
                   </button>
@@ -86,15 +80,15 @@ export default function NotificationCenter() {
             </div>
 
             {/* Filter tabs */}
-            <div className="flex gap-1 px-5 py-2.5 border-b border-white/[0.04]">
+            <div className="flex gap-1 px-5 py-2.5 border-b border-border">
               {(["all", "unread"] as const).map((f) => (
                 <button key={f} onClick={() => setFilter(f)}
                   className={`text-[11px] px-3 py-1.5 rounded-lg font-medium transition-all ${
                     filter === f
-                      ? "bg-foreground/[0.06] text-foreground"
-                      : "text-muted-foreground hover:text-muted-foreground"
+                      ? "bg-accent text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}>
-                  {f === "all" ? "Todas" : `Nao lidas (${unreadCount})`}
+                  {f === "all" ? "Todas" : `Não lidas (${unreadCount})`}
                 </button>
               ))}
             </div>
@@ -107,7 +101,7 @@ export default function NotificationCenter() {
                     <Bell size={20} strokeWidth={1.2} className="text-muted-foreground" />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {filter === "unread" ? "Nenhuma notificacao nao lida" : "Nenhuma notificacao"}
+                    {filter === "unread" ? "Nenhuma notificação não lida" : "Nenhuma notificação"}
                   </p>
                   <p className="text-[10px] text-muted-foreground mt-0.5">Tudo sob controle.</p>
                 </div>
@@ -120,8 +114,8 @@ export default function NotificationCenter() {
                       <button
                         key={notif.id}
                         onClick={() => { if (!notif.read) markNotificationRead(notif.id); }}
-                        className={`w-full text-left px-5 py-3 transition-all hover:bg-foreground/[0.02] ${
-                          !notif.read ? "bg-primary/[0.015]" : ""
+                        className={`w-full text-left px-5 py-3 transition-all hover:bg-accent/60 ${
+                          !notif.read ? "bg-brand/[0.05]" : ""
                         }`}
                       >
                         <div className="flex gap-3">
@@ -134,7 +128,7 @@ export default function NotificationCenter() {
                                 {notif.title}
                               </p>
                               {!notif.read && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />
                               )}
                             </div>
                             <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">{notif.body}</p>
@@ -150,9 +144,9 @@ export default function NotificationCenter() {
 
             {/* Footer */}
             {notifications.length > 0 && (
-              <div className="px-5 py-3 border-t border-white/[0.04]">
+              <div className="px-5 py-3 border-t border-border">
                 <p className="text-[10px] text-muted-foreground text-center">
-                  {notifications.length} notificacao(es) total
+                  {notifications.length} notificação(ões) no total
                 </p>
               </div>
             )}

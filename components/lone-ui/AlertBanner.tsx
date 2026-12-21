@@ -32,7 +32,7 @@ const bannerIconWrap = cva(
   },
 );
 
-const bannerTitle = cva("text-lone-body font-inter font-medium leading-tight", {
+const bannerTitle = cva("text-[13px] font-inter font-medium leading-tight", {
   variants: {
     tone: {
       danger:  "text-lone-danger",
@@ -77,7 +77,7 @@ const AlertBanner = React.forwardRef<HTMLDivElement, AlertBannerProps>(
         <div className="flex-1 min-w-0">
           <p className={bannerTitle({ tone })}>{title}</p>
           {description && (
-            <p className="text-lone-caption font-inter text-lone-text-secondary leading-snug mt-0.5">
+            <p className="text-[11px] font-inter text-lone-text-secondary leading-snug mt-0.5">
               {description}
             </p>
           )}
@@ -89,7 +89,7 @@ const AlertBanner = React.forwardRef<HTMLDivElement, AlertBannerProps>(
             type="button"
             onClick={action.onClick}
             className={cn(
-              "shrink-0 flex items-center gap-1 text-lone-caption font-inter font-medium transition-opacity hover:opacity-70",
+              "shrink-0 flex items-center gap-1 text-[11px] leading-[1.4] font-inter font-medium transition-opacity hover:opacity-70",
               bannerTitle({ tone }),
             )}
             aria-label={action.label}

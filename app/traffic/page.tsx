@@ -38,17 +38,17 @@ import { analyzeCampaigns, generateAnalysisSummary, generateAccountReport, gener
 import type { CampaignInsight, PortfolioSummary, AccountAIReport, DailyRoutineAlert } from "@/lib/ai/campaignAnalyzer";
 
 const STATUS_COLUMNS = [
-  { id: "onboarding", title: "Onboarding", color: "bg-zinc-500" },
-  { id: "good", title: "Bons Resultados", color: "bg-primary" },
-  { id: "average", title: "Resultados Medios", color: "bg-zinc-500" },
-  { id: "at_risk", title: "Em Risco", color: "bg-red-500" },
+  { id: "onboarding", title: "Onboarding", color: "bg-muted-foreground/50" },
+  { id: "good", title: "Bons Resultados", color: "bg-lone-success" },
+  { id: "average", title: "Resultados Medios", color: "bg-lone-warning" },
+  { id: "at_risk", title: "Em Risco", color: "bg-lone-danger" },
 ];
 
 const TASK_COLUMNS = [
-  { id: "pending", title: "Pendente", color: "bg-zinc-600" },
-  { id: "in_progress", title: "Em Execucao", color: "bg-primary" },
-  { id: "review", title: "Validacao", color: "bg-zinc-500" },
-  { id: "done", title: "Concluido", color: "bg-primary" },
+  { id: "pending", title: "Pendente", color: "bg-muted-foreground/50" },
+  { id: "in_progress", title: "Em Execucao", color: "bg-brand" },
+  { id: "review", title: "Validacao", color: "bg-lone-warning" },
+  { id: "done", title: "Concluido", color: "bg-lone-success" },
 ];
 
 type TabType = "rotina" | "status" | "kanban" | "relatorios" | "report" | "anuncios" | "investimento";
@@ -216,12 +216,12 @@ export default function TrafficPage() {
         <DefesaAlertBanner />
         {isAdmin && <SystemAlertBanner />}
         {/* Workspace Filter */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-2">
             <Filter size={14} className="text-muted-foreground" />
             <span className="text-xs text-muted-foreground font-medium">Workspace:</span>
           </div>
-          <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
+          <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5 max-w-full overflow-x-auto">
             <button
               onClick={() => setWorkspaceFilter("all")}
               className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
@@ -246,12 +246,12 @@ export default function TrafficPage() {
               </button>
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
             {filteredClients.length} cliente(s)
           </span>
           <button
             onClick={() => setShowDesignModal(true)}
-            className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 border border-brand/30 text-brand text-xs font-medium hover:bg-brand/20 transition-colors"
+            className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 border border-brand/30 text-brand text-xs font-medium hover:bg-brand/20 transition-colors whitespace-nowrap shrink-0"
           >
             <Palette size={13} /> Solicitar Arte ao Designer
           </button>
@@ -261,7 +261,7 @@ export default function TrafficPage() {
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
           <MetricCard icon={Users} label="Clientes" value={filteredClients.length} sub="na carteira" iconColor="text-primary" iconBg="bg-primary/15" onClick={() => setActiveTab("status")} />
           <MetricCard icon={CheckCircle} label="Bons Resultados" value={goodCount} sub="clientes" iconColor="text-primary" iconBg="bg-primary/15" />
-          <MetricCard icon={AlertTriangle} label="Em Risco" value={atRiskCount} sub="clientes" iconColor="text-red-500" iconBg="bg-red-500/10" />
+          <MetricCard icon={AlertTriangle} label="Em Risco" value={atRiskCount} sub="clientes" iconColor="text-lone-danger" iconBg="bg-red-500/10" />
           <MetricCard icon={TrendingUp} label="Tarefas Abertas" value={trafficTasks.filter(t => t.status !== "done").length} sub="pendentes" iconColor="text-primary" iconBg="bg-primary/15" />
         </div>
 
@@ -291,7 +291,7 @@ export default function TrafficPage() {
                   const activeClients = filteredClients.filter((c) => c.status !== "onboarding");
                   const pending = activeClients.length - todayChecks.filter((c) => c.type === "support").length;
                   return pending > 0 ? (
-                    <span className="ml-1 text-xs bg-red-500/20 text-red-500 px-1.5 py-0.5 rounded-full">{pending}</span>
+                    <span className="ml-1 text-xs bg-red-500/20 text-lone-danger px-1.5 py-0.5 rounded-full">{pending}</span>
                   ) : null;
                 })()}
               </button>
@@ -340,7 +340,7 @@ export default function TrafficPage() {
                   }`}>
                     <div className="flex items-center gap-2 mb-2">
                       <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold ${
-                        client.status === "at_risk" ? "bg-red-500/20 text-red-500" : "bg-primary/20 text-primary"
+                        client.status === "at_risk" ? "bg-red-500/20 text-lone-danger" : "bg-primary/20 text-primary"
                       }`}>
                         {client.name[0]}
                       </div>
@@ -438,7 +438,7 @@ export default function TrafficPage() {
                         if (timeMs <= 0) return null;
                         const isOvertime = timeMs >= OVERTIME_THRESHOLD_MS;
                         return (
-                          <span className={`ml-auto text-[10px] flex items-center gap-1 ${isOvertime ? "text-amber-400 font-bold" : "text-muted-foreground"}`}>
+                          <span className={`ml-auto text-[10px] flex items-center gap-1 ${isOvertime ? "text-lone-warning font-bold" : "text-muted-foreground"}`}>
                             {isOvertime ? "⚠️" : "⏱️"} {formatTimeSpent(timeMs)}
                           </span>
                         );
@@ -668,8 +668,8 @@ function TrafficDesignRequestModal({
                   onClick={() => setPriority(p)}
                   className={`flex-1 text-xs py-1.5 rounded-lg border transition-colors ${
                     priority === p
-                      ? p === "critical" ? "bg-red-500/20 text-red-400 border-red-500/30"
-                      : p === "high" ? "bg-orange-500/20 text-orange-400 border-orange-500/30"
+                      ? p === "critical" ? "bg-red-500/20 text-lone-danger border-red-500/30"
+                      : p === "high" ? "bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30"
                       : p === "medium" ? "bg-primary/20 text-primary border-primary/30"
                       : "bg-muted text-muted-foreground border-border"
                       : "bg-muted text-muted-foreground border-border hover:text-foreground"
@@ -807,7 +807,7 @@ function CreativeRequestModal({
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-xl mx-4 bg-background border border-border rounded-2xl shadow-[0_8px_40px_rgba(0,0,0,0.5)] animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="relative w-full max-w-xl mx-4 bg-background border border-border rounded-2xl shadow-xl animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
         <div className="h-px w-full bg-gradient-to-r from-transparent via-brand/30 to-transparent shrink-0" />
 
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
@@ -843,7 +843,7 @@ function CreativeRequestModal({
               ))}
             </div>
             {(campaign.ctr < 1 || campaign.cpc > 5) && (
-              <div className="flex items-center gap-1.5 mt-1 text-[10px] text-red-400">
+              <div className="flex items-center gap-1.5 mt-1 text-[10px] text-lone-danger">
                 <AlertTriangle size={10} />
                 Performance abaixo do esperado — criativo urgente
               </div>
@@ -895,8 +895,8 @@ function CreativeRequestModal({
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Prioridade</label>
             <div className="flex gap-2">
               {([
-                { value: "high" as const, label: "Alta", color: "text-amber-400 border-amber-500/20 bg-amber-500/5" },
-                { value: "critical" as const, label: "Critica (Verba Rodando)", color: "text-red-400 border-red-500/20 bg-red-500/5" },
+                { value: "high" as const, label: "Alta", color: "text-lone-warning border-amber-500/20 bg-amber-500/5" },
+                { value: "critical" as const, label: "Critica (Verba Rodando)", color: "text-lone-danger border-red-500/20 bg-red-500/5" },
               ]).map((p) => (
                 <button key={p.value} onClick={() => setPriority(p.value)}
                   className={`flex-1 py-2 rounded-xl border text-xs font-medium transition-all ${
@@ -917,10 +917,10 @@ function CreativeRequestModal({
           </div>
 
           {/* Preview */}
-          <div className="p-3 rounded-xl bg-zinc-900/30 border border-zinc-800/30">
+          <div className="p-3 rounded-xl bg-muted border border-border">
             <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">Preview no board do Designer</p>
             <div className="flex items-center gap-2">
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/20 font-bold">TRAFEGO</span>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/15 text-lone-danger border border-red-500/20 font-bold">TRAFEGO</span>
               <span className="text-xs text-foreground font-medium">Criativo — {campaign.name}</span>
             </div>
             <p className="text-[10px] text-muted-foreground mt-1">
@@ -1046,7 +1046,7 @@ function RoutineTab({
     <div className="animate-fade-in space-y-6">
       {/* AI Daily Briefing */}
       {dailyAIAlerts.length > 0 && (
-        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-surface to-surface overflow-hidden">
+        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card overflow-hidden">
           <div className="p-5">
             <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -1060,7 +1060,7 @@ function RoutineTab({
               {isUsingRealData ? (
                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-bold uppercase tracking-wider ml-auto">Dados reais</span>
               ) : (
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold uppercase tracking-wider ml-auto">Dados simulados</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 font-bold uppercase tracking-wider ml-auto">Dados simulados</span>
               )}
             </div>
             <div className="space-y-2.5">
@@ -1075,7 +1075,7 @@ function RoutineTab({
                 >
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-xs font-black ${
                     alert.urgency === "critical"
-                      ? "bg-red-500/10 text-red-400"
+                      ? "bg-red-500/10 text-lone-danger"
                       : "bg-brand/10 text-brand"
                   }`}>
                     {alert.healthScore}
@@ -1085,7 +1085,7 @@ function RoutineTab({
                       <p className="text-sm font-bold text-foreground">{alert.clientName}</p>
                       <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
                         alert.urgency === "critical"
-                          ? "bg-red-500/10 text-red-400 border border-red-500/20"
+                          ? "bg-red-500/10 text-lone-danger border border-red-500/20"
                           : "bg-brand/10 text-brand border border-brand/15"
                       }`}>
                         {alert.urgency === "critical" ? "URGENTE" : "ATENÇÃO"}
@@ -1110,17 +1110,17 @@ function RoutineTab({
           {overdueTasks.length > 0 && (
             <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle size={16} className="text-red-500" />
-                <h3 className="text-sm font-semibold text-red-500">
+                <AlertTriangle size={16} className="text-lone-danger" />
+                <h3 className="text-sm font-semibold text-lone-danger">
                   {overdueTasks.length} tarefa(s) atrasada(s)
                 </h3>
               </div>
               <div className="space-y-1.5">
                 {overdueTasks.map((t) => (
                   <div key={t.id} className="flex items-center gap-2 text-xs">
-                    <span className="text-red-400 font-medium">{t.title}</span>
-                    <span className="text-red-400/60">· {t.clientName}</span>
-                    <span className="text-red-400/60 ml-auto">Venceu: {t.dueDate}</span>
+                    <span className="text-lone-danger font-medium">{t.title}</span>
+                    <span className="text-lone-danger/60">· {t.clientName}</span>
+                    <span className="text-lone-danger/60 ml-auto">Venceu: {t.dueDate}</span>
                   </div>
                 ))}
               </div>
@@ -1180,7 +1180,7 @@ function RoutineTab({
             {supportPending.map((client) => (
               <div key={client.id} className="flex items-center gap-3 bg-background border border-border rounded-lg px-3 py-2.5">
                 <div className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold ${
-                  client.status === "at_risk" ? "bg-red-500/20 text-red-500" : "bg-primary/20 text-primary"
+                  client.status === "at_risk" ? "bg-red-500/20 text-lone-danger" : "bg-primary/20 text-primary"
                 }`}>
                   {client.name[0]}
                 </div>
@@ -1190,7 +1190,7 @@ function RoutineTab({
                 </div>
                 <button
                   onClick={() => handleSupport(client)}
-                  className="btn-primary text-xs py-1.5 flex items-center gap-1.5"
+                  className="text-xs py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand/30 bg-brand/10 text-brand font-medium hover:bg-brand/20 transition-colors"
                 >
                   <MessageCircle size={12} />
                   Marcar Suporte
@@ -1219,10 +1219,10 @@ function RoutineTab({
 
       {/* Weekly: Monday Reports */}
       <div className="card border border-border">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
           <FileText size={16} className={isMonday ? "text-primary" : "text-muted-foreground"} />
           <h3 className="font-semibold text-foreground">Relatorios Semanais</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Toda segunda-feira</span>
+          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">Toda segunda-feira</span>
           {isMonday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1245,10 +1245,10 @@ function RoutineTab({
 
       {/* Weekly: Wednesday Quick Check-in */}
       <div className="card border border-border">
-        <div className="flex items-center gap-2 mb-2">
+        <div className="flex flex-wrap items-center gap-2 mb-2">
           <BarChart2 size={16} className={isWednesday ? "text-primary" : "text-muted-foreground"} />
           <h3 className="font-semibold text-foreground">Check-in de Meio de Semana</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Toda quarta-feira</span>
+          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">Toda quarta-feira</span>
           {isWednesday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
         </div>
         <p className="text-xs text-muted-foreground mb-3">Analise rapida: como esta a performance dos anuncios ate agora? Algum ajuste necessario?</p>
@@ -1287,10 +1287,10 @@ function RoutineTab({
 
       {/* Weekly: Friday Deep Feedback */}
       <div className="card border border-border">
-        <div className="flex items-center gap-2 mb-2">
+        <div className="flex flex-wrap items-center gap-2 mb-2">
           <Star size={16} className={isFriday ? "text-primary" : "text-muted-foreground"} />
           <h3 className="font-semibold text-foreground">Feedback Semanal Profundo</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Toda sexta-feira</span>
+          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">Toda sexta-feira</span>
           {isFriday && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">HOJE</span>}
         </div>
         <p className="text-xs text-muted-foreground mb-3">Feedback completo da semana: resultados, problemas encontrados, acoes tomadas e planejamento para proxima semana.</p>
@@ -1319,7 +1319,7 @@ function RoutineTab({
                       rows={3}
                       className="w-full bg-muted rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none resize-none"
                     />
-                    <button onClick={() => handleFeedback(client)} className="text-xs btn-primary py-1.5 px-3">Registrar Feedback</button>
+                    <button onClick={() => handleFeedback(client)} className="text-xs py-1.5 px-3 rounded-lg border border-brand/30 bg-brand/10 text-brand font-medium hover:bg-brand/20 transition-colors">Registrar Feedback</button>
                   </div>
                 )}
               </div>
@@ -1425,7 +1425,7 @@ function MonthlyReportsTab({
                 observations: `Relatorio auto-gerado. ${clientCampaigns.length} campanha(s), investimento total R$ ${totalSpend.toFixed(2)}.`,
               });
             }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-500/10 text-lone-success border border-emerald-500/20 hover:bg-emerald-500/20 transition-all"
             title="Gerar relatorio automaticamente a partir dos dados de campanha"
           >
             <Zap size={13} />
@@ -1475,7 +1475,7 @@ function MonthlyReportsTab({
                   {(() => {
                     const trend = latest.changes.messages;
                     if (trend > 5) return <span className="flex items-center gap-1 text-xs font-medium text-brand"><ArrowUpRight size={14} /> Crescendo</span>;
-                    if (trend < -5) return <span className="flex items-center gap-1 text-xs font-medium text-red-500"><ArrowDownRight size={14} /> Caindo</span>;
+                    if (trend < -5) return <span className="flex items-center gap-1 text-xs font-medium text-lone-danger"><ArrowDownRight size={14} /> Caindo</span>;
                     return <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><Minus size={14} /> Estavel</span>;
                   })()}
                 </div>
@@ -1599,7 +1599,7 @@ function ChangeChip({ value, invert }: { value: number; invert?: boolean }) {
   if (isNeutral) return <span className="text-xs text-muted-foreground">0%</span>;
 
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-brand" : "text-red-500"}`}>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-brand" : "text-lone-danger"}`}>
       {isPositive ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
       {Math.abs(value).toFixed(1)}%
     </span>
@@ -1718,7 +1718,7 @@ function EditReportForm({
   };
 
   return (
-    <div className="card border border-zinc-500/30">
+    <div className="card border border-border">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-semibold text-foreground">Editar Relatorio — {report.clientName}</h3>
@@ -1781,14 +1781,14 @@ function TrafficReportTab({ clients }: { clients: Client[] }) {
 
       {relevantClients.length > 0 && (
         <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-red-500 flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-lone-danger flex items-center gap-2">
             <AlertTriangle size={14} />
             Clientes que Precisam de Atencao ({relevantClients.length})
           </h3>
           {relevantClients.map((client) => (
             <div key={client.id} className="card border border-red-500/20">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center text-sm font-bold text-red-500">
+                <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center text-sm font-bold text-lone-danger">
                   {client.name[0]}
                 </div>
                 <div className="flex-1">
@@ -2031,8 +2031,8 @@ function AdAnalyticsTab({
   const STATUS_LABELS: Record<string, { label: string; cls: string; icon: typeof CheckCircle }> = {
     active: { label: "Ativa", cls: "text-brand bg-brand/10 border-brand/20", icon: CheckCircle },
     paused: { label: "Pausada", cls: "text-brand bg-brand/10 border-brand/15", icon: Pause },
-    completed: { label: "Finalizada", cls: "text-muted-foreground bg-zinc-500/10 border-zinc-500/20", icon: Check },
-    error: { label: "Erro", cls: "text-red-500 bg-red-500/10 border-red-500/20", icon: AlertCircle },
+    completed: { label: "Finalizada", cls: "text-muted-foreground bg-muted border-border", icon: Check },
+    error: { label: "Erro", cls: "text-lone-danger bg-red-500/10 border-red-500/20", icon: AlertCircle },
   };
 
   const [selectedClient, setSelectedClient] = useState<string>("all");
@@ -2682,7 +2682,7 @@ function AdAnalyticsTab({
   };
 
   const SEVERITY_CONFIG: Record<string, { color: string; bg: string; border: string; icon: typeof AlertCircle }> = {
-    critical: { color: "text-red-500", bg: "bg-red-500/5", border: "border-red-500/20", icon: AlertCircle },
+    critical: { color: "text-lone-danger", bg: "bg-red-500/5", border: "border-red-500/20", icon: AlertCircle },
     warning: { color: "text-brand", bg: "bg-brand/5", border: "border-brand/20", icon: AlertTriangle },
     info: { color: "text-brand", bg: "bg-brand/5", border: "border-brand/15", icon: CircleDot },
     success: { color: "text-brand", bg: "bg-brand/5", border: "border-brand/15", icon: Sparkles },
@@ -2718,8 +2718,8 @@ function AdAnalyticsTab({
                 {meta.tokenType && (
                   <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
                     isTokenShort
-                      ? "bg-yellow-500/10 border-yellow-500/20 text-yellow-400"
-                      : "bg-green-500/10 border-green-500/20 text-green-400"
+                      ? "bg-yellow-500/10 border-yellow-500/20 text-lone-warning"
+                      : "bg-green-500/10 border-green-500/20 text-lone-success"
                   }`}>
                     {isTokenShort ? "Token 2h" : "Token 60d"}
                   </span>
@@ -2738,12 +2738,12 @@ function AdAnalyticsTab({
                 }
               </p>
               {meta.exchangeFailed && (
-                <p className="text-[10px] text-red-400 mt-0.5 font-medium">
+                <p className="text-[10px] text-lone-danger mt-0.5 font-medium">
                   ⚠️ Upgrade para token longo falhou — token expira em ~85min. Verifique META_APP_SECRET ou reconecte.
                 </p>
               )}
               {isTokenShort && !meta.exchangeFailed && (
-                <p className="text-[10px] text-yellow-500/70 mt-0.5">
+                <p className="text-[10px] text-lone-warning/70 mt-0.5">
                   Token de curta duração — upgrade automático em andamento...
                 </p>
               )}
@@ -2781,7 +2781,7 @@ function AdAnalyticsTab({
                   Trocar Conta
                 </button>
               )}
-              <button onClick={meta.disconnect} className="btn-ghost text-xs border border-red-500/30 text-red-500 hover:bg-red-500/10">
+              <button onClick={meta.disconnect} className="btn-ghost text-xs border border-red-500/30 text-lone-danger hover:bg-red-500/10">
                 Desconectar
               </button>
             </div>
@@ -2813,8 +2813,8 @@ function AdAnalyticsTab({
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
                   { label: "Gasto Total", value: `R$ ${formatCurrency(portfolioAgg.spend)}`, color: "text-brand" },
-                  { label: "Resultados", value: formatNumber(portfolioAgg.results), color: "text-green-400" },
-                  { label: "Leads", value: formatNumber(portfolioAgg.leads), color: "text-green-400" },
+                  { label: "Resultados", value: formatNumber(portfolioAgg.results), color: "text-lone-success" },
+                  { label: "Leads", value: formatNumber(portfolioAgg.leads), color: "text-lone-success" },
                   { label: "Mensagens", value: formatNumber(portfolioAgg.messages), color: "text-brand" },
                   { label: "Cliques", value: formatNumber(portfolioAgg.clicks), color: "text-foreground" },
                   { label: "Impressões", value: formatNumber(portfolioAgg.impressions), color: "text-muted-foreground" },
@@ -2856,7 +2856,7 @@ function AdAnalyticsTab({
               </div>
 
               {metaError && (
-                <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 mb-3 text-xs text-red-400">
+                <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 mb-3 text-xs text-lone-danger">
                   {metaError}
                 </div>
               )}
@@ -2890,7 +2890,7 @@ function AdAnalyticsTab({
                     <div key={acc.id} className="relative flex items-start gap-3 p-4 rounded-xl border border-border bg-muted/30 hover:bg-muted/60 hover:border-primary/30 transition-all text-left group">
                       <button
                         onClick={(e) => { e.stopPropagation(); hideAccount(acc.id); }}
-                        className="absolute top-2 right-2 w-6 h-6 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                        className="absolute top-2 right-2 w-6 h-6 rounded-md bg-red-500/10 text-lone-danger hover:bg-red-500/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
                         title="Ocultar esta conta"
                       >
                         <X size={12} />
@@ -2981,7 +2981,7 @@ function AdAnalyticsTab({
           <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
             meta.tokenExpired ? "bg-amber-500/10" : "bg-brand/10"
           }`}>
-            {meta.tokenExpired ? <AlertTriangle size={20} className="text-amber-500" /> : <Megaphone size={20} className="text-brand" />}
+            {meta.tokenExpired ? <AlertTriangle size={20} className="text-lone-warning" /> : <Megaphone size={20} className="text-brand" />}
           </div>
           <div className="flex-1">
             <h3 className="text-sm font-semibold text-foreground">
@@ -2996,7 +2996,7 @@ function AdAnalyticsTab({
           </div>
           <button onClick={meta.connect} className={`btn-ghost text-xs border ${
             meta.tokenExpired
-              ? "border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
+              ? "border-amber-500/30 text-lone-warning hover:bg-amber-500/10"
               : "border-brand/20 text-brand hover:bg-brand/10"
           }`}>
             {meta.tokenExpired ? "Reconectar" : "Conectar Meta Ads"}
@@ -3008,15 +3008,15 @@ function AdAnalyticsTab({
       {!isUsingRealData && (
         <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3 flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-amber-500/15 flex items-center justify-center shrink-0">
-            <AlertCircle size={16} className="text-amber-500" />
+            <AlertCircle size={16} className="text-lone-warning" />
           </div>
           <div className="flex-1">
-            <p className="text-xs font-semibold text-amber-400">Dados Simulados</p>
-            <p className="text-[10px] text-amber-500/70 mt-0.5">
+            <p className="text-xs font-semibold text-lone-warning">Dados Simulados</p>
+            <p className="text-[10px] text-lone-warning/70 mt-0.5">
               As campanhas e métricas abaixo são fictícias para demonstração. Conecte sua conta Meta Ads para ver dados reais.
             </p>
           </div>
-          <span className="text-[9px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-md uppercase tracking-wider shrink-0">
+          <span className="text-[9px] font-bold text-lone-warning bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-md uppercase tracking-wider shrink-0">
             Demo
           </span>
         </div>
@@ -3209,7 +3209,7 @@ function AdAnalyticsTab({
                   setShowCustomRange(false);
                 }}
                 disabled={!pendingFrom || !pendingTo}
-                className="text-xs px-2.5 py-1 bg-primary text-white rounded-md font-semibold hover:bg-primary/90 transition-colors disabled:opacity-40"
+                className="text-xs px-2.5 py-1 bg-primary text-primary-foreground rounded-md font-semibold hover:bg-primary/90 transition-colors disabled:opacity-40"
               >
                 OK
               </button>
@@ -3256,10 +3256,10 @@ function AdAnalyticsTab({
 
       {/* Export error banner */}
       {exportAllError && (
-        <div className="flex items-start gap-2.5 px-4 py-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-400 animate-fade-in">
+        <div className="flex items-start gap-2.5 px-4 py-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-lone-warning animate-fade-in">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" />
           <span className="flex-1">{exportAllError}</span>
-          <button onClick={() => setExportAllError(null)} className="text-amber-400/50 hover:text-amber-400 transition-colors">✕</button>
+          <button onClick={() => setExportAllError(null)} className="text-lone-warning/50 hover:text-amber-400 transition-colors">✕</button>
         </div>
       )}
 
@@ -3300,7 +3300,7 @@ function AdAnalyticsTab({
 
       {/* ═══ AI HEALTH OVERVIEW — Premium Hero Section ═══ */}
       {aiAnalysis && (
-        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-surface to-surface overflow-hidden">
+        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card overflow-hidden">
           <div className="p-6">
             <div className="flex items-start gap-6">
               {/* Health Score Ring */}
@@ -3325,8 +3325,8 @@ function AdAnalyticsTab({
                   <div className="bg-card/60 border border-border rounded-xl p-3">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Tendência Gasto</p>
                     <div className="flex items-center gap-1.5 mt-1">
-                      {aiAnalysis.spendTrend === "up" ? <ArrowUpRight size={16} className="text-red-400" /> : aiAnalysis.spendTrend === "down" ? <ArrowDownRight size={16} className="text-brand" /> : <Minus size={16} className="text-muted-foreground" />}
-                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.spendTrend === "up" ? "text-red-400" : aiAnalysis.spendTrend === "down" ? "text-brand" : "text-foreground"}`}>
+                      {aiAnalysis.spendTrend === "up" ? <ArrowUpRight size={16} className="text-lone-danger" /> : aiAnalysis.spendTrend === "down" ? <ArrowDownRight size={16} className="text-brand" /> : <Minus size={16} className="text-muted-foreground" />}
+                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.spendTrend === "up" ? "text-lone-danger" : aiAnalysis.spendTrend === "down" ? "text-brand" : "text-foreground"}`}>
                         {aiAnalysis.spendTrend === "up" ? "Alta" : aiAnalysis.spendTrend === "down" ? "Queda" : "Estável"}
                       </span>
                     </div>
@@ -3334,8 +3334,8 @@ function AdAnalyticsTab({
                   <div className="bg-card/60 border border-border rounded-xl p-3">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Performance</p>
                     <div className="flex items-center gap-1.5 mt-1">
-                      {aiAnalysis.performanceTrend === "improving" ? <TrendingUp size={16} className="text-brand" /> : aiAnalysis.performanceTrend === "declining" ? <TrendingDown size={16} className="text-red-400" /> : <Activity size={16} className="text-muted-foreground" />}
-                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.performanceTrend === "improving" ? "text-brand" : aiAnalysis.performanceTrend === "declining" ? "text-red-400" : "text-foreground"}`}>
+                      {aiAnalysis.performanceTrend === "improving" ? <TrendingUp size={16} className="text-brand" /> : aiAnalysis.performanceTrend === "declining" ? <TrendingDown size={16} className="text-lone-danger" /> : <Activity size={16} className="text-muted-foreground" />}
+                      <span className={`text-lg font-black tabular-nums ${aiAnalysis.performanceTrend === "improving" ? "text-brand" : aiAnalysis.performanceTrend === "declining" ? "text-lone-danger" : "text-foreground"}`}>
                         {aiAnalysis.performanceTrend === "improving" ? "Melhorando" : aiAnalysis.performanceTrend === "declining" ? "Em Queda" : "Estável"}
                       </span>
                     </div>
@@ -3343,7 +3343,7 @@ function AdAnalyticsTab({
                   <div className="bg-card/60 border border-border rounded-xl p-3">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Alertas</p>
                     <div className="flex items-center gap-2 mt-1">
-                      {criticalInsights.length > 0 && <span className="text-lg font-black text-red-400 tabular-nums">{criticalInsights.length}<span className="text-[10px] font-normal"> críticos</span></span>}
+                      {criticalInsights.length > 0 && <span className="text-lg font-black text-lone-danger tabular-nums">{criticalInsights.length}<span className="text-[10px] font-normal"> críticos</span></span>}
                       {warningInsights.length > 0 && <span className="text-lg font-black text-brand tabular-nums">{warningInsights.length}<span className="text-[10px] font-normal"> atenção</span></span>}
                       {criticalInsights.length === 0 && warningInsights.length === 0 && <span className="text-lg font-black text-brand">Nenhum</span>}
                     </div>
@@ -3362,10 +3362,10 @@ function AdAnalyticsTab({
                   )}
                   {aiAnalysis.worstPerformer && (
                     <div className="flex items-center gap-2">
-                      <ShieldAlert size={12} className="text-red-400" />
+                      <ShieldAlert size={12} className="text-lone-danger" />
                       <span className="text-muted-foreground">Revisar:</span>
                       <span className="text-foreground font-semibold">{aiAnalysis.worstPerformer.name}</span>
-                      <span className="text-red-400 font-bold">{aiAnalysis.worstPerformer.value}</span>
+                      <span className="text-lone-danger font-bold">{aiAnalysis.worstPerformer.value}</span>
                     </div>
                   )}
                 </div>
@@ -3413,7 +3413,7 @@ function AdAnalyticsTab({
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground border border-border">{insight.campaignName}</span>
                       )}
                       <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                        insight.priority === "critical" ? "bg-red-500/10 text-red-400 border border-red-500/20" :
+                        insight.priority === "critical" ? "bg-red-500/10 text-lone-danger border border-red-500/20" :
                         insight.priority === "high" ? "bg-brand/10 text-brand border border-brand/20" :
                         insight.priority === "medium" ? "bg-brand/10 text-brand border border-brand/15" :
                         "bg-card text-muted-foreground border border-border"
@@ -3457,7 +3457,7 @@ function AdAnalyticsTab({
           <Activity size={12} className="text-primary" />
           <span>Última sincronização: {new Date(lastSyncTimestamp).toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}</span>
           {filteredCampaigns.some(c => c.hasData === false) && (
-            <span className="text-amber-500 flex items-center gap-1">
+            <span className="text-lone-warning flex items-center gap-1">
               <AlertCircle size={11} />
               {filteredCampaigns.filter(c => c.hasData === false).length} campanha(s) sem dados no período
             </span>
@@ -3496,22 +3496,22 @@ function AdAnalyticsTab({
                 "bg-brand/10 border border-brand/15"
               }`}>
                 <MIcon size={16} className={
-                  kpiClass === "kpi-danger" ? "text-red-400" :
-                  kpiClass === "kpi-warning" ? "text-amber-400" :
+                  kpiClass === "kpi-danger" ? "text-lone-danger" :
+                  kpiClass === "kpi-warning" ? "text-lone-warning" :
                   "text-brand"
                 } />
               </div>
               <p className={`text-xl font-black tabular-nums ${
-                kpiClass === "kpi-danger" ? "text-red-400" :
-                kpiClass === "kpi-warning" ? "text-amber-400" :
+                kpiClass === "kpi-danger" ? "text-lone-danger" :
+                kpiClass === "kpi-warning" ? "text-lone-warning" :
                 "text-foreground"
               }`}>{m.format(val)}</p>
               <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider mt-0.5">{m.label}</p>
               {kpiClass && (
                 <p className={`text-[9px] mt-1 font-semibold uppercase tracking-wider ${
                   kpiClass === "kpi-good" ? "text-brand" :
-                  kpiClass === "kpi-warning" ? "text-amber-400" :
-                  "text-red-400"
+                  kpiClass === "kpi-warning" ? "text-lone-warning" :
+                  "text-lone-danger"
                 }`}>
                   {kpiClass === "kpi-good" ? "● Saudável" : kpiClass === "kpi-warning" ? "● Atenção" : "● Crítico"}
                 </p>
@@ -3630,7 +3630,7 @@ function AdAnalyticsTab({
                       <div className="flex items-center gap-2 mb-2">
                         <h4 className="text-sm font-bold text-foreground">{report.accountName}</h4>
                         <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                          report.urgency === "critical" ? "bg-red-500/10 text-red-400 border border-red-500/20" :
+                          report.urgency === "critical" ? "bg-red-500/10 text-lone-danger border border-red-500/20" :
                           report.urgency === "warning" ? "bg-brand/10 text-brand border border-brand/15" :
                           "bg-brand/10 text-brand border border-brand/20"
                         }`}>
@@ -3719,9 +3719,9 @@ function AdAnalyticsTab({
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-semibold text-foreground truncate">{camp.name}</p>
                       <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${statusInfo?.cls}`}>{statusInfo?.label}</span>
-                      {!isUsingRealData && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold uppercase tracking-wider">Simulado</span>}
-                      {isUsingRealData && camp.hasData === false && <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-500/10 text-muted-foreground border border-zinc-500/20 font-bold uppercase tracking-wider">Sem dados</span>}
-                      {budgetPct > 90 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 font-semibold">Verba {budgetPct.toFixed(0)}%</span>}
+                      {!isUsingRealData && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 font-bold uppercase tracking-wider">Simulado</span>}
+                      {isUsingRealData && camp.hasData === false && <span className="text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border font-bold uppercase tracking-wider">Sem dados</span>}
+                      {budgetPct > 90 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-lone-danger border border-red-500/20 font-semibold">Verba {budgetPct.toFixed(0)}%</span>}
                     </div>
                     <div className="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground">
                       <span>{camp.clientName}</span>
@@ -3745,7 +3745,7 @@ function AdAnalyticsTab({
                       <p className="text-[10px] text-muted-foreground">Conv</p>
                     </div>
                     <div className="text-right">
-                      <p className={`font-bold tabular-nums ${camp.ctr >= 2 ? "text-brand" : camp.ctr < 0.5 ? "text-red-400" : "text-foreground"}`}>{camp.ctr.toFixed(2)}%</p>
+                      <p className={`font-bold tabular-nums ${camp.ctr >= 2 ? "text-brand" : camp.ctr < 0.5 ? "text-lone-danger" : "text-foreground"}`}>{camp.ctr.toFixed(2)}%</p>
                       <p className="text-[10px] text-muted-foreground">CTR</p>
                     </div>
                     {isExpanded ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
@@ -3841,8 +3841,13 @@ function AdAnalyticsTab({
 // INVESTMENT CONTROL TAB
 // ══════════════════════════════════════════════════════════════
 
-const INVESTMENT_BLUE = "#0d4af5";
-const INVESTMENT_BLUE_LIGHT = "#3b6ff5";
+// Cores do tema (funcionam no marinho e no creme)
+const INVESTMENT_BLUE = "var(--lone-info)";
+const INVESTMENT_BLUE_LIGHT = "var(--lone-info)";
+const INVESTMENT_WARNING = "var(--lone-warning)";
+const INVESTMENT_DANGER = "var(--lone-danger)";
+const INVESTMENT_SLOW = "var(--chart-4)";
+const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
 function fmtBRL(value: number): string {
   return value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4028,10 +4033,10 @@ function InvestmentControlTab({
   })();
 
   const pacingColor = {
-    ok:       INVESTMENT_BLUE,       // #0d4af5
-    warning:  "#f59e0b",             // amber
-    critical: "#ef4444",             // red
-    slow:     "#a78bfa",             // purple — underperforming
+    ok:       INVESTMENT_BLUE,
+    warning:  INVESTMENT_WARNING,
+    critical: INVESTMENT_DANGER,
+    slow:     INVESTMENT_SLOW,       // abaixo do ritmo
   }[pacingStatus];
 
   const pacingLabel = {
@@ -4082,7 +4087,7 @@ function InvestmentControlTab({
             />
             {/* Time marker */}
             <div
-              className="absolute top-1/2 -translate-y-1/2 w-0.5 h-3 rounded-full bg-white/60"
+              className="absolute top-1/2 -translate-y-1/2 w-0.5 h-3 rounded-full bg-foreground/60"
               style={{ left: `${timePctBar}%` }}
               title={`Dia ${currentDay} de ${daysInMonth}`}
             />
@@ -4114,7 +4119,7 @@ function InvestmentControlTab({
               : cDeviation > 15 ? "warning"
               : cDeviation < -15 ? "slow"
               : "ok";
-            const cColor = { ok: INVESTMENT_BLUE, warning: "#f59e0b", critical: "#ef4444", slow: "#a78bfa" }[cStatus];
+            const cColor = { ok: INVESTMENT_BLUE, warning: INVESTMENT_WARNING, critical: INVESTMENT_DANGER, slow: INVESTMENT_SLOW }[cStatus];
             return (
               <button
                 key={c.id}
@@ -4146,7 +4151,7 @@ function InvestmentControlTab({
                     style={{ width: `${pct}%`, backgroundColor: cColor }}
                   />
                   <div
-                    className="absolute top-1/2 -translate-y-1/2 w-px h-2.5 rounded-full bg-white/50"
+                    className="absolute top-1/2 -translate-y-1/2 w-px h-2.5 rounded-full bg-foreground/60"
                     style={{ left: `${timePctBar}%` }}
                   />
                 </div>
@@ -4162,15 +4167,15 @@ function InvestmentControlTab({
         {/* Right: Detail panel */}
         <div className="flex-1 min-w-0">
           <div className="bg-card border rounded-2xl overflow-hidden"
-            style={{ borderColor: `${INVESTMENT_BLUE}25` }}
+            style={{ borderColor: tint(INVESTMENT_BLUE, 22) }}
           >
             {/* Panel header */}
             <div className="flex items-center justify-between px-5 py-4 border-b"
-              style={{ borderColor: `${INVESTMENT_BLUE}20`, background: `linear-gradient(to right, ${INVESTMENT_BLUE}08, transparent)` }}
+              style={{ borderColor: tint(INVESTMENT_BLUE, 16), background: tint(INVESTMENT_BLUE, 4) }}
             >
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold"
-                  style={{ backgroundColor: `${INVESTMENT_BLUE}20`, color: INVESTMENT_BLUE_LIGHT }}
+                  style={{ backgroundColor: tint(INVESTMENT_BLUE, 14), color: INVESTMENT_BLUE_LIGHT }}
                 >
                   {selectedClient.name[0]}
                 </div>
@@ -4183,7 +4188,7 @@ function InvestmentControlTab({
               </div>
               <div className="flex items-center gap-2">
                 {!isUsingRealData && (
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold uppercase tracking-wider">
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-lone-warning border border-amber-500/20 font-bold uppercase tracking-wider">
                     Dados simulados
                   </span>
                 )}
@@ -4199,14 +4204,14 @@ function InvestmentControlTab({
               {/* ALERTS — pacing-aware */}
               {pacingStatus === "critical" && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-red-500/25 bg-red-500/8">
-                  <AlertOctagon size={16} className="text-red-400 shrink-0 mt-0.5" />
+                  <AlertOctagon size={16} className="text-lone-danger shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-red-400">
+                    <p className="text-sm font-semibold text-lone-danger">
                       {projectedEndDay < 25
                         ? `Verba acaba no dia ~${projectedEndDay} — antes do fim do mês`
                         : "Gasto acima de 30% do ritmo esperado"}
                     </p>
-                    <p className="text-xs text-red-400/70 mt-0.5">
+                    <p className="text-xs text-lone-danger/70 mt-0.5">
                       Esperado até hoje: <strong>R$ {fmtBRL(expectedSpend)}</strong> · Gasto real: <strong>R$ {fmtBRL(monthlySpend)}</strong> · Desvio: +{deviationPct.toFixed(0)}%
                     </p>
                   </div>
@@ -4214,10 +4219,10 @@ function InvestmentControlTab({
               )}
               {pacingStatus === "warning" && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/8">
-                  <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                  <AlertTriangle size={16} className="text-lone-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-400">Ritmo de gasto elevado — monitorar</p>
-                    <p className="text-xs text-amber-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-lone-warning">Ritmo de gasto elevado — monitorar</p>
+                    <p className="text-xs text-lone-warning/70 mt-0.5">
                       Esperado até hoje: <strong>R$ {fmtBRL(expectedSpend)}</strong> · Gasto real: <strong>R$ {fmtBRL(monthlySpend)}</strong> · Desvio: +{deviationPct.toFixed(0)}%
                     </p>
                   </div>
@@ -4225,10 +4230,10 @@ function InvestmentControlTab({
               )}
               {pacingStatus === "slow" && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-purple-500/25 bg-purple-500/8">
-                  <AlertCircle size={16} className="text-purple-400 shrink-0 mt-0.5" />
+                  <AlertCircle size={16} className="text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-purple-400">Campanha abaixo do ritmo — verba sobrando</p>
-                    <p className="text-xs text-purple-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-purple-600 dark:text-purple-400">Campanha abaixo do ritmo — verba sobrando</p>
+                    <p className="text-xs text-purple-600/80 dark:text-purple-400/70 mt-0.5">
                       Esperado até hoje: <strong>R$ {fmtBRL(expectedSpend)}</strong> · Gasto real: <strong>R$ {fmtBRL(monthlySpend)}</strong> · Desvio: {deviationPct.toFixed(0)}%
                     </p>
                   </div>
@@ -4236,10 +4241,10 @@ function InvestmentControlTab({
               )}
               {boletoAt80 && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10">
-                  <Banknote size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                  <Banknote size={16} className="text-lone-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-400">Gerar novo boleto para {selectedClient.name}</p>
-                    <p className="text-xs text-amber-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-lone-warning">Gerar novo boleto para {selectedClient.name}</p>
+                    <p className="text-xs text-lone-warning/70 mt-0.5">
                       {spendPct.toFixed(0)}% do orçamento consumido · Pagamento via Boleto — providencie o próximo aporte.
                     </p>
                   </div>
@@ -4247,10 +4252,10 @@ function InvestmentControlTab({
               )}
               {balanceWarnDays && (
                 <div className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/8">
-                  <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+                  <AlertTriangle size={16} className="text-lone-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-400">Saldo baixo — aporte próximo</p>
-                    <p className="text-xs text-amber-400/70 mt-0.5">
+                    <p className="text-sm font-semibold text-lone-warning">Saldo baixo — aporte próximo</p>
+                    <p className="text-xs text-lone-warning/70 mt-0.5">
                       Saldo restante <strong>R$ {fmtBRL(remaining)}</strong> pode não cobrir os próximos {daysLeft} dias.
                       {daysUntilPayment !== null && <> Próximo aporte em <strong>{daysUntilPayment} dia(s)</strong>.</>}
                     </p>
@@ -4267,7 +4272,7 @@ function InvestmentControlTab({
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold border"
-                      style={{ color: pacingColor, borderColor: `${pacingColor}40`, backgroundColor: `${pacingColor}12` }}
+                      style={{ color: pacingColor, borderColor: tint(pacingColor, 30), backgroundColor: tint(pacingColor, 9) }}
                     >
                       {pacingLabel}
                     </span>
@@ -4289,14 +4294,14 @@ function InvestmentControlTab({
                     className="absolute top-0 bottom-0 w-0.5 rounded-full z-10"
                     style={{
                       left: `${timePctBar}%`,
-                      backgroundColor: "rgba(255,255,255,0.8)",
-                      boxShadow: "0 0 4px rgba(255,255,255,0.5)",
+                      backgroundColor: "var(--lone-text-primary)",
+                      opacity: 0.75,
                     }}
                     title={`Dia ${currentDay} de ${daysInMonth} (${timePctBar.toFixed(0)}% do mês)`}
                   />
                   {/* Day label on the marker */}
                   <div
-                    className="absolute -top-5 text-[9px] font-bold text-white/70 -translate-x-1/2 whitespace-nowrap"
+                    className="absolute -top-5 text-[9px] font-bold text-muted-foreground -translate-x-1/2 whitespace-nowrap"
                     style={{ left: `${timePctBar}%` }}
                   >
                     dia {currentDay}
@@ -4326,7 +4331,7 @@ function InvestmentControlTab({
                   <div className="bg-muted/40 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Diária Real (Meta)</p>
                     <p className="text-sm font-bold tabular-nums mt-0.5"
-                      style={{ color: avgDailyBurn > idealDailyBudget * 1.15 ? "#ef4444" : avgDailyBurn < idealDailyBudget * 0.85 ? "#a78bfa" : pacingColor }}
+                      style={{ color: avgDailyBurn > idealDailyBudget * 1.15 ? INVESTMENT_DANGER : avgDailyBurn < idealDailyBudget * 0.85 ? INVESTMENT_SLOW : pacingColor }}
                     >
                       R$ {fmtBRL(avgDailyBurn)}
                     </p>
@@ -4334,7 +4339,7 @@ function InvestmentControlTab({
                   </div>
                   <div className="bg-muted/40 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Projeção Fim</p>
-                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${projectedEndDay < 25 ? "text-red-400" : projectedEndDay <= daysInMonth ? "text-foreground" : "text-primary"}`}>
+                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${projectedEndDay < 25 ? "text-lone-danger" : projectedEndDay <= daysInMonth ? "text-foreground" : "text-primary"}`}>
                       {avgDailyBurn > 0 ? `Dia ~${Math.min(projectedEndDay, 99)}` : "—"}
                     </p>
                     <p className="text-[9px] text-muted-foreground">
@@ -4353,13 +4358,13 @@ function InvestmentControlTab({
                   </div>
                   <div className="bg-muted/50 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Saldo</p>
-                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${remaining > 0 ? "text-primary" : "text-red-400"}`}>
+                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${remaining > 0 ? "text-primary" : "text-lone-danger"}`}>
                       R$ {fmtBRL(remaining)}
                     </p>
                   </div>
                   <div className="bg-muted/50 rounded-lg p-2.5 text-center border border-border">
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Hoje</p>
-                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${todaySpend > idealDailyBudget * 1.15 ? "text-red-400" : "text-foreground"}`}>
+                    <p className={`text-sm font-bold tabular-nums mt-0.5 ${todaySpend > idealDailyBudget * 1.15 ? "text-lone-danger" : "text-foreground"}`}>
                       R$ {fmtBRL(todaySpend)}
                     </p>
                   </div>
@@ -4427,7 +4432,7 @@ function InvestmentControlTab({
                     <span>
                       R$ {fmtBRL(monthlyBudget)} ÷ {daysInMonth} dias = <span className="text-foreground font-semibold">R$ {fmtBRL(idealDailyBudget)}/dia</span>
                       {avgDailyBurn > 0 && (
-                        <> · Queima real: <span className={avgDailyBurn > idealDailyBudget * 1.15 ? "text-red-400 font-semibold" : "text-primary font-semibold"}>R$ {fmtBRL(avgDailyBurn)}/dia</span></>
+                        <> · Queima real: <span className={avgDailyBurn > idealDailyBudget * 1.15 ? "text-lone-danger font-semibold" : "text-primary font-semibold"}>R$ {fmtBRL(avgDailyBurn)}/dia</span></>
                       )}
                     </span>
                   </div>
@@ -4465,7 +4470,7 @@ function InvestmentControlTab({
                       className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/60 transition-colors"
                     />
                     {daysUntilPayment !== null && (
-                      <p className={`text-[10px] font-medium ${daysUntilPayment <= 3 ? "text-amber-400" : "text-muted-foreground"}`}>
+                      <p className={`text-[10px] font-medium ${daysUntilPayment <= 3 ? "text-lone-warning" : "text-muted-foreground"}`}>
                         {daysUntilPayment <= 0 ? "Aporte vencido!" : `Em ${daysUntilPayment} dia(s)`}
                       </p>
                     )}
@@ -4497,7 +4502,7 @@ function InvestmentControlTab({
                     <CheckCircle size={13} /> Salvo com sucesso!
                   </span>
                 ) : form.dirty ? (
-                  <span className="text-xs text-amber-400 flex items-center gap-1.5">
+                  <span className="text-xs text-lone-warning flex items-center gap-1.5">
                     <AlertCircle size={13} /> Alterações não salvas
                   </span>
                 ) : (
@@ -4508,8 +4513,8 @@ function InvestmentControlTab({
                   disabled={!form.dirty}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all disabled:opacity-40"
                   style={{
-                    backgroundColor: form.dirty ? INVESTMENT_BLUE : undefined,
-                    color: form.dirty ? "#fff" : undefined,
+                    backgroundColor: form.dirty ? "oklch(var(--primary))" : undefined,
+                    color: form.dirty ? "oklch(var(--primary-foreground))" : undefined,
                   }}
                 >
                   <Save size={13} />

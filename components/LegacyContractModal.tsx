@@ -207,19 +207,19 @@ export default function LegacyContractModal({ clientId, clientName, open, onClos
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               className="w-full text-xs text-muted-foreground file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border file:border-border file:bg-muted file:text-foreground file:text-xs file:cursor-pointer hover:file:bg-muted/80"
             />
-            {file && <p className="text-[11px] text-emerald-400 mt-1">{file.name} ({(file.size / 1024).toFixed(0)} KB)</p>}
+            {file && <p className="text-[11px] text-lone-success mt-1">{file.name} ({(file.size / 1024).toFixed(0)} KB)</p>}
           </Field>
 
           {err && (
             <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-2.5">
-              <AlertTriangle size={12} className="text-red-400 mt-0.5 shrink-0" />
-              <p className="text-xs text-red-400">{err}</p>
+              <AlertTriangle size={12} className="text-lone-danger mt-0.5 shrink-0" />
+              <p className="text-xs text-lone-danger">{err}</p>
             </div>
           )}
           {ok && (
             <div className="flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2.5">
-              <FileCheck2 size={12} className="text-emerald-400 mt-0.5 shrink-0" />
-              <p className="text-xs text-emerald-400">{ok}</p>
+              <FileCheck2 size={12} className="text-lone-success mt-0.5 shrink-0" />
+              <p className="text-xs text-lone-success">{ok}</p>
             </div>
           )}
         </div>
@@ -233,7 +233,7 @@ export default function LegacyContractModal({ clientId, clientName, open, onClos
           <button
             onClick={handleSubmit}
             disabled={uploading || !file}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
             {uploading ? "Importando..." : "Importar contrato"}

@@ -53,10 +53,10 @@ const CriticalAlertBanner = React.forwardRef<HTMLDivElement, CriticalAlertBanner
             className="text-[var(--lone-danger)] shrink-0"
             aria-hidden="true"
           />
-          <span className="text-lone-h2 font-inter font-medium text-lone-text-primary">
+          <span className="text-[15px] leading-[1.3] font-inter font-medium text-lone-text-primary">
             Urgências do dia
           </span>
-          <span className="ml-auto text-lone-caption font-inter text-lone-text-tertiary">
+          <span className="ml-auto text-[11px] leading-[1.4] font-inter text-lone-text-tertiary">
             {visible.length} {visible.length === 1 ? "alerta" : "alertas"}
           </span>
         </div>
@@ -68,10 +68,10 @@ const CriticalAlertBanner = React.forwardRef<HTMLDivElement, CriticalAlertBanner
             const inner = (
               <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[var(--lone-danger)]/[0.06] border border-[var(--lone-danger)]/15 hover:border-[var(--lone-danger)]/30 transition-colors w-full text-left">
                 <div className="flex-1 min-w-0">
-                  <p className="text-lone-body font-inter font-medium text-lone-text-primary truncate">
+                  <p className="text-[13px] leading-normal font-inter font-medium text-lone-text-primary truncate">
                     {item.count} {label}
                   </p>
-                  <p className="text-lone-caption font-inter text-lone-text-tertiary">
+                  <p className="text-[11px] leading-[1.4] font-inter text-lone-text-tertiary">
                     {meta.sub}
                   </p>
                 </div>

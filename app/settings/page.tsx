@@ -137,7 +137,7 @@ export default function SettingsPage() {
           <div className="border-t border-border my-2" />
           <button
             onClick={logout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/10 transition-all"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-lone-danger hover:bg-red-500/10 transition-all"
           >
             <LogOut size={14} />
             Sair da conta
@@ -150,11 +150,11 @@ export default function SettingsPage() {
           {activeSection === "profile" && (
             <div className="space-y-6 animate-fade-in">
               <div className="card">
-                <h3 className="font-semibold text-foreground text-sm mb-5">Informacoes do Perfil</h3>
+                <h3 className="font-semibold text-foreground text-sm mb-5">Informações do Perfil</h3>
 
                 {/* Staff lockdown warning */}
                 {role !== "admin" && (
-                  <div className="mb-4 px-4 py-3 rounded-xl bg-amber-500/[0.05] border border-amber-500/[0.12] text-[11px] text-amber-400">
+                  <div className="mb-4 px-4 py-3 rounded-xl bg-amber-500/[0.05] border border-amber-500/[0.12] text-[11px] text-lone-warning">
                     Alteracoes de perfil sao gerenciadas exclusivamente pela Diretoria (Admins).
                   </div>
                 )}
@@ -171,7 +171,7 @@ export default function SettingsPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <label className="text-[10px] text-muted-foreground flex items-center gap-1">
                       <User size={10} /> Nome Completo
                     </label>
                     <input
@@ -181,7 +181,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <label className="text-[10px] text-muted-foreground flex items-center gap-1">
                       <Mail size={10} /> Email
                     </label>
                     <input
@@ -191,7 +191,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <label className="text-[10px] text-muted-foreground flex items-center gap-1">
                       <Shield size={10} /> Cargo / Role
                     </label>
                     <input
@@ -201,7 +201,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <label className="text-[10px] text-muted-foreground flex items-center gap-1">
                       <Key size={10} /> ID do Perfil
                     </label>
                     <input
@@ -223,7 +223,7 @@ export default function SettingsPage() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-muted/30">
                     <div className="flex items-center gap-3">
-                      {theme === "dark" ? <Moon size={18} className="text-primary" /> : <Sun size={18} className="text-amber-400" />}
+                      {theme === "dark" ? <Moon size={18} className="text-brand" /> : <Sun size={18} className="text-lone-warning" />}
                       <div>
                         <p className="text-sm font-medium text-foreground">Tema</p>
                         <p className="text-xs text-muted-foreground">{theme === "dark" ? "Modo escuro ativo" : "Modo claro ativo"}</p>
@@ -243,12 +243,12 @@ export default function SettingsPage() {
 
                   <div className="p-4 rounded-xl border border-border bg-muted/30">
                     <p className="text-sm font-medium text-foreground mb-1">Cor de Destaque</p>
-                    <p className="text-xs text-muted-foreground mb-3">Azul #0d4af5 — padrao do Lone OS</p>
+                    <p className="text-xs text-muted-foreground mb-3">Azul-marinho #14213D com toques de creme #F4EDE0 — paleta padrão do Lone OS</p>
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-primary" />
-                      <div className="w-8 h-8 rounded-lg bg-primary/90" />
-                      <div className="w-8 h-8 rounded-lg bg-brand/50" />
-                      <span className="text-[10px] text-muted-foreground ml-2">Palette fixa</span>
+                      <div className="w-8 h-8 rounded-lg border border-border" style={{ background: "#14213D" }} title="Azul-marinho #14213D" />
+                      <div className="w-8 h-8 rounded-lg border border-border" style={{ background: "#F4EDE0" }} title="Creme #F4EDE0" />
+                      <div className="w-8 h-8 rounded-lg border border-border bg-brand" title="Azul de destaque" />
+                      <span className="text-[11px] text-muted-foreground ml-2">Paleta fixa</span>
                     </div>
                   </div>
 
@@ -256,7 +256,7 @@ export default function SettingsPage() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm font-medium text-foreground">Tour do Sistema</p>
-                        <p className="text-xs text-muted-foreground">Refaca o tour interativo para conhecer o Lone OS</p>
+                        <p className="text-xs text-muted-foreground">Refaça o tour interativo para conhecer o Lone OS</p>
                       </div>
                       <RestartTourButton className="px-3 py-1.5 rounded-lg text-xs text-brand bg-brand/10 border border-brand/20 hover:bg-brand/20 transition-all" />
                     </div>
@@ -288,10 +288,10 @@ export default function SettingsPage() {
                       <button
                         onClick={() => togglePref(key)}
                         className={`relative w-10 h-5 rounded-full transition-all ${
-                          notifPrefs[key] ? "bg-primary" : "bg-zinc-700"
+                          notifPrefs[key] ? "bg-primary" : "bg-muted-foreground/40"
                         }`}
                       >
-                        <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${
+                        <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-background shadow transition-all ${
                           notifPrefs[key] ? "left-[22px]" : "left-0.5"
                         }`} />
                       </button>
@@ -323,8 +323,8 @@ export default function SettingsPage() {
 
                   <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5">
                     <div className="flex items-center gap-2 mb-1">
-                      <Shield size={14} className="text-amber-400" />
-                      <p className="text-xs font-medium text-amber-400">Ambiente de Demonstração</p>
+                      <Shield size={14} className="text-lone-warning" />
+                      <p className="text-xs font-medium text-lone-warning">Ambiente de Demonstração</p>
                     </div>
                     <p className="text-[11px] text-muted-foreground">
                       Este sistema está em modo demo com autenticação client-side. Em produção, será usado Supabase Auth com row-level security.
@@ -333,7 +333,7 @@ export default function SettingsPage() {
 
                   <button
                     onClick={logout}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-red-500/10 text-red-400 text-sm font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-red-500/10 text-lone-danger text-sm font-medium border border-red-500/20 hover:bg-red-500/20 transition-all"
                   >
                     <LogOut size={16} /> Encerrar sessão
                   </button>
@@ -351,7 +351,7 @@ export default function SettingsPage() {
                     <Building2 size={14} className="text-brand" /> Dados da Agencia
                   </h3>
                   <button onClick={handleAgencySave} disabled={agencySaving}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50">
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50">
                     {agencySaving ? <Loader2 size={12} className="animate-spin" /> : agencySaved ? <Check size={12} /> : <Save size={12} />}
                     {agencySaved ? "Salvo!" : "Salvar Tudo"}
                   </button>
@@ -366,7 +366,7 @@ export default function SettingsPage() {
                     { key: "telefone", label: "Telefone" },
                   ] as { key: keyof typeof agencyForm; label: string }[]).map(({ key, label }) => (
                     <div key={key} className="space-y-1.5">
-                      <label className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</label>
+                      <label className="text-[10px] text-muted-foreground">{label}</label>
                       <input value={agencyForm[key]} onChange={(e) => setAgencyForm((p) => ({ ...p, [key]: e.target.value }))}
                         className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50" />
                     </div>
@@ -386,7 +386,7 @@ export default function SettingsPage() {
                     { key: "signatarioEmail", label: "E-mail para Assinatura" },
                   ] as { key: keyof typeof agencyForm; label: string }[]).map(({ key, label }) => (
                     <div key={key} className="space-y-1.5">
-                      <label className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</label>
+                      <label className="text-[10px] text-muted-foreground">{label}</label>
                       <input value={agencyForm[key]} onChange={(e) => setAgencyForm((p) => ({ ...p, [key]: e.target.value }))}
                         className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50" />
                     </div>
@@ -425,7 +425,7 @@ export default function SettingsPage() {
                       {/* Clause editor */}
                       {editingClauses === t.id && (
                         <div className="space-y-4 pt-3 border-t border-border">
-                          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Clausulas do Contrato</p>
+                          <p className="text-[10px] text-muted-foreground font-medium">Clausulas do Contrato</p>
                           {t.clauses.map((clause, ci) => (
                             <div key={clause.id} className="space-y-1.5">
                               <input value={clause.title} onChange={(e) => {
@@ -439,7 +439,7 @@ export default function SettingsPage() {
                             </div>
                           ))}
 
-                          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider pt-2">Clausulas Condicionais (Opcionais)</p>
+                          <p className="text-[10px] text-muted-foreground font-medium pt-2">Clausulas Condicionais (Opcionais)</p>
                           {t.conditionalClauses.map((cc, cci) => (
                             <div key={cc.id} className={`rounded-lg border p-3 space-y-2 transition-all ${cc.enabled ? "border-brand/30 bg-brand/[0.03]" : "border-border"}`}>
                               <div className="flex items-center justify-between">
@@ -450,8 +450,8 @@ export default function SettingsPage() {
                                 <button onClick={() => {
                                   const u = [...templates]; const c = [...u[idx].conditionalClauses]; c[cci] = { ...c[cci], enabled: !c[cci].enabled };
                                   u[idx] = { ...u[idx], conditionalClauses: c }; setTemplates(u);
-                                }} className={`relative w-9 h-5 rounded-full transition-all ${cc.enabled ? "bg-primary" : "bg-zinc-700"}`}>
-                                  <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${cc.enabled ? "left-[18px]" : "left-0.5"}`} />
+                                }} className={`relative w-9 h-5 rounded-full transition-all ${cc.enabled ? "bg-primary" : "bg-muted-foreground/40"}`}>
+                                  <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-background shadow transition-all ${cc.enabled ? "left-[18px]" : "left-0.5"}`} />
                                 </button>
                               </div>
                               <textarea value={cc.body} rows={2} onChange={(e) => {

@@ -53,7 +53,7 @@ export default function BroadcastsPage() {
         <Header title="Comunicados" subtitle="Acesso restrito" />
         <div className="p-6">
           <div className="card text-center py-12">
-            <AlertCircle size={32} className="mx-auto text-amber-400 mb-3" />
+            <AlertCircle size={32} className="mx-auto text-lone-warning mb-3" />
             <p className="text-sm text-muted-foreground">Apenas administradores podem acessar Comunicados.</p>
           </div>
         </div>
@@ -81,7 +81,7 @@ export default function BroadcastsPage() {
 
         {loading ? (
           <div className="card flex items-center justify-center py-12">
-            <Loader2 size={20} className="text-primary animate-spin" />
+            <Loader2 size={20} className="text-brand animate-spin" />
           </div>
         ) : broadcasts.length === 0 ? (
           <div className="card text-center py-16">
@@ -113,7 +113,7 @@ export default function BroadcastsPage() {
 function BroadcastRow({ broadcast: b }: { broadcast: Broadcast }) {
   const sentDate = b.sent_at ? new Date(b.sent_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
   const successRate = b.recipients_total > 0 ? Math.round((b.recipients_success / b.recipients_total) * 100) : 0;
-  const statusColor = b.status === "sent" ? "text-emerald-400" : b.status === "sending" ? "text-amber-400" : b.status === "failed" ? "text-red-400" : "text-muted-foreground";
+  const statusColor = b.status === "sent" ? "text-lone-success" : b.status === "sending" ? "text-lone-warning" : b.status === "failed" ? "text-lone-danger" : "text-muted-foreground";
   const statusBg = b.status === "sent" ? "bg-emerald-500/10" : b.status === "sending" ? "bg-amber-500/10" : b.status === "failed" ? "bg-red-500/10" : "bg-muted";
 
   return (
@@ -132,8 +132,8 @@ function BroadcastRow({ broadcast: b }: { broadcast: Broadcast }) {
       </div>
       <div className="text-right shrink-0">
         <p className="text-xs font-semibold text-foreground">{b.recipients_success}/{b.recipients_total}</p>
-        <p className={`text-[10px] ${successRate >= 95 ? "text-emerald-400" : successRate >= 80 ? "text-amber-400" : "text-red-400"}`}>{successRate}% sucesso</p>
-        {b.recipients_failed > 0 && <p className="text-[10px] text-red-400">{b.recipients_failed} falha(s)</p>}
+        <p className={`text-[10px] ${successRate >= 95 ? "text-lone-success" : successRate >= 80 ? "text-lone-warning" : "text-lone-danger"}`}>{successRate}% sucesso</p>
+        {b.recipients_failed > 0 && <p className="text-[10px] text-lone-danger">{b.recipients_failed} falha(s)</p>}
       </div>
     </div>
   );
@@ -321,7 +321,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Ex: Novidades da Lone Midia — IA chegando ao trafego"
-              className="w-full bg-muted border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-primary/50 transition-colors"
+              className="w-full bg-muted border border-border rounded-lg px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-brand/50 transition-colors"
             />
           </div>
 
@@ -354,14 +354,14 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Publico</label>
             <div className="space-y-2">
-              <label className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted cursor-pointer hover:border-primary/30 transition-colors">
+              <label className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted cursor-pointer hover:border-brand/30 transition-colors">
                 <input
                   type="radio"
                   checked={audience === "all_active"}
                   onChange={() => setAudience("all_active")}
                   className="accent-primary"
                 />
-                <Users size={14} className="text-primary" />
+                <Users size={14} className="text-brand" />
                 <div className="flex-1">
                   <p className="text-xs font-medium text-foreground">Todos os ativos</p>
                   <p className="text-[10px] text-muted-foreground">Clientes em operacao (exclui rascunhos e at risk)</p>
@@ -370,7 +370,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
               {sectors.map((sec) => {
                 const matchCount = clients.filter((c) => c.industry === sec || c.nicho === sec).length;
                 return (
-                  <label key={sec} className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted cursor-pointer hover:border-primary/30 transition-colors">
+                  <label key={sec} className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted cursor-pointer hover:border-brand/30 transition-colors">
                     <input
                       type="radio"
                       checked={audience === `sector:${sec}`}
@@ -386,13 +386,13 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
               })}
             </div>
             <p className="text-[10px] text-muted-foreground mt-1">
-              Publico atual: <span className="text-primary font-semibold">{audienceCount} destinatario(s)</span>
+              Publico atual: <span className="text-brand font-semibold">{audienceCount} destinatario(s)</span>
             </p>
           </div>
 
           {/* Incluir calendário de feriados/datas comemorativas inline no email */}
           <div className="space-y-2 pt-2 border-t border-border">
-            <label className="flex items-start gap-2 p-3 rounded-lg border border-border bg-muted cursor-pointer hover:border-primary/30 transition-colors">
+            <label className="flex items-start gap-2 p-3 rounded-lg border border-border bg-muted cursor-pointer hover:border-brand/30 transition-colors">
               <input
                 type="checkbox"
                 checked={attachPdf}
@@ -401,7 +401,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
               />
               <div className="flex-1">
                 <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                  📅 Incluir calendário de feriados e datas comemorativas
+                  Incluir calendário de feriados e datas comemorativas
                 </p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">
                   Calendário do mês embutido no fim do email. Personalizado por nicho/cidade do cliente.
@@ -412,11 +412,11 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
             {attachPdf && (
               <div className="grid grid-cols-2 gap-2 pl-6">
                 <div>
-                  <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Mês</label>
+                  <label className="text-[10px] text-muted-foreground">Mês</label>
                   <select
                     value={pdfMonth}
                     onChange={(e) => setPdfMonth(parseInt(e.target.value, 10))}
-                    className="w-full mt-1 bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-primary/50 transition-colors"
+                    className="w-full mt-1 bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-brand/50 transition-colors"
                   >
                     {["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"].map((m, i) => (
                       <option key={i} value={i + 1}>{m}</option>
@@ -424,14 +424,14 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
                   </select>
                 </div>
                 <div>
-                  <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Ano</label>
+                  <label className="text-[10px] text-muted-foreground">Ano</label>
                   <input
                     type="number"
                     min={2025}
                     max={2030}
                     value={pdfYear}
                     onChange={(e) => setPdfYear(parseInt(e.target.value, 10) || today.getFullYear())}
-                    className="w-full mt-1 bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-primary/50 transition-colors"
+                    className="w-full mt-1 bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-brand/50 transition-colors"
                   />
                 </div>
               </div>
@@ -441,13 +441,13 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
 
         {/* Test-email override */}
         <div className="px-6 pb-4">
-          <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Email de teste</label>
+          <label className="text-[10px] text-muted-foreground">Email de teste</label>
           <input
             type="email"
             value={testTo}
             onChange={(e) => setTestTo(e.target.value)}
             placeholder={adminEmail || "seu@email.com"}
-            className="mt-1 w-full bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-primary/50 transition-colors"
+            className="mt-1 w-full bg-muted border border-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-brand/50 transition-colors"
           />
           <p className="text-[10px] text-muted-foreground mt-1">O teste sera enviado pra esse email. Padrao: seu email de admin.</p>
         </div>
@@ -458,7 +458,7 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
             type="button"
             onClick={handleTest}
             disabled={testing || sending}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-muted text-foreground border border-border hover:border-primary/30 transition-all disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-muted text-foreground border border-border hover:border-brand/30 transition-all disabled:opacity-50"
           >
             {testing ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />}
             {testing ? "Enviando..." : "Enviar Teste"}
@@ -478,8 +478,8 @@ function ComposerModal({ onClose, onSent, clients, adminEmail }: { onClose: () =
       {toast && (
         <div className={`fixed bottom-6 right-6 flex items-center gap-2 px-4 py-3 rounded-xl border shadow-lg animate-fade-in z-[60] ${
           toast.type === "success"
-            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
-            : "bg-red-500/15 border-red-500/30 text-red-400"
+            ? "bg-emerald-500/15 border-emerald-500/30 text-lone-success"
+            : "bg-red-500/15 border-red-500/30 text-lone-danger"
         }`}>
           {toast.type === "success" ? <Check size={14} /> : <AlertCircle size={14} />}
           <span className="text-xs font-medium">{toast.msg}</span>
