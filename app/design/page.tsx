@@ -30,7 +30,7 @@ const DESIGNER_COLUMNS = [
   { id: "queue",     title: "Fila / Pra Fazer",           color: "bg-zinc-600",   statuses: ["ideas", "script"] },
   { id: "doing",     title: "Em Producao",                color: "bg-primary",    statuses: ["in_production"] },
   { id: "blocked",   title: "Bloqueado / Devolvido",      color: "bg-red-500",    statuses: ["blocked"] },
-  { id: "delivered", title: "Aprovação",                  color: "bg-[#0d4af5]",  statuses: ["approval", "client_approval", "scheduled", "published"] },
+  { id: "delivered", title: "Aprovação",                  color: "bg-primary",  statuses: ["approval", "client_approval", "scheduled", "published"] },
 ];
 
 // Status mapping: designer column → actual content card status
@@ -55,7 +55,7 @@ const BLOCK_REASONS = [
 const DESIGN_COLUMNS = [
   { id: "queued",      title: "Na Fila",       color: "bg-zinc-600" },
   { id: "in_progress", title: "Em Produção",   color: "bg-primary" },
-  { id: "done",        title: "Concluído",     color: "bg-[#0d4af5]" },
+  { id: "done",        title: "Concluído",     color: "bg-primary" },
 ];
 
 type TabView = "kanbans" | "requests" | "performance" | "history" | "clientes";
@@ -71,7 +71,7 @@ function getDeadlineUrgency(dueDate?: string): "overdue" | "today" | "soon" | "o
 
 const URGENCY_BADGE: Record<string, { label: string; cls: string }> = {
   overdue: { label: "Vencido", cls: "text-red-500 bg-red-500/10 border-red-500/20" },
-  today:   { label: "Hoje",   cls: "text-[#3b6ff5] bg-[#0d4af5]/10 border-[#0d4af5]/15" },
+  today:   { label: "Hoje",   cls: "text-brand bg-brand/10 border-brand/15" },
   soon:    { label: "Em breve", cls: "text-primary bg-primary/10 border-primary/20" },
   ok:      { label: "",       cls: "text-muted-foreground" },
 };
@@ -193,12 +193,12 @@ function UploadArtModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-background border border-[#1a1a1a] rounded-2xl w-full max-w-md mx-4 shadow-[0_0_60px_rgba(10,52,245,0.08)] animate-fade-in" onClick={(e) => e.stopPropagation()}>
-        <div className="h-px w-full bg-gradient-to-r from-transparent via-[#0d4af5]/40 to-transparent" />
-        <div className="flex items-center justify-between p-5 border-b border-[#1a1a1a]">
+      <div className="bg-background border border-border rounded-2xl w-full max-w-md mx-4 animate-fade-in" onClick={(e) => e.stopPropagation()}>
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-brand/40 to-transparent" />
+        <div className="flex items-center justify-between p-5 border-b border-border">
           <div>
             <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
-              <Upload size={14} className="text-[#0d4af5]" /> Entregar Arte
+              <Upload size={14} className="text-brand" /> Entregar Arte
             </h3>
             <p className="text-xs text-primary mt-0.5">{card.title} — {card.clientName}</p>
           </div>
@@ -214,14 +214,14 @@ function UploadArtModal({
               href={clientDriveLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#0d4af5]/[0.04] border border-[#0d4af5]/20 hover:border-[#0d4af5]/40 hover:shadow-[0_0_15px_rgba(10,52,245,0.1)] transition-all"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-brand/[0.04] border border-brand/20 hover:border-brand/40 transition-all"
             >
-              <FolderOpen size={14} className="text-[#0d4af5] drop-shadow-[0_0_4px_rgba(10,52,245,0.6)]" />
+              <FolderOpen size={14} className="text-brand drop-" />
               <div className="flex-1">
                 <p className="text-xs text-foreground font-medium">Pasta do cliente no Drive</p>
                 <p className="text-[9px] text-muted-foreground">Abrir para fazer upload da arte</p>
               </div>
-              <ExternalLink size={12} className="text-[#0d4af5]" />
+              <ExternalLink size={12} className="text-brand" />
             </a>
           )}
 
@@ -239,9 +239,9 @@ function UploadArtModal({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading || saving}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-[#0d4af5]/40 bg-[#0d4af5]/[0.04] hover:bg-[#0d4af5]/[0.08] hover:border-[#0d4af5]/60 transition-all text-sm text-foreground disabled:opacity-50 disabled:cursor-wait"
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-brand/40 bg-brand/[0.04] hover:bg-brand/[0.08] hover:border-brand/60 transition-all text-sm text-foreground disabled:opacity-50 disabled:cursor-wait"
             >
-              <Upload size={14} className="text-[#0d4af5]" />
+              <Upload size={14} className="text-brand" />
               {uploading ? "Enviando..." : "Selecionar arquivo (PNG, JPG, PDF, MP4 — até 25MB)"}
             </button>
             {uploadProgress && (
@@ -262,7 +262,7 @@ function UploadArtModal({
               value={artLink}
               onChange={(e) => { setArtLink(e.target.value); setError(""); }}
               placeholder="https://drive.google.com/file/d/..."
-              className="w-full bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-[#0d4af5]/50 focus:shadow-[0_0_0_3px_rgba(10,52,245,0.08)] outline-none transition-all"
+              className="w-full bg-background border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none transition-all"
               autoFocus
             />
             {error && <p className="text-[10px] text-red-400">{error}</p>}
@@ -271,7 +271,7 @@ function UploadArtModal({
           {/* Preview */}
           {artLink && artLink.includes("http") && (
             isImageUrl(artLink) ? (
-              <div className="rounded-xl overflow-hidden border border-[#1a1a1a] bg-[#0a0a0a]">
+              <div className="rounded-xl overflow-hidden border border-border bg-background">
                 <SignedImage src={artLink} alt="Preview da arte" className="w-full max-h-48 object-contain" />
               </div>
             ) : (
@@ -279,7 +279,7 @@ function UploadArtModal({
                 href={artLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 text-xs text-[#0d4af5] hover:underline"
+                className="flex items-center gap-2 text-xs text-brand hover:underline"
               >
                 <ExternalLink size={11} /> Verificar arquivo antes de enviar
               </a>
@@ -287,7 +287,7 @@ function UploadArtModal({
           )}
 
           {/* Card info */}
-          <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-3 space-y-1.5 text-xs">
+          <div className="bg-background border border-border rounded-xl p-3 space-y-1.5 text-xs">
             <div className="flex items-center gap-2">
               <User size={11} className="text-muted-foreground" />
               <span className="text-muted-foreground">Social:</span>
@@ -299,20 +299,20 @@ function UploadArtModal({
               <span className="text-foreground">{card.format}</span>
             </div>
             {card.briefing && (
-              <div className="pt-1.5 border-t border-[#1a1a1a] mt-1.5">
+              <div className="pt-1.5 border-t border-border mt-1.5">
                 <p className="text-muted-foreground leading-relaxed line-clamp-3">{markdownPlainText(card.briefing)}</p>
               </div>
             )}
           </div>
         </div>
 
-        <div className="p-5 border-t border-[#1a1a1a] flex gap-2">
+        <div className="p-5 border-t border-border flex gap-2">
           <button onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all">Cancelar</button>
           <button
             type="button"
             onClick={handleSave}
             disabled={!artLink.trim() || saved || saving}
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0d4af5] text-white text-xs font-medium hover:bg-[#0d4af5]/80 transition-all shadow-[0_0_15px_rgba(10,52,245,0.3)] disabled:opacity-30 disabled:shadow-none"
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-brand/80 transition-all disabled:opacity-30 disabled:shadow-none"
           >
             {saved ? (
               <><CheckCircle size={14} /> Entregue!</>
@@ -613,11 +613,11 @@ export default function DesignPage() {
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="card flex items-center gap-4">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${needsArt > 0 ? "bg-[#3b6ff5]/15" : "bg-[#111118]"}`}>
-              <ImageIcon size={18} className={needsArt > 0 ? "text-[#3b6ff5]" : "text-muted-foreground"} />
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${needsArt > 0 ? "bg-brand/15" : "bg-card"}`}>
+              <ImageIcon size={18} className={needsArt > 0 ? "text-brand" : "text-muted-foreground"} />
             </div>
             <div>
-              <p className={`text-2xl font-bold ${needsArt > 0 ? "text-[#3b6ff5]" : "text-foreground"}`}>{needsArt}</p>
+              <p className={`text-2xl font-bold ${needsArt > 0 ? "text-brand" : "text-foreground"}`}>{needsArt}</p>
               <p className="text-xs text-muted-foreground">Precisam de arte</p>
             </div>
           </div>
@@ -631,8 +631,8 @@ export default function DesignPage() {
             </div>
           </div>
           <div className="card flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-[#0d4af5]/15 flex items-center justify-center">
-              <CheckCircle size={18} className="text-[#0d4af5]" />
+            <div className="w-10 h-10 rounded-xl bg-brand/15 flex items-center justify-center">
+              <CheckCircle size={18} className="text-brand" />
             </div>
             <div>
               <p className="text-2xl font-bold text-foreground">{totalDone}</p>
@@ -640,7 +640,7 @@ export default function DesignPage() {
             </div>
           </div>
           <div className="card flex items-center gap-4">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${urgentCards > 0 ? "bg-red-500/15" : "bg-[#111118]"}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${urgentCards > 0 ? "bg-red-500/15" : "bg-card"}`}>
               <AlertTriangle size={18} className={urgentCards > 0 ? "text-red-500" : "text-muted-foreground"} />
             </div>
             <div>
@@ -658,7 +658,7 @@ export default function DesignPage() {
               <p className="text-xs text-muted-foreground">Gerencie as artes em produção e crie tarefas próprias.</p>
               <button
                 onClick={() => setNewTaskOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-xs font-medium transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors"
               >
                 <Plus size={12} /> Nova Tarefa
               </button>
@@ -689,17 +689,17 @@ export default function DesignPage() {
                         <div
                           key={card.id}
                           className={`flex items-center gap-2.5 p-2.5 rounded-lg border transition-colors cursor-pointer hover:border-primary/30 ${
-                            isOverdue ? "bg-red-500/5 border-red-500/20" : isToday ? "bg-[#0d4af5]/5 border-[#0d4af5]/15" : "bg-muted/50 border-border"
+                            isOverdue ? "bg-red-500/5 border-red-500/20" : isToday ? "bg-brand/5 border-brand/15" : "bg-muted/50 border-border"
                           }`}
                           onClick={() => setUploadCard(card)}
                         >
-                          <div className={`w-2 h-2 rounded-full shrink-0 ${isOverdue ? "bg-red-500" : isToday ? "bg-[#3b6ff5]" : "bg-primary"}`} />
+                          <div className={`w-2 h-2 rounded-full shrink-0 ${isOverdue ? "bg-red-500" : isToday ? "bg-primary/90" : "bg-primary"}`} />
                           <div className="flex-1 min-w-0">
                             <p className="text-xs text-foreground font-medium truncate">{card.title}</p>
                             <p className="text-[10px] text-muted-foreground">{card.clientName} · {card.socialMedia}</p>
                           </div>
                           <div className="text-right shrink-0">
-                            <p className={`text-[10px] font-medium ${isOverdue ? "text-red-500" : isToday ? "text-[#3b6ff5]" : "text-muted-foreground"}`}>
+                            <p className={`text-[10px] font-medium ${isOverdue ? "text-red-500" : isToday ? "text-brand" : "text-muted-foreground"}`}>
                               {card.dueDate}
                             </p>
                             {card.dueTime && (
@@ -732,7 +732,7 @@ export default function DesignPage() {
                       <p className="text-xs text-muted-foreground">
                         {cards.length} cards
                         {personNeedsArt > 0 && (
-                          <span className="text-[#3b6ff5] ml-2">
+                          <span className="text-brand ml-2">
                             · {personNeedsArt} precisam de arte
                           </span>
                         )}
@@ -798,7 +798,7 @@ export default function DesignPage() {
                             : fullCard.status === "blocked"
                             ? "border-red-500/40 bg-red-500/[0.05]"
                             : !hasArt && ["in_production", "approval", "client_approval"].includes(fullCard.status)
-                              ? "border-yellow-500/30 bg-[#0d4af5]/5"
+                              ? "border-yellow-500/30 bg-brand/5"
                               : "border-border hover:border-primary/30"
                         }`}>
                           {/* Client risk + budget indicator */}
@@ -807,10 +807,10 @@ export default function DesignPage() {
                               <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/20 font-bold">RISCO</span>
                             )}
                             {budgetTier === "high" && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/20 font-bold">$$$$</span>
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 font-bold">$$$$</span>
                             )}
                             {item.requestedByTraffic && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#3b6ff5]/10 text-[#3b6ff5] border border-[#3b6ff5]/20 font-medium flex items-center gap-0.5">
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 font-medium flex items-center gap-0.5">
                                 <Zap size={8} /> TRAFEGO
                               </span>
                             )}
@@ -856,11 +856,11 @@ export default function DesignPage() {
                               {getPriorityLabel(item.priority)}
                             </span>
                             {hasArt ? (
-                              <span className="text-[10px] text-[#0d4af5] flex items-center gap-0.5">
+                              <span className="text-[10px] text-brand flex items-center gap-0.5">
                                 <CheckCircle size={9} /> Arte
                               </span>
                             ) : (
-                              <span className="text-[10px] text-[#3b6ff5] flex items-center gap-0.5">
+                              <span className="text-[10px] text-brand flex items-center gap-0.5">
                                 <ImageIcon size={9} /> Sem arte
                               </span>
                             )}
@@ -873,7 +873,7 @@ export default function DesignPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-white/[0.04] border border-white/[0.06] text-[10px] text-muted-foreground hover:text-[#0d4af5] hover:border-[#0d4af5]/30 transition-all w-full"
+                              className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-white/[0.04] border border-white/[0.06] text-[10px] text-muted-foreground hover:text-brand hover:border-brand/30 transition-all w-full"
                             >
                               <FolderOpen size={10} className="shrink-0" />
                               <span className="truncate">Abrir Drive — {item.clientName}</span>
@@ -886,12 +886,12 @@ export default function DesignPage() {
                               <>
                                 {fullCard.designerDeliveredAt && (
                                   <div className="flex items-center gap-1 text-[10px]">
-                                    <CheckCircle size={9} className="text-[#0d4af5]" />
-                                    <span className="text-[#0d4af5]">Entregue</span>
+                                    <CheckCircle size={9} className="text-brand" />
+                                    <span className="text-brand">Entregue</span>
                                     {fullCard.socialConfirmedAt ? (
-                                      <span className="text-[#0d4af5] ml-1">· Confirmado</span>
+                                      <span className="text-brand ml-1">· Confirmado</span>
                                     ) : (
-                                      <span className="text-[#3b6ff5] ml-1">· Aguardando social</span>
+                                      <span className="text-brand ml-1">· Aguardando social</span>
                                     )}
                                   </div>
                                 )}
@@ -908,7 +908,7 @@ export default function DesignPage() {
                           <div className="flex items-center gap-1.5 pt-2 border-t border-border flex-wrap">
                             <button
                               onClick={(e) => { e.stopPropagation(); setUploadCard(fullCard); }}
-                              className="text-[11px] px-3 py-1.5 rounded-lg bg-[#0d4af5] text-white font-medium hover:bg-[#0d4af5]/80 transition-all flex items-center gap-1.5"
+                              className="text-[11px] px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-brand/80 transition-all flex items-center gap-1.5"
                             >
                               <Upload size={11} />
                               {hasArt ? "Trocar Arte" : "Enviar Arte"}
@@ -1011,7 +1011,7 @@ export default function DesignPage() {
             </div>
             <div className="card">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">No Prazo</p>
-              <p className="text-2xl font-bold text-[#0d4af5]">
+              <p className="text-2xl font-bold text-brand">
                 {myContentCards.filter((c) => c.designerDeliveredAt && c.dueDate && c.designerDeliveredAt.slice(0, 10) <= c.dueDate).length}
               </p>
               <p className="text-xs text-muted-foreground">entregas antes do deadline</p>
@@ -1047,7 +1047,7 @@ export default function DesignPage() {
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#0d4af5] rounded-full transition-all duration-500"
+                        className="h-full bg-primary rounded-full transition-all duration-500"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -1072,12 +1072,12 @@ export default function DesignPage() {
                     const onTime = c.dueDate && c.designerDeliveredAt && c.designerDeliveredAt.slice(0, 10) <= c.dueDate;
                     return (
                       <div key={c.id} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${onTime ? "bg-[#0d4af5]" : "bg-red-400"}`} />
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${onTime ? "bg-primary" : "bg-red-400"}`} />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs text-foreground truncate">{c.title}</p>
                           <p className="text-[10px] text-muted-foreground">{c.clientName} · {c.socialMedia}</p>
                         </div>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${onTime ? "bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/20" : "bg-red-500/10 text-red-400 border border-red-500/20"}`}>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${onTime ? "bg-brand/10 text-brand border border-brand/20" : "bg-red-500/10 text-red-400 border border-red-500/20"}`}>
                           {onTime ? "No prazo" : "Atrasado"}
                         </span>
                       </div>
@@ -1102,7 +1102,7 @@ export default function DesignPage() {
                 const onTime = card.dueDate && card.designerDeliveredAt && card.designerDeliveredAt.slice(0, 10) <= card.dueDate;
                 return (
                   <div key={card.id} onClick={() => setDetailCard(card)}
-                    className="card p-4 flex items-center gap-4 cursor-pointer hover:border-[#0d4af5]/20 transition-all">
+                    className="card p-4 flex items-center gap-4 cursor-pointer hover:border-brand/20 transition-all">
                     {card.imageUrl ? (
                       <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted shrink-0">
                         <SignedImage src={card.imageUrl!} alt="" className="w-full h-full object-cover" />
@@ -1128,7 +1128,7 @@ export default function DesignPage() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
-                        card.status === "published" ? "text-[#0d4af5] bg-[#0d4af5]/10 border-[#0d4af5]/20" :
+                        card.status === "published" ? "text-brand bg-brand/10 border-brand/20" :
                         card.status === "scheduled" ? "text-muted-foreground bg-zinc-500/10 border-zinc-500/20" :
                         "text-muted-foreground bg-zinc-500/10 border-zinc-500/20"
                       }`}>
@@ -1277,7 +1277,7 @@ export default function DesignPage() {
                     onClick={() => setNonDeliveryReason(reason)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-all ${
                       nonDeliveryReason === reason
-                        ? "bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/30"
+                        ? "bg-brand/10 text-brand border border-brand/30"
                         : "bg-muted/50 text-muted-foreground border border-transparent hover:bg-muted"
                     }`}
                   >
@@ -1387,15 +1387,15 @@ export default function DesignPage() {
                   <>
                     {client?.fixedBriefing && (
                       <div>
-                        <p className="text-xs text-[#0d4af5]/70 font-medium mb-1.5 uppercase tracking-wider">Guidelines do Cliente</p>
-                        <div className="bg-[#0d4af5]/[0.03] border border-[#0d4af5]/[0.08] rounded-lg p-3">
+                        <p className="text-xs text-brand/70 font-medium mb-1.5 uppercase tracking-wider">Guidelines do Cliente</p>
+                        <div className="bg-brand/[0.03] border border-brand/[0.08] rounded-lg p-3">
                           <MarkdownView source={client.fixedBriefing} />
                         </div>
                       </div>
                     )}
                     {client?.driveLink && (
                       <a href={client.driveLink} target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.06] hover:border-[#0d4af5]/30 transition-all text-xs text-muted-foreground hover:text-[#0d4af5]">
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.06] hover:border-brand/30 transition-all text-xs text-muted-foreground hover:text-brand">
                         <FolderOpen size={13} /> Abrir pasta Drive do cliente →
                       </a>
                     )}
@@ -1421,9 +1421,9 @@ export default function DesignPage() {
               {/* Status badge */}
               <div className="flex items-center gap-2">
                 <span className={`badge border text-xs ${
-                  briefingReq.status === "done" ? "text-[#0d4af5] bg-[#0d4af5]/10 border-[#0d4af5]/20" :
+                  briefingReq.status === "done" ? "text-brand bg-brand/10 border-brand/20" :
                   briefingReq.status === "in_progress" ? "text-primary bg-primary/10 border-primary/20" :
-                  "text-muted-foreground bg-[#0e0e14] border-[#1e1e2a]"
+                  "text-muted-foreground bg-background border-border"
                 }`}>
                   {briefingReq.status === "queued" ? "Na Fila" : briefingReq.status === "in_progress" ? "Em Produção" : "Concluído"}
                 </span>
@@ -1448,7 +1448,7 @@ export default function DesignPage() {
                               href={url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0d4af5]/[0.05] border border-[#0d4af5]/20 hover:border-[#0d4af5]/40 transition-all text-xs text-[#3b6ff5] min-w-0"
+                              className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg bg-brand/[0.05] border border-brand/20 hover:border-brand/40 transition-all text-xs text-brand min-w-0"
                             >
                               <ExternalLink size={11} className="shrink-0" />
                               <span className="truncate">{isImg ? `Imagem ${i + 1}` : `Anexo #${i + 1}`}</span>
@@ -1497,7 +1497,7 @@ export default function DesignPage() {
                   type="button"
                   onClick={() => briefingUploadInputRef.current?.click()}
                   disabled={briefingUploading}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-sm font-medium transition-all shadow-[0_0_20px_rgba(13,74,245,0.2)] disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
                 >
                   {briefingUploading ? (
                     <><Upload size={14} className="animate-pulse" /> Carregando...</>
@@ -1539,7 +1539,7 @@ export default function DesignPage() {
                     updateDesignRequest(briefingReq.id, { status: "done" });
                     setBriefingReq(null);
                   }}
-                  className="bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white px-3 py-2 rounded-lg font-medium text-sm transition-colors flex-1 flex items-center justify-center gap-1.5"
+                  className="bg-primary hover:bg-brand/80 text-primary-foreground px-3 py-2 rounded-lg font-medium text-sm transition-colors flex-1 flex items-center justify-center gap-1.5"
                 >
                   <CheckCircle size={13} /> Marcar Concluído
                 </button>
@@ -1619,7 +1619,7 @@ function RequestsView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-            className="bg-card border border-border text-sm text-[#c0c0cc] rounded-lg px-3 py-1.5 outline-none focus:border-primary"
+            className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-1.5 outline-none focus:border-primary"
           >
             <option value="all">Status: Todos</option>
             <option value="queued">Na Fila</option>
@@ -1629,7 +1629,7 @@ function RequestsView({
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value as typeof priorityFilter)}
-            className="bg-card border border-border text-sm text-[#c0c0cc] rounded-lg px-3 py-1.5 outline-none focus:border-primary"
+            className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-1.5 outline-none focus:border-primary"
           >
             <option value="all">Prioridade: Todas</option>
             <option value="critical">Critica</option>
@@ -1640,7 +1640,7 @@ function RequestsView({
           <select
             value={clientFilter}
             onChange={(e) => setClientFilter(e.target.value)}
-            className="bg-card border border-border text-sm text-[#c0c0cc] rounded-lg px-3 py-1.5 outline-none focus:border-primary"
+            className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-1.5 outline-none focus:border-primary"
           >
             <option value="all">Cliente: Todos</option>
             {uniqueClients.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -1693,7 +1693,7 @@ function RequestsView({
               </div>
               <div className="flex items-center gap-1.5 pt-1.5 border-t border-border">
                 {currentUser && item.requestedBy === currentUser ? (
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 font-medium flex-1 text-center">
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-brand/10 text-brand border border-brand/20 font-medium flex-1 text-center">
                     ⚡ Auto-iniciada
                   </span>
                 ) : (
@@ -1741,14 +1741,14 @@ function RequestsView({
                       <span className="text-xs text-muted-foreground">{req.format}</span>
                       <span className="text-muted-foreground/50">·</span>
                       {currentUser && req.requestedBy === currentUser ? (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 font-medium">⚡ Auto-iniciada</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-brand/10 text-brand border border-brand/20 font-medium">⚡ Auto-iniciada</span>
                       ) : (
                         <span className="text-xs text-muted-foreground">por {req.requestedBy}</span>
                       )}
                     </div>
                     {req.briefing && <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2">{markdownPlainText(req.briefing)}</p>}
                     {linked && (
-                      <span className="text-[10px] text-muted-foreground bg-[#111118] border border-[#1e1e2a] px-2 py-0.5 rounded-full mt-1.5 inline-block">
+                      <span className="text-[10px] text-muted-foreground bg-card border border-border px-2 py-0.5 rounded-full mt-1.5 inline-block">
                         Card: {linked.title}
                       </span>
                     )}
@@ -1756,9 +1756,9 @@ function RequestsView({
                   <div className="flex items-center gap-2 shrink-0">
                     <span className={`badge border text-xs ${getPriorityColor(req.priority)}`}>{getPriorityLabel(req.priority)}</span>
                     <span className={`badge border text-xs ${
-                      req.status === "done" ? "text-[#0d4af5] bg-[#0d4af5]/10 border-[#0d4af5]/20" :
+                      req.status === "done" ? "text-brand bg-brand/10 border-brand/20" :
                       req.status === "in_progress" ? "text-primary bg-primary/10 border-primary/20" :
-                      "text-muted-foreground bg-[#0e0e14] border-[#1e1e2a]"
+                      "text-muted-foreground bg-background border-border"
                     }`}>
                       {req.status === "queued" ? "Na Fila" : req.status === "in_progress" ? "Em Produção" : "Concluído"}
                     </span>
@@ -1771,12 +1771,12 @@ function RequestsView({
                     </button>
                   )}
                   {req.status === "in_progress" && (
-                    <button onClick={(e) => { e.stopPropagation(); updateDesignRequest(req.id, { status: "done" }); }} className="bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white px-3 py-1.5 rounded-lg font-medium text-xs transition-colors">
+                    <button onClick={(e) => { e.stopPropagation(); updateDesignRequest(req.id, { status: "done" }); }} className="bg-primary hover:bg-brand/80 text-primary-foreground px-3 py-1.5 rounded-lg font-medium text-xs transition-colors">
                       Marcar Concluído
                     </button>
                   )}
                   {req.status === "done" && (
-                    <span className="text-xs text-[#0d4af5] flex items-center gap-1"><CheckCircle size={12} /> Concluído</span>
+                    <span className="text-xs text-brand flex items-center gap-1"><CheckCircle size={12} /> Concluído</span>
                   )}
                   <button onClick={(e) => { e.stopPropagation(); onBriefing(req); }} className="btn-ghost text-xs flex items-center gap-1">
                     <Paperclip size={12} /> Briefing
@@ -1820,7 +1820,7 @@ function ClientesView({
     if (s === "good")       return { dot: "bg-emerald-500", label: "On Fire" };
     if (s === "average")    return { dot: "bg-amber-400",   label: "Atenção" };
     if (s === "at_risk")    return { dot: "bg-red-500",     label: "Crítico" };
-    if (s === "onboarding") return { dot: "bg-[#0d4af5]",   label: "Onboarding" };
+    if (s === "onboarding") return { dot: "bg-primary",   label: "Onboarding" };
     return { dot: "bg-zinc-500", label: s };
   };
 
@@ -1995,7 +1995,7 @@ function ClientDrawer({
               {!editingBriefing ? (
                 <button
                   onClick={() => setEditingBriefing(true)}
-                  className="text-[10px] px-2 py-0.5 rounded-md bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 hover:bg-[#0d4af5]/20 transition-colors"
+                  className="text-[10px] px-2 py-0.5 rounded-md bg-brand/10 text-brand border border-brand/20 hover:bg-brand/20 transition-colors"
                 >
                   {hasBriefing ? "Editar" : "+ Adicionar"}
                 </button>
@@ -2018,7 +2018,7 @@ function ClientDrawer({
                   <button
                     onClick={handleSaveBriefing}
                     disabled={savingBriefing}
-                    className="text-[10px] px-2 py-0.5 rounded-md bg-[#0d4af5] text-white hover:bg-[#1a56ff] disabled:opacity-50"
+                    className="text-[10px] px-2 py-0.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   >
                     {savingBriefing ? "Salvando..." : "Salvar"}
                   </button>
@@ -2132,7 +2132,7 @@ function ClientDrawer({
           <div className="space-y-2 pt-2">
             <button
               onClick={onCreateTask}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-sm font-medium transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-colors"
             >
               <Plus size={14} /> Criar Tarefa para este Cliente
             </button>
@@ -2212,8 +2212,8 @@ function NewTaskModal({
       >
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#0d4af5]/15 flex items-center justify-center">
-              <Plus size={14} className="text-[#0d4af5]" />
+            <div className="w-8 h-8 rounded-lg bg-brand/15 flex items-center justify-center">
+              <Plus size={14} className="text-brand" />
             </div>
             <div>
               <h2 className="text-sm font-semibold text-foreground">Nova Tarefa</h2>
@@ -2315,7 +2315,7 @@ function NewTaskModal({
           <button
             onClick={handleSubmit}
             disabled={!canSubmit || saving}
-            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-sm font-medium transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-colors disabled:opacity-50"
           >
             {saving ? <Loader size={13} className="animate-spin" /> : <Plus size={13} />}
             {saving ? "Criando..." : "Criar Tarefa"}

@@ -88,7 +88,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
     <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
       {/* Header */}
       <div className="flex items-center gap-2">
-        <Link2 size={14} className="text-[#0d4af5]" />
+        <Link2 size={14} className="text-brand" />
         <span className="text-xs font-700 text-foreground">Portal Público de Resultados</span>
         {active && (
           <span className="ml-auto flex items-center gap-1 text-[10px] font-600 text-emerald-400">
@@ -114,7 +114,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
           <button
             onClick={() => call("generate-token")}
             disabled={state === "loading"}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5] text-white text-xs font-600 hover:bg-blue-600 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-600 hover:bg-blue-600 transition-colors disabled:opacity-50"
           >
             <Link2 size={11} />
             {state === "loading" ? "Gerando…" : "Gerar link público"}
@@ -129,12 +129,12 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
           <div className="flex items-center gap-2 bg-raised rounded-lg px-3 py-2 border border-border">
             <span className="text-[11px] text-muted-foreground truncate flex-1 font-mono">{reportUrl}</span>
             <button onClick={copyUrl} title="Copiar URL"
-              className="text-muted-foreground hover:text-[#0d4af5] transition-colors flex-shrink-0">
+              className="text-muted-foreground hover:text-brand transition-colors flex-shrink-0">
               {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
             </button>
             {reportUrl && (
               <a href={reportUrl} target="_blank" rel="noopener noreferrer"
-                title="Abrir portal" className="text-muted-foreground hover:text-[#0d4af5] transition-colors flex-shrink-0">
+                title="Abrir portal" className="text-muted-foreground hover:text-brand transition-colors flex-shrink-0">
                 <ExternalLink size={13} />
               </a>
             )}
@@ -200,7 +200,7 @@ export default function PublicReportCard({ client, onUpdate }: Props) {
             Portal desativado em {revokedAt}. O link anterior não funciona mais.
           </p>
           <button onClick={() => call("generate-token")} disabled={state === "loading"}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5] text-white text-xs font-600 hover:bg-blue-600 transition-colors disabled:opacity-50">
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-600 hover:bg-blue-600 transition-colors disabled:opacity-50">
             <Link2 size={11} />
             {state === "loading" ? "Gerando…" : "Reativar com novo link"}
           </button>

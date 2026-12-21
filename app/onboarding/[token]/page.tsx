@@ -95,8 +95,8 @@ function InputField({ label, value, onChange, placeholder, required, type = "tex
         value={value}
         onChange={(e) => onChange(mask ? mask(e.target.value) : e.target.value)}
         placeholder={placeholder}
-        className={`w-full bg-[#111113] border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder:text-muted-foreground outline-none transition-colors ${
-          fieldError ? "border-red-500/50 focus:border-red-500" : "border-[#1e1e2a] focus:border-[#0d4af5]/50"
+        className={`w-full bg-card border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder:text-muted-foreground outline-none transition-colors ${
+          fieldError ? "border-red-500/50 focus:border-red-500" : "border-border focus:border-brand/50"
         }`}
       />
       {fieldError && <p className="text-[10px] text-red-400">{fieldError}</p>}
@@ -141,7 +141,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
     ? "border-emerald-500/30 bg-emerald-500/[0.03]"
     : missing
       ? "border-red-500/40 bg-red-500/[0.03]"
-      : "border-[#1e1e2a] bg-[#0f0f13]";
+      : "border-border bg-card";
 
   return (
     <div className={`rounded-xl border p-4 space-y-3 transition-all ${borderClass}`}>
@@ -160,13 +160,13 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
           return (
             <div className="flex justify-center">
               <img src={previewSrc} alt={label}
-                className={`max-h-24 object-contain ${previewRound ? "w-20 h-20 rounded-full border-2 border-[#0d4af5]/30" : "rounded-lg border border-[#1e1e2a]"}`} />
+                className={`max-h-24 object-contain ${previewRound ? "w-20 h-20 rounded-full border-2 border-brand/30" : "rounded-lg border border-border"}`} />
             </div>
           );
         }
         if (uploaded && uploaded.startsWith("legal://")) {
           return (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-[#0a0a0c] border border-[#1e1e2a]">
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-background border border-border">
               <Check size={14} className="text-emerald-500" />
               <span className="text-xs text-muted-foreground">Arquivo privado salvo com seguranca</span>
             </div>
@@ -179,7 +179,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
       ) : (
         <div className="flex gap-2">
           <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
-            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-xs">
+            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-white transition-all text-xs">
             {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
             {uploading ? "Enviando..." : "Selecionar Arquivo"}
           </button>
@@ -189,7 +189,7 @@ function FileUpload({ label, docType, clientId, onUploaded, uploaded, previewRou
             input.onchange = (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) handleFile(f); };
             input.click();
           }}
-            className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-xs">
+            className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-white transition-all text-xs">
             <Camera size={14} /> Foto
           </button>
         </div>
@@ -211,8 +211,8 @@ function AccessField({ platform, icon, login, password, status, onLogin, onPassw
   return (
     <div className={`rounded-xl border p-4 space-y-3 transition-all ${
       status === "waiting_client" ? "border-amber-500/20 bg-amber-500/[0.02]" :
-      status === "partner_invite" ? "border-[#0d4af5]/20 bg-[#0d4af5]/[0.02]" :
-      "border-[#1e1e2a] bg-[#0f0f13]"
+      status === "partner_invite" ? "border-brand/20 bg-brand/[0.02]" :
+      "border-border bg-card"
     }`}>
       <p className="text-sm font-medium text-foreground flex items-center gap-2"><span>{icon}</span> {platform}</p>
       <div className="flex gap-1.5">
@@ -223,17 +223,17 @@ function AccessField({ platform, icon, login, password, status, onLogin, onPassw
         ]).map((opt) => (
           <button key={opt.v} type="button" onClick={() => onStatus(opt.v)}
             className={`flex-1 text-xs py-2 rounded-lg border transition-all ${
-              status === opt.v ? "border-[#0d4af5]/50 bg-[#0d4af5]/10 text-white" : "border-[#1e1e2a] text-muted-foreground hover:text-foreground"
+              status === opt.v ? "border-brand/50 bg-brand/10 text-white" : "border-border text-muted-foreground hover:text-foreground"
             }`}>{opt.icon} {opt.label}</button>
         ))}
       </div>
       {status === "fill_now" && (
         <div className="space-y-2">
           <input type="text" value={login} onChange={(e) => onLogin(e.target.value)} placeholder="Login / Email"
-            className="w-full bg-[#0a0a0c] border border-[#1e1e2a] rounded-lg px-3 py-2 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-[#0d4af5]/50" />
+            className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-brand/50" />
           <div className="relative">
             <input type={showPw ? "text" : "password"} value={password} onChange={(e) => onPassword(e.target.value)} placeholder="Senha"
-              className="w-full bg-[#0a0a0c] border border-[#1e1e2a] rounded-lg px-3 py-2 pr-10 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-[#0d4af5]/50" />
+              className="w-full bg-background border border-border rounded-lg px-3 py-2 pr-10 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-brand/50" />
             <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground">
               {showPw ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
@@ -244,7 +244,7 @@ function AccessField({ platform, icon, login, password, status, onLogin, onPassw
         <div className="flex items-center gap-2 text-xs text-amber-400/80"><AlertTriangle size={12} /><span>Sera marcado como pendencia</span></div>
       )}
       {status === "partner_invite" && (
-        <p className="text-xs text-[#3b6ff5]">Nos adicionaremos como parceiro via Business Manager.</p>
+        <p className="text-xs text-brand">Nos adicionaremos como parceiro via Business Manager.</p>
       )}
     </div>
   );
@@ -527,13 +527,13 @@ export default function ExternalOnboardingPage() {
 
   // ─── States ─────────────────────────────────────────────
   if (loading) return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
-      <Loader2 size={24} className="text-[#0d4af5] animate-spin" />
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <Loader2 size={24} className="text-brand animate-spin" />
     </div>
   );
 
   if (submitted) return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-background flex items-center justify-center p-6">
       <div className="max-w-md w-full text-center space-y-6 animate-fade-in">
         <div className="w-20 h-20 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto">
           <Check size={40} className="text-emerald-500" />
@@ -543,14 +543,14 @@ export default function ExternalOnboardingPage() {
           Seus dados foram recebidos com sucesso. A equipe da <span className="text-white font-medium">Lone Midia</span> vai analisar e entrar em contato pelo WhatsApp.
         </p>
         {submittedData && (
-          <div className="bg-[#111113] border border-[#1e1e2a] rounded-xl p-4 text-left space-y-2">
+          <div className="bg-card border border-border rounded-xl p-4 text-left space-y-2">
             <p className="text-xs text-muted-foreground font-medium">Dados recebidos:</p>
             {submittedData.nomeFantasia && <p className="text-xs text-foreground">Empresa: <span className="text-white">{submittedData.nomeFantasia}</span></p>}
             {submittedData.contactName && <p className="text-xs text-foreground">Responsavel: <span className="text-white">{submittedData.contactName}</span></p>}
             {submittedData.cnpj && <p className="text-xs text-foreground">CNPJ: <span className="text-white">{submittedData.cnpj}</span></p>}
           </div>
         )}
-        <div className="bg-[#111113] border border-[#1e1e2a] rounded-xl p-4 text-left">
+        <div className="bg-card border border-border rounded-xl p-4 text-left">
           <p className="text-xs text-muted-foreground mb-1">Proximos passos:</p>
           <ul className="text-xs text-muted-foreground space-y-1">
             <li>1. Analise dos documentos pela equipe</li>
@@ -559,7 +559,7 @@ export default function ExternalOnboardingPage() {
           </ul>
         </div>
         <button onClick={() => { setSubmitted(false); setSubmission(null); setError(""); }}
-          className="text-xs text-muted-foreground hover:text-[#0d4af5] transition-colors flex items-center gap-1.5 mx-auto">
+          className="text-xs text-muted-foreground hover:text-brand transition-colors flex items-center gap-1.5 mx-auto">
           <RefreshCw size={12} /> Preciso corrigir algo
         </button>
       </div>
@@ -567,7 +567,7 @@ export default function ExternalOnboardingPage() {
   );
 
   if (error && !submission) return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-background flex items-center justify-center p-6">
       <div className="max-w-md w-full text-center space-y-4">
         <AlertTriangle size={40} className="text-amber-500 mx-auto" />
         <h1 className="text-xl font-bold text-white">Link invalido</h1>
@@ -578,7 +578,7 @@ export default function ExternalOnboardingPage() {
 
   // ─── Main Form ──────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#09090b]">
+    <div className="min-h-screen bg-background">
       {/* Upload success toast (ephemeral) */}
       {uploadToast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-medium shadow-lg animate-fade-in">
@@ -586,12 +586,12 @@ export default function ExternalOnboardingPage() {
         </div>
       )}
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-[#09090b]/95 backdrop-blur-sm border-b border-[#1e1e2a]">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border">
         <div className="max-w-lg mx-auto px-6 py-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               {docLogo ? (
-                <img src={docLogo} alt="Logo do cliente" className="w-7 h-7 rounded-lg object-contain border border-[#1e1e2a]" />
+                <img src={docLogo} alt="Logo do cliente" className="w-7 h-7 rounded-lg object-contain border border-border" />
               ) : (
                 <Logo className="w-7 h-7" />
               )}
@@ -599,17 +599,17 @@ export default function ExternalOnboardingPage() {
             </div>
             <div className="flex items-center gap-2">
               {autoSaving && <span className="text-[10px] text-muted-foreground flex items-center gap-1"><Loader2 size={10} className="animate-spin" /> Salvando...</span>}
-              <span className="text-[10px] text-[#0d4af5] font-medium">{fieldProgress}%</span>
+              <span className="text-[10px] text-brand font-medium">{fieldProgress}%</span>
             </div>
           </div>
           {/* Progress bar — field-based */}
-          <div className="h-1.5 bg-[#111113] rounded-full overflow-hidden">
-            <div className="h-full bg-[#0d4af5] rounded-full transition-all duration-700 ease-out" style={{ width: `${fieldProgress}%` }} />
+          <div className="h-1.5 bg-card rounded-full overflow-hidden">
+            <div className="h-full bg-primary rounded-full transition-all duration-700 ease-out" style={{ width: `${fieldProgress}%` }} />
           </div>
           <div className="flex justify-between mt-2">
             {STEPS.map((s, i) => (
               <button key={s.key} onClick={() => setStep(s.key)}
-                className={`text-[10px] transition-colors ${i <= currentStep ? "text-[#0d4af5]" : "text-muted-foreground"}`}>
+                className={`text-[10px] transition-colors ${i <= currentStep ? "text-brand" : "text-muted-foreground"}`}>
                 {s.label}
               </button>
             ))}
@@ -631,9 +631,9 @@ export default function ExternalOnboardingPage() {
         {/* ═══ STEP 1: DADOS ═══ */}
         {step === "dados" && (
           <div className="space-y-4 animate-fade-in">
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-4">
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Building2 size={10} className="text-[#0d4af5]" /> Dados da Empresa
+                <Building2 size={10} className="text-brand" /> Dados da Empresa
               </p>
               <InputField label="Nome Fantasia" value={nomeFantasia} onChange={setNomeFantasia} placeholder="Ex: Loja do Joao" required
                 error={showValidation && missingRequired.nomeFantasia ? REQUIRED_ERROR : undefined} />
@@ -667,8 +667,8 @@ export default function ExternalOnboardingPage() {
                       onClick={() => setNicho(opt)}
                       className={`text-[10px] px-2.5 py-1 rounded-full border transition-all ${
                         nicho === opt
-                          ? "bg-[#0d4af5]/15 text-[#0d4af5] border-[#0d4af5]/30"
-                          : "bg-[#0a0a0c] text-muted-foreground border-[#1e1e2a] hover:border-[#0d4af5]/20 hover:text-foreground"
+                          ? "bg-brand/15 text-brand border-brand/30"
+                          : "bg-background text-muted-foreground border-border hover:border-brand/20 hover:text-foreground"
                       }`}
                     >
                       {opt}
@@ -681,9 +681,9 @@ export default function ExternalOnboardingPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-4">
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <User size={10} className="text-[#0d4af5]" /> Responsavel
+                <User size={10} className="text-brand" /> Responsavel
               </p>
               <InputField label="Nome Completo" value={contactName} onChange={setContactName} placeholder="Ex: Joao da Silva" required
                 error={showValidation && missingRequired.contactName ? REQUIRED_ERROR : undefined} />
@@ -694,9 +694,9 @@ export default function ExternalOnboardingPage() {
                 error={phoneError || (showValidation && missingRequired.contactWhatsapp ? REQUIRED_ERROR : undefined)} />
             </div>
 
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-4">
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <MapPin size={10} className="text-[#0d4af5]" /> Endereco
+                <MapPin size={10} className="text-brand" /> Endereco
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <InputField label="CEP" value={enderecoCep} onChange={handleCepChange} placeholder="00000-000" required
@@ -744,7 +744,7 @@ export default function ExternalOnboardingPage() {
         {/* ═══ STEP 4: REVIEW ═══ */}
         {step === "review" && (
           <div className="space-y-4 animate-fade-in">
-            <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Resumo</p>
               <div className="space-y-2 text-sm">
                 {nomeFantasia && <div className="flex justify-between"><span className="text-muted-foreground">Nome Fantasia</span><span className="text-white">{nomeFantasia}</span></div>}
@@ -758,7 +758,7 @@ export default function ExternalOnboardingPage() {
                     <span className="text-white text-right max-w-[60%]">{[enderecoRua, enderecoBairro, enderecoCidade, enderecoEstado, enderecoCep].filter(Boolean).join(", ")}</span>
                   </div>
                 )}
-                <div className="border-t border-[#1e1e2a] my-2" />
+                <div className="border-t border-border my-2" />
                 {[
                   { label: "Logo", ok: !!docLogo },
                   { label: "Contrato Social", ok: !!docContrato },
@@ -767,7 +767,7 @@ export default function ExternalOnboardingPage() {
                   <div key={label} className="flex justify-between"><span className="text-muted-foreground">{label}</span>
                     <span className={ok ? "text-emerald-400" : "text-amber-400"}>{ok ? "Enviado" : "Pendente"}</span></div>
                 ))}
-                <div className="border-t border-[#1e1e2a] my-2" />
+                <div className="border-t border-border my-2" />
                 {[
                   { label: "Meta Ads", status: metaStatus, login: metaLogin },
                   { label: "Instagram", status: instaStatus, login: instaLogin },
@@ -784,13 +784,13 @@ export default function ExternalOnboardingPage() {
               <label className="text-xs font-medium text-muted-foreground">Observacoes (opcional)</label>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
                 placeholder="Alguma informacao adicional..."
-                className="w-full bg-[#111113] border border-[#1e1e2a] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-[#0d4af5]/50 transition-colors resize-none" />
+                className="w-full bg-card border border-border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder:text-muted-foreground outline-none focus:border-brand/50 transition-colors resize-none" />
             </div>
           </div>
         )}
 
         {/* Navigation */}
-        <div className="flex items-center justify-between pt-4 border-t border-[#1e1e2a]">
+        <div className="flex items-center justify-between pt-4 border-t border-border">
           {currentStep > 0 ? (
             <button onClick={goPrev} className="text-xs text-muted-foreground hover:text-white transition-colors px-4 py-2">Voltar</button>
           ) : <div />}
@@ -802,7 +802,7 @@ export default function ExternalOnboardingPage() {
                 </p>
               )}
               <button onClick={handleSubmit} disabled={submitting || !isFormComplete}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 title={!isFormComplete ? "Preencha todos os campos obrigatorios para finalizar" : ""}>
                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 {submitting ? "Enviando..." : "Finalizar Onboarding"}
@@ -810,7 +810,7 @@ export default function ExternalOnboardingPage() {
             </div>
           ) : (
             <button onClick={goNext}
-              className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-sm font-medium transition-colors">
+              className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-sm font-medium transition-colors">
               Proximo <ChevronRight size={14} />
             </button>
           )}

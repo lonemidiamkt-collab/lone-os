@@ -32,7 +32,7 @@ const CHART_LABELS: Record<string, string> = {
 function CustomTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-[#0e0e14] border border-[#1e1e2a] rounded-xl p-3.5 shadow-2xl text-xs backdrop-blur-sm">
+    <div className="bg-background border border-border rounded-xl p-3.5 shadow-2xl text-xs backdrop-blur-sm">
       <p className="font-semibold text-white mb-2 text-[13px]">{label}</p>
       <div className="space-y-1.5">
         {payload.map((p: any) => (

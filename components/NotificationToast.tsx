@@ -7,9 +7,9 @@ import type { AppNotification } from "@/lib/types";
 
 const TYPE_CONFIG: Record<string, { icon: typeof Bell; color: string; accent: string }> = {
   sla:     { icon: AlertTriangle, color: "text-red-400",    accent: "border-l-red-500" },
-  status:  { icon: Activity,      color: "text-[#3b6ff5]",  accent: "border-l-[#0d4af5]" },
-  content: { icon: FileText,      color: "text-[#0d4af5]",  accent: "border-l-[#0d4af5]" },
-  checkin: { icon: Bell,          color: "text-[#0d4af5]",  accent: "border-l-[#0d4af5]" },
+  status:  { icon: Activity,      color: "text-brand",  accent: "border-l-brand" },
+  content: { icon: FileText,      color: "text-brand",  accent: "border-l-brand" },
+  checkin: { icon: Bell,          color: "text-brand",  accent: "border-l-brand" },
   system:  { icon: Settings,      color: "text-muted-foreground",   accent: "border-l-zinc-600" },
 };
 

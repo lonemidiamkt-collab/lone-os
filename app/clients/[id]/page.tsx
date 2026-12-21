@@ -53,13 +53,13 @@ import { exportReportAsPdf } from "@/lib/exportPdf";
 const TIMELINE_ICONS: Record<TimelineEntryType, { icon: React.ElementType; color: string; bg: string }> = {
   chat:       { icon: MessageCircle,       color: "text-primary",  bg: "bg-primary/15" },
   task:       { icon: CheckSquare,         color: "text-primary",   bg: "bg-primary/15" },
-  status:     { icon: Activity,            color: "text-muted-foreground",  bg: "bg-[#111118]" },
-  content:    { icon: Instagram,           color: "text-muted-foreground",    bg: "bg-[#111118]" },
-  design:     { icon: Star,               color: "text-muted-foreground",  bg: "bg-[#111118]" },
+  status:     { icon: Activity,            color: "text-muted-foreground",  bg: "bg-card" },
+  content:    { icon: Instagram,           color: "text-muted-foreground",    bg: "bg-card" },
+  design:     { icon: Star,               color: "text-muted-foreground",  bg: "bg-card" },
   report:     { icon: BarChart2,           color: "text-primary",    bg: "bg-primary/15" },
   manual:     { icon: PenLine,             color: "text-muted-foreground",    bg: "bg-zinc-600/20" },
   onboarding: { icon: GitCommitHorizontal, color: "text-primary",    bg: "bg-primary/15" },
-  meeting:    { icon: User,               color: "text-muted-foreground",  bg: "bg-[#111118]" },
+  meeting:    { icon: User,               color: "text-muted-foreground",  bg: "bg-card" },
 };
 
 // Health score: uses shared calcHealthScore from lib/utils.ts
@@ -484,8 +484,8 @@ export default function ClientDetailPage() {
       {/* Corporate Header */}
       <div className="border-b border-border bg-surface px-6 py-5">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-[#0d4af5]/15 border border-[#0d4af5]/20 flex items-center justify-center shrink-0">
-            <span className="text-xl font-bold text-[#0d4af5]">{companyInitial}</span>
+          <div className="w-12 h-12 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center shrink-0">
+            <span className="text-xl font-bold text-brand">{companyInitial}</span>
           </div>
           <div className="flex-1 min-w-0">
             <h1 className="text-lg font-bold text-foreground truncate">{companyName}</h1>
@@ -535,7 +535,7 @@ export default function ClientDetailPage() {
                   <button
                     onClick={generateOnboardingLink}
                     disabled={generatingLink}
-                    className="btn-ghost text-xs flex items-center gap-1.5 border border-[#0d4af5]/20 text-[#0d4af5] hover:bg-[#0d4af5]/10"
+                    className="btn-ghost text-xs flex items-center gap-1.5 border border-brand/20 text-brand hover:bg-brand/10"
                   >
                     {generatingLink ? <Loader2 size={12} className="animate-spin" /> : <ExternalLink size={12} />}
                     Link de Onboarding
@@ -557,7 +557,7 @@ export default function ClientDetailPage() {
                 <select
                   value={client.status}
                   onChange={(e) => updateClientStatus(clientId, e.target.value as ClientStatus, currentUser)}
-                  className="bg-card border border-border text-xs text-[#c0c0cc] rounded-lg px-2 py-1.5 outline-none focus:border-primary"
+                  className="bg-card border border-border text-xs text-foreground/80 rounded-lg px-2 py-1.5 outline-none focus:border-primary"
                 >
                   {statusOptions.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
@@ -696,16 +696,16 @@ export default function ClientDetailPage() {
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Dossiê da Marca</p>
                     <div className="flex flex-wrap gap-2">
-                      <span className="text-xs bg-muted text-[#c0c0cc] px-2 py-1 rounded-lg font-medium">
+                      <span className="text-xs bg-muted text-foreground/80 px-2 py-1 rounded-lg font-medium">
                         📌 Nicho: {client.industry}
                       </span>
                       {client.toneOfVoice && (
-                        <span className="text-xs bg-muted text-[#c0c0cc] px-2 py-1 rounded-lg font-medium">
+                        <span className="text-xs bg-muted text-foreground/80 px-2 py-1 rounded-lg font-medium">
                           🗣 Tom: {TONE_LABELS[client.toneOfVoice]}
                         </span>
                       )}
                       {client.instagramUser && (
-                        <span className="text-xs bg-[#111118] text-muted-foreground px-2 py-1 rounded-lg font-medium border border-[#1e1e2a]">
+                        <span className="text-xs bg-card text-muted-foreground px-2 py-1 rounded-lg font-medium border border-border">
                           <Instagram size={10} className="inline mr-1" />
                           {client.instagramUser}
                         </span>
@@ -760,7 +760,7 @@ export default function ClientDetailPage() {
                   <div className="flex items-center gap-2">
                     {client.metaAdAccountName ? (
                       <span className="text-sm text-foreground font-medium flex items-center gap-1.5">
-                        <Link2 size={12} className="text-[#0d4af5]" />
+                        <Link2 size={12} className="text-brand" />
                         {client.metaAdAccountName}
                       </span>
                     ) : (
@@ -874,7 +874,7 @@ export default function ClientDetailPage() {
                 {client.notes && (
                   <div className="mt-3 pt-3 border-t border-border">
                     <p className="text-xs text-muted-foreground mb-1">Observações</p>
-                    <p className="text-sm text-[#c0c0cc] bg-muted rounded-lg p-3 border-l-2 border-border">{client.notes}</p>
+                    <p className="text-sm text-foreground/80 bg-muted rounded-lg p-3 border-l-2 border-border">{client.notes}</p>
                   </div>
                 )}
               </div>
@@ -885,7 +885,7 @@ export default function ClientDetailPage() {
                   <div className="space-y-3">
                     {[
                       { role: "Tráfego Pago", name: client.assignedTraffic, color: "text-primary", bg: "bg-primary/15", Icon: TrendingUp },
-                      { role: "Social Media", name: client.assignedSocial, color: "text-muted-foreground", bg: "bg-[#111118]", Icon: Instagram },
+                      { role: "Social Media", name: client.assignedSocial, color: "text-muted-foreground", bg: "bg-card", Icon: Instagram },
                     ].map(({ role: r, name, color, bg, Icon }) => (
                       <div key={r} className="flex items-center gap-3">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${bg} shrink-0`}>
@@ -922,7 +922,7 @@ export default function ClientDetailPage() {
               {/* Metas / OKRs */}
               <div className="card">
                 <h3 className="font-semibold text-foreground mb-4 flex items-center gap-2">
-                  <Target size={14} className="text-[#0d4af5]" />
+                  <Target size={14} className="text-brand" />
                   Metas do Mês
                 </h3>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -937,10 +937,10 @@ export default function ClientDetailPage() {
                     const taskPct = totalTasks > 0 ? Math.round((tasksCompleted / totalTasks) * 100) : 0;
 
                     return [
-                      { label: "Posts Publicados", value: `${postsPublished}/${postsGoal}`, pct: postsPct, color: postsPct >= 80 ? "bg-[#0d4af5]" : postsPct >= 50 ? "bg-amber-500" : "bg-red-500" },
-                      { label: "Pipeline Ativo", value: `${cardsInPipeline}`, pct: Math.min(100, cardsInPipeline * 10), color: "bg-[#3b6ff5]" },
-                      { label: "Tarefas Concluídas", value: `${tasksCompleted}/${totalTasks}`, pct: taskPct, color: taskPct >= 80 ? "bg-[#0d4af5]" : "bg-amber-500" },
-                      { label: "Engajamento", value: client.postsThisMonth ? `${client.postsThisMonth} posts` : "—", pct: Math.min(100, (client.postsThisMonth ?? 0) * 8), color: "bg-[#0d4af5]" },
+                      { label: "Posts Publicados", value: `${postsPublished}/${postsGoal}`, pct: postsPct, color: postsPct >= 80 ? "bg-primary" : postsPct >= 50 ? "bg-amber-500" : "bg-red-500" },
+                      { label: "Pipeline Ativo", value: `${cardsInPipeline}`, pct: Math.min(100, cardsInPipeline * 10), color: "bg-primary/90" },
+                      { label: "Tarefas Concluídas", value: `${tasksCompleted}/${totalTasks}`, pct: taskPct, color: taskPct >= 80 ? "bg-primary" : "bg-amber-500" },
+                      { label: "Engajamento", value: client.postsThisMonth ? `${client.postsThisMonth} posts` : "—", pct: Math.min(100, (client.postsThisMonth ?? 0) * 8), color: "bg-primary" },
                     ].map(({ label, value, pct, color }) => (
                       <div key={label} className="p-3 rounded-xl bg-muted/30 border border-border/50">
                         <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">{label}</p>
@@ -1271,7 +1271,7 @@ export default function ClientDetailPage() {
                         <span className={`badge text-xs ${
                           task.status === "done" ? "bg-primary/15 text-primary" :
                           task.status === "in_progress" ? "bg-primary/15 text-primary" :
-                          task.status === "review" ? "bg-[#111118] text-muted-foreground" :
+                          task.status === "review" ? "bg-card text-muted-foreground" :
                           "bg-zinc-600/20 text-muted-foreground"
                         }`}>
                           {task.status === "done" ? "Concluído" : task.status === "in_progress" ? "Em Execução" : task.status === "review" ? "Validação" : "Pendente"}
@@ -1308,7 +1308,7 @@ export default function ClientDetailPage() {
                       <span className={`badge text-xs ${
                         card.status === "published" ? "bg-primary/15 text-primary" :
                         card.status === "scheduled" ? "bg-primary/15 text-primary" :
-                        card.status === "approval" ? "bg-[#111118] text-muted-foreground" :
+                        card.status === "approval" ? "bg-card text-muted-foreground" :
                         card.status === "in_production" ? "bg-primary/15 text-primary" :
                         card.status === "script" ? "bg-primary/15 text-primary" :
                         "bg-zinc-600/20 text-muted-foreground"
@@ -1343,7 +1343,7 @@ export default function ClientDetailPage() {
                       <span className="text-lg font-bold text-foreground tabular-nums">{obProgress}%</span>
                     </div>
                     <div className="h-1.5 bg-card rounded-full overflow-hidden">
-                      <div className="h-full bg-[#0d4af5] rounded-full transition-all duration-500" style={{ width: `${obProgress}%` }} />
+                      <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${obProgress}%` }} />
                     </div>
                   </div>
 
@@ -1374,7 +1374,7 @@ export default function ClientDetailPage() {
 
                           {/* Mini progress */}
                           <div className="h-1 bg-card rounded-full overflow-hidden">
-                            <div className={`h-full rounded-full transition-all duration-500 ${deptDone === deptTotal && deptTotal > 0 ? "bg-emerald-500" : "bg-[#0d4af5]"}`}
+                            <div className={`h-full rounded-full transition-all duration-500 ${deptDone === deptTotal && deptTotal > 0 ? "bg-emerald-500" : "bg-primary"}`}
                               style={{ width: deptTotal > 0 ? `${(deptDone / deptTotal) * 100}%` : "0%" }} />
                           </div>
 
@@ -1389,8 +1389,8 @@ export default function ClientDetailPage() {
                                   onClick={() => toggleOnboardingItem(clientId, item.id, currentUser)}
                                   className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
                                     item.completed
-                                      ? "bg-[#0d4af5] border-[#0d4af5] text-white"
-                                      : "border-border hover:border-[#0d4af5]"
+                                      ? "bg-primary border-brand text-primary-foreground"
+                                      : "border-border hover:border-brand"
                                   }`}>
                                   {item.completed && <CheckCircle size={10} />}
                                 </button>
@@ -1467,7 +1467,7 @@ export default function ClientDetailPage() {
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                           </div>
                           <div className="p-2.5">
-                            <p className="text-xs text-[#c0c0cc] font-medium truncate">{asset.label ?? cfg.label}</p>
+                            <p className="text-xs text-foreground/80 font-medium truncate">{asset.label ?? cfg.label}</p>
                             <p className="text-xs text-muted-foreground/50 mt-0.5">{asset.uploadedBy} · {asset.uploadedAt}</p>
                           </div>
                         </div>
@@ -1539,15 +1539,15 @@ export default function ClientDetailPage() {
                     <div className="grid grid-cols-3 gap-4 text-sm">
                       <div>
                         <p className="text-xs text-primary font-medium mb-1">Destaques</p>
-                        <p className="text-[#c0c0cc] leading-relaxed">{report.highlights}</p>
+                        <p className="text-foreground/80 leading-relaxed">{report.highlights}</p>
                       </div>
                       <div>
                         <p className="text-xs text-red-500 font-medium mb-1">Desafios</p>
-                        <p className="text-[#c0c0cc] leading-relaxed">{report.challenges}</p>
+                        <p className="text-foreground/80 leading-relaxed">{report.challenges}</p>
                       </div>
                       <div>
                         <p className="text-xs text-primary font-medium mb-1">Próximos Passos</p>
-                        <p className="text-[#c0c0cc] leading-relaxed">{report.nextSteps}</p>
+                        <p className="text-foreground/80 leading-relaxed">{report.nextSteps}</p>
                       </div>
                     </div>
                   </div>

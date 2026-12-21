@@ -271,7 +271,7 @@ export default function PendingClientsPage() {
 
           {loading && (
             <div className="flex items-center justify-center py-10">
-              <Loader2 size={20} className="text-[#0d4af5] animate-spin" />
+              <Loader2 size={20} className="text-brand animate-spin" />
             </div>
           )}
 
@@ -298,7 +298,7 @@ export default function PendingClientsPage() {
                 onClick={() => { selectDraft(draft); setReviewChecks({ docs: false, access: false, data: false }); }}
                 className={`w-full text-left p-3 rounded-lg border transition-all cursor-pointer ${
                   isSelected
-                    ? "border-[#0d4af5]/50 bg-[#0d4af5]/[0.05]"
+                    ? "border-brand/50 bg-brand/[0.05]"
                     : slaWarning
                     ? "border-red-500/30 hover:border-red-500/50 bg-red-500/[0.02]"
                     : "border-border hover:border-primary/30 hover:bg-muted/30"
@@ -314,7 +314,7 @@ export default function PendingClientsPage() {
                     </span>
                   )}
                   {draft.draftStatus === "awaiting_approval" && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 flex items-center gap-1">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 flex items-center gap-1">
                       <Check size={8} /> Recebido
                     </span>
                   )}
@@ -362,10 +362,10 @@ export default function PendingClientsPage() {
               </div>
 
               {/* ═══ DOCUMENTOS ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText size={10} className="text-[#0d4af5]" /> Documentos
+                    <FileText size={10} className="text-brand" /> Documentos
                   </p>
                   <span className="text-[10px] text-muted-foreground">Envie arquivos recebidos via WhatsApp</span>
                 </div>
@@ -380,7 +380,7 @@ export default function PendingClientsPage() {
                     { label: "Contrato Social", docType: "contrato_social" as const, resolved: docContrato },
                     { label: "Documento c/ Foto (RG/CNH)", docType: "identidade" as const, resolved: docIdentidade },
                   ]).map(({ label, docType, resolved }) => (
-                    <div key={docType} className={`p-3 rounded-lg border bg-[#111113] space-y-2 ${resolved ? "border-[#1e1e2a]" : "border-amber-500/20"}`}>
+                    <div key={docType} className={`p-3 rounded-lg border bg-card space-y-2 ${resolved ? "border-border" : "border-amber-500/20"}`}>
                       <div className="flex items-center justify-between">
                         <p className="text-xs text-muted-foreground font-medium">{label}</p>
                         {resolved
@@ -389,18 +389,18 @@ export default function PendingClientsPage() {
                         }
                       </div>
                       {resolved && resolved.match(/\.(jpg|jpeg|png|webp|heic)$/i) && (
-                        <div className="relative w-full h-24 rounded-lg overflow-hidden bg-[#0a0a0c] border border-[#1e1e2a]">
+                        <div className="relative w-full h-24 rounded-lg overflow-hidden bg-background border border-border">
                           <img src={resolved} alt={label} className="w-full h-full object-cover" />
                         </div>
                       )}
                       {resolved ? (
                         <div className="flex gap-1.5">
                           <button onClick={() => setLightbox(resolved)}
-                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-[#1e1e2a] text-[11px] text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all">
+                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-white hover:border-brand/30 transition-all">
                             <Eye size={10} /> Visualizar
                           </button>
                           <a href={resolved} download target="_blank" rel="noopener noreferrer"
-                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-[#1e1e2a] text-[11px] text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all">
+                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-white hover:border-brand/30 transition-all">
                             <Download size={10} /> Baixar
                           </a>
                         </div>
@@ -409,7 +409,7 @@ export default function PendingClientsPage() {
                       <label className={`flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed text-[11px] transition-all cursor-pointer ${
                         resolved
                           ? "border-zinc-700/40 text-muted-foreground hover:border-zinc-500/50 hover:text-muted-foreground"
-                          : "border-amber-500/30 text-amber-500/70 hover:border-[#0d4af5]/40 hover:text-white bg-amber-500/[0.03]"
+                          : "border-amber-500/30 text-amber-500/70 hover:border-brand/40 hover:text-white bg-amber-500/[0.03]"
                       }`}>
                         {uploadingDoc === docType ? <Loader2 size={11} className="animate-spin" /> : <Upload size={11} />}
                         {uploadingDoc === docType ? "Enviando..." : resolved ? "Substituir" : "Enviar do WhatsApp"}
@@ -422,9 +422,9 @@ export default function PendingClientsPage() {
               </div>
 
               {/* ═══ DADOS PESSOAIS (editavel) ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-4">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                  <User size={10} className="text-[#0d4af5]" /> Dados Pessoais (PF)
+                  <User size={10} className="text-brand" /> Dados Pessoais (PF)
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5"><Label>Nome Completo</Label><Input value={editForm.contactName} onChange={(e) => setEdit("contactName", e.target.value)} /></div>
@@ -435,9 +435,9 @@ export default function PendingClientsPage() {
               </div>
 
               {/* ═══ DADOS EMPRESARIAIS (editavel) ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-4">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                  <Building2 size={10} className="text-[#0d4af5]" /> Dados Empresariais (PJ)
+                  <Building2 size={10} className="text-brand" /> Dados Empresariais (PJ)
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5"><Label>Nome Fantasia</Label><Input value={editForm.nomeFantasia} onChange={(e) => setEdit("nomeFantasia", e.target.value)} /></div>
@@ -455,9 +455,9 @@ export default function PendingClientsPage() {
               </div>
 
               {/* ═══ SERVICO & EQUIPE (editavel) ═══ */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-4">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-4">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                  <Shield size={10} className="text-[#0d4af5]" /> Servico & Equipe
+                  <Shield size={10} className="text-brand" /> Servico & Equipe
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {([
@@ -468,7 +468,7 @@ export default function PendingClientsPage() {
                   ]).map((opt) => (
                     <button key={opt.value} type="button" onClick={() => setEdit("serviceType", opt.value)}
                       className={`flex items-center gap-2 p-2.5 rounded-lg border text-left transition-all text-xs ${
-                        editForm.serviceType === opt.value ? "border-[#0d4af5]/50 bg-[#0d4af5]/[0.06] text-white" : "border-[#1e1e2a] text-muted-foreground hover:border-border"
+                        editForm.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06] text-white" : "border-border text-muted-foreground hover:border-border"
                       }`}>
                       <span>{opt.icon}</span> {opt.label}
                     </button>
@@ -507,9 +507,9 @@ export default function PendingClientsPage() {
 
               {/* ═══ ACESSOS (read-only from submission) ═══ */}
               {sub && (
-                <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
+                <div className="rounded-xl border border-border bg-card p-4 space-y-3">
                   <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-                    <Shield size={10} className="text-[#0d4af5]" /> Acessos Informados pelo Cliente
+                    <Shield size={10} className="text-brand" /> Acessos Informados pelo Cliente
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
@@ -517,7 +517,7 @@ export default function PendingClientsPage() {
                       { label: "Instagram", login: sub.instagram_login, status: sub.instagram_status, icon: "📷" },
                       { label: "Google", login: sub.google_login, status: sub.google_status, icon: "🔍" },
                     ].map((acc) => (
-                      <div key={acc.label} className="p-3 rounded-lg bg-[#111113] border border-[#1e1e2a] space-y-1">
+                      <div key={acc.label} className="p-3 rounded-lg bg-card border border-border space-y-1">
                         <p className="text-xs text-muted-foreground font-medium flex items-center gap-1">{acc.icon} {acc.label}</p>
                         {acc.login ? (
                           <p className="text-xs text-foreground truncate">{acc.login}</p>
@@ -536,14 +536,14 @@ export default function PendingClientsPage() {
 
               {/* Observacoes */}
               {sub?.notes && (
-                <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4">
+                <div className="rounded-xl border border-border bg-card p-4">
                   <p className="text-xs text-muted-foreground font-medium mb-2">Observacoes do Cliente</p>
                   <p className="text-sm text-foreground whitespace-pre-wrap">{sub.notes}</p>
                 </div>
               )}
 
               {/* Review Checklist */}
-              <div className="rounded-xl border border-[#1e1e2a] bg-[#0f0f13] p-4 space-y-3">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-3">
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Checklist de Revisao</p>
                 {([
                   { key: "data" as const, label: "Dados pessoais e empresariais conferidos" },
@@ -552,7 +552,7 @@ export default function PendingClientsPage() {
                 ]).map(({ key, label }) => (
                   <label key={key} className="flex items-center gap-3 cursor-pointer group">
                     <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                      reviewChecks[key] ? "bg-[#0d4af5] border-[#0d4af5]" : "border-border group-hover:border-border"
+                      reviewChecks[key] ? "bg-primary border-brand" : "border-border group-hover:border-border"
                     }`} onClick={() => setReviewChecks((p) => ({ ...p, [key]: !p[key] }))}>
                       {reviewChecks[key] && <Check size={12} className="text-white" />}
                     </div>
@@ -562,12 +562,12 @@ export default function PendingClientsPage() {
               </div>
 
               {/* Bottom action bar */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#1e1e2a]">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                 <button onClick={handleReject} className="text-xs text-muted-foreground hover:text-red-400 transition-colors px-3 py-2">
                   Rejeitar
                 </button>
                 <button onClick={handleApprove} disabled={approving || !reviewChecks.data || !reviewChecks.access || !reviewChecks.docs}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-sm font-medium transition-colors disabled:opacity-50">
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-sm font-medium transition-colors disabled:opacity-50">
                   {approving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                   Confirmar e Ativar Cliente
                 </button>
@@ -580,12 +580,12 @@ export default function PendingClientsPage() {
       {/* ═══ LIGHTBOX ═══ */}
       {lightbox && (
         <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
-          <div className="max-w-4xl max-h-[90vh] overflow-auto rounded-xl border border-border bg-[#0f0f13] p-3" onClick={(e) => e.stopPropagation()}>
+          <div className="max-w-4xl max-h-[90vh] overflow-auto rounded-xl border border-border bg-card p-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3 px-1">
               <p className="text-xs text-muted-foreground">Documento</p>
               <div className="flex items-center gap-3">
                 <a href={lightbox} download target="_blank" rel="noopener noreferrer"
-                  className="text-xs text-[#0d4af5] hover:text-white transition-colors flex items-center gap-1">
+                  className="text-xs text-brand hover:text-white transition-colors flex items-center gap-1">
                   <Download size={10} /> Baixar
                 </a>
                 <a href={lightbox} target="_blank" rel="noopener noreferrer"
@@ -598,7 +598,7 @@ export default function PendingClientsPage() {
               </div>
             </div>
             {lightbox.match(/\.pdf$/i) ? (
-              <iframe src={lightbox} className="w-full h-[80vh] rounded-lg border border-[#1e1e2a]" />
+              <iframe src={lightbox} className="w-full h-[80vh] rounded-lg border border-border" />
             ) : (
               <img src={lightbox} alt="Documento" className="max-w-full max-h-[80vh] rounded-lg mx-auto" />
             )}

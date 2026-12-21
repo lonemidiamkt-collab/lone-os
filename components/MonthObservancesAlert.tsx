@@ -146,7 +146,7 @@ export default function MonthObservancesAlert({ year, month, nichos = [], uf, ci
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 mb-4">
       <div className="flex items-center gap-2 mb-3">
-        <Sparkles size={14} className="text-[#0d4af5]" />
+        <Sparkles size={14} className="text-brand" />
         <h3 className="text-sm font-semibold text-foreground">{headerTitle}</h3>
         <span className="text-[10px] text-muted-foreground">({filtered.length} {filtered.length === 1 ? "data" : "datas"})</span>
       </div>

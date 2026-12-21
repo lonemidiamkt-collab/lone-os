@@ -60,7 +60,7 @@ export default class KanbanErrorBoundary extends React.Component<Props, State> {
           <button
             type="button"
             onClick={this.reset}
-            className="mt-3 text-xs px-3 py-1.5 rounded-md bg-[#0d4af5] hover:bg-[#1a56ff] text-white font-medium transition-colors"
+            className="mt-3 text-xs px-3 py-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors"
           >
             Tentar novamente
           </button>

@@ -13,18 +13,19 @@ const config: Config = {
     extend: {
       colors: {
         /* Override zinc palette → Cyber-Dark (Black & Blue) */
+        /* zinc → neutros azul-marinho (telas legadas herdam o tema) */
         zinc: {
-          50:  "#f0f0f4",
-          100: "#dcdce4",
-          200: "#b0b0c0",
-          300: "#8a8a9e",
-          400: "#6a6a80",
-          500: "#4a4a5e",
-          600: "#333344",
-          700: "#222230",
-          800: "#141420",
-          900: "#0a0a10",
-          950: "#050508",
+          50:  "#F4EDE0",
+          100: "#E6E0D4",
+          200: "#C8C4BC",
+          300: "#A9AEBD",
+          400: "#8990A6",
+          500: "#6C7690",
+          600: "#3B4868",
+          700: "#26355A",
+          800: "#1A2A4B",
+          900: "#14213D",
+          950: "#0C1529",
         },
         background: "oklch(var(--background) / <alpha-value>)",
         foreground: "oklch(var(--foreground) / <alpha-value>)",
@@ -40,6 +41,7 @@ const config: Config = {
           DEFAULT: "oklch(var(--primary) / <alpha-value>)",
           foreground: "oklch(var(--primary-foreground) / <alpha-value>)",
         },
+        brand: "oklch(var(--brand) / <alpha-value>)",
         secondary: {
           DEFAULT: "oklch(var(--secondary) / <alpha-value>)",
           foreground: "oklch(var(--secondary-foreground) / <alpha-value>)",
@@ -112,7 +114,7 @@ const config: Config = {
       },
       fontFamily: {
         // Sistema existente — intacto
-        sans: ["Montserrat", "Inter", "ui-sans-serif", "sans-serif"],
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         // Design System v2
         inter:      ["var(--font-inter)", "ui-sans-serif", "sans-serif"],
         mono:       ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],

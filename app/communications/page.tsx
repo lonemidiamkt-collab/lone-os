@@ -17,8 +17,8 @@ const ROLE_COLORS: Record<string, string> = {
   admin: "text-primary bg-primary/15",
   manager: "text-primary bg-primary/15",
   traffic: "text-primary bg-primary/15",
-  social: "text-muted-foreground bg-[#111118]",
-  designer: "text-muted-foreground bg-[#111118]",
+  social: "text-muted-foreground bg-card",
+  designer: "text-muted-foreground bg-card",
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -231,7 +231,7 @@ export default function CommunicationsPage() {
             <button
               onClick={() => { setShowMessageSearch(!showMessageSearch); setMessageSearch(""); }}
               className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                showMessageSearch ? "bg-[#0d4af5]/10 text-[#0d4af5]" : "text-muted-foreground hover:text-foreground hover:bg-white/5"
+                showMessageSearch ? "bg-brand/10 text-brand" : "text-muted-foreground hover:text-foreground hover:bg-white/5"
               }`}
               title="Buscar mensagens"
             >
@@ -261,10 +261,10 @@ export default function CommunicationsPage() {
 
           {/* Pinned messages */}
           {channelPinned.length > 0 && (
-            <div className="px-5 py-2 border-b border-[#0d4af5]/10 bg-[#0d4af5]/[0.02]">
+            <div className="px-5 py-2 border-b border-brand/10 bg-brand/[0.02]">
               <div className="flex items-center gap-1.5 mb-1">
-                <Pin size={10} className="text-[#0d4af5]" />
-                <span className="text-[10px] text-[#0d4af5] font-medium">{channelPinned.length} fixada(s)</span>
+                <Pin size={10} className="text-brand" />
+                <span className="text-[10px] text-brand font-medium">{channelPinned.length} fixada(s)</span>
               </div>
               {channelPinned.slice(0, 2).map((msg) => (
                 <div key={msg.id} className="flex items-center gap-2 text-[10px] text-muted-foreground truncate">
@@ -309,19 +309,19 @@ export default function CommunicationsPage() {
                           {ROLE_LABELS[msgRole]}
                         </span>
                         <span className="text-xs text-muted-foreground/50">{msg.timestamp}</span>
-                        {isPinned && <Pin size={9} className="text-[#0d4af5]" />}
+                        {isPinned && <Pin size={9} className="text-brand" />}
                         {/* Actions */}
                         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => togglePin(msg.id)} title={isPinned ? "Desafixar" : "Fixar"} className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-[#0d4af5] hover:bg-[#0d4af5]/10 transition-all">
+                          <button onClick={() => togglePin(msg.id)} title={isPinned ? "Desafixar" : "Fixar"} className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-brand hover:bg-brand/10 transition-all">
                             <Pin size={9} />
                           </button>
-                          <button onClick={() => setReplyTo({ id: msg.id, user: msg.user, text: msg.text })} title="Responder" className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-[#0d4af5] hover:bg-[#0d4af5]/10 transition-all">
+                          <button onClick={() => setReplyTo({ id: msg.id, user: msg.user, text: msg.text })} title="Responder" className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-brand hover:bg-brand/10 transition-all">
                             <Reply size={9} />
                           </button>
                         </div>
                       </div>
                       {replyPart && (
-                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-white/[0.02] border-l-2 border-[#0d4af5]/30 ${isMe ? "mr-1" : "ml-1"}`}>
+                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-white/[0.02] border-l-2 border-brand/30 ${isMe ? "mr-1" : "ml-1"}`}>
                           {replyPart.replace("↩️ ", "")}
                         </div>
                       )}
@@ -346,18 +346,18 @@ export default function CommunicationsPage() {
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-xs text-muted-foreground font-medium">{msg.user}</span>
                         <span className="text-xs text-muted-foreground/50">{msg.timestamp}</span>
-                        {isPinned && <Pin size={9} className="text-[#0d4af5]" />}
+                        {isPinned && <Pin size={9} className="text-brand" />}
                         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => togglePin(msg.id)} title={isPinned ? "Desafixar" : "Fixar"} className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-[#0d4af5] hover:bg-[#0d4af5]/10 transition-all">
+                          <button onClick={() => togglePin(msg.id)} title={isPinned ? "Desafixar" : "Fixar"} className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-brand hover:bg-brand/10 transition-all">
                             <Pin size={9} />
                           </button>
-                          <button onClick={() => setReplyTo({ id: msg.id, user: msg.user, text: msg.text })} title="Responder" className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-[#0d4af5] hover:bg-[#0d4af5]/10 transition-all">
+                          <button onClick={() => setReplyTo({ id: msg.id, user: msg.user, text: msg.text })} title="Responder" className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-brand hover:bg-brand/10 transition-all">
                             <Reply size={9} />
                           </button>
                         </div>
                       </div>
                       {replyPart && (
-                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-white/[0.02] border-l-2 border-[#0d4af5]/30 ${isMe ? "mr-1" : "ml-1"}`}>
+                        <div className={`text-[10px] text-muted-foreground mb-0.5 px-3 py-1 rounded-lg bg-white/[0.02] border-l-2 border-brand/30 ${isMe ? "mr-1" : "ml-1"}`}>
                           {replyPart.replace("↩️ ", "")}
                         </div>
                       )}
@@ -376,10 +376,10 @@ export default function CommunicationsPage() {
 
           {/* Reply-to indicator */}
           {replyTo && (
-            <div className="px-5 py-2 border-t border-[#0d4af5]/10 bg-[#0d4af5]/[0.02] flex items-center gap-2">
-              <Reply size={12} className="text-[#0d4af5] shrink-0" />
+            <div className="px-5 py-2 border-t border-brand/10 bg-brand/[0.02] flex items-center gap-2">
+              <Reply size={12} className="text-brand shrink-0" />
               <div className="flex-1 min-w-0">
-                <span className="text-[10px] text-[#0d4af5] font-medium">Respondendo a {replyTo.user}</span>
+                <span className="text-[10px] text-brand font-medium">Respondendo a {replyTo.user}</span>
                 <p className="text-[10px] text-muted-foreground truncate">{replyTo.text}</p>
               </div>
               <button onClick={() => setReplyTo(null)} className="text-muted-foreground hover:text-foreground shrink-0">
@@ -456,7 +456,7 @@ export default function CommunicationsPage() {
             <div className="p-4">
               <Link
                 href={`/clients/${selectedClient.id}`}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#0d4af5]/10 text-[#0d4af5] text-xs font-medium border border-[#0d4af5]/20 hover:bg-[#0d4af5]/20 transition-all"
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-brand/10 text-brand text-xs font-medium border border-brand/20 hover:bg-brand/20 transition-all"
               >
                 Ver perfil completo <ChevronRight size={12} />
               </Link>

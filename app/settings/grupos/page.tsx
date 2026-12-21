@@ -128,7 +128,7 @@ export default function GruposPage() {
           <button onClick={load} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs hover:border-primary/30">
             <RefreshCw size={12} /> Recarregar
           </button>
-          <button onClick={save} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-xs font-medium disabled:opacity-50">
+          <button onClick={save} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium disabled:opacity-50">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Salvar
           </button>
         </div>
@@ -149,7 +149,7 @@ export default function GruposPage() {
               <select
                 value={sel[r.clientId] ?? ""}
                 onChange={(e) => setSel((s) => ({ ...s, [r.clientId]: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-brand/50"
               >
                 <option value="">— selecionar grupo —</option>
                 {sel[r.clientId] && !groups.some((g) => g.id === sel[r.clientId]) && (
@@ -162,13 +162,13 @@ export default function GruposPage() {
                 value={verba[r.clientId] ?? ""}
                 onChange={(e) => setVerba((s) => ({ ...s, [r.clientId]: e.target.value }))}
                 title="Verba mínima em R$ para alerta de saldo baixo. Vazio = usa o % global."
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-brand/50"
               />
               <select
                 value={dest[r.clientId] ?? "interno"}
                 onChange={(e) => setDest((s) => ({ ...s, [r.clientId]: e.target.value }))}
                 title="Para qual grupo os alertas operacionais deste cliente vão."
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-brand/50"
               >
                 <option value="interno">Interno</option>
                 <option value="cliente">Cliente</option>

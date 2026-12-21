@@ -38,11 +38,11 @@ const STATUS_OPTIONS: { value: ContentCard["status"]; label: string; color: stri
 ];
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: "text-[#0d4af5]",
-  manager: "text-[#0d4af5]",
-  traffic: "text-[#0d4af5]",
-  social: "text-[#0d4af5]",
-  designer: "text-[#3b6ff5]",
+  admin: "text-brand",
+  manager: "text-brand",
+  traffic: "text-brand",
+  social: "text-brand",
+  designer: "text-brand",
 };
 
 function timeAgo(iso: string): string {
@@ -65,7 +65,7 @@ function DrivePreviewFallback({ clientId, label }: { clientId: string; label: st
           href={client.driveLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[10px] text-[#0d4af5] hover:underline flex items-center gap-1"
+          className="text-[10px] text-brand hover:underline flex items-center gap-1"
         >
           <ExternalLink size={9} /> Acesse via Google Drive
         </a>
@@ -363,7 +363,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                     <button
                       type="button"
                       onClick={handleSaveBriefing}
-                      className="text-xs px-3 py-1.5 rounded-md bg-[#0d4af5] hover:bg-[#1a56ff] text-white font-medium transition-colors"
+                      className="text-xs px-3 py-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors"
                     >
                       Salvar
                     </button>
@@ -516,7 +516,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
                 href={card.imageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0d4af5]/[0.04] border border-[#0d4af5]/20 hover:border-[#0d4af5]/40 transition-all text-xs text-[#0d4af5]"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-brand/[0.04] border border-brand/20 hover:border-brand/40 transition-all text-xs text-brand"
               >
                 <ExternalLink size={12} /> Abrir arte no Drive
               </a>
@@ -526,7 +526,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => { approveContent(card.id, currentUser); onClose(); }}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0d4af5] text-white text-xs font-medium hover:bg-[#0d4af5]/80 transition-all shadow-[0_0_15px_rgba(10,52,245,0.3)] hover:shadow-[0_0_25px_rgba(10,52,245,0.5)]"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-brand/80 transition-all"
                 >
                   <CheckCircle size={14} /> Aprovar Arte
                 </button>
@@ -578,12 +578,12 @@ export default function ContentCardModal({ card, onClose }: Props) {
           return cl?.driveLink ? (
             <div className="px-6 py-3 border-t border-border">
               <a href={cl.driveLink} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-[#0d4af5]/[0.06] border border-[#0d4af5]/[0.15] hover:bg-[#0d4af5]/[0.12] hover:border-[#0d4af5]/[0.3] transition-all group">
-                <div className="w-9 h-9 rounded-lg bg-[#0d4af5]/15 flex items-center justify-center shrink-0 group-hover:bg-[#0d4af5]/25 transition-all">
-                  <ExternalLink size={16} className="text-[#0d4af5]" />
+                className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-brand/[0.06] border border-brand/[0.15] hover:bg-brand/[0.12] hover:border-brand/[0.3] transition-all group">
+                <div className="w-9 h-9 rounded-lg bg-brand/15 flex items-center justify-center shrink-0 group-hover:bg-brand/25 transition-all">
+                  <ExternalLink size={16} className="text-brand" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-[#0d4af5]">Abrir Drive — {cl.name}</p>
+                  <p className="text-sm font-medium text-brand">Abrir Drive — {cl.name}</p>
                   <p className="text-[10px] text-muted-foreground">Acesse logos, fotos e arquivos em alta resolucao</p>
                 </div>
               </a>
@@ -619,7 +619,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
           )}
           {/* Designer sees "Enviar Arte" instead */}
           {role === "designer" && !card.designerDeliveredAt && (
-            <span className="mr-auto text-xs text-[#0d4af5] flex items-center gap-1.5">
+            <span className="mr-auto text-xs text-brand flex items-center gap-1.5">
               <Upload size={12} /> Use o botao "Enviar Arte" no kanban
             </span>
           )}
@@ -645,7 +645,7 @@ export default function ContentCardModal({ card, onClose }: Props) {
           </Button>
           <Button
             onClick={handleSave}
-            className={`flex items-center gap-2 ${saved ? "bg-[#0d4af5] hover:bg-[#0d4af5]" : ""}`}
+            className={`flex items-center gap-2 ${saved ? "bg-primary hover:bg-primary" : ""}`}
           >
             <Save size={14} />
             {saved ? "Salvo!" : "Salvar alteracoes"}

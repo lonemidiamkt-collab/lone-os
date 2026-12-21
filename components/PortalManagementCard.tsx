@@ -165,7 +165,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
     <div className="card space-y-5">
       {/* Header */}
       <div className="flex items-center gap-2">
-        <ExternalLink size={14} className="text-[#0d4af5]" />
+        <ExternalLink size={14} className="text-brand" />
         <h3 className="font-semibold text-sm text-foreground">Portal do Cliente</h3>
         {active && (
           <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -184,7 +184,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
           <button
             onClick={() => callAction("generate-token")}
             disabled={uiState === "loading"}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] text-white text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
           >
             <Link2 size={13} />
             {uiState === "loading" ? "Gerando…" : "Ativar portal do cliente"}
@@ -292,7 +292,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
               <button
                 onClick={saveSettings}
                 disabled={savingSettings}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5] text-white text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
               >
                 {savingSettings ? "Salvando…" : settingsSaved
                   ? <><Check size={12} /> Salvo!</>
@@ -379,7 +379,7 @@ export default function PortalManagementCard({ client, onUpdate }: Props) {
           <button
             onClick={() => callAction("generate-token")}
             disabled={uiState === "loading"}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] text-white text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
           >
             <Link2 size={13} />
             {uiState === "loading" ? "Gerando…" : "Reativar com novo link"}

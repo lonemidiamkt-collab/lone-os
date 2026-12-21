@@ -365,7 +365,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
           >
             <FileCheck2 size={12} /> Anexar existente
           </button>
-          <button onClick={() => openForm()} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-xs font-medium transition-colors">
+          <button onClick={() => openForm()} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-xs font-medium transition-colors">
             <Plus size={12} /> Novo Contrato
           </button>
         </div>
@@ -387,7 +387,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
           {expiringContracts.map((c) => (
             <div key={c.id} className="flex items-center justify-between">
               <p className="text-xs text-foreground">V{c.version} — vence em <span className="text-amber-400 font-medium">{daysUntil(c.endDate)} dias</span> ({c.endDate})</p>
-              <button onClick={() => openForm(c)} className="text-[10px] px-2.5 py-1 rounded-lg bg-[#0d4af5]/10 text-[#0d4af5] border border-[#0d4af5]/20 hover:bg-[#0d4af5]/20 flex items-center gap-1">
+              <button onClick={() => openForm(c)} className="text-[10px] px-2.5 py-1 rounded-lg bg-brand/10 text-brand border border-brand/20 hover:bg-brand/20 flex items-center gap-1">
                 <RefreshCw size={10} /> Renovar
               </button>
             </div>
@@ -418,7 +418,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
       )}
 
       {/* Contract list */}
-      {loading ? <div className="flex justify-center py-10"><Loader2 size={20} className="text-[#0d4af5] animate-spin" /></div> : contracts.length === 0 ? (
+      {loading ? <div className="flex justify-center py-10"><Loader2 size={20} className="text-brand animate-spin" /></div> : contracts.length === 0 ? (
         <div className="text-center py-16 space-y-3">
           <FileText size={32} className="text-muted-foreground mx-auto" />
           <p className="text-sm text-muted-foreground">Nenhum contrato gerado</p>
@@ -439,8 +439,8 @@ export default function ContractGenerator({ client, currentUser }: Props) {
               <div key={c.id} className="rounded-xl border border-border bg-card p-4 space-y-3 transition-all">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${c.status === "active" ? "bg-emerald-500/15" : "bg-[#0d4af5]/10"}`}>
-                      {c.status === "active" ? <CheckCircle size={18} className="text-emerald-500" /> : <FileText size={18} className="text-[#0d4af5]" />}
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${c.status === "active" ? "bg-emerald-500/15" : "bg-brand/10"}`}>
+                      {c.status === "active" ? <CheckCircle size={18} className="text-emerald-500" /> : <FileText size={18} className="text-brand" />}
                     </div>
                     <div>
                       <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
@@ -464,8 +464,8 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                 <div className="flex items-center gap-2 flex-wrap">
                   {c.pdfUrl && (
                     <>
-                      <a href={c.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-[#0d4af5]/30 hover:text-[#0d4af5]"><Eye size={11} /> PDF</a>
-                      <a href={c.pdfUrl} download target="_blank" rel="noopener noreferrer" className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-[#0d4af5]/30 hover:text-[#0d4af5]"><Download size={11} /></a>
+                      <a href={c.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-brand/30 hover:text-brand"><Eye size={11} /> PDF</a>
+                      <a href={c.pdfUrl} download target="_blank" rel="noopener noreferrer" className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-brand/30 hover:text-brand"><Download size={11} /></a>
                     </>
                   )}
                   <button onClick={() => { setShowAudit(showAudit === c.id ? null : c.id); if (showAudit !== c.id) loadAudit(c.id); }}
@@ -478,7 +478,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                       value={signatoryByContract[c.id] ?? "ambos"}
                       onChange={(e) => setSignatoryByContract((prev) => ({ ...prev, [c.id]: e.target.value as "ambos" | "roberto" | "lucas" }))}
                       title="Quem assina pela LM neste contrato"
-                      className="bg-surface border border-border rounded-lg px-2 py-1.5 text-[11px] text-foreground outline-none focus:border-[#0d4af5]/50">
+                      className="bg-surface border border-border rounded-lg px-2 py-1.5 text-[11px] text-foreground outline-none focus:border-brand/50">
                       <option value="ambos">Assina: Lucas e Roberto</option>
                       <option value="roberto">Assina: só Roberto</option>
                       <option value="lucas">Assina: só Lucas</option>
@@ -494,13 +494,13 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                   {/* Upload do PDF assinado (pós D4Sign) OU ver o assinado se já subiu */}
                   {c.signedPdfPath ? (
                     <button onClick={() => handleViewSigned(c.signedPdfPath!)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5]/10 text-[#0d4af5] text-xs font-medium hover:bg-[#0d4af5]/20 border border-[#0d4af5]/20"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 text-brand text-xs font-medium hover:bg-brand/20 border border-brand/20"
                       title={`Assinado em ${c.signedAt ? new Date(c.signedAt).toLocaleDateString("pt-BR") : ""}${c.signedUploadedBy ? ` por ${c.signedUploadedBy}` : ""}`}>
                       <FileCheck2 size={11} /> Ver Assinado
                     </button>
                   ) : (
                     <button onClick={() => handleUploadSigned(c.id)} disabled={uploadingSignedId === c.id}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5]/10 text-[#0d4af5] text-xs font-medium hover:bg-[#0d4af5]/20 border border-[#0d4af5]/20 disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 text-brand text-xs font-medium hover:bg-brand/20 border border-brand/20 disabled:opacity-50"
                       title="Upload do PDF assinado pelo cliente (D4Sign) para fechar o contrato.">
                       {uploadingSignedId === c.id ? <Loader2 size={11} className="animate-spin" /> : <Upload size={11} />}
                       {uploadingSignedId === c.id ? "Enviando..." : "Upload Assinado"}
@@ -566,7 +566,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                           className="bg-card border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground outline-none" />
                       </div>
                       <button onClick={() => handleAddendum(c.id)} disabled={!addendumForm.description}
-                        className="w-full flex items-center justify-center gap-1 py-2 rounded-lg bg-[#0d4af5]/10 text-[#0d4af5] text-xs hover:bg-[#0d4af5]/20 border border-[#0d4af5]/20 disabled:opacity-50">
+                        className="w-full flex items-center justify-center gap-1 py-2 rounded-lg bg-brand/10 text-brand text-xs hover:bg-brand/20 border border-brand/20 disabled:opacity-50">
                         <Plus size={11} /> Registrar Adendo
                       </button>
                     </div>
@@ -597,8 +597,8 @@ export default function ContractGenerator({ client, currentUser }: Props) {
               )}
 
               {renewFrom && (
-                <div className="rounded-xl border border-[#0d4af5]/20 bg-[#0d4af5]/[0.03] p-3">
-                  <p className="text-xs text-[#0d4af5] flex items-center gap-1"><RefreshCw size={11} /> Renovacao do Contrato V{renewFrom.version} ({formatCurrency(renewFrom.monthlyValue)}/mes)</p>
+                <div className="rounded-xl border border-brand/20 bg-brand/[0.03] p-3">
+                  <p className="text-xs text-brand flex items-center gap-1"><RefreshCw size={11} /> Renovacao do Contrato V{renewFrom.version} ({formatCurrency(renewFrom.monthlyValue)}/mes)</p>
                 </div>
               )}
 
@@ -607,7 +607,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                 <div className="grid grid-cols-2 gap-2">
                   {([{ v: "assessoria_trafego", l: "Trafego", i: "🎯" }, { v: "assessoria_social", l: "Social", i: "📱" }, { v: "lone_growth", l: "Growth", i: "🚀" }, { v: "trafego_social_site", l: "Trafego+Social+Site", i: "🌐" }]).map((o) => (
                     <button key={o.v} onClick={() => setServiceType(o.v as typeof serviceType)}
-                      className={`p-2.5 rounded-lg border text-xs text-center transition-all ${serviceType === o.v ? "border-[#0d4af5]/50 bg-[#0d4af5]/10 text-white" : "border-border text-muted-foreground"}`}>{o.i} {o.l}</button>
+                      className={`p-2.5 rounded-lg border text-xs text-center transition-all ${serviceType === o.v ? "border-brand/50 bg-brand/10 text-white" : "border-border text-muted-foreground"}`}>{o.i} {o.l}</button>
                   ))}
                 </div>
                 {(serviceType === "assessoria_trafego" || serviceType === "lone_growth" || serviceType === "trafego_social_site") && !(nichoOverride ?? client.nicho)?.trim() && (
@@ -621,17 +621,17 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                 <div className="space-y-1.5">
                   <label className="text-xs text-muted-foreground font-medium flex items-center gap-1"><DollarSign size={10} /> Valor (R$)</label>
                   <input type="number" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0.00"
-                    className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50" />
+                    className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs text-muted-foreground font-medium flex items-center gap-1"><Calendar size={10} /> Inicio</label>
                   <input type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)}
-                    className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50" />
+                    className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs text-muted-foreground font-medium">Dia Pgto</label>
                   <input type="number" min={1} max={31} value={paymentDay} onChange={(e) => setPaymentDay(Number(e.target.value) || 10)}
-                    className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50" />
+                    className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
                 </div>
               </div>
 
@@ -639,11 +639,11 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                 <label className="text-xs text-muted-foreground font-medium flex items-center gap-1"><Clock size={10} /> Duracao</label>
                 <div className="flex gap-2">
                   {[3, 6, 12].map((m) => (
-                    <button key={m} onClick={() => setDuracao(m)} className={`flex-1 py-2 rounded-lg border text-xs transition-all ${duracao === m ? "border-[#0d4af5]/50 bg-[#0d4af5]/10 text-white" : "border-border text-muted-foreground"}`}>{m}m</button>
+                    <button key={m} onClick={() => setDuracao(m)} className={`flex-1 py-2 rounded-lg border text-xs transition-all ${duracao === m ? "border-brand/50 bg-brand/10 text-white" : "border-border text-muted-foreground"}`}>{m}m</button>
                   ))}
                   <button
                     onClick={() => { if ([3, 6, 12].includes(duracao)) setDuracao(5); }}
-                    className={`flex-1 py-2 rounded-lg border text-xs transition-all ${![3, 6, 12].includes(duracao) ? "border-[#0d4af5]/50 bg-[#0d4af5]/10 text-white" : "border-border text-muted-foreground"}`}
+                    className={`flex-1 py-2 rounded-lg border text-xs transition-all ${![3, 6, 12].includes(duracao) ? "border-brand/50 bg-brand/10 text-white" : "border-border text-muted-foreground"}`}
                   >
                     Personalizado
                   </button>
@@ -661,7 +661,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                         if (!isNaN(n) && n >= 1 && n <= 36) setDuracao(n);
                       }}
                       placeholder="Ex: 5"
-                      className="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                      className="mt-1 w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
                     />
                     <p className="text-[10px] text-muted-foreground mt-1">
                       Ex: cliente com primeiro mes cortesia → coloque 5 (a cobranca comeca no mes 2 ate o mes 6).
@@ -677,7 +677,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                     type="checkbox"
                     checked={hasRenewal}
                     onChange={(e) => setHasRenewal(e.target.checked)}
-                    className="w-4 h-4 accent-[#0d4af5]"
+                    className="w-4 h-4 accent-brand"
                   />
                   <span className="text-xs font-medium text-foreground">Tera reajuste apos os {duracao} meses iniciais?</span>
                 </label>
@@ -689,7 +689,7 @@ export default function ContractGenerator({ client, currentUser }: Props) {
                       value={renewalValue}
                       onChange={(e) => setRenewalValue(e.target.value)}
                       placeholder="0.00"
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
                     />
                     {renewalValue && Number(renewalValue) > 0 && Number(valor) > 0 && (
                       <p className="text-[10px] text-muted-foreground">
@@ -705,13 +705,13 @@ export default function ContractGenerator({ client, currentUser }: Props) {
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground font-medium flex items-center gap-1"><Mail size={10} /> E-mail Signatario</label>
                 <input type="email" value={signerEmail} onChange={(e) => setSignerEmail(e.target.value)} placeholder="email@cliente.com"
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50" />
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand/50" />
               </div>
 
               {valor && Number(valor) > 0 && (
-                <div className="rounded-xl border border-[#0d4af5]/20 bg-[#0d4af5]/[0.03] p-4 space-y-1">
+                <div className="rounded-xl border border-brand/20 bg-brand/[0.03] p-4 space-y-1">
                   <p className="text-sm text-foreground"><span className="font-medium">{client.nomeFantasia || client.name}</span></p>
-                  <p className="text-sm text-[#0d4af5] font-semibold">{formatCurrency(Number(valor))}/mes x {duracao}m = {formatCurrency(Number(valor) * duracao)}</p>
+                  <p className="text-sm text-brand font-semibold">{formatCurrency(Number(valor))}/mes x {duracao}m = {formatCurrency(Number(valor) * duracao)}</p>
                   <p className="text-[10px] text-muted-foreground">{dataInicio} a {addMonths(dataInicio, duracao)} | Pagamento dia {paymentDay}</p>
                 </div>
               )}
@@ -729,9 +729,9 @@ export default function ContractGenerator({ client, currentUser }: Props) {
             <div className="p-5 border-t border-border flex gap-2">
               <button onClick={() => { setShowForm(false); setPreviewUrl(null); setRenewFrom(null); }} className="btn-ghost flex-1 text-sm border border-border">Cancelar</button>
               <button onClick={handlePreview} disabled={!valor || Number(valor) <= 0}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-[#0d4af5]/20 text-[#0d4af5] text-sm hover:bg-[#0d4af5]/10 disabled:opacity-50 py-2.5"><Eye size={13} /> Preview</button>
+                className="flex-1 flex items-center justify-center gap-1.5 rounded-lg border border-brand/20 text-brand text-sm hover:bg-brand/10 disabled:opacity-50 py-2.5"><Eye size={13} /> Preview</button>
               <button onClick={handleGenerate} disabled={generating || !valor || Number(valor) <= 0}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-sm disabled:opacity-50 py-2.5">
+                className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-sm disabled:opacity-50 py-2.5">
                 {generating ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {generating ? "Gerando..." : renewFrom ? "Gerar Renovacao" : "Gerar PDF"}
               </button>
             </div>

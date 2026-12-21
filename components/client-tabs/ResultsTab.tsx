@@ -252,7 +252,7 @@ export default function ResultsTab({ client, currentUser, role }: Props) {
       {/* Aha! Moment button */}
       {waitingTTV && isAdmin && (
         <button onClick={handleAhaMoment} disabled={ahaSaving}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#0d4af5] to-[#3b6ff5] text-white text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 shadow-[0_4px_20px_rgba(10,52,245,0.3)]">
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-brand to-brand text-white text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
           {ahaSaving ? <Loader2 size={16} className="animate-spin" /> : <Star size={16} />}
           {ahaSaving ? "Registrando..." : `Aha! Momento — Marcar Primeiro Resultado (${daysSinceJoin} dias)`}
         </button>

@@ -79,14 +79,14 @@ function getSlaBadge(status: string, columnEnteredAt?: Record<string, string>, s
 }
 
 const SLA_STYLES = {
-  warning: "text-muted-foreground bg-[#111118] border-[#1e1e2a]",
+  warning: "text-muted-foreground bg-card border-border",
   critical: "text-red-500 bg-red-500/10 border-red-500/20",
 };
 
 const DEADLINE_BADGE: Record<string, { label: string; color: string }> = {
   overdue:  { label: "Vencido",  color: "bg-red-500/10 text-red-500 border-red-500/20" },
-  today:    { label: "Hoje",     color: "bg-[#111118] text-muted-foreground border-[#1e1e2a]" },
-  tomorrow: { label: "Amanhã",   color: "bg-[#111118] text-muted-foreground border-[#1e1e2a]" },
+  today:    { label: "Hoje",     color: "bg-card text-muted-foreground border-border" },
+  tomorrow: { label: "Amanhã",   color: "bg-card text-muted-foreground border-border" },
   soon:     { label: "Em breve", color: "bg-primary/15 text-primary border-primary/20" },
 };
 
@@ -94,7 +94,7 @@ const DEADLINE_BADGE: Record<string, { label: string; color: string }> = {
 
 const HEALTH_CONFIG: Record<string, { label: string; led: string; color: string; bg: string; border: string }> = {
   good:       { label: "On Fire",    led: "led led-healthy",  color: "text-primary",       bg: "bg-primary/5",    border: "border-primary/20" },
-  average:    { label: "Atenção",    led: "led led-attention", color: "text-muted-foreground",      bg: "bg-[#0a0a10]",     border: "border-[#1a1a22]" },
+  average:    { label: "Atenção",    led: "led led-attention", color: "text-muted-foreground",      bg: "bg-background",     border: "border-border" },
   at_risk:    { label: "Crítico",    led: "led led-critical",  color: "text-red-500",       bg: "bg-red-500/5",    border: "border-red-500/20" },
   onboarding: { label: "Onboarding", led: "led led-healthy",  color: "text-primary",       bg: "bg-primary/5",    border: "border-primary/20" },
 };
@@ -444,13 +444,13 @@ function PersonalDashboard({ userName, cards, clients, moodHistory }: PersonalDa
 
         {/* SLA alerts */}
         <div className={`rounded-xl p-4 border ${
-          slaAlerts.length > 0 ? "bg-[#0a0a10] border-[#1e1e2a]" : "bg-card border-border"
+          slaAlerts.length > 0 ? "bg-background border-border" : "bg-card border-border"
         }`}>
           <div className="flex items-center gap-2 mb-2">
             <AlertTriangle size={13} className={slaAlerts.length > 0 ? "text-muted-foreground" : "text-muted-foreground"} />
             <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Gargalos</span>
           </div>
-          <p className={`text-xl font-bold tracking-tight ${slaAlerts.length > 0 ? "text-[#c0c0cc]" : "text-muted-foreground"}`}>
+          <p className={`text-xl font-bold tracking-tight ${slaAlerts.length > 0 ? "text-foreground/80" : "text-muted-foreground"}`}>
             {slaAlerts.length}
           </p>
           <p className="text-[10px] text-muted-foreground">card(s) parado(s) 24h+</p>
@@ -569,7 +569,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
             <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Posts</span>
             <span className="text-[10px] text-muted-foreground font-medium">{postsNow}/{postsGoal}</span>
           </div>
-          <div className="h-1 bg-[#111118] rounded-full overflow-hidden">
+          <div className="h-1 bg-card rounded-full overflow-hidden">
             <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${postsPct}%` }} />
           </div>
         </div>
@@ -608,7 +608,7 @@ function ClientCard({ client, moodEntries, onboarding, onMood, onIdeas, onOpen36
       )}
 
       {/* Bottom actions */}
-      <div className="flex items-center justify-between pt-3 border-t border-[#1a1a22]/80">
+      <div className="flex items-center justify-between pt-3 border-t border-border">
         <div className="flex items-center gap-1">
           <button
             onClick={(e) => { e.stopPropagation(); onIdeas(client); }}
@@ -828,7 +828,7 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as ContentCard["priority"])}
                 className={`flex h-9 w-full rounded-md border px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                  priority === "critical" ? "border-red-500/50 bg-red-500/5" : priority === "high" ? "border-yellow-500/50 bg-[#0d4af5]/5" : "border-input bg-background"
+                  priority === "critical" ? "border-red-500/50 bg-red-500/5" : priority === "high" ? "border-yellow-500/50 bg-brand/5" : "border-input bg-background"
                 }`}
               >
                 <option value="low">Baixa</option>
@@ -883,13 +883,13 @@ function NewContentCardModal({ defaultDate, defaultClient, onClose }: NewContent
 
           {/* Drive link auto-recovered */}
           {selectedClient && (
-            <div className={`rounded-lg p-3 ${selectedClient.driveLink ? "bg-[#0d4af5]/[0.04] border border-[#0d4af5]/[0.1]" : "bg-amber-500/[0.04] border border-amber-500/[0.1]"}`}>
+            <div className={`rounded-lg p-3 ${selectedClient.driveLink ? "bg-brand/[0.04] border border-brand/[0.1]" : "bg-amber-500/[0.04] border border-amber-500/[0.1]"}`}>
               {selectedClient.driveLink ? (
                 <div className="flex items-center gap-2">
-                  <CheckCircle size={12} className="text-[#0d4af5] shrink-0" />
-                  <p className="text-[10px] text-[#0d4af5] font-medium">Link do Drive recuperado do cadastro</p>
+                  <CheckCircle size={12} className="text-brand shrink-0" />
+                  <p className="text-[10px] text-brand font-medium">Link do Drive recuperado do cadastro</p>
                   <a href={selectedClient.driveLink} target="_blank" rel="noopener noreferrer"
-                    className="text-[10px] text-muted-foreground hover:text-[#0d4af5] ml-auto flex items-center gap-1">
+                    className="text-[10px] text-muted-foreground hover:text-brand ml-auto flex items-center gap-1">
                     Abrir <ExternalLink size={9} />
                   </a>
                 </div>
@@ -996,13 +996,13 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
     <div className="fixed inset-0 z-[200] flex items-center justify-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-2xl mx-4 bg-background border border-white/[0.06] rounded-2xl shadow-[0_8px_40px_rgba(0,0,0,0.5)] animate-fade-in overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="h-px w-full bg-gradient-to-r from-transparent via-[#0d4af5]/20 to-transparent shrink-0" />
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-brand/20 to-transparent shrink-0" />
 
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <Layers size={18} className="text-[#0d4af5]" />
+                <Layers size={18} className="text-brand" />
                 Criacao em Batch
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -1019,14 +1019,14 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
             <div className="space-y-1.5">
               <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Cliente</label>
               <select value={clientId} onChange={(e) => setClientId(e.target.value)}
-                className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none">
+                className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none">
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
               <label className="text-[10px] text-muted-foreground uppercase tracking-wider">Prioridade (todos)</label>
               <select value={priority} onChange={(e) => setPriority(e.target.value as ContentCard["priority"])}
-                className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none">
+                className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2.5 text-xs text-foreground focus:border-brand/50 outline-none">
                 <option value="low">Baixa</option>
                 <option value="medium">Media</option>
                 <option value="high">Alta</option>
@@ -1037,7 +1037,7 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
 
           {/* Drive link indicator */}
           {selectedClient && (
-            <div className={`rounded-lg px-3 py-2 text-[10px] ${selectedClient.driveLink ? "bg-[#0d4af5]/[0.04] border border-[#0d4af5]/[0.1] text-[#0d4af5]" : "bg-amber-500/[0.04] border border-amber-500/[0.1] text-amber-400"}`}>
+            <div className={`rounded-lg px-3 py-2 text-[10px] ${selectedClient.driveLink ? "bg-brand/[0.04] border border-brand/[0.1] text-brand" : "bg-amber-500/[0.04] border border-amber-500/[0.1] text-amber-400"}`}>
               {selectedClient.driveLink ? (
                 <span className="flex items-center gap-1.5">
                   <CheckCircle size={10} /> Drive do cliente vinculado automaticamente
@@ -1063,24 +1063,24 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
                   value={row.title}
                   onChange={(e) => updateRow(row.id, "title", e.target.value)}
                   placeholder={`Card ${i + 1}...`}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand/50 outline-none"
                 />
                 <select
                   value={row.format}
                   onChange={(e) => updateRow(row.id, "format", e.target.value)}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-brand/50 outline-none"
                 >
                   {["Post", "Reels", "Story", "Carrossel", "BTS"].map((f) => <option key={f}>{f}</option>)}
                 </select>
                 <input
                   type="date" value={row.dueDate}
                   onChange={(e) => updateRow(row.id, "dueDate", e.target.value)}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-brand/50 outline-none"
                 />
                 <input
                   type="time" value={row.dueTime}
                   onChange={(e) => updateRow(row.id, "dueTime", e.target.value)}
-                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-[#0d4af5]/50 outline-none"
+                  className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-2 text-xs text-foreground focus:border-brand/50 outline-none"
                 />
                 <button
                   onClick={() => removeRow(row.id)}
@@ -1103,7 +1103,7 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
               {filledRows.length} card(s) preenchido(s) de {rows.length} total
             </span>
             {selectedClient && (
-              <span className="text-xs text-[#0d4af5]">→ {selectedClient.name}</span>
+              <span className="text-xs text-brand">→ {selectedClient.name}</span>
             )}
           </div>
         </div>
@@ -1114,7 +1114,7 @@ function BatchCreateModal({ clients, onClose }: { clients: Client[]; onClose: ()
             Cancelar
           </button>
           <button onClick={handleSubmit} disabled={filledRows.length === 0}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0d4af5] text-white text-xs font-semibold hover:bg-[#0d4af5]/80 transition-all disabled:opacity-30">
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-brand/80 transition-all disabled:opacity-30">
             <Layers size={12} /> Criar {filledRows.length} Card(s)
           </button>
         </div>
@@ -1449,7 +1449,7 @@ function AccessTab({ clients, clientAccess, onSave, isAdmin }: AccessTabProps) {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground text-center py-3 border border-dashed border-[#1a1a22] rounded-lg">
+              <p className="text-xs text-muted-foreground text-center py-3 border border-dashed border-border rounded-lg">
                 Nenhum acesso cadastrado ainda. Clique em "Preencher Acessos" para adicionar.
               </p>
             )}
@@ -1735,7 +1735,7 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                 )}
                 <div className="p-3">
                   {card.requestedByTraffic && (
-                    <div className="flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded-md border mb-2 text-[#3b6ff5] bg-[#3b6ff5]/10 border-[#3b6ff5]/20">
+                    <div className="flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded-md border mb-2 text-brand bg-brand/10 border-brand/20">
                       <Zap size={10} />
                       Solicitação Tráfego · {card.requestedByTraffic}
                     </div>
@@ -1794,13 +1794,13 @@ function KanbanByClient({ clients, allClients, contentCards, designRequests, onC
                     {card.designerDeliveredAt && !card.socialConfirmedAt && (
                       <button
                         onClick={(e) => { e.stopPropagation(); onConfirmArt(card); }}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d4af5]/15 text-[#0d4af5] hover:bg-[#0d4af5]/25 transition-colors flex items-center gap-0.5"
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-brand/15 text-brand hover:bg-brand/25 transition-colors flex items-center gap-0.5"
                       >
                         <CheckCircle size={9} /> Confirmar Arte
                       </button>
                     )}
                     {card.socialConfirmedAt && (
-                      <span className="text-[10px] text-[#0d4af5] flex items-center gap-0.5">
+                      <span className="text-[10px] text-brand flex items-center gap-0.5">
                         <CheckCircle size={9} /> Confirmado
                       </span>
                     )}
@@ -2290,7 +2290,7 @@ export default function SocialPage() {
                 <select
                   value={adminWorkspace}
                   onChange={(e) => setAdminWorkspace(e.target.value)}
-                  className="bg-card border border-border rounded-lg px-4 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5] appearance-none cursor-pointer pr-8"
+                  className="bg-card border border-border rounded-lg px-4 py-2 text-sm text-foreground outline-none focus:border-brand appearance-none cursor-pointer pr-8"
                 >
                   <option value="Todos">Visao Geral</option>
                   {workspaceOptions.map((name) => (
@@ -2317,7 +2317,7 @@ export default function SocialPage() {
           {!isReadOnly && (
             <button
               onClick={() => setNewCardDate(new Date().toISOString().slice(0, 10))}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-sm font-medium transition-all shrink-0 shadow-[0_0_20px_rgba(13,74,245,0.15)]"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-all shrink-0"
             >
               <Plus size={14} /> Novo Conteúdo
             </button>
@@ -2364,7 +2364,7 @@ export default function SocialPage() {
                 {badge !== undefined && badge > 0 && (
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold tabular-nums ${
                     isApprovalTab
-                      ? "bg-[#0d4af5]/20 text-[#3b6ff5] shadow-[0_0_8px_rgba(10,52,245,0.3)]"
+                      ? "bg-brand/20 text-brand"
                       : "bg-muted text-muted-foreground"
                   }`}>
                     {badge}
@@ -2401,10 +2401,10 @@ export default function SocialPage() {
                   </div>
                 )}
                 {urgentClients.length > 0 && (
-                  <div className="flex items-center gap-3 bg-[#0a0a10] border border-[#1a1a22] rounded-lg px-4 py-2.5">
+                  <div className="flex items-center gap-3 bg-background border border-border rounded-lg px-4 py-2.5">
                     <AlertTriangle size={13} className="text-muted-foreground shrink-0" />
                     <p className="text-xs text-muted-foreground">
-                      <span className="text-[#c0c0cc] font-medium">{urgentClients.length} cliente(s)</span> sem movimentação há +48h
+                      <span className="text-foreground/80 font-medium">{urgentClients.length} cliente(s)</span> sem movimentação há +48h
                     </p>
                   </div>
                 )}
@@ -2425,7 +2425,7 @@ export default function SocialPage() {
                   className={`rounded-xl p-4 border transition-all text-left ${
                     healthFilter === stat.key
                       ? "bg-primary/5 border-primary/30"
-                      : "bg-card border-border hover:border-[#1e1e2a]"
+                      : "bg-card border-border hover:border-border"
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-2">
@@ -2548,7 +2548,7 @@ export default function SocialPage() {
               <QuickTaskBar clients={filteredClients} />
               <button
                 onClick={() => setShowBatchCreate(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-white/[0.06] text-muted-foreground hover:text-foreground hover:border-[#0d4af5]/30 transition-all shrink-0"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-white/[0.06] text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all shrink-0"
               >
                 <Layers size={13} /> Batch ({">"}5 cards)
               </button>
@@ -2642,7 +2642,7 @@ export default function SocialPage() {
                   </div>
 
                   {pct === 100 && (
-                    <div className="mb-4 p-3 bg-[#111118] border border-primary/20 rounded-lg text-center">
+                    <div className="mb-4 p-3 bg-card border border-primary/20 rounded-lg text-center">
                       <p className="text-sm font-semibold text-primary">🎉 Onboarding concluído!</p>
                       <p className="text-xs text-primary/70 mt-0.5">Todas as etapas foram finalizadas.</p>
                     </div>
@@ -2663,8 +2663,8 @@ export default function SocialPage() {
                           </span>
                           {item.completed && item.completedBy && (
                             <div className="flex items-center gap-2 mt-1.5">
-                              <div className="w-5 h-5 rounded-full bg-[#0d4af5]/15 flex items-center justify-center shrink-0">
-                                <span className="text-[8px] font-bold text-[#0d4af5]">
+                              <div className="w-5 h-5 rounded-full bg-brand/15 flex items-center justify-center shrink-0">
+                                <span className="text-[8px] font-bold text-brand">
                                   {item.completedBy.split(" ").map((w: string) => w[0]).join("").slice(0, 2)}
                                 </span>
                               </div>
@@ -2714,10 +2714,10 @@ export default function SocialPage() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {socialPerformanceScores.map((score) => {
-                    const meterColor = score.level === "excellent" ? "bg-[#0d4af5]" : score.level === "good" ? "bg-primary" : score.level === "warning" ? "bg-[#3b6ff5]" : "bg-red-500";
-                    const meterBg = score.level === "excellent" ? "bg-[#0d4af5]/10 border-[#0d4af5]/20" : score.level === "good" ? "bg-primary/10 border-primary/20" : score.level === "warning" ? "bg-[#0d4af5]/10 border-[#0d4af5]/15" : "bg-red-500/10 border-red-500/20";
+                    const meterColor = score.level === "excellent" ? "bg-primary" : score.level === "good" ? "bg-primary" : score.level === "warning" ? "bg-primary/90" : "bg-red-500";
+                    const meterBg = score.level === "excellent" ? "bg-brand/10 border-brand/20" : score.level === "good" ? "bg-primary/10 border-primary/20" : score.level === "warning" ? "bg-brand/10 border-brand/15" : "bg-red-500/10 border-red-500/20";
                     const levelLabel = score.level === "excellent" ? "Excelente" : score.level === "good" ? "Bom" : score.level === "warning" ? "Atenção" : "Reunião Necessária";
-                    const levelColor = score.level === "excellent" ? "text-[#0d4af5]" : score.level === "good" ? "text-primary" : score.level === "warning" ? "text-[#3b6ff5]" : "text-red-500";
+                    const levelColor = score.level === "excellent" ? "text-brand" : score.level === "good" ? "text-primary" : score.level === "warning" ? "text-brand" : "text-red-500";
                     return (
                       <div key={score.socialMedia} className={`border rounded-xl p-4 ${meterBg}`}>
                         <div className="flex items-center justify-between mb-3">
@@ -2737,7 +2737,7 @@ export default function SocialPage() {
                           {score.clientBreakdown.map((cb) => (
                             <div key={cb.clientId} className="flex items-center justify-between text-xs">
                               <span className="text-foreground">{cb.clientName}</span>
-                              <span className={cb.rate >= 80 ? "text-[#0d4af5]" : cb.rate >= 70 ? "text-[#3b6ff5]" : "text-red-500"}>
+                              <span className={cb.rate >= 80 ? "text-brand" : cb.rate >= 70 ? "text-brand" : "text-red-500"}>
                                 {cb.delivered}/{cb.goal} ({cb.rate}%)
                               </span>
                             </div>
@@ -2751,8 +2751,8 @@ export default function SocialPage() {
                           </div>
                         )}
                         {score.level === "warning" && (
-                          <div className="mt-3 p-2 bg-[#0d4af5]/10 border border-[#0d4af5]/15 rounded-lg">
-                            <p className="text-xs text-[#3b6ff5] font-medium flex items-center gap-1">
+                          <div className="mt-3 p-2 bg-brand/10 border border-brand/15 rounded-lg">
+                            <p className="text-xs text-brand font-medium flex items-center gap-1">
                               <AlertTriangle size={12} /> Performance em 70-80% — monitorar
                             </p>
                           </div>
@@ -2802,7 +2802,7 @@ export default function SocialPage() {
                         <span className="text-foreground">{col.title}</span>
                         <span className="text-muted-foreground">{count} ({pct}%)</span>
                       </div>
-                      <div className="h-1.5 bg-[#111118] rounded-full overflow-hidden">
+                      <div className="h-1.5 bg-card rounded-full overflow-hidden">
                         <div className="h-full rounded-full transition-all bg-primary" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
@@ -2830,7 +2830,7 @@ export default function SocialPage() {
                           <span className="text-foreground font-medium">{client.name}</span>
                           <span className={pct >= 80 ? "text-primary" : "text-muted-foreground"}>{postsNow}/{goal}</span>
                         </div>
-                        <div className="h-1.5 bg-[#111118] rounded-full overflow-hidden">
+                        <div className="h-1.5 bg-card rounded-full overflow-hidden">
                           <div className="h-full rounded-full transition-all bg-primary" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
@@ -2930,7 +2930,7 @@ export default function SocialPage() {
                     </div>
                   )}
                   {dueToday.length > 0 && (
-                    <div className="p-3 bg-[#0a0a10] border border-[#1a1a22] rounded-lg">
+                    <div className="p-3 bg-background border border-border rounded-lg">
                       <p className="text-xs font-semibold text-muted-foreground mb-2">Vencem hoje ({dueToday.length})</p>
                       {dueToday.map((c) => (
                         <button key={c.id} onClick={() => setSelectedCard(c)} className="block text-xs text-muted-foreground hover:text-foreground text-left mb-1">
@@ -2996,7 +2996,7 @@ function SocialChg({ value, invert }: { value: number; invert?: boolean }) {
   const isGood = invert ? !isPositive : isPositive;
   if (isNeutral) return <span className="text-xs text-muted-foreground">0%</span>;
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-[#0d4af5]" : "text-red-500"}`}>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-medium ${isGood ? "text-brand" : "text-red-500"}`}>
       {isPositive ? "+" : ""}{value.toFixed(1)}%
     </span>
   );
@@ -3004,7 +3004,7 @@ function SocialChg({ value, invert }: { value: number; invert?: boolean }) {
 
 function SocialMBox({ label, value, change }: { label: string; value: string | number; change?: number }) {
   return (
-    <div className="bg-[#0c0c12] border border-[#1e1e2a] rounded-lg p-3">
+    <div className="bg-background border border-border rounded-lg p-3">
       <p className="text-xs text-muted-foreground mb-1">{label}</p>
       <div className="flex items-end justify-between gap-2">
         <p className="text-lg font-bold text-foreground">{value}</p>
@@ -3099,7 +3099,7 @@ function SocialReportsTab({
                     <p className="text-xs text-muted-foreground">{card.clientName} · {card.format}</p>
                   </div>
                   {approval?.status === "approved" ? (
-                    <span className="text-xs text-[#0d4af5] font-medium">Aprovado</span>
+                    <span className="text-xs text-brand font-medium">Aprovado</span>
                   ) : approval?.status === "rejected" ? (
                     <span className="text-xs text-red-500 font-medium">Recusado: {approval.reason}</span>
                   ) : rejectCardId === card.id ? (
@@ -3125,7 +3125,7 @@ function SocialReportsTab({
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => doApprove(card.id, currentUser)}
-                        className="text-xs bg-[#0d4af5]/15 text-[#0d4af5] px-3 py-1.5 rounded-lg hover:bg-[#0d4af5]/30 transition-colors font-medium"
+                        className="text-xs bg-brand/15 text-brand px-3 py-1.5 rounded-lg hover:bg-brand/30 transition-colors font-medium"
                       >
                         Aprovar
                       </button>
@@ -3447,8 +3447,8 @@ function MonthlyDeliveriesTab({
       {filteredScores.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredScores.map((score) => {
-            const meterColor = score.level === "excellent" ? "bg-[#0d4af5]" : score.level === "good" ? "bg-primary" : score.level === "warning" ? "bg-[#3b6ff5]" : "bg-red-500";
-            const levelColor = score.level === "excellent" ? "text-[#0d4af5]" : score.level === "good" ? "text-primary" : score.level === "warning" ? "text-[#3b6ff5]" : "text-red-500";
+            const meterColor = score.level === "excellent" ? "bg-primary" : score.level === "good" ? "bg-primary" : score.level === "warning" ? "bg-primary/90" : "bg-red-500";
+            const levelColor = score.level === "excellent" ? "text-brand" : score.level === "good" ? "text-primary" : score.level === "warning" ? "text-brand" : "text-red-500";
             const levelLabel = score.level === "excellent" ? "Excelente" : score.level === "good" ? "Bom" : score.level === "warning" ? "Atenção — Monitorar" : "Crítico — Agendar Reunião";
             return (
               <div key={score.socialMedia} className="bg-card border border-border rounded-xl p-5">
@@ -3479,7 +3479,7 @@ function MonthlyDeliveriesTab({
         </div>
         <div className="bg-card border border-border rounded-xl p-4 text-center">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Taxa</p>
-          <p className={`text-2xl font-bold ${overallRate >= 80 ? "text-[#0d4af5]" : overallRate >= 70 ? "text-[#3b6ff5]" : "text-red-500"}`}>{overallRate}%</p>
+          <p className={`text-2xl font-bold ${overallRate >= 80 ? "text-brand" : overallRate >= 70 ? "text-brand" : "text-red-500"}`}>{overallRate}%</p>
         </div>
       </div>
 
@@ -3490,8 +3490,8 @@ function MonthlyDeliveriesTab({
           <div className="bg-card border border-border rounded-xl p-10 text-center text-muted-foreground text-sm">Nenhum dado de entregas para este mês.</div>
         )}
         {filteredReports.map((report) => {
-          const rateColor = report.completionRate >= 80 ? "text-[#0d4af5]" : report.completionRate >= 70 ? "text-[#3b6ff5]" : "text-red-500";
-          const barColor = report.completionRate >= 80 ? "bg-[#0d4af5]" : report.completionRate >= 70 ? "bg-[#3b6ff5]" : "bg-red-500";
+          const rateColor = report.completionRate >= 80 ? "text-brand" : report.completionRate >= 70 ? "text-brand" : "text-red-500";
+          const barColor = report.completionRate >= 80 ? "bg-primary" : report.completionRate >= 70 ? "bg-primary/90" : "bg-red-500";
           return (
             <div key={report.id} className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">

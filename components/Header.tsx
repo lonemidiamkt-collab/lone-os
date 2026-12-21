@@ -85,7 +85,7 @@ export default function Header({ title, subtitle }: HeaderProps) {
 
       {/* Search */}
       <div className="relative">
-        <div className="flex items-center gap-2 bg-muted rounded-xl px-3 py-2 w-52 border border-border focus-within:border-primary/50 focus-within:shadow-[0_0_20px_rgba(10,52,245,0.1)] transition-all">
+        <div className="flex items-center gap-2 bg-muted rounded-xl px-3 py-2 w-52 border border-border focus-within:border-primary/50 transition-all">
           <Search size={13} className="text-muted-foreground shrink-0" />
           <input
             className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none w-full"
@@ -284,7 +284,7 @@ function NotifFilterTabs({ notifications }: { notifications: AppNotification[] }
                 }`}
               >
                 <div className="mt-1.5">
-                  <div className={`w-1.5 h-1.5 rounded-full ${!notif.read ? "bg-primary shadow-[0_0_6px_rgba(10,52,245,0.5)]" : "bg-muted"}`} />
+                  <div className={`w-1.5 h-1.5 rounded-full ${!notif.read ? "bg-primary" : "bg-muted"}`} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">

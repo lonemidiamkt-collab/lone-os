@@ -420,8 +420,8 @@ export default function GoalsPage() {
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             {!presentationMode && (
-              <div className="w-10 h-10 rounded-xl bg-[#0d4af5]/10 flex items-center justify-center">
-                <Target size={20} className="text-[#0d4af5]" />
+              <div className="w-10 h-10 rounded-xl bg-brand/10 flex items-center justify-center">
+                <Target size={20} className="text-brand" />
               </div>
             )}
             <div>
@@ -439,7 +439,7 @@ export default function GoalsPage() {
             {isAdmin && (
               <button onClick={() => setShowOKRManager(!showOKRManager)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                  showOKRManager ? "bg-[#0d4af5]/10 text-[#0d4af5] border-[#0d4af5]/20" : "border-border text-muted-foreground hover:text-white"
+                  showOKRManager ? "bg-brand/10 text-brand border-brand/20" : "border-border text-muted-foreground hover:text-white"
                 }`}>
                 <Settings size={12} /> Gerenciar Metas
               </button>
@@ -455,7 +455,7 @@ export default function GoalsPage() {
                     onClick={() => switchPeriod(tv.key)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
                       active
-                        ? "bg-[#0d4af5] text-white shadow-[0_2px_8px_rgba(10,52,245,0.25)]"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -477,14 +477,14 @@ export default function GoalsPage() {
                   <ChevronDown size={12} className="text-muted-foreground" />
                 </button>
                 {showMonthPicker && (
-                  <div className="absolute top-full right-0 mt-1 bg-[#111118] border border-border rounded-xl p-2 z-50 grid grid-cols-3 gap-1 animate-fade-in shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+                  <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl p-2 z-50 grid grid-cols-3 gap-1 animate-fade-in shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
                     {MONTHS.map((m, i) => (
                       <button
                         key={m}
                         onClick={() => switchPeriod("mensal", i)}
                         className={`px-3 py-1.5 rounded-lg text-xs transition-all ${
                           i === selectedMonth
-                            ? "bg-[#0d4af5] text-white"
+                            ? "bg-primary text-primary-foreground"
                             : "text-muted-foreground hover:text-white hover:bg-muted"
                         }`}
                       >
@@ -504,7 +504,7 @@ export default function GoalsPage() {
                     onClick={() => switchPeriod("trimestral", undefined, q)}
                     className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                       q === selectedQuarter
-                        ? "bg-[#0d4af5] text-white shadow-[0_2px_8px_rgba(10,52,245,0.25)]"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -521,26 +521,26 @@ export default function GoalsPage() {
             <div className="relative">
               <button
                 onClick={() => setShowExportMenu(!showExportMenu)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-[#0d4af5]/30 transition-all"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-brand/30 transition-all"
               >
                 <Download size={13} />
                 Relatorio
               </button>
               {showExportMenu && (
-                <div className="absolute top-full right-0 mt-1 bg-[#111118] border border-border rounded-xl p-1.5 z-50 w-52 animate-fade-in shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+                <div className="absolute top-full right-0 mt-1 bg-card border border-border rounded-xl p-1.5 z-50 w-52 animate-fade-in shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
                   <button
                     onClick={handleExportPDF}
                     disabled={exporting}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted hover:text-white transition-all disabled:opacity-40"
                   >
-                    <Download size={13} className="text-[#0d4af5]" />
+                    <Download size={13} className="text-brand" />
                     {exporting ? "Gerando..." : "Exportar PDF"}
                   </button>
                   <button
                     onClick={togglePresentation}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted hover:text-white transition-all"
                   >
-                    <Monitor size={13} className="text-[#0d4af5]" />
+                    <Monitor size={13} className="text-brand" />
                     Modo Apresentacao
                   </button>
                 </div>
@@ -568,11 +568,11 @@ export default function GoalsPage() {
               <h2 className="text-sm font-semibold text-foreground">
                 Progresso Geral — {periodLabel}
               </h2>
-              <span className="text-2xl font-bold text-[#0d4af5] tabular-nums">{overallProgress}%</span>
+              <span className="text-2xl font-bold text-brand tabular-nums">{overallProgress}%</span>
             </div>
             <div className="w-full h-3 rounded-full bg-card overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#0d4af5] to-[#3b6ff5] transition-all duration-700"
+                className="h-full rounded-full bg-gradient-to-r from-brand to-brand transition-all duration-700"
                 style={{ width: `${overallProgress}%` }}
               />
             </div>
@@ -581,7 +581,7 @@ export default function GoalsPage() {
           {/* Company OKRs */}
           <div className="space-y-3">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <BarChart2 size={14} className="text-[#0d4af5]" />
+              <BarChart2 size={14} className="text-brand" />
               OKRs da Empresa
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -624,7 +624,7 @@ export default function GoalsPage() {
           {/* Team OKRs */}
           <div className="space-y-3">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Users size={14} className="text-[#0d4af5]" />
+              <Users size={14} className="text-brand" />
               OKRs por Equipe
             </h2>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -679,7 +679,7 @@ export default function GoalsPage() {
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_400px] gap-6">
             <div className="card p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                <TrendingUp size={14} className="text-[#0d4af5]" />
+                <TrendingUp size={14} className="text-brand" />
                 Evolucao de OKRs (%) — {periodLabel}
               </h3>
               <div className={presentationMode ? "h-[350px]" : "h-[250px]"}>
@@ -714,7 +714,7 @@ export default function GoalsPage() {
 
             <div className="card p-4">
               <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                <Users size={14} className="text-[#0d4af5]" />
+                <Users size={14} className="text-brand" />
                 Metas Individuais
               </h3>
               <div className="space-y-3">
@@ -768,7 +768,7 @@ export default function GoalsPage() {
                     <button key={tab.key} onClick={() => setActiveLayer(tab.key)}
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-all duration-200 ${
                         activeLayer === tab.key
-                          ? "bg-[#0d4af5] text-white shadow-[0_2px_8px_rgba(13,74,245,0.25)]"
+                          ? "bg-primary text-primary-foreground"
                           : "text-muted-foreground hover:text-foreground"
                       }`}>
                       <Icon size={12} /> {tab.label}
@@ -792,8 +792,8 @@ export default function GoalsPage() {
             {/* AI Feedback Card */}
             <div className="card-glow p-6">
               <div className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-[#0d4af5]/10 flex items-center justify-center shrink-0">
-                  <Brain size={18} className="text-[#0d4af5]" />
+                <div className="w-10 h-10 rounded-xl bg-brand/10 flex items-center justify-center shrink-0">
+                  <Brain size={18} className="text-brand" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
@@ -833,8 +833,8 @@ export default function GoalsPage() {
                   </div>
 
                   {/* Suggestion */}
-                  <div className="mt-3 p-3 rounded-xl bg-[#0d4af5]/[0.04] border border-[#0d4af5]/[0.08]">
-                    <p className="text-[10px] text-[#3b6ff5] uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
+                  <div className="mt-3 p-3 rounded-xl bg-brand/[0.04] border border-brand/[0.08]">
+                    <p className="text-[10px] text-brand uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
                       <Zap size={10} /> Recomendacao
                     </p>
                     <p className="text-xs text-foreground">{feedback.suggestion}</p>
@@ -879,7 +879,7 @@ export default function GoalsPage() {
             {deltas.length > 0 && (
               <div className="space-y-3">
                 <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                  <TrendingUp size={12} className="text-[#0d4af5]" />
+                  <TrendingUp size={12} className="text-brand" />
                   Evolucao vs Periodo Anterior ({previousSnapshot?.period ?? "—"})
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
@@ -927,7 +927,7 @@ export default function GoalsPage() {
                   return (
                     <div key={kpi.label} className={`card p-5 ${!isGood ? "border-amber-500/[0.15]" : ""}`}>
                       <div className="flex items-center gap-2 mb-3">
-                        <Icon size={14} className={isGood ? "text-[#0d4af5]" : "text-amber-400"} />
+                        <Icon size={14} className={isGood ? "text-brand" : "text-amber-400"} />
                         <span className="text-[10px] text-muted-foreground uppercase tracking-wider">{kpi.label}</span>
                       </div>
                       <div className="flex items-end gap-1.5">
@@ -939,7 +939,7 @@ export default function GoalsPage() {
                       {kpi.label !== "Tasks Vencidas" && (
                         <div className="mt-3 h-1.5 rounded-full bg-card overflow-hidden">
                           <div className={`h-full rounded-full transition-all duration-700 ${
-                            isGood ? "bg-[#0d4af5]" : "bg-amber-500"
+                            isGood ? "bg-primary" : "bg-amber-500"
                           }`} style={{ width: `${Math.min(100, (kpi.value / kpi.target) * 100)}%` }} />
                         </div>
                       )}
@@ -1001,7 +1001,7 @@ export default function GoalsPage() {
                             <div className="flex items-center gap-1">
                               <input type="number" value={editingTarget.value}
                                 onChange={(e) => setEditingTarget({ ...editingTarget, value: e.target.value })}
-                                className="w-20 bg-card border border-border rounded px-2 py-0.5 text-xs text-foreground outline-none focus:border-[#0d4af5]/50"
+                                className="w-20 bg-card border border-border rounded px-2 py-0.5 text-xs text-foreground outline-none focus:border-brand/50"
                                 autoFocus onKeyDown={(e) => {
                                   if (e.key === "Enter") { okrData.updateTarget(okr.id, Number(editingTarget.value)); setEditingTarget(null); }
                                   if (e.key === "Escape") setEditingTarget(null);
@@ -1012,7 +1012,7 @@ export default function GoalsPage() {
                             </div>
                           ) : (
                             <button onClick={() => setEditingTarget({ id: okr.id, value: String(okr.target) })}
-                              className="text-xs text-foreground hover:text-[#0d4af5] flex items-center gap-1 transition-colors">
+                              className="text-xs text-foreground hover:text-brand flex items-center gap-1 transition-colors">
                               {okr.target} {okr.unit} <Pencil size={8} className="text-muted-foreground" />
                             </button>
                           )}

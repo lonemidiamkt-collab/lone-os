@@ -264,8 +264,8 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           {client.docLogo ? (
             <img src={client.docLogo} alt="Logo" className="w-12 h-12 rounded-xl object-contain border border-border bg-card" />
           ) : (
-            <div className="w-12 h-12 rounded-xl bg-[#0d4af5]/15 border border-[#0d4af5]/20 flex items-center justify-center">
-              <span className="text-lg font-bold text-[#0d4af5]">{companyInitial}</span>
+            <div className="w-12 h-12 rounded-xl bg-brand/15 border border-brand/20 flex items-center justify-center">
+              <span className="text-lg font-bold text-brand">{companyInitial}</span>
             </div>
           )}
           <div>
@@ -285,7 +285,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
             <>
               <button onClick={() => { setForm(initForm()); setEditing(false); }} className="btn-ghost text-xs border border-border">Cancelar</button>
               <button onClick={handleSave} disabled={saving}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#0d4af5]/80 text-white text-xs font-medium transition-colors disabled:opacity-50">
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-brand/80 text-primary-foreground text-xs font-medium transition-colors disabled:opacity-50">
                 {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Salvar Alteracoes
               </button>
             </>
@@ -340,9 +340,9 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       )}
 
       {/* BLOCO 0: Identidade Visual — em destaque, visivel a todos (team precisa do logo) */}
-      <div className="rounded-xl border border-[#0d4af5]/20 bg-gradient-to-br from-[#0d4af5]/[0.04] to-transparent p-5">
+      <div className="rounded-xl border border-brand/20 bg-gradient-to-br from-brand/[0.04] to-transparent p-5">
         <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5 mb-4">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0d4af5]" /> Identidade Visual
+          <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Identidade Visual
         </p>
         <div className="flex items-center gap-5">
           <div className="shrink-0">
@@ -366,17 +366,17 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               {client.docLogo && (
                 <>
                   <button onClick={() => window.open(client.docLogo!, "_blank", "noopener,noreferrer")}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d4af5] text-white text-xs font-medium hover:bg-[#0d4af5]/80 transition-colors">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-brand/80 transition-colors">
                     <Download size={11} /> Baixar Logo
                   </button>
                   <a href={client.docLogo} target="_blank" rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-border hover:border-[#0d4af5]/30 transition-colors">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-border hover:border-brand/30 transition-colors">
                     <Eye size={11} /> Visualizar
                   </a>
                 </>
               )}
               {!client.docLogo && isAdmin && (
-                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-dashed border-border hover:border-[#0d4af5]/30 transition-colors cursor-pointer">
+                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-foreground text-xs font-medium border border-dashed border-border hover:border-brand/30 transition-colors cursor-pointer">
                   {uploading === "logo" ? <Loader2 size={11} className="animate-spin" /> : <Upload size={11} />}
                   {uploading === "logo" ? "Enviando..." : "Enviar Logo"}
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => {
@@ -411,7 +411,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
           </div>
         </div>
         <button onClick={() => onNavigateTab("contratos")}
-          className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-[#0d4af5]/30 hover:text-[#0d4af5]">
+          className="btn-ghost text-xs flex items-center gap-1 border border-border hover:border-brand/30 hover:text-brand">
           <FileText size={11} /> {latestContract ? "Ver Contratos" : "Gerar Contrato"}
         </button>
       </div>
@@ -436,7 +436,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {/* BLOCO 1: Identificacao */}
       <div className="rounded-xl border border-border bg-card p-5 space-y-4">
         <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-          <Building2 size={11} className="text-[#0d4af5]" /> Identificacao Corporativa
+          <Building2 size={11} className="text-brand" /> Identificacao Corporativa
         </p>
         <div className="grid grid-cols-2 gap-x-6 gap-y-3">
           {([
@@ -452,7 +452,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
               {editing ? (
                 <input value={form[key] || ""} onChange={(e) => setForm((p) => ({ ...p, [key]: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50 transition-colors" />
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50 transition-colors" />
               ) : (
                 <p className="text-sm text-foreground">{form[key] || <span className="text-muted-foreground italic">Nao informado</span>}</p>
               )}
@@ -465,7 +465,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {role !== "designer" && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-            <Shield size={11} className="text-[#0d4af5]" /> Cofre de Acessos
+            <Shield size={11} className="text-brand" /> Cofre de Acessos
             {!isAdmin && <span className="text-[10px] text-muted-foreground normal-case font-normal ml-2">Mostrando apenas plataformas do seu departamento</span>}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -479,7 +479,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     <div className="flex items-center gap-1.5">
                       {hasLogin && (
                         <a href={testUrl} target="_blank" rel="noopener noreferrer"
-                          className="text-[10px] px-2 py-0.5 rounded bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 hover:bg-[#0d4af5]/20 transition-colors flex items-center gap-1">
+                          className="text-[10px] px-2 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 hover:bg-brand/20 transition-colors flex items-center gap-1">
                           <ExternalLink size={8} /> Testar
                         </a>
                       )}
@@ -491,23 +491,23 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                       <p className="text-[10px] text-muted-foreground uppercase">Login</p>
                       {editing ? (
                         <input value={form[loginKey] || ""} onChange={(e) => setForm((p) => ({ ...p, [loginKey]: e.target.value }))}
-                          className="w-full bg-card border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50" placeholder="Login / Email" />
+                          className="w-full bg-card border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50" placeholder="Login / Email" />
                       ) : (
                         <div className="flex items-center gap-2">
                           <p className="text-sm text-foreground flex-1">{form[loginKey] || <span className="text-muted-foreground italic">Nao informado</span>}</p>
-                          {hasLogin && <button type="button" onClick={() => copyToClip(form[loginKey])} className="text-muted-foreground hover:text-[#0d4af5] transition-colors" title="Copiar"><LinkIcon size={11} /></button>}
+                          {hasLogin && <button type="button" onClick={() => copyToClip(form[loginKey])} className="text-muted-foreground hover:text-brand transition-colors" title="Copiar"><LinkIcon size={11} /></button>}
                         </div>
                       )}
                     </div>
                     <div className="space-y-1">
                       <p className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
-                        Senha <Shield size={9} className="text-[#0d4af5]" />
+                        Senha <Shield size={9} className="text-brand" />
                       </p>
                       {editing ? (
                         <div className="relative">
                           <input type={showPw[pwKey] ? "text" : "password"} value={form[pwKey] || ""}
                             onChange={(e) => setForm((p) => ({ ...p, [pwKey]: e.target.value }))}
-                            className="w-full bg-card border border-border rounded-lg px-3 py-2 pr-9 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                            className="w-full bg-card border border-border rounded-lg px-3 py-2 pr-9 text-sm text-foreground outline-none focus:border-brand/50"
                             placeholder="Deixe em branco pra manter a senha atual" />
                           <button type="button" onClick={() => setShowPw((p) => ({ ...p, [pwKey]: !p[pwKey] }))} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                             {showPw[pwKey] ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -529,11 +529,11 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                               <button type="button" onClick={() => setShowPw((p) => ({ ...p, [pwKey]: !p[pwKey] }))} className="text-muted-foreground hover:text-foreground transition-colors">
                                 {showPw[pwKey] ? <EyeOff size={12} /> : <Eye size={12} />}
                               </button>
-                              <button type="button" onClick={() => copyToClip(form[pwKey])} className="text-muted-foreground hover:text-[#0d4af5] transition-colors" title="Copiar"><LinkIcon size={11} /></button>
+                              <button type="button" onClick={() => copyToClip(form[pwKey])} className="text-muted-foreground hover:text-brand transition-colors" title="Copiar"><LinkIcon size={11} /></button>
                             </>
                           ) : (
                             <button type="button" onClick={() => revealPassword(pwKey)} disabled={revealingPw === pwKey}
-                              className="text-muted-foreground hover:text-[#0d4af5] transition-colors disabled:opacity-50" title="Revelar senha">
+                              className="text-muted-foreground hover:text-brand transition-colors disabled:opacity-50" title="Revelar senha">
                               <Eye size={12} />
                             </button>
                           )}
@@ -589,18 +589,18 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     )}
                     {!isPrivateRef(url) && url.match(/\.pdf$/i) && (
                       <div className="flex items-center gap-2 p-3 rounded-lg bg-card border border-border">
-                        <FileText size={18} className="text-[#0d4af5]" /><span className="text-xs text-muted-foreground">PDF</span>
+                        <FileText size={18} className="text-brand" /><span className="text-xs text-muted-foreground">PDF</span>
                       </div>
                     )}
                     <div className="flex gap-1.5">
                       <button onClick={() => handleSecureOpen(url, docType, false)}
                         disabled={opening === `${docType}-view`}
-                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all disabled:opacity-50">
+                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-white hover:border-brand/30 transition-all disabled:opacity-50">
                         {opening === `${docType}-view` ? <Loader2 size={10} className="animate-spin" /> : <Eye size={10} />} Visualizar
                       </button>
                       <button onClick={() => handleSecureOpen(url, docType, true)}
                         disabled={opening === `${docType}-dl`}
-                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all disabled:opacity-50">
+                        className="flex-1 flex items-center justify-center gap-1 py-2 rounded-lg border border-border text-xs text-muted-foreground hover:text-white hover:border-brand/30 transition-all disabled:opacity-50">
                         {opening === `${docType}-dl` ? <Loader2 size={10} className="animate-spin" /> : <Download size={10} />} Baixar
                       </button>
                     </div>
@@ -618,7 +618,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
                     <div className="flex items-center gap-2 p-4 rounded-lg border border-dashed border-border bg-card">
                       <AlertTriangle size={14} className="text-amber-500" /><span className="text-xs text-amber-400">Pendente</span>
                     </div>
-                    <label className="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:text-white hover:border-[#0d4af5]/30 transition-all cursor-pointer">
+                    <label className="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:text-white hover:border-brand/30 transition-all cursor-pointer">
                       {uploading === docType ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
                       {uploading === docType ? "Enviando..." : "Enviar arquivo do WhatsApp"}
                       <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => {
@@ -637,14 +637,14 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
       {isAdmin && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider flex items-center gap-1.5">
-            <Settings size={11} className="text-[#0d4af5]" /> Configuracao Operacional
+            <Settings size={11} className="text-brand" /> Configuracao Operacional
           </p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-3">
             <div className="space-y-1 col-span-2">
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Tipo de Servico</p>
               {editing ? (
                 <select value={form.serviceType || ""} onChange={(e) => setForm((p) => ({ ...p, serviceType: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
                   <option value="">Nao definido</option>
                   <option value="lone_growth">Lone Growth (Trafego + Social + Design)</option>
                   <option value="assessoria_trafego">Assessoria de Trafego</option>
@@ -665,7 +665,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsavel Trafego</p>
               {editing ? (
                 <select value={form.assignedTraffic || ""} onChange={(e) => setForm((p) => ({ ...p, assignedTraffic: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
                   <option value="">Nenhum</option>
                   {team.forField("assignedTraffic").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
@@ -677,7 +677,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Responsavel Social</p>
               {editing ? (
                 <select value={form.assignedSocial || ""} onChange={(e) => setForm((p) => ({ ...p, assignedSocial: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
                   <option value="">Nenhum</option>
                   {team.forField("assignedSocial").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
@@ -689,7 +689,7 @@ export default function DadosTab({ client, role, currentUser, updateClientData, 
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Designer Responsavel</p>
               {editing ? (
                 <select value={form.assignedDesigner || ""} onChange={(e) => setForm((p) => ({ ...p, assignedDesigner: e.target.value }))}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50">
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50">
                   <option value="">Nenhum</option>
                   {team.forField("assignedDesigner").map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>

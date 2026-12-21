@@ -144,8 +144,8 @@ export default function EditClientModal({ client, onClose }: Props) {
       <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#0d4af5]/15 flex items-center justify-center">
-              <Pencil size={16} className="text-[#0d4af5]" />
+            <div className="w-9 h-9 rounded-xl bg-brand/15 flex items-center justify-center">
+              <Pencil size={16} className="text-brand" />
             </div>
             <div>
               <DialogTitle>Editar Cliente</DialogTitle>
@@ -159,7 +159,7 @@ export default function EditClientModal({ client, onClose }: Props) {
           {TABS.map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
-                tab === t.key ? "bg-[#0d4af5]/10 text-[#0d4af5]" : "text-muted-foreground hover:text-foreground"
+                tab === t.key ? "bg-brand/10 text-brand" : "text-muted-foreground hover:text-foreground"
               }`}>
               <t.icon size={12} /> {t.label}
             </button>
@@ -231,7 +231,7 @@ export default function EditClientModal({ client, onClose }: Props) {
                 ]).map((opt) => (
                   <button key={opt.value} type="button" onClick={() => set("serviceType", opt.value)}
                     className={`flex items-center gap-2 p-2.5 rounded-lg border text-left transition-all text-xs ${
-                      form.serviceType === opt.value ? "border-[#0d4af5]/50 bg-[#0d4af5]/[0.06] text-white" : "border-white/[0.06] text-muted-foreground hover:border-white/[0.12]"
+                      form.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06] text-white" : "border-white/[0.06] text-muted-foreground hover:border-white/[0.12]"
                     }`}>
                     <span>{opt.icon}</span> {opt.label}
                   </button>
@@ -292,7 +292,7 @@ export default function EditClientModal({ client, onClose }: Props) {
               {/* Conta de Anúncio Meta — apenas admin/manager */}
               {isAdmin && (
                 <div className="rounded-lg border border-[#1e2a3a] bg-[#0a0f1a] p-3 space-y-2">
-                  <p className="text-[10px] text-[#0d4af5] uppercase tracking-wider flex items-center gap-1.5">
+                  <p className="text-[10px] text-brand uppercase tracking-wider flex items-center gap-1.5">
                     <Facebook size={10} /> Conta de Anúncio Meta (Portal de Resultados)
                   </p>
                   <Input
@@ -307,14 +307,14 @@ export default function EditClientModal({ client, onClose }: Props) {
                 </div>
               )}
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Shield size={10} className="text-[#0d4af5]" /> Cofre de Acessos
+                <Shield size={10} className="text-brand" /> Cofre de Acessos
               </p>
               {([
                 { platform: "Facebook / Meta Ads", icon: "\u{1F4D8}", loginKey: "facebookLogin", passKey: "facebookPassword" },
                 { platform: "Instagram", icon: "\u{1F4F7}", loginKey: "instagramLogin", passKey: "instagramPassword" },
                 { platform: "Google Ads / Gmail", icon: "\u{1F50D}", loginKey: "googleAdsLogin", passKey: "googleAdsPassword" },
               ] as const).map((acc) => (
-                <div key={acc.platform} className="rounded-lg border border-[#1e1e2a] bg-[#0f0f13] p-3 space-y-2">
+                <div key={acc.platform} className="rounded-lg border border-border bg-card p-3 space-y-2">
                   <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">{acc.icon} {acc.platform}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Input

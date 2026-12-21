@@ -29,7 +29,7 @@ import { fetchDraftClients } from "@/lib/supabase/queries";
 function HealthBar({ score }: { score: number }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 h-1 bg-[#0a0a10] rounded-full overflow-hidden">
+      <div className="flex-1 h-1 bg-background rounded-full overflow-hidden">
         <div className="h-full rounded-full transition-all bg-primary" style={{ width: `${score}%` }} />
       </div>
       <span className="text-xs font-medium tabular-nums text-muted-foreground">
@@ -174,9 +174,9 @@ export default function ClientsPage() {
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
               {[
                 { label: isOperator ? "Meus Clientes" : "Total de Clientes", value: filtered.length, color: "text-foreground", bg: "bg-muted" },
-                { label: "Bons Resultados", value: filtered.filter((c) => c.status === "good").length, color: "text-primary", bg: "bg-[#111118]" },
+                { label: "Bons Resultados", value: filtered.filter((c) => c.status === "good").length, color: "text-primary", bg: "bg-card" },
                 { label: "Em Risco (Churn)", value: filtered.filter((c) => c.status === "at_risk").length, color: "text-red-500", bg: "bg-red-500/10" },
-                { label: "Em Onboarding", value: filtered.filter((c) => c.status === "onboarding").length, color: "text-primary", bg: "bg-[#111118]" },
+                { label: "Em Onboarding", value: filtered.filter((c) => c.status === "onboarding").length, color: "text-primary", bg: "bg-card" },
               ].map((stat) => (
                 <div key={stat.label} className={`rounded-xl p-4 ${stat.bg} border border-border`}>
                   <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
@@ -195,7 +195,7 @@ export default function ClientsPage() {
                       Cadastros Pendentes ({drafts.length})
                     </h3>
                   </div>
-                  <Link href="/clients/pending" className="text-xs text-[#0d4af5] hover:underline flex items-center gap-1">
+                  <Link href="/clients/pending" className="text-xs text-brand hover:underline flex items-center gap-1">
                     Revisar todos <ExternalLink size={10} />
                   </Link>
                 </div>
@@ -204,7 +204,7 @@ export default function ClientsPage() {
                 )}
                 <div className="space-y-2">
                   {drafts.map((draft) => (
-                    <div key={draft.id} className="flex items-center gap-3 bg-[#111113] border border-[#1e1e2a] rounded-lg p-3">
+                    <div key={draft.id} className="flex items-center gap-3 bg-card border border-border rounded-lg p-3">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground">{draft.name}</p>
                         <div className="flex items-center gap-2 mt-0.5">
@@ -215,7 +215,7 @@ export default function ClientsPage() {
                             </span>
                           )}
                           {draft.draftStatus === "awaiting_approval" && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20 flex items-center gap-1">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/10 text-brand border border-brand/20 flex items-center gap-1">
                               <Check size={8} /> Formulario recebido
                             </span>
                           )}
@@ -262,7 +262,7 @@ export default function ClientsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-card border border-border text-sm text-[#c0c0cc] rounded-lg px-3 py-2 outline-none focus:border-primary"
+                className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-2 outline-none focus:border-primary"
               >
                 <option value="all">Todos os status</option>
                 <option value="onboarding">Onboarding</option>
@@ -274,7 +274,7 @@ export default function ClientsPage() {
                 <select
                   value={responsibleFilter}
                   onChange={(e) => setResponsibleFilter(e.target.value)}
-                  className="bg-card border border-border text-sm text-[#c0c0cc] rounded-lg px-3 py-2 outline-none focus:border-primary"
+                  className="bg-card border border-border text-sm text-foreground/80 rounded-lg px-3 py-2 outline-none focus:border-primary"
                 >
                   <option value="mine">Meus clientes</option>
                   <option value="all">Todos os clientes</option>
@@ -310,7 +310,7 @@ export default function ClientsPage() {
                     className={`card cursor-pointer transition-all select-none hover:border-primary/40 hover:bg-zinc-800/50 hover:shadow-lg ${
                       selectedClient?.id === client.id ? "border-primary/60 bg-primary/5" : ""
                     } ${client.status === "at_risk" ? "border-red-500/20" : ""} ${
-                      hasMetaLinked ? "ring-1 ring-[#0d4af5]/30 shadow-[0_0_12px_rgba(10,52,245,0.12)]" : ""
+                      hasMetaLinked ? "ring-1 ring-brand/30" : ""
                     } ${hasAdError ? "ring-1 ring-red-500/40 shadow-[0_0_12px_rgba(239,68,68,0.15)]" : ""}`}
                     onClick={() => {
                       if (client.status === "onboarding") {
@@ -329,7 +329,7 @@ export default function ClientsPage() {
                             <h4 className="font-semibold text-foreground tracking-tight">{client.name}</h4>
                             <span className="text-xs text-muted-foreground">{getStatusLabel(client.status)}</span>
                             {hasMetaLinked && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#0d4af5]/10 text-[#3b6ff5] border border-[#0d4af5]/20">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-brand/10 text-brand border border-brand/20">
                                 <Facebook size={9} />
                                 Meta
                               </span>

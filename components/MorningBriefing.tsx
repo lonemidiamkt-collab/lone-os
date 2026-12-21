@@ -153,7 +153,7 @@ export default function MorningBriefing({ clients }: Props) {
                     <span className="text-[11px] font-medium text-foreground">{alert.title}</span>
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-0.5">{alert.detail}</p>
-                  <a href="/traffic" className="text-[10px] text-[#0d4af5] mt-0.5 font-medium flex items-center gap-1 hover:underline cursor-pointer">
+                  <a href="/traffic" className="text-[10px] text-brand mt-0.5 font-medium flex items-center gap-1 hover:underline cursor-pointer">
                     <Zap size={8} /> {alert.action} →
                   </a>
                 </div>
@@ -167,8 +167,8 @@ export default function MorningBriefing({ clients }: Props) {
       <div className="card-glow p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#0d4af5]/10 flex items-center justify-center">
-              {loading ? <Loader2 size={18} className="text-[#0d4af5] animate-spin" /> : <Brain size={18} className="text-[#0d4af5]" />}
+            <div className="w-9 h-9 rounded-xl bg-brand/10 flex items-center justify-center">
+              {loading ? <Loader2 size={18} className="text-brand animate-spin" /> : <Brain size={18} className="text-brand" />}
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -190,8 +190,8 @@ export default function MorningBriefing({ clients }: Props) {
             <button onClick={fetchBriefing} disabled={loading}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 briefing
-                  ? "text-muted-foreground border border-white/[0.06] hover:text-foreground hover:border-[#0d4af5]/30"
-                  : "bg-[#0d4af5] text-white hover:bg-[#0d4af5]/80"
+                  ? "text-muted-foreground border border-white/[0.06] hover:text-foreground hover:border-brand/30"
+                  : "bg-primary text-primary-foreground hover:bg-brand/80"
               } disabled:opacity-30`}>
               {loading ? <Loader2 size={11} className="animate-spin" /> : briefing ? <RefreshCw size={11} /> : <Zap size={11} />}
               {loading ? "Analisando..." : briefing ? "Atualizar" : "Gerar Briefing"}
@@ -226,7 +226,7 @@ export default function MorningBriefing({ clients }: Props) {
                         {item.title}
                       </p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">{item.detail}</p>
-                      <a href="/traffic" className="text-[10px] text-[#0d4af5] mt-1 font-medium flex items-center gap-1 hover:underline cursor-pointer">
+                      <a href="/traffic" className="text-[10px] text-brand mt-1 font-medium flex items-center gap-1 hover:underline cursor-pointer">
                         <Zap size={8} /> {item.action} →
                       </a>
                     </div>

@@ -366,7 +366,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 type="number" min="0" step="10"
                 value={rule.threshold}
                 onChange={(e) => setter((p) => ({ ...p, threshold: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
             <div className="space-y-1">
@@ -375,7 +375,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 type="number" min="1" max="24"
                 value={rule.interval}
                 onChange={(e) => setter((p) => ({ ...p, interval: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
             <div className="space-y-1">
@@ -384,7 +384,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 type="number" min="1" max="20"
                 value={rule.maxNotif}
                 onChange={(e) => setter((p) => ({ ...p, maxNotif: e.target.value }))}
-                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-2 py-1.5 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
           </div>
@@ -450,7 +450,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
               <select
                 value={isPrepaid ? "prepaid" : "postpaid"}
                 onChange={(e) => setIsPrepaid(e.target.value === "prepaid")}
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
               >
                 <option value="prepaid">Pré-pago (Pix/Boleto)</option>
                 <option value="postpaid">Pós-pago (Cartão)</option>
@@ -464,7 +464,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                   value={spendCap}
                   onChange={(e) => setSpendCap(e.target.value)}
                   placeholder="ex: 2000.00"
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
                 />
               </div>
             )}
@@ -480,7 +480,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
               value={monthlyBudget}
               onChange={(e) => setMonthlyBudget(e.target.value)}
               placeholder="ex: 1000.00"
-              className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+              className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
             />
             <p className="text-[10px] text-muted-foreground">
               {isPrepaid
@@ -490,7 +490,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
           </div>
 
           {/* Contexto azul */}
-          <div className="rounded-lg bg-[#0d4af5]/[0.06] border border-[#0d4af5]/20 p-3">
+          <div className="rounded-lg bg-brand/[0.06] border border-brand/20 p-3">
             <p className="text-[11px] text-[#6b9af5] leading-relaxed">
               {isPrepaid
                 ? "Pré-pago: saldo disponível = carteira na Meta (funding_source_details). Quando zera, campanhas pausam automaticamente."
@@ -509,7 +509,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="5522999999999"
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
             <div className="space-y-1">
@@ -519,7 +519,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
                 value={pixKey}
                 onChange={(e) => setPixKey(e.target.value)}
                 placeholder="CPF, e-mail ou telefone"
-                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-[#0d4af5]/50"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-brand/50"
               />
             </div>
           </div>
@@ -545,7 +545,7 @@ function AlertModal({ account, onClose, onSaved }: AlertModalProps) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-xs font-medium transition-all disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-all disabled:opacity-50"
           >
             {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />}
             Salvar
@@ -639,7 +639,7 @@ function AddAccountModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg bg-[#16161D] border border-border rounded-2xl shadow-2xl flex flex-col max-h-[85vh]">
+      <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl flex flex-col max-h-[85vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
@@ -669,7 +669,7 @@ function AddAccountModal({
                 <select
                   value={selectedClient}
                   onChange={(e) => setSelectedClient(e.target.value)}
-                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#0d4af5]/50"
+                  className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-brand/50"
                 >
                   <option value="">Selecionar cliente...</option>
                   {clients.map((c) => (
@@ -693,7 +693,7 @@ function AddAccountModal({
                     placeholder="Buscar por nome ou ID..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="w-full bg-surface border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#0d4af5]/50"
+                    className="w-full bg-surface border border-border rounded-lg pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-brand/50"
                   />
                 </div>
                 {filtered.length === 0 ? (
@@ -711,7 +711,7 @@ function AddAccountModal({
                         className={cn(
                           "w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-left transition-all",
                           selectedMeta?.id === a.id
-                            ? "border-[#0d4af5]/50 bg-[#0d4af5]/10 text-foreground"
+                            ? "border-brand/50 bg-brand/10 text-foreground"
                             : "border-border bg-surface text-foreground hover:border-border",
                         )}
                       >
@@ -743,7 +743,7 @@ function AddAccountModal({
             <button
               onClick={handleAdd}
               disabled={saving || !selectedMeta || !selectedClient}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0d4af5] hover:bg-[#1a56ff] text-white text-xs font-medium transition-all disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-all disabled:opacity-50"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
               Adicionar e Sincronizar
@@ -923,7 +923,7 @@ export default function BudgetsPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-[#0d4af5]/30 hover:text-[#0d4af5] transition-all"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-brand/30 hover:text-brand transition-all"
             >
               <Plus size={12} />
               Adicionar Conta
@@ -931,7 +931,7 @@ export default function BudgetsPage() {
             <button
               onClick={handleSync}
               disabled={syncing}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-[#0d4af5]/30 hover:text-[#0d4af5] transition-all disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs text-foreground hover:border-brand/30 hover:text-brand transition-all disabled:opacity-50"
             >
               <RefreshCw size={12} className={syncing ? "animate-spin" : ""} />
               {syncing ? "Sincronizando..." : "Sincronizar"}
@@ -1125,7 +1125,7 @@ export default function BudgetsPage() {
                      account.account_status === 1 && (
                       <button
                         onClick={() => setModalAccount(account)}
-                        className="text-[9px] text-muted-foreground hover:text-[#0d4af5] transition-colors mt-0.5"
+                        className="text-[9px] text-muted-foreground hover:text-brand transition-colors mt-0.5"
                       >
                         Definir verba →
                       </button>

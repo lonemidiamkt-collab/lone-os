@@ -69,14 +69,14 @@ function DocUpload({ label, onUploaded, uploaded }: { label: string; onUploaded:
     <div className="space-y-1">
       <div className="flex gap-1.5">
         <button type="button" onClick={() => ref.current?.click()} disabled={uploading}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-[11px]">
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-white transition-all text-[11px]">
           {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
           {uploading ? "Enviando..." : label}
         </button>
         <button type="button" disabled={uploading} onClick={() => {
           const input = document.createElement("input"); input.type = "file"; input.accept = "image/*"; input.capture = "environment";
           input.onchange = (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) handleFile(f); }; input.click();
-        }} className="px-3 py-2 rounded-lg border border-dashed border-[#1e1e2a] bg-[#111113] hover:border-[#0d4af5]/30 text-muted-foreground hover:text-white transition-all text-[11px]">
+        }} className="px-3 py-2 rounded-lg border border-dashed border-border bg-card hover:border-brand/30 text-muted-foreground hover:text-white transition-all text-[11px]">
           <Camera size={12} />
         </button>
       </div>
@@ -240,14 +240,14 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
       <Dialog open onOpenChange={() => { setLinkGenerated(null); onClose(); }}>
         <DialogContent className="max-w-md">
           <div className="flex flex-col items-center justify-center py-10 gap-4 animate-fade-in">
-            <div className="w-16 h-16 rounded-full bg-[#0d4af5]/15 flex items-center justify-center">
-              <ExternalLink size={28} className="text-[#0d4af5]" />
+            <div className="w-16 h-16 rounded-full bg-brand/15 flex items-center justify-center">
+              <ExternalLink size={28} className="text-brand" />
             </div>
             <h2 className="text-lg font-semibold text-foreground">Link gerado!</h2>
             <p className="text-sm text-muted-foreground text-center">Envie para o cliente preencher dados e documentos.</p>
-            <div className="w-full bg-[#111113] border border-[#1e1e2a] rounded-lg px-4 py-3 flex items-center gap-2">
+            <div className="w-full bg-card border border-border rounded-lg px-4 py-3 flex items-center gap-2">
               <input type="text" value={linkGenerated} readOnly className="flex-1 bg-transparent text-xs text-foreground outline-none truncate" onClick={(e) => (e.target as HTMLInputElement).select()} />
-              <button onClick={() => navigator.clipboard.writeText(linkGenerated)} className="text-xs text-[#0d4af5] hover:text-white transition-colors shrink-0 font-medium">Copiar</button>
+              <button onClick={() => navigator.clipboard.writeText(linkGenerated)} className="text-xs text-brand hover:text-white transition-colors shrink-0 font-medium">Copiar</button>
             </div>
             <div className="flex gap-2 w-full mt-2">
               <Button variant="ghost" onClick={() => { setLinkGenerated(null); onClose(); }} className="flex-1">Fechar</Button>
@@ -268,7 +268,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
             <div className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center"><Check size={32} className="text-emerald-500" /></div>
             <h2 className="text-lg font-semibold text-foreground">Cliente cadastrado!</h2>
             <p className="text-sm text-muted-foreground text-center">Preparando workspace e checklist de onboarding...</p>
-            <div className="flex items-center gap-2 mt-2"><Loader2 size={14} className="text-[#0d4af5] animate-spin" /><span className="text-xs text-muted-foreground">Redirecionando...</span></div>
+            <div className="flex items-center gap-2 mt-2"><Loader2 size={14} className="text-brand animate-spin" /><span className="text-xs text-muted-foreground">Redirecionando...</span></div>
           </div>
         </DialogContent>
       </Dialog>
@@ -281,7 +281,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#0d4af5]/15 flex items-center justify-center"><UserPlus size={18} className="text-[#0d4af5]" /></div>
+            <div className="w-9 h-9 rounded-xl bg-brand/15 flex items-center justify-center"><UserPlus size={18} className="text-brand" /></div>
             <div>
               <DialogTitle>Novo Cliente</DialogTitle>
               <DialogDescription>Cadastro em 3 fases + onboarding automatico</DialogDescription>
@@ -307,7 +307,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
           {/* ═══ FASE 1: PESSOA FISICA ═══ */}
           {phase === "pf" && (
             <div className="space-y-4 animate-fade-in">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Shield size={10} className="text-[#0d4af5]" /> Dados do Responsavel (PF)</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Shield size={10} className="text-brand" /> Dados do Responsavel (PF)</p>
 
               <div className="space-y-1.5">
                 <Label>Nome da Empresa <span className="text-muted-foreground font-normal">(para o link)</span></Label>
@@ -318,12 +318,12 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
               {/* Quick Link button */}
               {(form.nomeFantasia.trim().length >= 2 || form.contactName.trim().length >= 2) && (
                 <button type="button" onClick={handleGenerateLink} disabled={generatingLink}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-dashed border-[#0d4af5]/20 bg-[#0d4af5]/[0.03] hover:bg-[#0d4af5]/[0.06] hover:border-[#0d4af5]/40 transition-all text-left group">
-                  <div className="w-8 h-8 rounded-lg bg-[#0d4af5]/10 flex items-center justify-center shrink-0">
-                    {generatingLink ? <Loader2 size={14} className="text-[#0d4af5] animate-spin" /> : <ExternalLink size={14} className="text-[#0d4af5]" />}
+                  className="w-full flex items-center gap-3 p-3 rounded-xl border border-dashed border-brand/20 bg-brand/[0.03] hover:bg-brand/[0.06] hover:border-brand/40 transition-all text-left group">
+                  <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center shrink-0">
+                    {generatingLink ? <Loader2 size={14} className="text-brand animate-spin" /> : <ExternalLink size={14} className="text-brand" />}
                   </div>
                   <div className="flex-1">
-                    <p className="text-xs text-[#3b6ff5] font-medium group-hover:text-white transition-colors">Gerar Link para Cliente Preencher</p>
+                    <p className="text-xs text-brand font-medium group-hover:text-white transition-colors">Gerar Link para Cliente Preencher</p>
                     <p className="text-[9px] text-muted-foreground">Cria rascunho + link de onboarding externo</p>
                   </div>
                 </button>
@@ -355,7 +355,7 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
           {/* ═══ FASE 2: EMPRESA (PJ) ═══ */}
           {phase === "pj" && (
             <div className="space-y-4 animate-fade-in">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Building2 size={10} className="text-[#0d4af5]" /> Dados Empresariais (PJ)</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Building2 size={10} className="text-brand" /> Dados Empresariais (PJ)</p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label>Razao Social</Label>
@@ -421,13 +421,13 @@ export default function NewClientModal({ onClose, onSuccess }: Props) {
           {/* ═══ FASE 3: SERVICO & EQUIPE ═══ */}
           {phase === "servico" && (
             <div className="space-y-4 animate-fade-in">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Briefcase size={10} className="text-[#0d4af5]" /> Servico Contratado & Equipe</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Briefcase size={10} className="text-brand" /> Servico Contratado & Equipe</p>
 
               <div className="grid grid-cols-2 gap-2">
                 {SERVICE_OPTIONS.map((opt) => (
                   <button key={opt.value} type="button" onClick={() => set("serviceType", opt.value)}
                     className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-left transition-all ${
-                      form.serviceType === opt.value ? "border-[#0d4af5]/50 bg-[#0d4af5]/[0.06]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
+                      form.serviceType === opt.value ? "border-brand/50 bg-brand/[0.06]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
                     }`}>
                     <span className="text-base">{opt.icon}</span>
                     <div className="min-w-0">
