@@ -12,8 +12,12 @@ import CsAgentInbox from "@/components/cs/CsAgentInbox";
 import DailyClosePanel from "@/components/social/DailyClosePanel";
 import ResultadosTab from "@/components/social/ResultadosTab";
 import LegendasEmLote from "@/components/social/LegendasEmLote";
-import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
-import LinhaPendencia, { BandejaPendencias } from "@/components/ui/LinhaPendencia";
+import FilaDoDia from "@/components/social/FilaDoDia";
+import MapaDaSemana from "@/components/social/MapaDaSemana";
+import Skeleton from "@/components/ui/Skeleton";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { filasDoDia } from "@/lib/conteudo/semana-social";
+import { BandejaPendencias } from "@/components/ui/LinhaPendencia";
 import { Button } from "@/components/ui/button";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
@@ -25,7 +29,7 @@ import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
 import { chaveDoEnvio, envioDaBarra, novoFormulario, type EnvioDaBarra } from "@/lib/conteudo/chave-envio";
 import { ETAPAS, ETAPAS_FINAIS, infoEtapa, statusDaEtapa, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import { avisoDoPedidoDeArte, podeConferir } from "@/lib/conteudo/producao";
-import { lerVista, type Vista } from "@/lib/conteudo/quadro";
+import { lerVista, montarItens, type Vista } from "@/lib/conteudo/quadro";
 import type { ContentCard, Client, Priority } from "@/lib/types";
 import { todaySP } from "@/lib/utils";
 import { Calendar, Instagram, UserPlus, X, Zap, Check, Plus, ChevronDown, Eye, CheckCircle, ShieldCheck, Layers, Copy, Archive, Captions } from "lucide-react";
@@ -337,10 +341,13 @@ function AddMemberModal({ onAdd, onClose }: { onAdd: (name: string, password: st
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
+const VALID_SOCIAL_TABS = ["semana", "kanban", "aprovacao", "resultados", "onboarding", "acessos"] as const;
+type SocialTab = typeof VALID_SOCIAL_TABS[number];
+
 export default function SocialPage() {
   // Leva 5a: a Carteira saiu (a lista de clientes é uma só, em /clients?resp=mine) e Métricas +
   // Entregas viraram "Resultados", contados no Instagram real. O Social abre no board.
-  const [activeTab, setActiveTab] = useState<"kanban" | "onboarding" | "acessos" | "resultados" | "aprovacao">("kanban"); // SocialTab — kept inline for readability
+  const [abaEscolhida, setActiveTab] = useState<SocialTab | null>(null);
   const [adminWorkspace, setAdminWorkspaceRaw] = useState("Todos");
   const setAdminWorkspace = (value: string) => {
     setAdminWorkspaceRaw(value);
@@ -367,8 +374,11 @@ export default function SocialPage() {
   const [showBatchCreate, setShowBatchCreate] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [showLegendas, setShowLegendas] = useState(false);
+  const [criacaoRapida, setCriacaoRapida] = useState(false);
 
   const { role, currentUser, hydrated } = useRole();
+  // Abre na Semana: o que fazer agora e o que está faltando. O designer vem aqui pelo quadro.
+  const activeTab: SocialTab = abaEscolhida ?? (role === "designer" ? "kanban" : "semana");
 
   // ── Zustand stores (migrado de AppStateContext) ───────────────────────────
   const clients = useClientsStore((s) => s.clients);
@@ -428,8 +438,6 @@ export default function SocialPage() {
 
   // ── NavContext: secondary sidebar tab navigation ──────────────
   const { pendingTab, setPendingTab, setCurrentTab, secondaryOpen } = useNav();
-  const VALID_SOCIAL_TABS = ["kanban","onboarding","acessos","resultados","aprovacao"] as const;
-  type SocialTab = typeof VALID_SOCIAL_TABS[number];
   // Links antigos: "relatorios" era a aba da fila de aprovação; chat/calendário saíram; a Carteira
   // virou a lista única de /clients (Leva 5a) e Métricas/Entregas viraram Resultados.
   const ABAS_ANTIGAS: Record<string, SocialTab> = {
@@ -565,8 +573,12 @@ export default function SocialPage() {
     return true;
   });
 
-  // Só quem já devia estar no ar: antes entrava todo agendado, e post da semana que vem pedia conferência hoje.
-  const paraConferir = filteredCards.filter((c) => statusNaEtapa(c.status, "agendado") && !c.publishVerifiedAt && (!c.dueDate || c.dueDate <= todaySP()));
+  // As filas do dia saem dos cards do quadro aberto; a falta de post olha os cards do TIME (card criado
+  // por quem cobriu também conta).
+  const pedidos = useContentStore((s) => s.designRequests);
+  const hoje = todaySP();
+  const agora = Date.now();
+  const filas = filasDoDia(montarItens(filteredCards, pedidos, clients), hoje, agora);
 
   const onboardingClients = filteredClients.filter((c) => c.status === "onboarding");
 
@@ -754,7 +766,7 @@ export default function SocialPage() {
           {canSelectWorkspace ? (
             <div className="flex items-center gap-3">
               <span className="text-xs text-muted-foreground uppercase tracking-wider">
-                {isDesigner ? "Visualizando quadro de:" : role === "social" ? "Quadro de:" : "Monitorando Workspace de:"}
+                {isDesigner ? "Visualizando quadro de:" : role === "social" ? "Quadro de:" : "Quadro de:"}
               </span>
               <div className="relative">
                 <select
@@ -787,12 +799,22 @@ export default function SocialPage() {
 
           {/* CTA: criar novo conteúdo (escondido pra designer em modo leitura) */}
           {!isReadOnly && (
-            <button
-              onClick={() => setNewCardDate(todaySP())}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary text-primary-foreground text-sm font-medium transition-all shrink-0"
-            >
-              <Plus size={14} /> Novo Conteúdo
-            </button>
+            <div className="flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="gap-1.5">Mais ações <ChevronDown size={14} aria-hidden /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => { setActiveTab("kanban"); setCriacaoRapida(true); }}><Zap size={14} aria-hidden /> Criação rápida</DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => setShowBatchCreate(true)}><Layers size={14} aria-hidden /> Criar em lote</DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => setShowLegendas(true)}><Captions size={14} aria-hidden /> Legendas da semana (IA)</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild className="cursor-pointer gap-2"><Link href="/my-work?view=agenda&tipo=conteudo"><Calendar size={14} aria-hidden /> Calendário do mês</Link></DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => setShowArchived(true)}><Archive size={14} aria-hidden /> Arquivadas</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button onClick={() => setNewCardDate(todaySP())} className="gap-1.5"><Plus size={14} aria-hidden /> Novo conteúdo</Button>
+            </div>
           )}
         </div>
 
@@ -808,10 +830,10 @@ export default function SocialPage() {
 
         {/* Abas: uma navegação por tela. Com o painel lateral aberto (computador), as abas moram lá
             com os mesmos nomes e a mesma ordem; no celular, ou com o painel fechado, aparecem aqui. */}
-        <div className={`flex gap-1 border-b border-border overflow-x-auto ${secondaryOpen ? "lg:hidden" : ""}`}>
-          {(["kanban", "aprovacao", "resultados", "onboarding", "acessos"] as const).map((tab) => {
+        <div className={`flex gap-1 border-b border-border overflow-x-auto overflow-y-hidden ${secondaryOpen ? "lg:hidden" : ""}`}>
+          {VALID_SOCIAL_TABS.map((tab) => {
             const LABELS: Record<typeof tab, string> = {
-              kanban: "Produção", aprovacao: "Inbox de Aprovação",
+              semana: "Semana", kanban: "Produção", aprovacao: "Inbox de Aprovação",
               resultados: "Resultados",
               onboarding: "Onboarding", acessos: "Acessos & Senhas",
             };
@@ -848,69 +870,31 @@ export default function SocialPage() {
           })}
         </div>
 
+        {/* ── SEMANA (dez/2026): o que fazer agora e o que está faltando ───────── */}
+        {activeTab === "semana" && (contentLoadError && !contentCarregado ? <ErroCargaCards /> : !contentCarregado || !clientesCarregados ? (
+          <div className="space-y-5"><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></div>
+        ) : (
+          <div className="space-y-5 animate-fade-in">
+            <FilaDoDia filas={filas} agoraMs={agora} onAbrir={setSelectedCard}
+              onConfirmar={(card) => { setVerifyingCard(card); setVerifyChecks({ postLive: false, copyCorrect: false }); }} />
+            <BandejaPendencias rotulo="Pendências do dia">
+              <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))} carregado={!contentLoadError} />
+              <CsAgentInbox cards={filteredCards} onOpen={setSelectedCard} />
+            </BandejaPendencias>
+            <MapaDaSemana clientes={filteredClients} cards={contentCards} hoje={hoje} podeCriar={!isReadOnly} mostrarSocial={activeWorkspace === "Todos"}
+              onAbrir={setSelectedCard} onCliente={(id) => { setClienteDoLink(id); setVista("meus"); setActiveTab("kanban"); }} />
+          </div>
+        ))}
+
         {/* ── KANBAN TAB ────────────────────────────────────────────────────── */}
         {activeTab === "kanban" && (
           <div className="animate-fade-in">
-            <div className="flex flex-wrap items-center gap-2">
-              <QuickTaskBar clients={filteredClients} />
-              <button
-                onClick={() => setShowBatchCreate(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all shrink-0"
-              >
-                <Layers size={13} /> Criar em lote
-              </button>
-              {!isReadOnly && (
-                <button
-                  onClick={() => setShowLegendas(true)}
-                  title="A IA escreve as legendas da semana de um cliente; você revisa antes de salvar"
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all shrink-0"
-                >
-                  <Captions size={13} /> Legendas da semana
-                </button>
-              )}
-              <button
-                onClick={() => setShowArchived(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all shrink-0"
-              >
-                <Archive size={13} /> Arquivadas
-              </button>
-              {/* As datas de post moram na Agenda principal (filtro Conteúdo) — Leva 5a. */}
-              <Link
-                href="/my-work?view=agenda&tipo=conteudo"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all shrink-0"
-              >
-                <Calendar size={13} /> Calendário
-              </Link>
-            </div>
-
-            {/* PENDÊNCIAS DO QUADRO (dez/2026): quatro blocos empilhados viraram uma caixa, uma linha por assunto. */}
-            <BandejaPendencias rotulo="Pendências do quadro" className="my-4">
-              {paraConferir.length > 0 && (
-                <LinhaPendencia icone={ShieldCheck} titulo="Conferir publicação" resumo={`${paraConferir.length} para confirmar que foi ao ar`}>
-                  <div className="space-y-2">
-                    {paraConferir.map((card) => (
-                      <div key={card.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-medium text-foreground">{card.title}</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {[card.clientName, card.format, card.platform, card.dueDate?.split("-").reverse().slice(0, 2).join("/"), card.dueTime].filter(Boolean).join(" · ")}
-                          </p>
-                        </div>
-                        <Button variant="outline" size="sm" onClick={() => { setVerifyingCard(card); setVerifyChecks({ postLive: false, copyCorrect: false }); }}>
-                          Conferir
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </LinhaPendencia>
-              )}
-              <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))}
-                carregado={contentCarregado && clientesCarregados && !contentLoadError} />
-              {/* Olha os cards de TODO o time: card do cliente criado por outra pessoa também cobre a lacuna. */}
-              <LacunasDePauta clientes={filteredClients} cards={contentCards} />
-              <CsAgentInbox cards={filteredCards} onOpen={setSelectedCard} />
-            </BandejaPendencias>
-
+            {criacaoRapida && (
+              <div className="mb-4 flex items-center gap-2">
+                <div className="min-w-0 flex-1"><QuickTaskBar clients={filteredClients} /></div>
+                <button type="button" onClick={() => setCriacaoRapida(false)} aria-label="Fechar a criação rápida" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"><X size={15} /></button>
+              </div>
+            )}
             <KanbanErrorBoundary context="Quadro de produção (Social)">
               <QuadroProducao
                 pessoa={activeWorkspace}

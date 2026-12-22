@@ -5,11 +5,13 @@
 // mudam com o papel — quem pede arte vê "Pedir arte"; o designer vê "Pegar" e "Entregar arte".
 
 import {
-  AlertTriangle, Calendar, Check, ChevronDown, Clock, Download, FileWarning, ImageIcon, Palette, Play,
+  AlertTriangle, Calendar, Check, ChevronDown, Clock, Download, FileWarning, ImageIcon, MoreHorizontal, Palette, Play,
   RotateCcw, Undo2, Upload, Zap,
 } from "lucide-react";
 import SignedImage from "@/components/shared/SignedImage";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn, getPriorityColor, getPriorityLabel } from "@/lib/utils";
 import { ETAPAS, ROTULO_BLOQUEADO, corDoStatus, estaBloqueado, infoEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import { ROTULO_ESTADO_DESIGN, designerDeve, type EstadoDesign } from "@/lib/conteudo/producao";
@@ -106,7 +108,7 @@ export function SeletorDeEtapa({ status, onEscolher, desabilitado }: {
   );
 }
 
-export default function CartaoProducao({ item: it, hoje, papel, compacto, mostrarCliente = true, emRisco, arrastavel, acoes, contatoCliente }: {
+export default function CartaoProducao({ item: it, hoje, papel, compacto, denso, mostrarCliente = true, emRisco, arrastavel, acoes, contatoCliente }: {
   item: ItemQuadro;
   hoje: string;
   papel: string;
@@ -114,6 +116,8 @@ export default function CartaoProducao({ item: it, hoje, papel, compacto, mostra
   contatoCliente?: string | null;
   /** Nas colunas de cliente/designer: miniatura menor, sem prioridade. */
   compacto?: boolean;
+  /** Quadro do social: uma linha com miniatura, para caber mais card por tela. */
+  denso?: boolean;
   mostrarCliente?: boolean;
   emRisco?: boolean;
   arrastavel?: boolean;
@@ -139,6 +143,88 @@ export default function CartaoProducao({ item: it, hoje, papel, compacto, mostra
   // "Cobrar cliente" (N11): rascunho para copiar quando está com o cliente há 24h/48h. Nunca envia.
   const cobrar = etapa === "com_cliente" && !ehDesigner && !!cobrancaDoCard(card, { agoraMs, hoje, contato: contatoCliente });
   const mostrarEstado = etapa === "com_designer" || estado === "alteracao" || estado === "bloqueado" || (etapa === "pauta" && estado !== "sem_pedido");
+
+  if (denso) {
+    const alerta = estado === "alteracao" ? resumoDoMotivo(card.alteracaoMotivo ?? "") || ROTULO_ESTADO_DESIGN.alteracao
+      : estado === "bloqueado" ? card.blockedReason || ROTULO_BLOQUEADO : null;
+    const importante = card.priority === "high" || card.priority === "critical";
+    const temAcao = podePedir || podeIniciar || podeEntregar || podeDesbloquear || cobrar;
+    const acaoLeve = "inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-accent";
+    return (
+      <div
+        draggable={arrastavel}
+        onDragStart={arrastavel ? (e) => { e.dataTransfer.setData("text/card-id", card.id); e.dataTransfer.effectAllowed = "move"; } : undefined}
+        onClick={() => acoes.onAbrir(it)}
+        onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) acoes.onAbrir(it); }}
+        role="button"
+        tabIndex={0}
+        aria-label={`${card.title} — ${card.clientName}`}
+        className="cursor-pointer rounded-lg border border-border bg-card p-2 outline-none transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <div className="flex gap-2.5">
+          <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+            {card.imageUrl ? <SignedImage src={card.imageUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={15} aria-hidden="true" />}
+            {(card.cardAttachments?.length ?? 0) > 1 && <span className="absolute bottom-0.5 right-0.5 rounded bg-overlay px-1 text-[9px] font-medium text-overlay-foreground">{card.cardAttachments!.length}</span>}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-1">
+              <p className="line-clamp-2 flex-1 text-[13px] font-medium leading-snug text-foreground">{card.title}</p>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" onClick={(e) => e.stopPropagation()} aria-label={`Mover ou mais ações de ${card.title}`}
+                    className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><MoreHorizontal size={14} /></button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56" onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">Mover para</DropdownMenuLabel>
+                  {ETAPAS.map((e) => (
+                    <DropdownMenuItem key={e.id} disabled={e.id === etapa} onSelect={() => acoes.onMover(it, e.id)} className="cursor-pointer gap-2 text-xs">
+                      <span className={cn("h-2 w-2 shrink-0 rounded-full", e.cor)} aria-hidden="true" /> <span className="flex-1">{e.rotulo}</span>
+                      {e.id === etapa && <Check size={12} className="shrink-0" />}
+                    </DropdownMenuItem>
+                  ))}
+                  {(card.imageUrl || podeReportar) && <DropdownMenuSeparator />}
+                  {card.imageUrl && (
+                    <DropdownMenuItem asChild className="cursor-pointer gap-2 text-xs">
+                      <a href={card.imageUrl} download target="_blank" rel="noopener noreferrer"><Download size={12} aria-hidden="true" /> Baixar a arte</a>
+                    </DropdownMenuItem>
+                  )}
+                  {podeReportar && <DropdownMenuItem onSelect={() => acoes.onReportar!(it)} className="cursor-pointer gap-2 text-xs"><AlertTriangle size={12} aria-hidden="true" /> Registrar por que não saiu</DropdownMenuItem>}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <p className="truncate text-[11px] text-muted-foreground">{[mostrarCliente && card.clientName, card.format].filter(Boolean).join(" · ")}</p>
+          </div>
+        </div>
+
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+          {prazo && (
+            <span className={cn("inline-flex items-center gap-1 tabular-nums", urg?.rotulo === "Vencido" ? "text-lone-danger" : urg?.rotulo === "Hoje" && "text-lone-warning")}>
+              <Calendar size={10} aria-hidden="true" /> {ddmm(prazo)}{card.dueTime && etapa !== "com_designer" ? ` ${card.dueTime.slice(0, 5)}` : ""}{urg ? ` · ${urg.rotulo.toLowerCase()}` : ""}
+            </span>
+          )}
+          {tempo && <span className="inline-flex items-center gap-1"><Clock size={10} aria-hidden="true" /> {tempo}</span>}
+          {it.arteNova && <span className="font-medium text-chart-4">Arte nova</span>}
+          {mostrarEstado && !alerta && <span className={TOM_ESTADO[estado]}>{ROTULO_ESTADO_DESIGN[estado]}{it.designer && estado !== "entregue" ? ` · ${it.designer.split(" ")[0]}` : ""}</span>}
+          {card.clientApprovedAt && etapa !== "no_ar" && <span className="text-lone-success">Cliente aprovou</span>}
+          {importante && <span className="font-medium text-lone-danger">{getPriorityLabel(card.priority)}</span>}
+          {emRisco && <span className="text-lone-danger">Cliente em risco</span>}
+          {card.requestedByTraffic && <span className="inline-flex items-center gap-0.5"><Zap size={9} aria-hidden="true" /> {/agente cs/i.test(card.requestedByTraffic) ? "Agente CS" : "Tráfego"}</span>}
+          {card.nonDeliveryReason && <span className="text-lone-danger" title={card.nonDeliveryReason}>Não entregue</span>}
+        </div>
+        {alerta && <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-lone-danger">{alerta}</p>}
+
+        {temAcao && (
+          <div className="mt-2 flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            {podePedir && acoes.onPedirArte && <button type="button" onClick={() => acoes.onPedirArte!(it)} className={acaoLeve}><Palette size={11} aria-hidden="true" /> Pedir arte</button>}
+            {podeIniciar && acoes.onIniciar && <button type="button" onClick={() => acoes.onIniciar!(it)} className={acaoLeve}><Play size={11} aria-hidden="true" /> Pegar</button>}
+            {podeEntregar && acoes.onEntregar && <button type="button" onClick={() => acoes.onEntregar!(it)} className={acaoLeve}><Upload size={11} aria-hidden="true" /> Entregar arte</button>}
+            {cobrar && <CobrarCliente card={card} contato={contatoCliente} />}
+            {podeDesbloquear && acoes.onDesbloquear && <button type="button" onClick={() => acoes.onDesbloquear!(it)} className={acaoLeve}><Check size={11} aria-hidden="true" /> Resolvido</button>}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

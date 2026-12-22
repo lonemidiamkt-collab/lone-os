@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { chaveDaPessoa } from "@/lib/equipe/pessoa";
-import { FileWarning, Loader, Plus, Search, Target, X } from "lucide-react";
+import { ChevronDown, FileWarning, Loader, Plus, Search, Target, X } from "lucide-react";
 import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import { toast } from "sonner";
 import DriveButton from "@/components/DriveButton";
@@ -30,6 +30,7 @@ import { cn, todaySP } from "@/lib/utils";
 import { SEM_DONO } from "@/lib/design/dono";
 import { ETAPAS, infoEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import { somarDias } from "@/lib/conteudo/no-ar";
+import { DIAS_PARADO, estaParado } from "@/lib/conteudo/semana-social";
 import { cargaPorDesigner } from "@/lib/conteudo/capacidade";
 import { FaixaDeCarga } from "@/components/conteudo/Cronometro";
 import { emRisco as clienteEmRisco } from "@/lib/saude/carteira";
@@ -85,6 +86,7 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
   const [arrastandoSobre, setArrastandoSobre] = useState<Etapa | null>(null);
 
   const hoje = todaySP();
+  const agora = Date.now();
   const clientesDono = useMemo(() => todosClientes.map((c) => ({ id: c.id, assignedDesigner: c.assignedDesigner })), [todosClientes]);
   // "Cliente em risco" = saúde em risco (lib/saude/carteira.ts), a mesma resposta de toda tela — não o
   // resultado do anúncio (clients.status), que marcava cliente bem atendido como risco por CPL alto.
@@ -129,7 +131,7 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
 
   // Nome do responsável de cada cliente: a saudação do rascunho de "Cobrar cliente" (N11).
   const contatoDe = useMemo(() => new Map(todosClientes.map((c) => [c.id, c.contactName ?? null])), [todosClientes]);
-  const cartao = (it: ItemQuadro, extra?: { compacto?: boolean; mostrarCliente?: boolean; arrastavel?: boolean }) => (
+  const cartao = (it: ItemQuadro, extra?: { compacto?: boolean; denso?: boolean; mostrarCliente?: boolean; arrastavel?: boolean }) => (
     <CartaoProducao key={it.card.id} item={it} hoje={hoje} papel={papel} emRisco={emRisco.has(it.card.clientId)} acoes={acoes}
       contatoCliente={contatoDe.get(it.card.clientId) ?? null} {...extra} />
   );
@@ -170,13 +172,13 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
           )}
         </div>
 
-        {/* O que pede ação agora — a mesma conta para o social e o designer. */}
+        {/* O que pede ação agora. No social, os outros números já estão nas colunas e na aba Semana. */}
         <div className="flex flex-wrap items-center gap-1.5 ml-auto text-[11px]">
-          <Contador rotulo="Com o designer" n={resumo.comODesigner} />
+          {modo === "designer" && <Contador rotulo="Com o designer" n={resumo.comODesigner} />}
           <Contador rotulo="Alterações" n={resumo.alteracoes} alerta />
           <Contador rotulo="Devolvidos" n={resumo.bloqueados} alerta />
-          <Contador rotulo="Para revisar" n={resumo.paraRevisar} />
-          <Contador rotulo="Com o cliente" n={resumo.comOCliente} />
+          {modo === "designer" && <Contador rotulo="Para revisar" n={resumo.paraRevisar} />}
+          {modo === "designer" && <Contador rotulo="Com o cliente" n={resumo.comOCliente} />}
           <Contador rotulo="Arte vencendo" n={resumo.urgentes} alerta />
         </div>
       </div>
@@ -214,7 +216,8 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
                 onDragLeave={() => setArrastandoSobre((a) => (a === col.etapa ? null : a))}
                 onDrop={(e) => soltar(col.etapa, e)}
                 className={cn(
-                  "w-72 shrink-0 flex flex-col rounded-xl border transition-colors",
+                  "flex flex-col rounded-xl border transition-colors",
+                  modo === "social" ? "min-w-[238px] max-w-[340px] flex-1" : "w-72 shrink-0",
                   arrastandoSobre === col.etapa ? "border-primary/50 bg-primary/5" : "border-border bg-muted/30",
                 )}>
                 <header className="flex items-center gap-2 px-3 py-2.5 border-b border-border">
@@ -226,7 +229,12 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
                   {col.itens.length === 0 && (
                     <p className="text-[11px] text-muted-foreground text-center py-6 px-2 leading-relaxed">{info.descricao}</p>
                   )}
-                  {col.itens.map((it) => cartao(it, { arrastavel: true, mostrarCliente: !clienteId }))}
+                  {(modo === "social" && !busca ? col.itens.filter((it) => !estaParado(it, hoje, agora)) : col.itens)
+                    .map((it) => cartao(it, { arrastavel: true, denso: modo === "social", mostrarCliente: !clienteId }))}
+                  {modo === "social" && !busca && (
+                    <Parados itens={col.itens.filter((it) => estaParado(it, hoje, agora))}
+                      desenhar={(it) => cartao(it, { arrastavel: true, denso: true, mostrarCliente: !clienteId })} />
+                  )}
                   {col.etapa === "no_ar" && col.itens.length > 0 && (
                     <p className="text-[10px] text-muted-foreground text-center pt-1">Últimos {DIAS_NO_AR} dias</p>
                   )}
@@ -271,7 +279,7 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
                   </header>
                   <div className="p-2 space-y-2 overflow-y-auto" style={{ maxHeight: "70vh" }}>
                     {col.itens.length === 0 && <p className="text-[11px] text-muted-foreground text-center py-6">Sem produção</p>}
-                    {col.itens.map((it) => cartao(it, { compacto: true, mostrarCliente: false }))}
+                    {col.itens.map((it) => cartao(it, { compacto: true, denso: modo === "social", mostrarCliente: false }))}
                   </div>
                 </section>
               );
@@ -350,6 +358,22 @@ function Contador({ rotulo, n, alerta }: { rotulo: string; n: number; alerta?: b
     )}>
       {rotulo} <span className="font-semibold tabular-nums">{n}</span>
     </span>
+  );
+}
+
+/** Card parado há duas semanas não some: fica recolhido, com a conta à vista, para não esconder o que é de agora. */
+function Parados({ itens, desenhar }: { itens: ItemQuadro[]; desenhar: (it: ItemQuadro) => React.ReactNode }) {
+  const [aberto, setAberto] = useState(false);
+  if (itens.length === 0) return null;
+  return (
+    <>
+      <button type="button" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}
+        className="flex w-full items-center gap-1.5 rounded-lg border border-dashed border-border px-2.5 py-2 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
+        <span className="flex-1">{itens.length} parado{itens.length > 1 ? "s" : ""} há {DIAS_PARADO} dias ou mais</span>
+        <ChevronDown size={12} className={cn("shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden="true" />
+      </button>
+      {aberto && itens.map(desenhar)}
+    </>
   );
 }
 

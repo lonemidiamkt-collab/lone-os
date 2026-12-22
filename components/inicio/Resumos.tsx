@@ -127,7 +127,7 @@ export function Carteira({ c }: { c: ResumoCarteira }) {
 export function SeuDiaSocial({ s }: { s: ResumoSocial }) {
   return (
     <Bloco eyebrow="Seu dia" titulo={`${s.clientes} clientes na sua carteira`} acao={{ label: "Abrir quadro", href: "/social" }}>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4">
         <Numero valor={s.hoje} rotulo="para postar hoje" tom="aviso" />
         <Numero valor={s.prontas} rotulo="artes prontas do designer" tom="aviso" />
         <Numero valor={s.aprovar} rotulo="em aprovação" />

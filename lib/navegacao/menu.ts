@@ -168,6 +168,8 @@ export const MENU: readonly GrupoMenu[] = [
         secoes: [
           { titulo: "Social Media", itens: [
             // Leva 5b: o quadro é um só (o mesmo do Designer), com as seis etapas e três vistas.
+            { id: "social-semana", rotulo: "Semana", icone: CalendarCheck, href: "/social", aba: "semana",
+              termos: ["posts faltando", "lacunas de pauta", "mapa da semana", "o que fazer hoje"] },
             { id: "social-board", rotulo: "Produção", icone: Layers, href: "/social", aba: "kanban", badge: "socialPending",
               termos: ["board de produção", "kanban", "quadro", "pauta", "com o designer", "revisão interna", "com o cliente"] },
             { id: "social-aprovacao", rotulo: "Inbox de Aprovação", icone: Inbox, href: "/social", aba: "aprovacao", badge: "socialApproval" },

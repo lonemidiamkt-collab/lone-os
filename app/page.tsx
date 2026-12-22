@@ -14,6 +14,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import Header from "@/components/Header";
 import PlatformUpdatesWidget from "@/components/PlatformUpdatesWidget";
 import FeedAtencao, { FeedAtencaoSkeleton } from "@/components/inicio/FeedAtencao";
+import SemanaDoSocial from "@/components/inicio/SemanaDoSocial";
 import HojeDoCs from "@/components/inicio/HojeDoCs";
 import {
   Carteira, FilaDesigner, ResumoContas, ResumoFunil, ResumoSkeleton, SeuDiaSocial,
@@ -145,8 +146,20 @@ export default function InicioPage() {
           ) : (
             <>
               {/* Dez/2026: o que fazer agora vem primeiro; o resumo do dia (números e fila) vem depois. */}
-              {mostrarAtencao && atencao}
-              {dados ? <ResumoDoPapel r={dados.resumo} /> : !erro && <ResumoSkeleton />}
+              {papel === "social" ? (
+                <div className="grid gap-6 xl:grid-cols-3">
+                  <div className="min-w-0 xl:col-span-2">{atencao}</div>
+                  <aside aria-label="Sua semana" className="min-w-0 space-y-4">
+                    <SemanaDoSocial />
+                    {dados ? <ResumoDoPapel r={dados.resumo} /> : !erro && <ResumoSkeleton />}
+                  </aside>
+                </div>
+              ) : (
+                <>
+                  {mostrarAtencao && atencao}
+                  {dados ? <ResumoDoPapel r={dados.resumo} /> : !erro && <ResumoSkeleton />}
+                </>
+              )}
             </>
           )}
         </div>
