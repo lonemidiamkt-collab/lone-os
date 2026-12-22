@@ -24,6 +24,11 @@ export interface BriefingInput {
   urgencia: string;
   resumo: string;
   mensagemOriginal: string;
+  /**
+   * A conversa recente do grupo (P1 do estudo do Loninho, 22/12/2026). Sem ela o redator perguntava "qual
+   * anúncio?" quando os prints tinham chegado 1 minuto antes.
+   */
+  historico?: string | null;
 }
 
 export interface BriefingOutput {
@@ -124,6 +129,9 @@ function buildUser(input: BriefingInput): string {
     `Demanda detectada: tipo=${input.tipo} · urgência=${input.urgencia}`,
     `Resumo: ${input.resumo}`,
     `Mensagem original do cliente: "${input.mensagemOriginal}"`,
+    ...(input.historico?.trim()
+      ? [`Conversa recente do grupo (contexto — o que já foi dito, mandado ou mostrado; antes de perguntar algo ao cliente, veja se a resposta já está aqui):\n${input.historico.trim().slice(0, 3000)}`]
+      : []),
     ``,
     `Interprete o que o cliente realmente quer. Se o pedido estiver vago/genérico, NÃO invente —`,
     `escreva um briefing curto e liste em "observacao" o que perguntar ao cliente antes de produzir.`,
@@ -137,6 +145,9 @@ export async function gerarBriefing(input: BriefingInput): Promise<OpenAiResult<
     schemaName: "cs_briefing",
     schema: A3_SCHEMA,
     maxTokens: 1024,
+    // Sem raciocínio, de propósito: medido em 22/12/2026 com 15 casos reais, 2 rodadas, o "low" PIOROU o
+    // classificador (9 → 7–8 certos) e não somou ao contexto da conversa (12 → 10–11). Quem melhora é o
+    // contexto. O parâmetro `raciocinio` fica para medir de novo quando o prompt mudar.
     temperature: 0.3,
     system: A3_SYSTEM,
     user: buildUser(input),

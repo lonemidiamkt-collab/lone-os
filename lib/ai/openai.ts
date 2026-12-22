@@ -6,7 +6,7 @@
 
 import { registrarChamadaLlm } from "@/lib/obs/llm";
 import type { OrigemIa } from "@/lib/agentes/catalogo";
-import { limiteDeSaida } from "@/lib/ai/modelos";
+import { limiteDeSaida, type EsforcoRaciocinio } from "@/lib/ai/modelos";
 import { guardarAmostra } from "@/lib/ai/amostra";
 
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
@@ -40,6 +40,8 @@ export interface ChatJsonParams {
   schemaName: string;
   maxTokens?: number;
   temperature?: number;
+  /** Quanto o modelo pensa (família 6). Padrão "none". Quem decide algo difícil pede "low". */
+  raciocinio?: EsforcoRaciocinio;
   /**
    * Imagens (data: URI ou URL) que acompanham o `user`.
    *
@@ -109,7 +111,7 @@ export async function chatJson<T = unknown>(p: ChatJsonParams): Promise<OpenAiRe
         // ("Unsupported parameter"). Como o modelo vem por parâmetro, o helper precisa escolher o
         // nome certo — senão toda chamada a um modelo novo falha, e falha só em produção, na
         // primeira vez que alguém trocar o modelo.
-        ...limiteDeSaida(p.model, p.maxTokens ?? 2048, p.temperature ?? 0),
+        ...limiteDeSaida(p.model, p.maxTokens ?? 2048, p.temperature ?? 0, p.raciocinio ?? "none"),
         response_format: {
           type: "json_schema",
           json_schema: { name: p.schemaName, strict: true, schema: p.schema },

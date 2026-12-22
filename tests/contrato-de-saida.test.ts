@@ -34,6 +34,10 @@ describe("contrato de parâmetros de saída", () => {
       expect(usaContratoNovo(m), m).toBe(true);
       expect(limiteDeSaida(m, 500, 0.7), m).toEqual({ max_completion_tokens: 500, reasoning_effort: "none" });
     }
+    // Raciocínio pedido de propósito: o teto sobe para os tokens de pensar não comerem a resposta.
+    expect(limiteDeSaida("gpt-6.1-terra", 500, 0, "low")).toEqual({ max_completion_tokens: 3000, reasoning_effort: "low" });
+    expect(limiteDeSaida("gpt-6.1-terra", 8000, 0, "medium")).toEqual({ max_completion_tokens: 8000, reasoning_effort: "medium" });
+    expect(limiteDeSaida("gpt-4o-mini", 500, 0, "low")).toEqual({ max_tokens: 500, temperature: 0 });
   });
 
   it("chatJson manda o contrato certo para cada família", async () => {

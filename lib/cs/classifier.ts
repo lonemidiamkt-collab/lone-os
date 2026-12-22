@@ -37,6 +37,12 @@ export interface ClassifierContext {
   confirmadasRecentes?: string[];
   /** Data/hora atual em SP (urgência e data comemorativa dependem de saber que dia é hoje). */
   dataHoraAtual?: string;
+  /**
+   * As últimas mensagens do grupo (cliente, time e Lone), do mais antigo ao mais novo — lib/cs/historico-grupo.ts.
+   * 22/12/2026 (estudo do Loninho): o classificador lia UMA mensagem solta. "Tira esses anúncios" virava ajuste de
+   * arte porque os prints de 1 minuto antes não chegavam; "a última de sexta foi muito ruim" era descartada.
+   */
+  historico?: string | null;
 }
 
 export interface CsClassifiedItem {
@@ -143,6 +149,10 @@ reclamacao, info_operacional, elogio, agendamento, retracao, conversa.
   atende, mas NÃO é um pedido ("mudamos o horário pra 9h", "nosso telefone novo é X", "vamos ficar
   fechados na semana que vem", "agora quem aprova é a Maria"). NÃO vira card — vira MEMÓRIA do cliente.
   Diferente de conversa (papo sem valor durável).
+- APROVAÇÃO/LIBERAÇÃO do que a Lone mandou ("pode postar", "pode subir", "pode sim", "aprovado",
+  "tá ótimo, pode publicar") NÃO é pedido de arte: is_demanda=false, tipo "elogio" (o sistema já marca a
+  aprovação no card por outro caminho). Só vira pedido o que vier JUNTO e for novo ("pode postar, e faz um
+  story pro sábado" → o story é arte_nova).
 
 # Como classificar cada item
 - urgencia: baixa | media | alta (prazo curto, data comemorativa próxima, tom = alta).
@@ -291,10 +301,20 @@ export function buildClassifierSystem(ctx: ClassifierContext): string {
 - Clientes neste grupo: ${clientes}${confirmadas}${recusas}`;
 }
 
-/** Serializa o bloco de mensagens (autor: texto) para o turno do usuário. */
-export function buildClassifierUserMessage(block: CsBlockMessage[]): string {
+/**
+ * Serializa o bloco de mensagens (autor: texto) para o turno do usuário. Com `historico`, a conversa recente vai
+ * ANTES, marcada como contexto: classifica-se só o bloco novo — pedido antigo do histórico não vira pedido de novo.
+ */
+export function buildClassifierUserMessage(block: CsBlockMessage[], historico?: string | null): string {
   const linhas = block.map((m) => `${m.author}: ${m.text}`).join("\n");
-  return `Classifique o bloco de mensagens abaixo:\n\n${linhas}`;
+  if (!historico?.trim()) return `Classifique o bloco de mensagens abaixo:\n\n${linhas}`;
+  return [
+    `CONVERSA RECENTE DO GRUPO (só para entender o assunto — NÃO classifique estas mensagens; o que já foi pedido aqui já foi tratado):`,
+    historico.trim(),
+    ``,
+    `MENSAGEM NOVA (classifique SÓ esta, usando a conversa acima para entender do que se trata):`,
+    linhas,
+  ].join("\n");
 }
 
 /** A1: classifica um bloco. Retorna o resultado estruturado (ou erro estruturado — nunca lança). */
@@ -308,7 +328,10 @@ export async function classifyBlock(
     schemaName: "cs_classificacao",
     schema: A1_SCHEMA,
     maxTokens: 2048,
+    // Sem raciocínio, de propósito: medido em 22/12/2026 com 15 casos reais, 2 rodadas, o "low" PIOROU o
+    // classificador (9 → 7–8 certos) e não somou ao contexto da conversa (12 → 10–11). Quem melhora é o
+    // contexto. O parâmetro `raciocinio` fica para medir de novo quando o prompt mudar.
     system: buildClassifierSystem(ctx),
-    user: buildClassifierUserMessage(block),
+    user: buildClassifierUserMessage(block, ctx.historico),
   });
 }

@@ -130,6 +130,9 @@ export async function interpretarResposta(inp: InterpInput): Promise<OpenAiResul
     schemaName: "cs_interpretacao",
     schema: INTERP_SCHEMA,
     maxTokens: 400,
+    // Sem raciocínio, de propósito: medido em 22/12/2026 com 15 casos reais, 2 rodadas, o "low" PIOROU o
+    // classificador (9 → 7–8 certos) e não somou ao contexto da conversa (12 → 10–11). Quem melhora é o
+    // contexto. O parâmetro `raciocinio` fica para medir de novo quando o prompt mudar.
     // Decisão de fronteira não deve variar entre execuções — o calor da "resposta" vem do prompt.
     temperature: 0.2,
     system: INTERP_SYSTEM,

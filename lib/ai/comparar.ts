@@ -7,7 +7,7 @@
 // Julgamento de tom/qualidade é humano: a tela mostra lado a lado.
 
 import { randomUUID } from "node:crypto";
-import { limiteDeSaida } from "@/lib/ai/modelos";
+import { limiteDeSaida, type EsforcoRaciocinio } from "@/lib/ai/modelos";
 import { registrarChamadaLlm } from "@/lib/obs/llm";
 import { custoUsd } from "@/lib/obs/preco-llm";
 
@@ -15,12 +15,17 @@ export const MAX_POR_LOTE = 50;
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
 const AO_MESMO_TEMPO = 3;
 
-/** O mesmo pedido, para o candidato: troca o modelo e refaz o limite no contrato dele. */
-export function corpoParaCandidato(corpo: Record<string, unknown>, candidato: string): Record<string, unknown> {
-  const { max_tokens, max_completion_tokens, temperature, ...resto } = corpo;
+/**
+ * O mesmo pedido, para o candidato: troca o modelo e refaz o limite no contrato dele.
+ * `esforco` (22/12/2026): testa o candidato COM raciocínio — antes o comparador forçava "none" e não havia
+ * como medir se pensar melhora a resposta.
+ */
+export function corpoParaCandidato(corpo: Record<string, unknown>, candidato: string, esforco: EsforcoRaciocinio = "none"): Record<string, unknown> {
+  const { max_tokens, max_completion_tokens, temperature, reasoning_effort: _antigo, ...resto } = corpo;
+  void _antigo;
   const limite = Number(max_completion_tokens ?? max_tokens ?? 2048) || 2048;
   const temp = typeof temperature === "number" ? temperature : 0;
-  return { ...resto, model: candidato, ...limiteDeSaida(candidato, limite, temp) };
+  return { ...resto, model: candidato, ...limiteDeSaida(candidato, limite, temp, esforco) };
 }
 
 function jsonOuNull(t: string | null | undefined): unknown {
