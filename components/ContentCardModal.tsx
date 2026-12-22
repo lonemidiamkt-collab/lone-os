@@ -35,6 +35,7 @@ import { artesDaEntrega } from "@/lib/conteudo/artes-da-entrega";
 import { artesDaPrevia, legendaCompleta } from "@/lib/conteudo/previa";
 import { ETAPAS, ROTULO_BLOQUEADO, corDoStatus, estaBloqueado, etapaDoStatus, infoDoStatus, statusNaEtapa, type Etapa } from "@/lib/conteudo/etapas";
 import { chamar } from "@/lib/api/chamar";
+import RegraDaCorrecao, { type EstadoCorrecao, type SugestaoDeRegra } from "@/components/conteudo/RegraDaCorrecao";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -51,6 +52,9 @@ import { MarkdownEditor, MarkdownView } from "@/components/Markdown";
 import { useEdicaoDoCard } from "@/components/conteudo/useEdicaoDoCard";
 import ConflitoDoCardModal from "@/components/conteudo/ConflitoDoCardModal";
 import { ROTULO_DO_CAMPO } from "@/lib/conteudo/edicao-card";
+import ConferenciaDaLegenda from "@/components/conteudo/ConferenciaDaLegenda";
+import FichaDeLegenda from "@/components/conteudo/FichaDeLegenda";
+import type { ResultadoConferencia } from "@/lib/conteudo/conferir-legenda";
 
 /** Uma arte que a revisão por IA tentou ver. */
 type ArteVista = { n: number; url: string; vista: boolean; motivo?: string | null };
@@ -147,9 +151,16 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
   const [genLegenda, setGenLegenda] = useState(false);       // gerando legenda por IA
   // SUGESTÃO, NÃO SUBSTITUIÇÃO (24/10/2026, 2.11): "Gerar legenda" trocava a legenda digitada sem
   // perguntar e sem volta. Agora a sugestão aparece ao lado; "Usar" troca e oferece "Desfazer".
-  const [sugestaoLegenda, setSugestaoLegenda] = useState<{ legenda: string; hashtags: string; nota: string | null } | null>(null);
+  const [sugestaoLegenda, setSugestaoLegenda] = useState<{ legenda: string; hashtags: string; nota: string | null; conferencia?: ResultadoConferencia | null } | null>(null);
   const [legendaAnterior, setLegendaAnterior] = useState<{ caption: string; hashtags: string; origem: string } | null>(null);
   const [erroLegenda, setErroLegenda] = useState<string | null>(null);
+  // A legenda que veio da IA (o texto do "Usar"): ao salvar corrigida, o que mudou vira sugestão de regra.
+  const [legendaDaIa, setLegendaDaIa] = useState<string | null>(null);
+  const [correcao, setCorrecao] = useState<EstadoCorrecao | null>(null);
+  // Conferência da legenda DIGITADA (a da sugestão da IA vem junto da sugestão). Some quando o texto muda.
+  const [conferindo, setConferindo] = useState(false);
+  const [conferenciaDigitada, setConferenciaDigitada] = useState<ResultadoConferencia | null>(null);
+  const [erroConferencia, setErroConferencia] = useState<string | null>(null);
   const [revisando, setRevisando] = useState(false);         // revisando a arte por IA
   const [revisao, setRevisao] = useState<{ ok: boolean; problemas: string[]; resumo: string; artes?: ArteVista[]; nota?: string | null } | null>(null);
   // Aprovar / pedir alteração (24/10/2026, 2.5): o card só fecha depois do sim do servidor.
@@ -180,20 +191,39 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
   // antes só a capa) pra escrever gancho+corpo+CTA+hashtags. Vira SUGESTÃO ao lado do campo.
   async function gerarLegendaIA() {
     setGenLegenda(true); setErroLegenda(null);
-    const r = await chamar<{ legenda?: string; hashtags?: string; nota?: string | null }>("/api/cs/legenda", { cardId: card.id });
+    const r = await chamar<{ legenda?: string; hashtags?: string; nota?: string | null; conferencia?: ResultadoConferencia | null }>("/api/cs/legenda", { cardId: card.id });
     setGenLegenda(false);
     if (!r.ok || !r.data?.legenda) { setErroLegenda(`Não consegui gerar a legenda: ${r.erro ?? "a IA não devolveu texto"}. Tente de novo.`); return; }
-    setSugestaoLegenda({ legenda: r.data.legenda, hashtags: r.data.hashtags ?? "", nota: r.data.nota ?? null });
+    setSugestaoLegenda({ legenda: r.data.legenda, hashtags: r.data.hashtags ?? "", nota: r.data.nota ?? null, conferencia: r.data.conferencia ?? null });
+  }
+
+  async function proporRegraDaCorrecao(ia: string, final: string) {
+    setCorrecao({ fase: "lendo" });
+    const r = await chamar<{ sugestoes?: SugestaoDeRegra[] }>("/api/conteudo/legenda-correcao", { cardId: card.id, legendaIa: ia, legendaFinal: final });
+    if (!r.ok) { setCorrecao({ fase: "erro", erro: `Não consegui ver se a correção vira regra (${r.erro ?? "sem resposta"}). A legenda foi salva normalmente.` }); return; }
+    const sugestoes = r.data?.sugestoes ?? [];
+    setCorrecao(sugestoes.length ? { fase: "pronto", sugestoes } : null);
+  }
+
+  async function conferirLegendaDigitada() {
+    setConferindo(true); setErroConferencia(null);
+    const r = await chamar<{ conferencia?: ResultadoConferencia }>("/api/conteudo/conferir-legenda", { cardId: card.id, legenda: caption });
+    setConferindo(false);
+    if (!r.ok || !r.data?.conferencia) { setErroConferencia(`Não consegui conferir: ${r.erro ?? "sem resposta"}. Tente de novo.`); return; }
+    setConferenciaDigitada(r.data.conferencia);
   }
 
   /** Troca a legenda guardando a anterior — "Desfazer" volta exatamente ao que estava digitado. */
   function usarLegenda(nova: { legenda: string; hashtags?: string | null }, origem: string) {
     setLegendaAnterior({ caption, hashtags, origem });
+    setConferenciaDigitada(null);
     setCaption(nova.legenda);
     if (nova.hashtags) setHashtags(nova.hashtags);
   }
   function desfazerLegenda() {
     if (!legendaAnterior) return;
+    setLegendaDaIa(null);
+    setConferenciaDigitada(null);
     setCaption(legendaAnterior.caption);
     setHashtags(legendaAnterior.hashtags);
     setLegendaAnterior(null);
@@ -275,6 +305,12 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
     if (r === "conflito" || r === "erro") return; // o texto continua na tela
     if (r === "nada") { if (!salvando) toast.info("Não há nada novo para salvar neste card."); return; }
     mostrarSalvo();
+    // Salvou uma legenda da IA corrigida: pergunta se a correção vira regra (não trava o salvar).
+    if (legendaDaIa && caption.trim() && caption.trim() !== legendaDaIa.trim() && ["social", "admin", "manager"].includes(role ?? "")) {
+      const ia = legendaDaIa;
+      setLegendaDaIa(null);
+      void proporRegraDaCorrecao(ia, caption);
+    }
     if (!dueDate) {
       pushNotification("system", "Salvei — só falta a data de postagem", `Defina quando "${card.title}" vai ao ar pra ele entrar no acompanhamento da pauta.`, card.clientId);
     }
@@ -611,7 +647,7 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
                   <AlignLeft size={12} />
                   Legenda / Caption
                 </Label>
-                {role !== "designer" && (
+                {(role === "social" || role === "admin" || role === "manager") && (
                   <button
                     type="button"
                     onClick={gerarLegendaIA}
@@ -628,11 +664,22 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
               <div className="space-y-2">
                 <Textarea
                   value={caption}
-                  onChange={(e) => { setCaption(e.target.value); setLegendaAnterior(null); }}
+                  onChange={(e) => { setCaption(e.target.value); setLegendaAnterior(null); setConferenciaDigitada(null); }}
                   rows={4}
                   placeholder="Digite a legenda que será publicada… ou use o Gerar legenda (IA)"
                   aria-label="Legenda"
                 />
+                {(role === "social" || role === "admin" || role === "manager") && caption.trim() && (
+                  <div className="space-y-1.5">
+                    <button type="button" onClick={conferirLegendaDigitada} disabled={conferindo}
+                      className="text-[11px] px-2 py-1 rounded-md border border-border bg-card text-foreground hover:border-primary/40 disabled:opacity-50"
+                      title="Confere asterisco, texto entre colchetes, contato da ficha, telefone de outro cliente, palavra proibida e abertura repetida">
+                      {conferindo ? "Conferindo…" : "Conferir legenda"}
+                    </button>
+                    {erroConferencia && <p className="text-[11px] text-destructive" role="alert">{erroConferencia}</p>}
+                    {conferenciaDigitada && <ConferenciaDaLegenda conferencia={conferenciaDigitada} />}
+                  </div>
+                )}
                 {/* A sugestão da IA fica AO LADO — nada é trocado sem a pessoa clicar em "Usar". */}
                 {sugestaoLegenda && (
                   <div className="rounded-lg border border-lone-info-border bg-lone-info-bg p-3 space-y-2" aria-label="Sugestão de legenda da IA">
@@ -640,9 +687,10 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
                     {sugestaoLegenda.nota && <p className="text-[10px] text-muted-foreground leading-snug">{sugestaoLegenda.nota}</p>}
                     <p className="text-xs text-foreground whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto">{sugestaoLegenda.legenda}</p>
                     {sugestaoLegenda.hashtags && <p className="text-[11px] text-muted-foreground break-words">{sugestaoLegenda.hashtags}</p>}
+                    {sugestaoLegenda.conferencia && <ConferenciaDaLegenda conferencia={sugestaoLegenda.conferencia} />}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <button type="button"
-                        onClick={() => { usarLegenda(sugestaoLegenda, "sugestão da IA"); setSugestaoLegenda(null); }}
+                        onClick={() => { usarLegenda(sugestaoLegenda, "sugestão da IA"); setLegendaDaIa(sugestaoLegenda.legenda); setCorrecao(null); setSugestaoLegenda(null); }}
                         className="text-[11px] px-2.5 py-1 rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90">
                         {caption.trim() ? "Usar no lugar da atual" : "Usar esta legenda"}
                       </button>
@@ -664,6 +712,11 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
               )}
               {erroLegenda && (
                 <p className="mt-1.5 text-[11px] text-destructive" role="alert">{erroLegenda}</p>
+              )}
+              {correcao && <div className="mt-2"><RegraDaCorrecao cardId={card.id} estado={correcao} onFechar={() => setCorrecao(null)} /></div>}
+              {/* A ficha que a IA usa, recolhida: o social e o designer veem a mesma (22/12/2026). */}
+              {card.clientId && ["social", "admin", "manager", "designer"].includes(role ?? "") && (
+                <div className="mt-2"><FichaDeLegenda clientId={card.clientId} compacto /></div>
               )}
             </div>
 

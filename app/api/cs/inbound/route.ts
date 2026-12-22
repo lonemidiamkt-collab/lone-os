@@ -3496,7 +3496,22 @@ async function processarInbound(req: NextRequest) {
   }
   const clienteNome = nomeOf(c);
   // Texto livre OU o briefing estruturado (client_briefings) — o texto livre está vazio na base real.
-  const clienteBriefing = await loadBriefingCombinado(c.id as string, briefingCompleto(c));
+  // O PLANEJAMENTO DO MÊS (22/12/2026) vai junto do briefing: o foco do mês e o que vem nos próximos
+  // dias. "Faz o post do Dia do Pedreiro" passa a ter contexto. No fim do mês lê também o mês seguinte.
+  // Falha de leitura = sem plano, como antes (lib/conteudo/plano-do-mes-server.ts nunca lança).
+  const planoDoMesTxt = await (async () => {
+    const { lerPlanoDoMes } = await import("@/lib/conteudo/plano-do-mes-server");
+    const { hojeEmBrasilia, somarMes, planoParaLoninho } = await import("@/lib/conteudo/plano-do-mes");
+    const hoje = hojeEmBrasilia();
+    const mes = hoje.slice(0, 7);
+    const [atual, proximo] = await Promise.all([
+      lerPlanoDoMes(c.id as string, mes),
+      Number(hoje.slice(8, 10)) >= 22 ? lerPlanoDoMes(c.id as string, somarMes(mes, 1)) : Promise.resolve(null),
+    ]);
+    return [planoParaLoninho(atual, hoje), planoParaLoninho(proximo, hoje)].filter(Boolean).join("\n\n") || null;
+  })().catch(() => null);
+  const briefingBase = await loadBriefingCombinado(c.id as string, briefingCompleto(c));
+  const clienteBriefing = [briefingBase, planoDoMesTxt].filter(Boolean).join("\n\n") || undefined;
   // Do's & don'ts estruturados do cliente → injetados no A3 (independem do texto livre).
   // Preferência de ROTEIRO fica de fora (é do Criativo; como "regra firme" distorcia briefing de arte).
   const csRules = await fetchClientCsRules(c.id as string);

@@ -14,6 +14,7 @@
 import { mesmoTexto } from "./edicao-card";
 import { segundaDaSemana } from "./lacunas";
 import { somarDias } from "./no-ar";
+import type { ResultadoConferencia } from "./conferir-legenda";
 
 /** Teto de cards por semana numa geração (cada um é uma chamada de IA). */
 export const MAX_CARDS_POR_LOTE = 12;
@@ -29,6 +30,8 @@ export interface RascunhoLegenda {
   legendaAtual: string | null;
   /** O bloco de contato foi acrescentado aqui (a IA não fechou com ele). */
   contatoAcrescentado: boolean;
+  /** A conferência por regra fixa (lib/conteudo/conferir-legenda.ts). null = não deu para conferir. */
+  conferencia?: ResultadoConferencia | null;
   erro?: string;
 }
 

@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import * as Sentry from "@sentry/nextjs";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerUser } from "@/lib/supabase/auth-server";
+import { conteudoDaNovaVersao } from "../../_versao";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import {
   canRestore,
@@ -38,6 +39,15 @@ export async function POST(
 
     const memberId = await resolveMemberId(user.email);
 
+    // A versão crua (sem os joins de fetchBriefingVersion, que não são colunas) — lida ANTES de
+    // desmarcar a atual: se falhar aqui, nada mudou.
+    const { data: crua, error: eCrua } = await supabaseAdmin
+      .from("client_briefings").select("*").eq("id", versionId).eq("client_id", clientId).maybeSingle();
+    if (eCrua || !crua) {
+      return NextResponse.json({ error: `Não consegui ler a versão para restaurar${eCrua ? ` (${eCrua.message})` : ""}.` }, { status: 500 });
+    }
+
+
     // ── 2. Calcula próxima versão ─────────────────────────────────
     const { data: maxRow } = await supabaseAdmin
       .from("client_briefings")
@@ -57,42 +67,16 @@ export async function POST(
       .eq("is_current", true);
 
     // ── 4. Insere cópia como nova versão atual ────────────────────
+    // 22/12/2026: copiava uma lista fixa de colunas (a do 043) e perdia contato, os campos do
+    // estrategista e a ficha de legenda. Agora copia TODAS as colunas de conteúdo da versão alvo.
     const { error: insertError } = await supabaseAdmin
       .from("client_briefings")
       .insert({
-        client_id:                     clientId,
-        version:                       nextVersion,
-        is_current:                    true,
-        created_by:                    memberId,
-
-        // Copia todos os campos de conteúdo da versão alvo
-        resumo_estrategico:            target.resumo_estrategico,
-        produtos:                      target.produtos,
-        publico_alvo:                  target.publico_alvo,
-        posicionamento:                target.posicionamento,
-        dores:                         target.dores,
-        ganchos:                       target.ganchos,
-        ctas:                          target.ctas,
-        observacoes_estrategicas:      target.observacoes_estrategicas,
-
-        paleta_cores:                  target.paleta_cores,
-        tipografia:                    target.tipografia,
-        logo_url:                      target.logo_url,
-        referencias_visuais:           target.referencias_visuais,
-        elementos_evitar:              target.elementos_evitar,
-
-        tom_voz:                       target.tom_voz,
-        pessoa_verbal:                 target.pessoa_verbal,
-        usa_emoji:                     target.usa_emoji,
-        usa_giria:                     target.usa_giria,
-        palavras_proibidas:            target.palavras_proibidas,
-        hashtags_padrao:               target.hashtags_padrao,
-
-        horarios_preferidos:           target.horarios_preferidos,
-        produtos_destaque_atual:       target.produtos_destaque_atual,
-        concorrentes_evitar_mencionar: target.concorrentes_evitar_mencionar,
-
-        observacoes_internas:          target.observacoes_internas,
+        ...conteudoDaNovaVersao(null, crua as Record<string, unknown>),
+        client_id:  clientId,
+        version:    nextVersion,
+        is_current: true,
+        created_by: memberId,
       });
 
     if (insertError) {

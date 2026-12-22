@@ -29,6 +29,9 @@ export const SECAO = {
   pendente: "pendente-agora",
   // Marca & Briefing
   umaPagina: "ficha-uma-pagina",
+  fichaLegenda: "ficha-legenda",
+  planoDoMes: "plano-do-mes",
+  bancoArtes: "banco-artes",
   identidade: "identidade-visual",
   materiais: "materiais",
   drive: "pasta-do-drive",

@@ -6,46 +6,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { mesmaPessoa } from "@/lib/equipe/pessoa";
 import { getServerUser } from "@/lib/supabase/auth-server";
-import { papelDoUsuario } from "@/lib/api/require-role";
+import { podeMexerNoBriefing } from "@/lib/clients/pode-mexer-briefing";
 
-/**
- * Gestão vê qualquer cliente; o SOCIAL só os da carteira dele.
- *
- * Antes a rota exigia isAdmin puro — e o briefing é justamente o que o social precisa manter
- * (é dele que sai roteiro e planejamento). Deixar só pra gestão obrigava o Roberto a ser o
- * gargalo de todo briefing.
- *
- * A checagem é por CLIENTE, não só por papel: sem isso um social poderia ler e reescrever o
- * briefing de cliente que não é dele mandando outro clientId na mão.
- */
-async function podeMexerNoBriefing(
-  user: { email: string; isAdmin: boolean },
-  clientId: string,
-): Promise<boolean> {
-  if (user.isAdmin) return true;
-  const papel = await papelDoUsuario(user as never);
-  if (papel === "admin" || papel === "manager") return true;
-
-  // CADA PAPEL TEM SUA COLUNA DE CARTEIRA. Checar sempre `assigned_social` daria 403 pro tráfego
-  // e pro designer, que também mantêm briefing dos clientes deles.
-  const coluna =
-    papel === "social" ? "assigned_social"
-    : papel === "traffic" ? "assigned_traffic"
-    : papel === "designer" ? "assigned_designer"
-    : null;
-  if (!coluna) return false;
-
-  const { data: membro } = await supabaseAdmin
-    .from("team_members").select("name").eq("email", (user.email || "").toLowerCase()).maybeSingle();
-  const nome = (membro?.name as string) || "";
-  if (!nome) return false;
-  const { data: cli } = await supabaseAdmin
-    .from("clients").select(coluna).eq("id", clientId).maybeSingle();
-  return mesmaPessoa((cli as Record<string, unknown> | null)?.[coluna] as string | null, nome);
-}
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { conteudoDaNovaVersao } from "@/app/api/clients/[id]/briefing/_versao";
 import { coletarMateriaPrima, enriquecerBriefing, type BriefingEstruturado } from "@/lib/cs/enriquecer-briefing";
 
 export async function GET(req: NextRequest) {
@@ -111,14 +76,18 @@ export async function POST(req: NextRequest) {
   }
   // Modo SALVAR (com rascunho):
 
-  // próxima versão + desmarca a atual
-  const { data: cur } = await supabaseAdmin.from("client_briefings")
-    .select("version").eq("client_id", clientId).order("version", { ascending: false }).limit(1).maybeSingle();
+  // próxima versão. 22/12/2026: gravava só os campos do rascunho — paleta, tipografia, logo,
+  // referências, emoji, gíria, horários, observações internas e a ficha de legenda sumiam da versão
+  // atual. Agora a nova versão HERDA da atual o que o rascunho não traz (conteudoDaNovaVersao), e se
+  // a gravação falhar a versão anterior volta a ser a atual (antes o cliente ficava sem briefing).
+  const [{ data: cur }, { data: atual, error: eAtual }] = await Promise.all([
+    supabaseAdmin.from("client_briefings")
+      .select("version").eq("client_id", clientId).order("version", { ascending: false }).limit(1).maybeSingle(),
+    supabaseAdmin.from("client_briefings").select("*").eq("client_id", clientId).eq("is_current", true).maybeSingle(),
+  ]);
+  if (eAtual) return NextResponse.json({ error: `Não consegui ler o briefing atual (${eAtual.message}). Nada foi salvo.` }, { status: 500 });
   const nextVersion = ((cur?.version as number) ?? 0) + 1;
-  await supabaseAdmin.from("client_briefings").update({ is_current: false }).eq("client_id", clientId).eq("is_current", true);
-
-  const { error } = await supabaseAdmin.from("client_briefings").insert({
-    client_id: clientId, version: nextVersion, is_current: true,
+  const doRascunho: Record<string, unknown> = {
     resumo_estrategico: b.resumo_estrategico, posicionamento: b.posicionamento,
     publico_alvo: b.publico_alvo, produtos: b.produtos, produtos_destaque_atual: b.produtos_destaque_atual,
     dores: b.dores, desejos: b.desejos, objecoes: b.objecoes,
@@ -128,7 +97,15 @@ export async function POST(req: NextRequest) {
     ganchos: b.ganchos, ctas: b.ctas, tom_voz: b.tom_voz, pessoa_verbal: b.pessoa_verbal,
     palavras_proibidas: b.palavras_proibidas, concorrentes_evitar_mencionar: b.concorrentes_evitar_mencionar,
     hashtags_padrao: b.hashtags_padrao, contato: b.contato, observacoes_estrategicas: b.observacoes_estrategicas,
+  };
+  const anteriorId = (atual?.id as string) ?? null;
+  if (anteriorId) await supabaseAdmin.from("client_briefings").update({ is_current: false }).eq("id", anteriorId);
+
+  const { error } = await supabaseAdmin.from("client_briefings").insert({
+    ...conteudoDaNovaVersao((atual ?? null) as Record<string, unknown> | null, doRascunho),
+    client_id: clientId, version: nextVersion, is_current: true,
   });
+  if (error && anteriorId) await supabaseAdmin.from("client_briefings").update({ is_current: true }).eq("id", anteriorId);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true, version: nextVersion });
 }

@@ -15,6 +15,9 @@ import ClientCsRules from "@/components/cs/ClientCsRules";
 import EstiloVisual from "@/components/clients/EstiloVisual";
 import CatalogoProdutos from "@/components/clients/CatalogoProdutos";
 import FichaViva360Tab from "@/components/fichaviva/FichaViva360Tab";
+import FichaDeLegenda from "@/components/conteudo/FichaDeLegenda";
+import BancoDeArtes from "@/components/conteudo/BancoDeArtes";
+import PlanoDoMes from "@/components/conteudo/PlanoDoMes";
 import type { ClientPatch } from "@/stores/useClientsStore";
 import type { Client } from "@/lib/types";
 import CreativeWallet from "./CreativeWallet";
@@ -45,6 +48,21 @@ export default function AbaMarca({ ctx, dadosCompletos, updateClientData, onNavi
       <Secao id={SECAO.umaPagina} titulo="Ficha de uma página"
         descricao="Posicionamento, tom, o que nunca dizer, produtos, regras e a marca — numa folha, para quem vai criar.">
         <FichaUmaPagina clientId={c.id} nomeArquivo={arquivo} />
+      </Secao>
+
+      <Secao id={SECAO.fichaLegenda} titulo="Como a gente escreve para este cliente" semCard
+        descricao="Voz, abertura, estrutura, fecho com contato, o que falta confirmar e as legendas de exemplo. É a ficha que a IA usa para escrever a legenda.">
+        <FichaDeLegenda clientId={c.id} podeEditar={isAdmin || naMinhaCarteira} />
+      </Secao>
+
+      <Secao id={SECAO.planoDoMes} titulo="Planejamento do mês"
+        descricao="Foco do mês e o que acontece em cada dia: posts planejados, datas, promoções e eventos do cliente. A legenda usa o tema do dia; o Loninho, o foco e os próximos dias.">
+        <PlanoDoMes clientId={c.id} />
+      </Secao>
+
+      <Secao id={SECAO.bancoArtes} titulo="Banco de artes aprovadas"
+        descricao="Toda arte final que o cliente aprovou ou que foi publicada, guardada com tema e formato — mesmo que o card seja apagado.">
+        <BancoDeArtes clientId={c.id} />
       </Secao>
 
       <Secao id={SECAO.identidade} titulo="Identidade visual e materiais" semCard

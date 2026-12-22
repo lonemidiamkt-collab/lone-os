@@ -19,6 +19,7 @@ import { ddmm, segundaDaSemana } from "@/lib/conteudo/lacunas";
 import { cardsDaSemana, legendasNaoSalvas, mudouNoLote, MAX_CARDS_POR_LOTE, type RascunhoLegenda } from "@/lib/conteudo/legendas-lote";
 import { baixarArtesZip } from "@/components/conteudo/ParaAgendar";
 import type { Client } from "@/lib/types";
+import ConferenciaDaLegenda from "@/components/conteudo/ConferenciaDaLegenda";
 
 interface Linha extends RascunhoLegenda {
   salvar: boolean;
@@ -85,7 +86,10 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
     setProgresso(null);
   };
 
-  const mudar = (cardId: string, campo: Partial<Linha>) => setLinhas((ls) => ls.map((l) => (l.cardId === cardId ? { ...l, ...campo } : l)));
+  const mudar = (cardId: string, campo: Partial<Linha>) => setLinhas((ls) => ls.map((l) => (l.cardId === cardId
+    // A conferência vale para o texto que a IA devolveu: editou a legenda, ela sai (não mostra conferência velha).
+    ? { ...l, ...campo, ...("legenda" in campo ? { conferencia: null } : {}) }
+    : l)));
 
   const salvar = async () => {
     if (!marcadas.length || salvando) return;
@@ -185,6 +189,7 @@ export default function LegendasEmLote({ clientes, onClose }: { clientes: Client
               <textarea value={l.legenda} readOnly={salvando} onChange={(e) => mudar(l.cardId, { legenda: e.target.value, ...(l.erro ? { salvar: true } : {}) })} rows={7} aria-label={`Legenda de ${l.titulo}`} className={cn(campo, "leading-relaxed resize-y")} />
               <input value={l.hashtags} readOnly={salvando} onChange={(e) => mudar(l.cardId, { hashtags: e.target.value, ...(l.erro ? { salvar: true } : {}) })} aria-label={`Hashtags de ${l.titulo}`} placeholder="#hashtags" className={cn(campo, "h-9 py-0 text-xs")} />
               <p className="text-[10px] text-muted-foreground tabular-nums">{l.legenda.trim().length} caracteres{l.legenda.trim().length > 125 ? " · o feed corta em 125" : ""}</p>
+              {l.conferencia && <ConferenciaDaLegenda conferencia={l.conferencia} />}
             </article>
           ))}
         </div>

@@ -1,6 +1,12 @@
 // lib/cs/legenda.ts — gera a LEGENDA pronta de um post (Instagram/Facebook) no tom do cliente.
-// Usa o briefing do cliente (fixed_briefing / estruturado) + do's & don'ts. NÃO inventa preço,
-// oferta ou claim — respeita os "⚠️ nunca fazer" do briefing. Provider: OpenAI gpt-4o (tom/copy).
+// Usa a FICHA DE LEGENDA do cliente (cadastro; a fixa do código é reserva), as legendas de exemplo
+// APROVADAS, o planejamento do post, o briefing e os do's & don'ts. NÃO inventa preço, oferta ou
+// claim. Modelo: MODELO_FORTE (lib/ai/modelos.ts).
+//
+// 22/12/2026: o briefing era cortado às cegas em 1.800 caracteres DEPOIS de juntar texto livre,
+// estruturado e reuniões — as reuniões quase sempre ficavam de fora, e observacoes_estrategicas,
+// pessoa verbal, emoji e hashtags nunca chegavam. Agora cada bloco entra inteiro até o seu teto, na
+// ordem de importância: arte → ficha → exemplos → planejamento → regras → briefing.
 
 import { MODELO_FORTE } from "@/lib/ai/modelos";
 import { chatJson, type OpenAiResult } from "@/lib/ai/openai";
@@ -20,6 +26,12 @@ export interface LegendaInput {
   arteDescricao?: string;   // o que APARECE na arte (visão) — quando há arte no card. MANDA no assunto.
   /** Ficha do Cérebro (lib/cerebro/no-prompt.ts), quando o interruptor cerebro_legenda está ligado. */
   fichaCliente?: string | null;
+  /** Ficha de legenda já em texto (lib/cs/ficha-legenda.ts). Sem ela, usa a ficha fixa do código. */
+  fichaLegenda?: string | null;
+  /** Bloco de exemplos aprovados (modelosParaPrompt). */
+  exemplos?: string | null;
+  /** Bloco do planejamento do post (planoParaPrompt). */
+  plano?: string | null;
 }
 
 export interface LegendaOutput {
@@ -66,7 +78,8 @@ Responda APENAS no JSON do schema.`;
 
 export async function gerarLegenda(inp: LegendaInput): Promise<OpenAiResult<LegendaOutput>> {
   const regras = inp.regras?.length ? inp.regras.map((r) => `  - ${r}`).join("\n") : "  (nenhuma)";
-  const ficha = fichaDoCliente(inp.clienteNome); // voz + contato exato + condições + o que observar (guia)
+  // Ficha do cadastro; sem ela, a fixa do código (voz + contato exato + condições + o que observar).
+  const ficha = inp.fichaLegenda?.trim() || fichaDoCliente(inp.clienteNome);
   const user = [
     inp.arteDescricao
       // 24/10/2026 (2.11): num carrossel vêm várias ("Arte 1 de 3: …") — o corte de 600 deixava só a capa.
@@ -75,14 +88,16 @@ export async function gerarLegenda(inp: LegendaInput): Promise<OpenAiResult<Lege
     ``,
     `Cliente: ${inp.clienteNome}${inp.clienteNicho ? ` (${inp.clienteNicho})` : ""}`,
     ficha ? `\n${ficha}\n` : "",
-    `Briefing do cliente (tom/público/regras — NÃO troca o assunto da arte): ${inp.briefing?.trim().slice(0, 1800) || "(sem briefing cadastrado)"}`,
-    `Do's & don'ts:\n${regras}`,
+    inp.exemplos ? `${inp.exemplos.slice(0, 3200)}\n` : "",
+    inp.plano ? `${inp.plano.slice(0, 900)}\n` : "",
+    `Do's & don'ts:\n${regras.slice(0, 2500)}`,
+    `Briefing do cliente (tom/público/regras — NÃO troca o assunto da arte): ${inp.briefing?.trim().slice(0, 4000) || "(sem briefing cadastrado)"}`,
     `Tema/título do card: ${inp.titulo}`,
     inp.briefingCard ? `Briefing da arte: ${inp.briefingCard.slice(0, 800)}` : "",
     inp.formato ? `Formato: ${inp.formato}` : "",
     inp.fichaCliente ? `\n${inp.fichaCliente}` : "",
     ``,
-    `Escreva a legenda pronta pra postar (no JSON), fechando SEMPRE com o contato da ficha.`,
+    `Escreva a legenda pronta pra postar (no JSON), fechando SEMPRE com o contato da ficha. Sem asteriscos (**) — no Instagram eles aparecem como asterisco. Sem nada entre colchetes.`,
   ].filter(Boolean).join("\n");
   return chatJson<LegendaOutput>({
     origem: "social:legenda",

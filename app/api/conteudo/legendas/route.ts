@@ -21,6 +21,7 @@ import { comExecucao } from "@/lib/obs/correlacao";
 import { fetchClientCsRules } from "@/lib/supabase/queries";
 import { loadBriefingCombinado } from "@/lib/cs/load-briefing";
 import { gerarLegenda } from "@/lib/cs/legenda";
+import { prepararContextoLegenda, COLUNAS_PLANO_DO_CARD, type CardParaLegenda } from "@/lib/cs/legenda-contexto-server";
 import { fichaNoPrompt } from "@/lib/cerebro/no-prompt";
 import { fichaDoCliente } from "@/lib/cs/guia-legendas";
 import { describeImage } from "@/lib/cs/vision";
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
     const [{ data: cli }, { data: cards, error }] = await Promise.all([
       supabaseAdmin.from("clients").select("name, nome_fantasia, nicho, industry, fixed_briefing, campaign_briefing, endereco, phone").eq("id", clientId).maybeSingle(),
       supabaseAdmin.from("content_cards")
-        .select("id, title, briefing, format, due_date, due_time, caption, hashtags, image_url, platform")
+        .select(`id, title, briefing, format, due_date, due_time, caption, hashtags, image_url, platform, ${COLUNAS_PLANO_DO_CARD}`)
         .eq("client_id", clientId).is("archived_at", null).gte("due_date", segunda).lte("due_date", domingo)
         .order("due_date", { ascending: true }).order("due_time", { ascending: true, nullsFirst: false }),
     ]);
@@ -73,13 +74,15 @@ export async function POST(req: NextRequest) {
     }
 
     const cliente = (cli.nome_fantasia as string) || (cli.name as string) || "Cliente";
-    const [briefing, regras, { data: brief }, lidas] = await Promise.all([
+    const [briefing, regras, { data: brief }, lidas, ctx] = await Promise.all([
       loadBriefingCombinado(clientId, (cli.fixed_briefing as string) || (cli.campaign_briefing as string)),
       fetchClientCsRules(clientId),
       supabaseAdmin.from("client_briefings").select("contato").eq("client_id", clientId).eq("is_current", true).maybeSingle(),
       lerArtesDaEntrega(doFeed as { id: string; image_url: string | null }[]),
+      prepararContextoLegenda(clientId, cliente),
     ]);
-    const contato = blocoDeContato({
+    // O fecho da ficha do cadastro manda; sem ela, o caminho antigo (ficha fixa → briefing → cadastro).
+    const contato = ctx.ficha?.contato || blocoDeContato({
       ficha: fichaDoCliente(cliente),
       briefingContato: typeof brief?.contato === "string" ? brief.contato : null,
       endereco: cli.endereco as string | null,
@@ -108,13 +111,15 @@ export async function POST(req: NextRequest) {
         briefingCard: (c.briefing as string) || undefined,
         formato: base.formato,
         arteDescricao,
+        fichaLegenda: ctx.fichaLegenda, exemplos: ctx.exemplos, plano: await ctx.planoDoPost(c as unknown as CardParaLegenda),
       });
       if (!r.ok || !r.data?.legenda) {
         rascunhos.push({ ...base, legenda: "", hashtags: ((c.hashtags as string) ?? "").trim(), contatoAcrescentado: false, erro: r.error || "A IA não devolveu legenda." });
         continue;
       }
       const fechada = fecharComContato(r.data.legenda, contato);
-      rascunhos.push({ ...base, legenda: fechada.texto, hashtags: (r.data.hashtags ?? "").trim(), contatoAcrescentado: fechada.acrescentado });
+      const conferencia = await ctx.conferir(fechada.texto, c.id as string).catch(() => null);
+      rascunhos.push({ ...base, legenda: fechada.texto, hashtags: (r.data.hashtags ?? "").trim(), contatoAcrescentado: fechada.acrescentado, conferencia });
     }
 
     return NextResponse.json({ segunda, domingo, contato, rascunhos });

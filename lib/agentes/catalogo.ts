@@ -420,6 +420,15 @@ export const AGENTES = [
     modelo: MODELO_FORTE, arquivos: ["lib/cs/legenda.ts", "app/api/cs/legenda/route.ts", "app/api/conteudo/legendas/route.ts"],
   },
   {
+    id: "regra-da-correcao", nome: "Regra da correção de legenda",
+    faz: "Quando o social corrige a legenda que a IA escreveu, sugere ali no card uma regra de escrita para o cliente; só grava se o social aceitar.",
+    area: "Social e conteúdo", dono: "Social media", alcance: "sugere",
+    gatilhos: [{ tipo: "botao", onde: "Card de conteúdo › salvar a legenda depois de usar a da IA" }],
+    interruptores: [],
+    origens: ["social:regra-da-correcao"],
+    modelo: MODELO_RAPIDO, arquivos: ["lib/conteudo/correcao-legenda.ts", "app/api/conteudo/legenda-correcao/route.ts"],
+  },
+  {
     id: "revisao-post", nome: "Revisão do post",
     faz: "Confere arte, legenda, preço, contato e português do post antes de ir para o cliente.",
     area: "Social e conteúdo", dono: "Social media", alcance: "sugere",
@@ -591,6 +600,7 @@ export const REMOVIDOS_NA_FAXINA = [
 /** O que entrou depois do inventário de 25/10/2026. */
 export const ADICIONADOS_DEPOIS = [
   { id: "comparador-modelos", em: "2026-11-26", motivo: "Troca do gpt-4o/4o-mini (saem da API em 14/01/2027), leva 1-M." },
+  { id: "regra-da-correcao", em: "2026-12-22", motivo: "A correção que o social faz na legenda da IA vira sugestão de regra no próprio card." },
 ] as const;
 
 type Curinga<T> = T extends `${infer P}:*` ? `${P}:${string}` : T;

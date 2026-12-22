@@ -94,19 +94,41 @@ const FICHAS: Record<string, Ficha> = {
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 
-/** Acha a ficha do cliente pelo nome (casa por handle ou por palavras distintivas do nome). */
-export function fichaDoCliente(clienteNome: string): string | null {
+export type FichaFixa = Ficha;
+
+/**
+ * Acha, numa lista de fichas, a do cliente pelo nome ou @. Pura (tests/cs-guia-legendas.test.ts).
+ *
+ * 22/12/2026: o casamento antigo aceitava "o nome está DENTRO do handle" em qualquer posição, então
+ * um nome curto cadastrado sozinho caía na ficha de outro cliente cujo @ o continha no meio, com o
+ * telefone do outro. Agora: igual, ou um COMEÇA pelo outro (ou o nome longo da ficha aparece no
+ * meio), e o casamento mais longo ganha.
+ */
+export function acharFicha<F extends { nome: string }>(clienteNome: string, fichas: Readonly<Record<string, F>>): F | null {
   const alvo = norm(clienteNome);
-  if (!alvo) return null;
-  let ficha: Ficha | undefined = FICHAS[alvo];
-  if (!ficha) {
-    // Casa se o handle normalizado ou o nome da ficha contém/está contido no alvo.
-    for (const [handle, f] of Object.entries(FICHAS)) {
-      const h = norm(handle);
-      const n = norm(f.nome.split("(")[0]);
-      if (alvo.includes(h) || h.includes(alvo) || (n.length >= 4 && (alvo.includes(n) || n.includes(alvo)))) { ficha = f; break; }
+  if (alvo.length < 3) return null;
+  if (fichas[alvo]) return fichas[alvo];
+  let melhor: { f: F; tam: number } | null = null;
+  for (const [handle, f] of Object.entries(fichas)) {
+    for (const chave of [norm(handle), norm(f.nome.split("(")[0])]) {
+      if (chave.length < 4) continue;
+      // Nome longo e distintivo pode estar no meio ("Farmácia - Arte em X"); curto, só no começo.
+      const casa = alvo.startsWith(chave) || (chave.length >= 10 && alvo.includes(chave)) || (alvo.length >= 5 && chave.startsWith(alvo));
+      const tam = Math.min(chave.length, alvo.length);
+      if (casa && (!melhor || tam > melhor.tam)) melhor = { f, tam };
     }
   }
+  return melhor?.f ?? null;
+}
+
+/** A ficha fixa (deste arquivo) do cliente. */
+export function acharFichaFixa(clienteNome: string): Ficha | null {
+  return acharFicha(clienteNome, FICHAS);
+}
+
+/** Acha a ficha do cliente pelo nome (casa por handle ou pelo começo do nome). */
+export function fichaDoCliente(clienteNome: string): string | null {
+  const ficha = acharFichaFixa(clienteNome);
   if (!ficha) return null;
   return [
     `FICHA DO CLIENTE — ${ficha.nome}`,

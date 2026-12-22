@@ -434,6 +434,10 @@ export const AUTOMACOES: Automacao[] = [
     nome: "Posts programados na Meta", descricao: "Lê os posts programados na Página de cada cliente (o time programa Facebook e Instagram juntos no Business Suite), mostra no mapa da semana e na agenda e, passada a hora, confere se saíram. O que não saiu no Instagram avisa o social do cliente e a administração. Só lê: não publica nem altera nada na Meta.",
     familia: "Dados e sync", destino: "sistema", cron: "*/30 * * * *", agendaBRT: "a cada 30 min", maxSilencioHoras: 3, ensaio: "dry=1",
   }),
+  ep("banco-artes", {
+    nome: "Banco de artes aprovadas", descricao: "Guarda no banco de cada cliente a arte final de todo card aprovado ou publicado, com tema, formato e legenda. É o contexto para o time e, depois, para a IA de imagem. Não depende do card: card apagado não leva a arte junto. Só grava no Lone OS.",
+    familia: "Dados e sync", destino: "sistema", cron: "15 * * * *", agendaBRT: "de hora em hora, aos 15 min", maxSilencioHoras: 3, ensaio: "dry=1",
+  }),
   ep("sync-posts", {
     nome: "Postagens do mês + No ar", descricao: "Recalcula posts do mês e último post de cada cliente a partir do Instagram real, e fecha como \"No ar\" o card planejado que casou com um post real (mesmo cliente, ±1 dia, mesmo formato primeiro).",
     familia: "Dados e sync", destino: "sistema", cron: "30 9 * * *", agendaBRT: "todo dia, 6h30", maxSilencioHoras: 26, ensaio: "dry=1",

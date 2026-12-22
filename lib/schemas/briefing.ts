@@ -5,6 +5,14 @@ export const paletaColorSchema = z.object({
   nome: z.string().min(1).max(50),
 });
 
+/** Como a gente escreve para o cliente (client_briefings.ficha_legenda). */
+export const fichaLegendaSchema = z.object({
+  voz:       z.string().max(400).nullish(),
+  abre:      z.string().max(400).nullish(),
+  estrutura: z.array(z.string().max(120)).max(12).optional(),
+  fecho:     z.string().max(600).nullish(),
+});
+
 export const briefingInputSchema = z.object({
   // ── Estratégia ────────────────────────────────────────────
   resumo_estrategico:       z.string().max(2000).nullish(),
@@ -42,7 +50,16 @@ export const briefingInputSchema = z.object({
 
   // ── Interno ───────────────────────────────────────────────
   observacoes_internas: z.string().max(2000).nullish(),
+
+  // ── Legenda (22/12/2026) ──────────────────────────────────
+  // Antes `contato` não estava aqui e o parse do form o descartava (só não sumia porque a nova
+  // versão herda da anterior). Agora o fecho da legenda é editável pelo form.
+  contato:       z.string().max(600).nullish(),
+  ficha_legenda: fichaLegendaSchema.nullish(),
+  // O que falta confirmar com o cliente. A IA nunca usa como fato.
+  pendencias:    z.array(z.string().max(300)).max(20).optional(),
 });
 
 export type BriefingInput = z.infer<typeof briefingInputSchema>;
 export type PaletaColor  = z.infer<typeof paletaColorSchema>;
+export type FichaLegendaInput = z.infer<typeof fichaLegendaSchema>;
