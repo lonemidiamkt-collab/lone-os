@@ -5,7 +5,11 @@ import { somarDias } from "./no-ar";
 export interface Programacao { ate: string | null; por: string | null; em: string | null }
 export interface PostNoAr { id: string; clientId: string; data: string; thumb: string | null; permalink: string | null }
 /** Post programado lido da Meta. `estado` nunca é "publicado" nem "retirado" aqui: o primeiro já vem em `posts`. */
-export interface AgendadoNoMapa { id: string; clientId: string; data: string; hora: string; legenda: string | null; thumb: string | null; estado: "programado" | "so_facebook" | "nao_publicado" }
+export interface AgendadoNoMapa {
+  id: string; clientId: string; data: string; hora: string; legenda: string | null; thumb: string | null; estado: "programado" | "so_facebook" | "nao_publicado";
+  /** Programado pelo Lone OS (Programador): já se sabe o card, sem casar pela legenda. */
+  cardId?: string | null;
+}
 /** Última leitura do cliente na Meta. `confiavel`: em dia, sem erro, e a Meta já devolveu programado deste cliente. */
 export interface LeituraDaMeta { lidoEm: string | null; programados: number | null; erro: string | null; confiavel: boolean }
 export interface ItemProgramacao { clientId: string; ate: string | null }

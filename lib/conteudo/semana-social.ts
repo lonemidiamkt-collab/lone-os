@@ -21,7 +21,7 @@ import type { ItemQuadro } from "./quadro";
 
 const ROTULO: Record<DiaDePost, string> = { 1: "segunda", 3: "quarta", 5: "sexta" };
 
-type CardDoMapa = CardDaPauta & { status?: string | null; igMediaId?: string | null; caption?: string | null };
+type CardDoMapa = CardDaPauta & { id?: string; status?: string | null; igMediaId?: string | null; caption?: string | null };
 
 export interface DiaDoMapa<C> {
   data: string;
@@ -92,6 +92,7 @@ export function mapaDaSemana<C extends CardDoMapa>(args: {
   const postsDe = agrupar(programacao.posts.filter((p) => naSemana(p.data)));
   const agendadosDe = agrupar(programacao.agendados ?? []);
   const cardDoPost = new Map(args.cards.flatMap((c) => (c.igMediaId ? [[c.igMediaId, c] as const] : [])));
+  const cardPorId = new Map(args.cards.flatMap((c) => (c.id ? [[c.id, c] as const] : [])));
 
   const linhas = args.clientes.filter(elegivelParaPauta).flatMap((c): LinhaDoMapa<C>[] => {
     const contratados = postsPorSemana(c.postsGoal);
@@ -99,7 +100,7 @@ export function mapaDaSemana<C extends CardDoMapa>(args: {
     const idsDosPosts = new Set(posts.map((p) => p.id));
     const todosAgendados = agendadosDe.get(c.id) ?? [];
     const legendas = new Map(todosAgendados.length ? args.cards.flatMap((k) => { const l = k.clientId === c.id && !k.archivedAt ? chaveDaLegenda(k.caption) : null; return l ? [[l, k] as const] : []; }) : []);
-    const agendados = todosAgendados.filter((a) => naSemana(a.data)).map((a) => ({ ...a, card: legendas.get(chaveDaLegenda(a.legenda) ?? "") ?? null }));
+    const agendados = todosAgendados.filter((a) => naSemana(a.data)).map((a) => ({ ...a, card: (a.cardId ? cardPorId.get(a.cardId) : undefined) ?? legendas.get(chaveDaLegenda(a.legenda) ?? "") ?? null }));
     const jaProgramados = new Set(agendados.flatMap((a) => (a.card ? [a.card] : [])));
     const cards = (cardsDe.get(c.id) ?? []).filter((k) => (!k.igMediaId || !idsDosPosts.has(k.igMediaId)) && !jaProgramados.has(k));
     if (!contratados && !posts.length && !cards.length && !agendados.length) return [];

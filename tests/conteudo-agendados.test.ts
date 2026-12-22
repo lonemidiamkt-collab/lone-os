@@ -76,4 +76,10 @@ describe("no mapa", () => {
     expect(l.dias[3].agendados[0].card).toBe(card);
     expect(chaveDaLegenda("Bom dia!")).toBeNull();
   });
+  it("programado pelo Lone OS liga pelo card, mesmo com legenda curta ou mudada", () => {
+    const card = { id: "k", clientId: "c1", dueDate: "2026-12-22", status: "scheduled", caption: "Bom dia!" } as never;
+    const l = mapa([{ ...ag("2026-12-24", "programado", "Bom dia!"), cardId: "k" }], true, null, [card]).linhas[0];
+    expect(l.dias.flatMap((d) => d.cards)).toHaveLength(0);
+    expect(l.dias[3].agendados[0].card).toBe(card);
+  });
 });

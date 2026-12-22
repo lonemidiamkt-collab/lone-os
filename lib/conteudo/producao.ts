@@ -291,7 +291,7 @@ export function avisoAntesDeTrocar(card: { status: StatusDoCard; designerDeliver
   return [
     cai ? `Entregar uma arte nova derruba ${cai}` : "Entregar uma arte nova",
     volta ? `${cai ? " e" : ""} devolve o card para ${infoEtapa("revisao").rotulo}` : "", ".",
-    etapa === "agendado" ? " Se já está programado no mLabs, o social precisa trocar lá." : "",
+    etapa === "agendado" ? " Se estava programado pelo Lone OS, o post não sai até alguém reconfirmar; se foi no mLabs ou no Business Suite, o social precisa trocar lá." : "",
   ].join("");
 }
 
@@ -307,7 +307,7 @@ export function fraseDaQueda(antes: { status?: unknown; social_confirmed_at?: un
   const partes = [
     caiu ? `A arte mudou: ${caiu} ${caiu.includes(" e ") ? "deixaram" : "deixou"} de valer.` : "A arte mudou.",
     voltou ? `O card voltou de ${infoEtapa(de).rotulo} para ${infoEtapa("revisao").rotulo}.` : null,
-    voltou && de === "agendado" ? "Se a versão anterior já está programada no mLabs, troque ou cancele lá." : null,
+    voltou && de === "agendado" ? "Se a versão anterior estava programada pelo Lone OS, ela não sai até alguém reconfirmar; se foi no mLabs ou no Business Suite, troque ou cancele lá." : null,
   ];
   return partes.filter(Boolean).join(" ");
 }

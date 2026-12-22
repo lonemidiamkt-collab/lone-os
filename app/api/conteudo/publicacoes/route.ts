@@ -4,6 +4,7 @@
 // POST { acao, cardId, operationId, … }:
 //   programar   { publicarEm, destinos, confirmar, motivoSemAprovacao? } — sem confirmar: só a prévia
 //   reprogramar { publicarEm }
+//   publicar_agora {} — só segurado ou que falhou; sai em 2 minutos, com o card conferido de novo
 //   cancelar    { destino? }
 //   reconfirmar {}
 //
@@ -105,6 +106,11 @@ export async function POST(req: NextRequest) {
 
   if (acao === "reprogramar") {
     const r = await reprogramar({ cardId, operationId, quem, publicarEm: String(body?.publicarEm ?? "") });
+    return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.erro }, { status: r.status });
+  }
+
+  if (acao === "publicar_agora") {
+    const r = await reprogramar({ cardId, operationId, quem, publicarEm: "", agoraMesmo: true });
     return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.erro }, { status: r.status });
   }
 

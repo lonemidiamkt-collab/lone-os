@@ -336,12 +336,21 @@ async function vivasMexiveis(cardId: string): Promise<{ ok: true; lista: Publica
   return { ok: true, lista: vivas };
 }
 
-export async function reprogramar(p: { cardId: string; publicarEm: string; quem: string; operationId: string; agora?: number }) {
-  const horario = conferirHorario(p.publicarEm, p.agora ?? Date.now());
-  if (horario) return { ok: false as const, status: 422, erro: FRASE_HORARIO[horario] };
+/** "Publicar agora" de um post segurado ou que falhou: sai em 2 minutos. A rodada confere o card de novo antes. */
+export const AGORA_MESMO_MIN = 2;
+
+export async function reprogramar(p: { cardId: string; publicarEm: string; quem: string; operationId: string; agora?: number; agoraMesmo?: boolean }) {
+  const agora = p.agora ?? Date.now();
+  if (!p.agoraMesmo) {
+    const horario = conferirHorario(p.publicarEm, agora);
+    if (horario) return { ok: false as const, status: 422, erro: FRASE_HORARIO[horario] };
+  }
   const v = await vivasMexiveis(p.cardId);
   if (!v.ok) return v;
-  const novo = new Date(p.publicarEm).toISOString();
+  if (p.agoraMesmo && v.lista.some((x) => x.estado !== "segurado" && x.estado !== "falhou")) {
+    return { ok: false as const, status: 409, erro: "Publicar agora só vale para post segurado ou que falhou. Para os outros, escolha um novo horário." };
+  }
+  const novo = p.agoraMesmo ? new Date(agora + AGORA_MESMO_MIN * 60_000).toISOString() : new Date(p.publicarEm).toISOString();
   for (const x of v.lista) {
     // Mudou a hora: preparo antigo não serve (vence em 24 h); falha e segurado voltam para a fila do zero.
     const volta = ["preparando", "falhou", "segurado"].includes(x.estado);
@@ -356,8 +365,8 @@ export async function reprogramar(p: { cardId: string; publicarEm: string; quem:
       .eq("estado", x.estado);
     if (error) return { ok: false as const, status: 500, erro: `Não consegui reprogramar (${error.message}). Confira o card: parte pode ter mudado.` };
   }
-  await registrar("reprogramar", p.operationId, p.quem, p.cardId, { publicar_em: v.lista[0].publicar_em }, { publicar_em: novo });
-  return { ok: true as const };
+  await registrar(p.agoraMesmo ? "publicar_agora" : "reprogramar", p.operationId, p.quem, p.cardId, { publicar_em: v.lista[0].publicar_em, estado: v.lista[0].estado }, { publicar_em: novo });
+  return { ok: true as const, publicarEm: novo };
 }
 
 export async function cancelar(p: { cardId: string; destino?: Destino | null; quem: string; operationId: string }) {

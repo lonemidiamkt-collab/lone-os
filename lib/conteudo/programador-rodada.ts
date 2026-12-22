@@ -18,6 +18,7 @@ import { legendaCompleta } from "./previa";
 import { trocarEtapa } from "./producao-server";
 import { decidirAtraso, LIMITE_POR_RODADA, podeTransitar, proximaTentativa, type EstadoPublicacao } from "./programador";
 import { hashDaFoto } from "./programador-hash";
+import { avisar } from "./programador-avisos";
 import type { Publicacao } from "./programador-server";
 import {
   cotaIg,
@@ -103,6 +104,7 @@ async function segurar(p: Publicacao, motivo: string, ctx: Contexto) {
   await gravar(p, "segurado", { motivo_segurado: motivo });
   await registrar("segurar", p, { motivo });
   ctx.resultado.seguradas++;
+  await avisar("segurado", `${p.id}:segurado:${p.publicar_em}:${motivo.slice(0, 40)}`, { clientId: p.client_id, cardId: p.card_id, destino: p.destino, publicarEm: p.publicar_em, detalhe: motivo });
 }
 
 async function falhar(p: Publicacao, erro: ErroMeta | string, ctx: Contexto) {
@@ -111,6 +113,30 @@ async function falhar(p: Publicacao, erro: ErroMeta | string, ctx: Contexto) {
   await gravar(p, "falhou", { erro: msg, erro_codigo: codigo, proxima_tentativa_em: null });
   await registrar("falhar", p, { erro: msg, codigo });
   ctx.resultado.falhas++;
+  await avisar("falhou", `${p.id}:falhou:${p.publicar_em}`, { clientId: p.client_id, cardId: p.card_id, destino: p.destino, publicarEm: p.publicar_em, detalhe: msg });
+  await pausarClienteSeFalhouTresVezes(p, ctx);
+}
+
+/** Três falhas seguidas do mesmo cliente: algo está errado com a conta dele. Pausa o cliente até alguém olhar. */
+async function pausarClienteSeFalhouTresVezes(p: Publicacao, ctx: Contexto) {
+  const { data, error } = await supabaseAdmin
+    .from("publicacoes")
+    .select("estado, atualizado_em")
+    .eq("client_id", p.client_id)
+    .in("estado", ["falhou", "no_ar"])
+    .order("atualizado_em", { ascending: false })
+    .limit(3);
+  if (error || !data || data.length < 3 || data.some((x) => x.estado !== "falhou")) return;
+  const { error: ePausa } = await supabaseAdmin.from("programador_pausas").insert({
+    client_id: p.client_id,
+    motivo: "Três falhas seguidas nos posts deste cliente.",
+    automatica: true,
+    causa: "falhas",
+    pausado_por: QUEM_PUBLICA,
+  });
+  if (ePausa) { if (ePausa.code !== "23505") console.error("[programador] pausa do cliente:", ePausa.message); return; }
+  ctx.pausados.set(p.client_id, "três falhas seguidas");
+  await avisar("pausa_cliente", `pausa_cliente:${p.client_id}:${p.id}`, { clientId: p.client_id, cardId: p.card_id });
 }
 
 async function pausarTudoPorToken(motivo: string) {
@@ -122,7 +148,8 @@ async function pausarTudoPorToken(motivo: string) {
     pausado_por: QUEM_PUBLICA,
   });
   // 23505 = já existe pausa geral aberta.
-  if (error && error.code !== "23505") console.error("[programador] pausa por token:", error.message);
+  if (error) { if (error.code !== "23505") console.error("[programador] pausa por token:", error.message); return; }
+  await avisar("pausa_token", `pausa_token:${new Date().toISOString().slice(0, 13)}`, { detalhe: motivo });
 }
 
 /** Erro numa etapa em que a Meta NÃO publicou (respondeu com erro). */
@@ -156,7 +183,11 @@ async function noAr(p: Publicacao, postId: string | null, permalink: string | nu
   const quando = new Date(ctx.agora).toISOString();
   await gravar(p, "no_ar", { post_id: postId, permalink, publicado_em: quando, erro: nota ?? null, proxima_tentativa_em: null });
   ctx.resultado.publicadas++;
-  await registrar("publicar", p, { post_id: postId, permalink, atraso_min: Math.round((ctx.agora - Date.parse(p.publicar_em)) / 60_000) });
+  const atrasoMin = Math.round((ctx.agora - Date.parse(p.publicar_em)) / 60_000);
+  await registrar("publicar", p, { post_id: postId, permalink, atraso_min: atrasoMin });
+  if (atrasoMin > 2) {
+    await avisar("atrasado", `${p.id}:atrasado`, { clientId: p.client_id, cardId: p.card_id, destino: p.destino, publicarEm: p.publicar_em, detalhe: `Atraso de ${atrasoMin} minutos.` });
+  }
 
   // Aparece no Mapa de postagem na hora, sem esperar a leitura das 3h e das 12h.
   if (p.destino === "instagram" && postId) {
@@ -234,6 +265,7 @@ async function conferirCard(p: Publicacao, ctx: Contexto): Promise<string | null
     if (podeTransitar(p.estado, "precisa_reconfirmar")) {
       await gravar(p, "precisa_reconfirmar", { container_id: null, container_em: null });
       await registrar("reconfirmar_pedido", p, { motivo: "o card mudou depois de programar" });
+      await avisar("reconfirmar", `${p.id}:reconfirmar:${p.foto_hash}`, { clientId: p.client_id, cardId: p.card_id, publicarEm: p.publicar_em });
       return "";
     }
     return "O card mudou depois de programar. Confira e confirme de novo.";

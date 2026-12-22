@@ -39,7 +39,8 @@ export function criarBanco(b: Banco) {
       if (b.falha.has(op === "select" ? tabela : `${op}:${tabela}`)) return { data: null, error: { message: `${tabela} fora do ar` } };
       if (op === "insert") {
         const novas = dados.map((d) => ({ id: `${tabela}-${++b.seq}`, created_at: new Date(Date.UTC(2026, 10, 25) + ++b.seq).toISOString(), ...d }));
-        if (novas.some((n) => t.some((r) => r.id === n.id))) return { data: null, error: { message: "duplicate key value violates unique constraint", code: "23505" } };
+        const repetida = (n: Linha) => t.some((r) => r.id === n.id || (tabela === "ops_log" && n.operation_id != null && r.action === n.action && r.operation_id === n.operation_id));
+        if (novas.some(repetida)) return { data: null, error: { message: "duplicate key value violates unique constraint", code: "23505" } };
         t.push(...novas);
         return { data: novas.map((n) => ({ ...n })), error: null };
       }

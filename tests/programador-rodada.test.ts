@@ -289,3 +289,54 @@ describe("rodada", () => {
     expect(banco.t.programador_estado[0]).toMatchObject({ ultima_rodada: iso(0), ultimo_ok: true });
   });
 });
+
+describe("Avisos e pausa por falhas", () => {
+  const avisos = () => (banco.t.ops_log as Record<string, unknown>[]).filter((l) => String(l.action).startsWith("publicacao:aviso_")).map((l) => l.action);
+  const erroDaImagem = (mt: string, c: string) => (mt === "POST" && c === "ig1/media" ? { status: 400, json: { error: { message: "imagem inválida", code: 100 } } } : undefined);
+
+  it("post que falha avisa uma vez, mesmo com rodadas seguidas", async () => {
+    cenario([pub({ publicar_em: iso(5) })]);
+    const m = meta(metaBoa(erroDaImagem));
+    await rodada({ agora: AGORA, buscar: m.buscar, token: "tk" });
+    expect(linha().estado).toBe("falhou");
+    await rodada({ agora: AGORA, buscar: m.buscar, token: "tk" });
+    expect(avisos()).toEqual(["publicacao:aviso_falhou"]);
+  });
+
+  it("três falhas seguidas do mesmo cliente pausam o cliente e avisam", async () => {
+    const velhas = [1, 2].map((n) => pub({ id: `velha${n}`, estado: "falhou", atualizado_em: iso(-60 * n), operation_id: `op-v${n}` }));
+    cenario([...velhas, pub({ publicar_em: iso(5) })]);
+    await rodada({ agora: AGORA, buscar: meta(metaBoa(erroDaImagem)).buscar, token: "tk" });
+    expect(banco.t.programador_pausas).toHaveLength(1);
+    expect(banco.t.programador_pausas[0]).toMatchObject({ client_id: "cli1", causa: "falhas", automatica: true });
+    expect(avisos()).toEqual(["publicacao:aviso_falhou", "publicacao:aviso_pausa_cliente"]);
+  });
+
+  it("um post no ar no meio das falhas não pausa", async () => {
+    const antes = [pub({ id: "v1", estado: "falhou", atualizado_em: iso(-30), operation_id: "o1" }), pub({ id: "v2", estado: "no_ar", atualizado_em: iso(-20), operation_id: "o2" })];
+    cenario([...antes, pub({ publicar_em: iso(5) })]);
+    await rodada({ agora: AGORA, buscar: meta(metaBoa(erroDaImagem)).buscar, token: "tk" });
+    expect(banco.t.programador_pausas).toHaveLength(0);
+  });
+
+  it("token caído avisa a pausa geral", async () => {
+    cenario([pub({ publicar_em: iso(5) })]);
+    const m = meta(metaBoa((mt, c) => (mt === "POST" && c === "ig1/media" ? { status: 400, json: { error: { message: "Session expired", code: 190 } } } : undefined)));
+    await rodada({ agora: AGORA, buscar: m.buscar, token: "tk" });
+    expect(avisos()).toEqual(["publicacao:aviso_pausa_token"]);
+  });
+
+  it("card mudado avisa que precisa reconfirmar", async () => {
+    cenario([pub()], { caption: "Outra legenda" });
+    await rodada({ agora: AGORA, buscar: meta(metaBoa()).buscar, token: "tk" });
+    expect(linha().estado).toBe("precisa_reconfirmar");
+    expect(avisos()).toEqual(["publicacao:aviso_reconfirmar"]);
+  });
+
+  it("publicar no horário não avisa nada", async () => {
+    cenario([pub()]);
+    await rodada({ agora: AGORA, buscar: meta(metaBoa()).buscar, token: "tk" });
+    expect(linha().estado).toBe("no_ar");
+    expect(avisos()).toEqual([]);
+  });
+});

@@ -14,6 +14,7 @@ import ResultadosTab from "@/components/social/ResultadosTab";
 import LegendasEmLote from "@/components/social/LegendasEmLote";
 import FilaDoDia from "@/components/social/FilaDoDia";
 import MapaDaSemana from "@/components/social/MapaDaSemana";
+import PainelProgramador from "@/components/conteudo/PainelProgramador";
 import Skeleton from "@/components/ui/Skeleton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { filasDoDia } from "@/lib/conteudo/semana-social";
@@ -875,6 +876,8 @@ export default function SocialPage() {
           <div className="space-y-5"><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></div>
         ) : (
           <div className="space-y-5 animate-fade-in">
+            <PainelProgramador clientes={filteredClients.map((c) => ({ id: c.id, nome: c.nomeFantasia || c.name }))}
+              onAbrirCard={(id) => { const c = contentCards.find((x) => x.id === id); if (c) setSelectedCard(c); else toast.error("Card não encontrado nesta tela. Recarregue a página."); }} />
             <FilaDoDia filas={filas} agoraMs={agora} onAbrir={setSelectedCard}
               onConfirmar={(card) => { setVerifyingCard(card); setVerifyChecks({ postLive: false, copyCorrect: false }); }} />
             <BandejaPendencias rotulo="Pendências do dia">

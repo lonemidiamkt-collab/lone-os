@@ -7,7 +7,7 @@
 // e o que o servidor recusar aparece aqui com a frase dele.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, CheckCircle2, ExternalLink, Loader, RotateCcw, X } from "lucide-react";
+import { CalendarClock, CheckCircle2, ExternalLink, Loader, RotateCcw, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { horaSaoPauloParaISO, isoParaSaoPaulo, type Destino, type EstadoPublicacao } from "@/lib/conteudo/programador";
@@ -242,8 +242,12 @@ function Programadas({ cardId, lista, aoMudar }: { cardId: string; lista: Public
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const mexivel = lista.every((p) => ["sugerido", "programado", "precisa_reconfirmar", "segurado", "preparando", "falhou"].includes(p.estado));
-  const reconfirmavel = lista.some((p) => p.estado === "precisa_reconfirmar" || p.estado === "sugerido");
+  // O destino que já saiu não trava o outro: com o Instagram no ar e o Facebook falhado, dá para mexer no Facebook.
+  const pendentes = lista.filter((p) => p.estado !== "no_ar" && p.estado !== "cancelado");
+  const mexivel = pendentes.length > 0 && pendentes.every((p) => ["sugerido", "programado", "precisa_reconfirmar", "segurado", "preparando", "falhou"].includes(p.estado));
+  const reconfirmavel = pendentes.some((p) => p.estado === "precisa_reconfirmar" || p.estado === "sugerido");
+  const saiAgora = pendentes.length > 0 && pendentes.every((p) => p.estado === "segurado" || p.estado === "falhou");
+  const [confirmandoAgora, setConfirmandoAgora] = useState(false);
 
   const agir = async (corpo: Record<string, unknown>, sucesso: string) => {
     setOcupado(true);
@@ -254,6 +258,7 @@ function Programadas({ cardId, lista, aoMudar }: { cardId: string; lista: Public
     toast.success(sucesso);
     setEditando(false);
     setConfirmandoCancelar(false);
+    setConfirmandoAgora(false);
     aoMudar();
   };
 
@@ -297,9 +302,22 @@ function Programadas({ cardId, lista, aoMudar }: { cardId: string; lista: Public
         </div>
       )}
 
+      {confirmandoAgora && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-foreground">Publicar em 2 minutos com a arte e a legenda programadas? Depois de sair, só apagando pelo aplicativo.</span>
+          <button type="button" className={botaoForte} disabled={ocupado} onClick={() => void agir({ acao: "publicar_agora" }, "Vai sair em 2 minutos. Acompanhe aqui.")}>Sim, publicar</button>
+          <button type="button" className={botao} disabled={ocupado} onClick={() => setConfirmandoAgora(false)}>Não</button>
+        </div>
+      )}
+
       {erro && <p className="text-xs text-destructive">{erro}</p>}
-      {!editando && !confirmandoCancelar && mexivel && (
+      {!editando && !confirmandoCancelar && !confirmandoAgora && mexivel && (
         <div className="flex flex-wrap gap-2">
+          {saiAgora && (
+            <button type="button" className={botaoForte} disabled={ocupado} onClick={() => setConfirmandoAgora(true)}>
+              <Send size={13} /> Publicar agora
+            </button>
+          )}
           {reconfirmavel && (
             <button type="button" className={botaoForte} disabled={ocupado} onClick={() => void agir({ acao: "reconfirmar" }, "Confirmado com a arte e a legenda de agora.")}>
               {ocupado ? <Loader size={13} className="animate-spin" /> : <RotateCcw size={13} />} Confirmar com o card de agora
@@ -309,7 +327,7 @@ function Programadas({ cardId, lista, aoMudar }: { cardId: string; lista: Public
           <button type="button" className={botao} disabled={ocupado} onClick={() => setConfirmandoCancelar(true)}><X size={13} /> Cancelar</button>
         </div>
       )}
-      {!mexivel && <p className="text-[11px] text-muted-foreground">O post já foi enviado à Meta. Para tirar do ar depois de publicado, apague pelo aplicativo do Instagram ou do Facebook.</p>}
+      {!mexivel && pendentes.length > 0 && <p className="text-[11px] text-muted-foreground">O post já foi enviado à Meta. Para tirar do ar depois de publicado, apague pelo aplicativo do Instagram ou do Facebook.</p>}
     </div>
   );
 }

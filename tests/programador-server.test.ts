@@ -203,6 +203,19 @@ describe("depois de programado", () => {
     expect(pubs()[0]).toMatchObject({ estado: "programado", tentativas: 0, erro: null, container_id: null, publicar_em: "2026-12-24T14:30:00.000Z" });
   });
 
+  it("publicar agora: segurado sai em 2 minutos, sem a regra dos 15", async () => {
+    for (const p of pubs()) Object.assign(p, { estado: "segurado", motivo_segurado: "pausa" });
+    const r = await reprogramar({ cardId: "card1", publicarEm: "", quem: "Social A", operationId: "op-77777777", agora: AGORA, agoraMesmo: true });
+    expect(r.ok).toBe(true);
+    expect(pubs()[0]).toMatchObject({ estado: "programado", motivo_segurado: null, publicar_em: new Date(AGORA + 2 * 60_000).toISOString() });
+  });
+
+  it("publicar agora não vale para post só programado", async () => {
+    const r = await reprogramar({ cardId: "card1", publicarEm: "", quem: "Social A", operationId: "op-77777777", agora: AGORA, agoraMesmo: true });
+    expect(!r.ok && r.status).toBe(409);
+    expect(pubs()[0].estado).toBe("programado");
+  });
+
   it("reprogramar para o passado é recusado", async () => {
     const r = await reprogramar({ cardId: "card1", publicarEm: "2026-12-22T15:05:00.000Z", quem: "Social A", operationId: "op-55555555", agora: AGORA });
     expect(r.ok).toBe(false);

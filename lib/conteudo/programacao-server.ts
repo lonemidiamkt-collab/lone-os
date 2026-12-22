@@ -71,6 +71,32 @@ async function lerMeta(de: string, posts: PostNoAr[]): Promise<Pick<DadosDaProgr
   return { agendados, meta };
 }
 
+/** O que o Programador do Lone OS vai publicar: um item por card (Instagram e Facebook juntos), com o card já sabido. */
+async function lerProgramador(de: string): Promise<AgendadoNoMapa[]> {
+  const agora = Date.now();
+  const { data, error } = await supabaseAdmin.from("publicacoes").select("id, card_id, client_id, estado, publicar_em, foto")
+    .gte("publicar_em", `${de}T03:00:00Z`).not("estado", "in", "(cancelado,no_ar)").order("publicar_em").limit(2000);
+  if (error) {
+    if (semTabela(error)) return [];
+    throw new Error(`Programador: ${error.message}`);
+  }
+  const porCard = new Map<string, AgendadoNoMapa>();
+  for (const l of data ?? []) {
+    const quando = l.publicar_em as string;
+    const passou = Date.parse(quando) <= agora;
+    const naoSaiu = l.estado === "falhou" || (passou && ["segurado", "precisa_reconfirmar", "sugerido"].includes(l.estado as string));
+    const foto = l.foto as { legenda?: string; artes?: { url?: string }[] } | null;
+    const antes = porCard.get(l.card_id as string);
+    if (antes) { if (naoSaiu) antes.estado = "nao_publicado"; continue; }
+    porCard.set(l.card_id as string, {
+      id: `lone:${l.card_id}`, clientId: l.client_id as string, cardId: l.card_id as string, data: spDateStr(quando),
+      legenda: foto?.legenda ?? null, thumb: foto?.artes?.[0]?.url ?? null, estado: naoSaiu ? "nao_publicado" : "programado",
+      hora: new Date(quando).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }),
+    });
+  }
+  return [...porCard.values()];
+}
+
 /** Lança se não conseguir ler: "não sei" não pode virar "não tem post". */
 export async function lerProgramacao(de: string, ate: string): Promise<DadosDaProgramacao> {
   const [posts, leituras, prog] = await Promise.all([
@@ -86,7 +112,8 @@ export async function lerProgramacao(de: string, ate: string): Promise<DadosDaPr
   for (const l of leituras.data ?? []) if (l.generated_at) lidoAte[l.client_id as string] = somarDias(spDateStr(l.generated_at as string), -1);
   const porCliente: Record<string, Programacao> = {};
   for (const l of (prog.data ?? []) as Linha[]) porCliente[l.client_id] = { ate: l.ate, por: l.informado_por, em: l.informado_em };
-  return { ativa: !prog.error, porCliente, posts, lidoAte, ...(await lerMeta(de, posts)) };
+  const [daMeta, doLone] = await Promise.all([lerMeta(de, posts), lerProgramador(de)]);
+  return { ativa: !prog.error, porCliente, posts, lidoAte, ...daMeta, agendados: [...doLone, ...daMeta.agendados] };
 }
 
 /** Grava todos ou nenhum e devolve como estava, para o Desfazer. */
