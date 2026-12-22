@@ -58,7 +58,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
   const proxima = somarDias(estaSemana, 7);
   const [segunda, setSegunda] = useState(estaSemana);
   const [soFalta, setSoFalta] = useState(false);
-  /** Clientes já marcados ao abrir a janela do "programado até"; null = fechada. */
+  /** Cliente clicado ao abrir a janela do "programado até"; [] = todos de uma vez; null = fechada. */
   const [informar, setInformar] = useState<string[] | null>(null);
   const { criar, criando } = useCriarLacuna(clientes);
   const { dados, erro, recarregar, salvar, salvando } = useProgramacao(segunda < estaSemana ? segunda : estaSemana, somarDias(estaSemana, 6));
@@ -78,7 +78,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
     );
   }
   const podeInformar = podeCriar && dados.ativa;
-  const linhas = soFalta ? mapa.linhas.filter((l) => l.faltam > 0 || l.semInformacao) : mapa.linhas;
+  const linhas = soFalta ? mapa.linhas.filter((l) => l.faltam > 0 || l.naoSairam > 0) : mapa.linhas;
   const pct = mapa.contratados ? Math.round((mapa.cobertos / mapa.contratados) * 100) : 100;
 
   return (
@@ -92,7 +92,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
             <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted" aria-hidden>
               <span className={cn("block h-full rounded-full", pct === 100 ? "bg-lone-success" : "bg-lone-warning")} style={{ width: `${pct}%` }} />
             </span>
-            <span className="tabular-nums">{mapa.cobertos} de {mapa.contratados} posts publicados ou programados{mapa.faltam > 0 && mapa.clientesSemInformacao > 0 && ` · ${mapa.clientesSemInformacao} cliente${mapa.clientesSemInformacao > 1 ? "s" : ""} sem informação`}</span>
+            <span className="tabular-nums">{mapa.cobertos} de {mapa.contratados} posts publicados ou programados</span>
           </div>
         </div>
 
@@ -116,7 +116,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
             <span className="min-w-[84px] text-center tabular-nums">{ddmm(segunda)} a {ddmm(somarDias(segunda, 6))}</span>
             <button type="button" aria-label="Semana seguinte" onClick={() => setSegunda(somarDias(segunda, 7))} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-accent hover:text-foreground"><ChevronRight size={15} /></button>
           </div>
-          {podeInformar && <Button size="sm" onClick={() => setInformar([])}><CalendarCheck size={14} className="mr-1.5" aria-hidden /> Informar programação</Button>}
+          {podeInformar && <Button size="sm" variant="outline" onClick={() => setInformar([])}><CalendarCheck size={14} className="mr-1.5" aria-hidden /> Já programei tudo</Button>}
         </div>
         {(erro || (podeCriar && !dados.ativa)) && (
           <p className="flex w-full items-center gap-1.5 text-xs text-lone-warning">
@@ -158,12 +158,12 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                     {podeInformar ? (
                       <button type="button" onClick={() => setInformar([l.clientId])} title={l.programadoAte ? "Mudar a data" : "Informar até quando está programado"}
                         className={cn("inline-flex items-center gap-1 self-start rounded text-left text-[11px] font-medium outline-none underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring",
-                          !l.programadoAte ? "text-foreground" : venceu || l.faltam > 0 ? "text-lone-warning" : "text-lone-success")}>
+                          !l.programadoAte ? "font-normal text-muted-foreground" : venceu || l.faltam > 0 ? "text-lone-warning" : "text-lone-success")}>
                         {l.programadoAte && !venceu ? <Check size={11} className="shrink-0" aria-hidden /> : <CalendarPlus size={11} className="shrink-0" aria-hidden />}
-                        {!l.programadoAte ? "Programado até quando?" : venceu ? `Acabou em ${ddmm(l.programadoAte)}` : `Programado até ${ddmm(l.programadoAte)}`}
+                        {!l.programadoAte ? "Marcar data" : venceu ? `Acabou em ${ddmm(l.programadoAte)}` : `Programado até ${ddmm(l.programadoAte)}`}
                       </button>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground">{l.programadoAte ? `Programado até ${ddmm(l.programadoAte)}` : "Programação não informada"}</p>
+                      <p className="text-[11px] text-muted-foreground">{l.programadoAte ? `Programado até ${ddmm(l.programadoAte)}` : "Sem data de programação"}</p>
                     )}
                     <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <span className="tabular-nums">
@@ -226,7 +226,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
         Publicado vem do Instagram, lido às 3h e às 12h. Card em produção aparece no dia do prazo da arte, que pode não ser o dia do post.
       </p>
       {informar && (
-        <InformarProgramacao inicial={informar} hoje={hoje} salvando={salvando} onSalvar={salvar} onFechar={() => setInformar(null)}
+        <InformarProgramacao inicial={informar} sugerirTodos={!mostrarSocial} hoje={hoje} salvando={salvando} onSalvar={salvar} onFechar={() => setInformar(null)}
           clientes={mapa.linhas.map((l) => ({ id: l.clientId, nome: l.nome, ate: l.programadoAte })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />
       )}
     </section>

@@ -44,6 +44,8 @@ export interface LinhaDoMapa<C> {
   contratados: number;
   publicados: number;
   programadoAte: string | null;
+  /** Dias de post que passaram sem post, com o Instagram lido: o mapa sabe sozinho. */
+  naoSairam: number;
   /** Ninguém informou até quando está programado, e a semana ainda tem dia de post pela frente. */
   semInformacao: boolean;
   /** Posts da semana que ninguém programou. Zero quando não há informação: não é "está tudo certo". */
@@ -56,6 +58,10 @@ export interface MapaDaSemana<C> {
   linhas: LinhaDoMapa<C>[];
   faltam: number;
   clientesComFalta: number;
+  naoSairam: number;
+  clientesSemPost: number;
+  /** Posts da semana que já estão no ar (até o contratado de cada cliente). */
+  noAr: number;
   clientesSemInformacao: number;
   contratados: number;
   /** Dos contratados, quantos saíram ou estão programados. */
@@ -124,27 +130,31 @@ export function mapaDaSemana<C extends CardDoMapa>(args: {
       };
     });
     return [{
-      clientId: c.id, nome: c.nome, social: c.social?.trim() || null, contratados, publicados, programadoAte: ate,
+      clientId: c.id, nome: c.nome, social: c.social?.trim() || null, contratados, publicados, programadoAte: ate, naoSairam: naoSairam.size,
       semInformacao: !ate && naFrente.length > 0 && publicados < contratados, faltam, dias,
     }];
-  }).sort((a, b) => b.faltam - a.faltam || Number(b.semInformacao) - Number(a.semInformacao) || a.nome.localeCompare(b.nome, "pt-BR"));
+  }).sort((a, b) => b.faltam - a.faltam || b.naoSairam - a.naoSairam || Number(b.semInformacao) - Number(a.semInformacao) || a.nome.localeCompare(b.nome, "pt-BR"));
 
   const somar = (f: (l: LinhaDoMapa<C>) => number) => linhas.reduce((n, l) => n + f(l), 0);
   return {
     segunda, linhas,
     faltam: somar((l) => l.faltam),
     clientesComFalta: linhas.filter((l) => l.faltam > 0).length,
+    naoSairam: somar((l) => l.naoSairam),
+    clientesSemPost: linhas.filter((l) => l.naoSairam > 0).length,
+    noAr: somar((l) => Math.min(l.contratados, l.publicados)),
     clientesSemInformacao: linhas.filter((l) => l.semInformacao).length,
     contratados: somar((l) => l.contratados),
     cobertos: somar((l) => Math.min(l.contratados, l.publicados + l.dias.filter((d) => d.situacao === "programado").length)),
   };
 }
 
-/** O título do mapa e do Início: a mesma frase nos dois. */
+/** O título do mapa e do Início: a mesma frase nos dois. Sem data informada, fala do que o Instagram já responde. */
 export function resumoDaSemana(m: MapaDaSemana<unknown>): string {
   const cli = (n: number) => `${n} cliente${n > 1 ? "s" : ""}`;
   if (m.faltam > 0) return `Falta programar ${m.faltam} post${m.faltam > 1 ? "s" : ""} em ${cli(m.clientesComFalta)}`;
-  if (m.clientesSemInformacao > 0) return `${cli(m.clientesSemInformacao)} sem programação informada`;
+  if (m.naoSairam > 0) return `${m.naoSairam} post${m.naoSairam > 1 ? "s" : ""} não ${m.naoSairam > 1 ? "saíram" : "saiu"} em ${cli(m.clientesSemPost)}`;
+  if (m.clientesSemInformacao > 0) return `${m.noAr} de ${m.contratados} posts da semana no ar`;
   return m.contratados > 0 ? "Semana toda programada" : "Nenhum cliente com post nesta semana";
 }
 

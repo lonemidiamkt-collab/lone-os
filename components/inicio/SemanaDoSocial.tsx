@@ -10,7 +10,7 @@ import { useProgramacao } from "@/components/social/useProgramacao";
 import Skeleton from "@/components/ui/Skeleton";
 import { useRole } from "@/lib/context/RoleContext";
 import { clientesDoQuadro } from "@/lib/conteudo/dono-social";
-import { ddmm, segundaDaSemana } from "@/lib/conteudo/lacunas";
+import { segundaDaSemana } from "@/lib/conteudo/lacunas";
 import { somarDias } from "@/lib/conteudo/no-ar";
 import { mapaDaSemana, paraPauta, resumoDaSemana } from "@/lib/conteudo/semana-social";
 import { cn, todaySP } from "@/lib/utils";
@@ -52,7 +52,7 @@ export default function SemanaDoSocial() {
   }
 
   const [esta, proxima] = mapas;
-  const comFalta = esta.linhas.filter((l) => l.faltam > 0);
+  const comFalta = esta.linhas.filter((l) => l.faltam > 0 || l.naoSairam > 0);
   const pct = esta.contratados ? Math.round((esta.cobertos / esta.contratados) * 100) : 100;
   return (
     <section aria-label="Posts da semana" className="rounded-xl border border-border bg-card p-5">
@@ -77,20 +77,15 @@ export default function SemanaDoSocial() {
               <Link href={`/social?client=${l.clientId}`} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/60">
                 <span className="truncate text-[13px] text-foreground">{l.nome}</span>
                 <span className="shrink-0 text-xs tabular-nums text-lone-warning">
-                  falta{l.faltam > 1 ? "m" : ""} {l.faltam}{l.programadoAte && ` · até ${ddmm(l.programadoAte)}`}
+                  {l.faltam > 0 ? `falta${l.faltam > 1 ? "m" : ""} ${l.faltam}` : `${l.naoSairam} não ${l.naoSairam > 1 ? "saíram" : "saiu"}`}
                 </span>
               </Link>
             </li>
           ))}
           {comFalta.length > MOSTRAR && <li className="px-2 pt-1 text-xs text-muted-foreground">e mais {comFalta.length - MOSTRAR} cliente{comFalta.length - MOSTRAR > 1 ? "s" : ""}</li>}
         </ul>
-      ) : esta.contratados > 0 && esta.clientesSemInformacao === 0 && (
+      ) : esta.contratados > 0 && esta.cobertos >= esta.contratados && (
         <p className="mt-3 flex items-center gap-1.5 border-t border-border pt-3 text-xs text-lone-success"><Check size={13} aria-hidden /> Todos os clientes programados nesta semana.</p>
-      )}
-      {esta.clientesSemInformacao > 0 && (
-        <Link href="/social" className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground hover:text-foreground">
-          {comFalta.length > 0 ? `${esta.clientesSemInformacao} cliente${esta.clientesSemInformacao > 1 ? "s" : ""} sem programação informada` : "Informe até quando eles estão programados"} <ChevronRight size={13} className="shrink-0" aria-hidden />
-        </Link>
       )}
       {proxima.faltam > 0 && <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">Próxima semana: <span className="tabular-nums text-foreground">{proxima.faltam}</span> posts por programar.</p>}
     </section>

@@ -1,7 +1,7 @@
 "use client";
 
 // components/social/InformarProgramacao.tsx — "programado até": uma data para um ou vários clientes.
-// Quem programa o mês inteiro marca todos e informa uma vez só.
+// Opcional: quem programou o mês abre e salva — já vem com todo mundo marcado e o fim do mês escolhido.
 
 import { useState } from "react";
 import { Loader } from "lucide-react";
@@ -14,17 +14,24 @@ import { fimDoMes, type ItemProgramacao } from "@/lib/conteudo/programacao";
 
 export interface ClienteParaProgramar { id: string; nome: string; ate: string | null }
 
-export default function InformarProgramacao({ clientes, inicial, hoje, salvando, onSalvar, onFechar }: {
+export default function InformarProgramacao({ clientes, inicial, sugerirTodos, hoje, salvando, onSalvar, onFechar }: {
   clientes: ClienteParaProgramar[];
-  /** Quem já vem marcado: o cliente clicado, ou ninguém. */
+  /** O cliente clicado; vazio = a janela para todos. */
   inicial: string[];
+  /** Na janela para todos, já marca quem não chega à data sugerida (quadro de um social só). */
+  sugerirTodos: boolean;
   hoje: string;
   salvando: boolean;
   onSalvar: (itens: ItemProgramacao[]) => Promise<boolean>;
   onFechar: () => void;
 }) {
-  const [marcados, setMarcados] = useState(new Set(inicial));
-  const [ate, setAte] = useState(() => (inicial.length === 1 && clientes.find((c) => c.id === inicial[0])?.ate) || "");
+  const [sugestao] = useState(() => {
+    const fim = fimDoMes(hoje);
+    const falta = (d: string) => clientes.filter((c) => !c.ate || c.ate < d).map((c) => c.id); // quem já vai além não encurta
+    return falta(fim).length ? { data: fim, ids: falta(fim) } : { data: fimDoMes(hoje, 1), ids: falta(fimDoMes(hoje, 1)) };
+  });
+  const [marcados, setMarcados] = useState(() => new Set(inicial.length || !sugerirTodos ? inicial : sugestao.ids));
+  const [ate, setAte] = useState(() => (inicial.length === 1 && clientes.find((c) => c.id === inicial[0])?.ate) || (inicial.length ? "" : sugestao.data));
   const domingo = somarDias(segundaDaSemana(hoje), 6);
   const atalhos = [
     { rotulo: "Fim da semana", data: domingo },
@@ -43,7 +50,7 @@ export default function InformarProgramacao({ clientes, inicial, hoje, salvando,
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Até quando está programado?</DialogTitle>
-          <DialogDescription>Marque os clientes e informe o último dia com post já programado.</DialogDescription>
+          <DialogDescription>{inicial.length || !sugerirTodos ? "Informe o último dia com post já programado." : "Já marquei todos até o fim do mês. Desmarque quem não está programado."}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">

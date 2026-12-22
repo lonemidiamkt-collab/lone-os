@@ -20,7 +20,7 @@ describe("mapa da semana", () => {
     const m = mapa([cli("a")], [], {}, POSTS("a", "2026-12-21"));
     expect([m.faltam, m.clientesSemInformacao, m.linhas[0].semInformacao]).toEqual([0, 1, true]);
     expect(situacoes(m.linhas[0])).toEqual([]);
-    expect(resumoDaSemana(m)).toBe("1 cliente sem programação informada");
+    expect(resumoDaSemana(m)).toBe("1 de 3 posts da semana no ar");
   });
   it("programado para o mês: a semana inteira está coberta, sem card nenhum", () => {
     const m = mapa([cli("a")], [], { a: "2026-12-31" }, POSTS("a", "2026-12-21"));
@@ -42,6 +42,7 @@ describe("mapa da semana", () => {
   });
   it("dia que passou: só diz que não saiu com o Instagram lido, e post em outro dia vale", () => {
     expect(situacoes(mapa([cli("a")], []).linhas[0])).toEqual(["21 nao_saiu"]);
+    expect(resumoDaSemana(mapa([cli("a"), cli("b")], []))).toBe("2 posts não saíram em 2 clientes"); // sem ninguém informar nada
     expect(situacoes(mapa([cli("a")], [], {}, [], "2026-12-21", {}).linhas[0])).toEqual([]);
     expect(situacoes(mapa([cli("a")], [], {}, [], "2026-12-21", { a: "2026-12-20" }).linhas[0])).toEqual([]);
     expect(situacoes(mapa([cli("a")], [], {}, POSTS("a", "2026-12-22")).linhas[0])).toEqual([]);
