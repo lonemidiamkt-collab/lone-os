@@ -20,6 +20,8 @@ import MonthObservancesAlert from "@/components/MonthObservancesAlert";
 import { toast } from "sonner";
 import { todaySP, spDateStr } from "@/lib/utils";
 import { estaNoAr, rotuloEtapa, VERIFICADO_PELO_INSTAGRAM } from "@/lib/conteudo/no-ar";
+import { authedFetch } from "@/lib/supabase/authed-fetch";
+import type { AgendadoNoMapa, DadosDaProgramacao } from "@/lib/conteudo/programacao";
 import CriacaoRapidaModal, { PRIORITY_LABELS } from "@/components/calendar/CriacaoRapidaModal";
 
 /** "YYYY-MM-DD" das partes LOCAIS de um Date (toISOString daria o dia em UTC). */
@@ -55,6 +57,8 @@ interface CalendarEvent {
   color: string;
   detail: string;
   raw: ContentCard | Task | TrafficRoutineCheck | Reminder;
+  /** Post programado lido da Meta: não é card, então não abre nem se arrasta. */
+  daMeta?: { social: string };
   isDeadline?: boolean;
 }
 
@@ -272,7 +276,7 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
 
   const handleDragStart = useCallback((e: React.DragEvent, event: CalendarEvent) => {
     // Rotina e reunião não se arrastam: reunião tem hora, convidados e aviso ao cliente — reagenda na ficha.
-    if (event.type === "routine" || event.type === "meeting") return;
+    if (event.type === "routine" || event.type === "meeting" || event.daMeta) return;
     draggedEventRef.current = event;
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", event.id);
@@ -331,6 +335,25 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
   // Quick Create state
   const [showCreate, setShowCreate] = useState(false);
   const [createDate, setCreateDate] = useState("");
+
+  // Posts programados na Meta (a rotina social-agendados lê a cada 30 min). Só quem cuida de conteúdo.
+  const veProgramados = podeMoverCard || role === "designer";
+  const [programados, setProgramados] = useState<AgendadoNoMapa[]>([]);
+  const [erroProgramados, setErroProgramados] = useState(false);
+  useEffect(() => {
+    if (!veProgramados) return;
+    let saiu = false;
+    const de = ymdLocal(new Date(viewYear, viewMonth, 1)), ate = ymdLocal(new Date(viewYear, viewMonth + 1, 0));
+    void (async () => {
+      try {
+        const r = await authedFetch(`/api/conteudo/programacao?de=${de}&ate=${ate}`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const j = (await r.json()) as DadosDaProgramacao;
+        if (!saiu) { setProgramados(j.agendados); setErroProgramados(false); }
+      } catch { if (!saiu) setErroProgramados(true); }
+    })();
+    return () => { saiu = true; };
+  }, [veProgramados, viewYear, viewMonth]);
 
   // Build events from all sources
   const allEvents = useMemo<CalendarEvent[]>(() => {
@@ -440,8 +463,26 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
       });
     });
 
+    const cliente = new Map(clients.map((c) => [c.id, c]));
+    programados.forEach((p) => {
+      const c = cliente.get(p.clientId);
+      if (!c) return;
+      const falhou = p.estado !== "programado";
+      events.push({
+        id: `meta-${p.id}`,
+        type: "content",
+        title: `${p.hora} ${c.nomeFantasia || c.name}`,
+        clientName: c.nomeFantasia || c.name,
+        date: p.data,
+        color: falhou ? "bg-lone-danger" : "bg-lone-success",
+        detail: `${p.estado === "so_facebook" ? "saiu só no Facebook" : falhou ? "não publicou" : "programado na Meta"}${p.legenda ? ` · ${p.legenda.slice(0, 80)}` : ""}`,
+        raw: {} as ContentCard,
+        daMeta: { social: c.assignedSocial ?? "" },
+      });
+    });
+
     return events;
-  }, [contentCards, tasks, trafficRoutineChecks, reminders, reunioes]);
+  }, [contentCards, tasks, trafficRoutineChecks, reminders, reunioes, programados, clients]);
 
   // Busca as reuniões do mês em exibição. Refaz ao trocar de mês porque o ciclo é mensal — puxar
   // tudo de uma vez traria meses de histórico que o calendário não mostra.
@@ -493,7 +534,7 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
     return allEvents.filter((e) => {
       if (!filterTypes.includes(e.type)) return false;
       if (filterClient !== "all" && e.clientName !== filterClient) return false;
-      if (filterSocial !== "all" && e.type === "content" && !mesmaPessoa((e.raw as ContentCard).socialMedia, filterSocial)) return false;
+      if (filterSocial !== "all" && e.type === "content" && !mesmaPessoa(e.daMeta ? e.daMeta.social : (e.raw as ContentCard).socialMedia, filterSocial)) return false;
       return true;
     });
   }, [allEvents, filterTypes, filterClient, filterSocial]);
@@ -621,6 +662,7 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
   const [reuniaoAberta, setReuniaoAberta] = useState<ReuniaoResumida | null>(null);
 
   const handleEventClick = (event: CalendarEvent) => {
+    if (event.daMeta) return;
     if (event.type === "content") {
       // O card abre no board, onde se edita (o do papel da pessoa).
       window.location.assign(linkDoCard((event.raw as ContentCard).id, role));
@@ -652,6 +694,9 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
     <div className={embutido ? "space-y-6" : "p-6 space-y-6 animate-fade-in"}>
       {/* Posts que não carregaram não viram agenda vazia (25/10/2026, onda 5). */}
       <ErroCargaCards variante="faixa" />
+      {erroProgramados && (
+        <p className="flex items-center gap-1.5 text-xs text-lone-warning"><AlertTriangle size={12} className="shrink-0" aria-hidden /> Não consegui ler os posts programados na Meta: eles podem não estar na agenda.</p>
+      )}
       {/* Header */}
       <div className={`flex items-center gap-3 ${embutido ? "justify-end" : "justify-between"}`}>
         {!embutido && (
@@ -942,7 +987,7 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
                       <div className="flex flex-col gap-0.5 flex-1">
                         {nonReminderEvents.slice(0, 2).map((e) => {
                           const isTaskDeadline = e.type === "task" && e.isDeadline && (e.raw as Task).status !== "done";
-                          const isDraggable = e.type !== "routine" && e.type !== "meeting" && (e.type !== "content" || podeMoverCard);
+                          const isDraggable = !e.daMeta && e.type !== "routine" && e.type !== "meeting" && (e.type !== "content" || podeMoverCard);
                           return (
                             <button
                               key={e.id}
@@ -1066,7 +1111,7 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
                       </button>
                       {/* Irmãs do botão, não filhas: botão dentro de botão é HTML inválido e o
                           clique de dentro dispara o de fora. */}
-                      {e.type === "content" && (e.raw as ContentCard).igPermalink && (
+                      {e.type === "content" && !e.daMeta && (e.raw as ContentCard).igPermalink && (
                         <a href={(e.raw as ContentCard).igPermalink} target="_blank" rel="noopener noreferrer"
                           className="ml-[18px] mt-1 inline-flex items-center gap-1 text-[10px] text-lone-success hover:underline">
                           <Instagram size={10} aria-hidden /> Ver o post no Instagram

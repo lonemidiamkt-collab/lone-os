@@ -430,6 +430,10 @@ export const AUTOMACOES: Automacao[] = [
     nome: "Procura de integrações dos clientes", descricao: "Olha o que a Lone já acessa (contas de anúncio e Instagram da Meta, Google Ads, Perfil da Empresa, Analytics, grupos do WhatsApp) e liga em cada cliente o que é certo; o que é dúvida vira sugestão na tela Integrações › Por cliente.",
     familia: "Dados e sync", destino: "sistema", cron: "50 9 * * *", agendaBRT: "todo dia, 6h50", maxSilencioHoras: 26, ensaio: "dry=1",
   }),
+  ep("social-agendados", {
+    nome: "Posts programados na Meta", descricao: "Lê os posts programados na Página de cada cliente (o time programa Facebook e Instagram juntos no Business Suite), mostra no mapa da semana e na agenda e, passada a hora, confere se saíram. O que não saiu no Instagram avisa o social do cliente e a administração. Só lê: não publica nem altera nada na Meta.",
+    familia: "Dados e sync", destino: "sistema", cron: "*/30 * * * *", agendaBRT: "a cada 30 min", maxSilencioHoras: 3, ensaio: "dry=1",
+  }),
   ep("sync-posts", {
     nome: "Postagens do mês + No ar", descricao: "Recalcula posts do mês e último post de cada cliente a partir do Instagram real, e fecha como \"No ar\" o card planejado que casou com um post real (mesmo cliente, ±1 dia, mesmo formato primeiro).",
     familia: "Dados e sync", destino: "sistema", cron: "30 9 * * *", agendaBRT: "todo dia, 6h30", maxSilencioHoras: 26, ensaio: "dry=1",

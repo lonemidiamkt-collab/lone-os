@@ -4,6 +4,10 @@ import { somarDias } from "./no-ar";
 
 export interface Programacao { ate: string | null; por: string | null; em: string | null }
 export interface PostNoAr { id: string; clientId: string; data: string; thumb: string | null; permalink: string | null }
+/** Post programado lido da Meta. `estado` nunca é "publicado" nem "retirado" aqui: o primeiro já vem em `posts`. */
+export interface AgendadoNoMapa { id: string; clientId: string; data: string; hora: string; legenda: string | null; thumb: string | null; estado: "programado" | "so_facebook" | "nao_publicado" }
+/** Última leitura do cliente na Meta. `confiavel`: em dia, sem erro, e a Meta já devolveu programado deste cliente. */
+export interface LeituraDaMeta { lidoEm: string | null; programados: number | null; erro: string | null; confiavel: boolean }
 export interface ItemProgramacao { clientId: string; ate: string | null }
 
 export interface DadosDaProgramacao {
@@ -13,6 +17,9 @@ export interface DadosDaProgramacao {
   posts: PostNoAr[];
   /** Último dia INTEIRO que o painel já leu do Instagram de cada cliente. Sem entrada = nunca leu. */
   lidoAte: Record<string, string>;
+  agendados: AgendadoNoMapa[];
+  /** null = as tabelas da leitura da Meta ainda não existem neste banco. */
+  meta: Record<string, LeituraDaMeta> | null;
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;

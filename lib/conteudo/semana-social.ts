@@ -4,7 +4,8 @@
 //
 // A data do card é o PRAZO DA ARTE, não o dia do post (22/12/2026): contar card como post acusava falta
 // em cliente programado para o mês inteiro. Quem responde pelo post é o Instagram (o que já saiu) e o
-// "programado até" que o social informa (o que vem). Sem uma dessas respostas, o mapa diz que não sabe.
+// que vem: os programados que a Meta lista e, se alguém informar, o "programado até". Sem uma dessas
+// respostas, o mapa diz que não sabe.
 //
 // A cadência é a de lib/conteudo/lacunas.ts (posts_goal → posts por semana; seg/sex firmes, qua o terceiro).
 
@@ -14,17 +15,20 @@ import {
 } from "./lacunas";
 import { estaNoAr, somarDias } from "./no-ar";
 import type { Etapa } from "./etapas";
-import type { DadosDaProgramacao, PostNoAr } from "./programacao";
+import { chaveDaLegenda } from "./agendados";
+import type { AgendadoNoMapa, DadosDaProgramacao, PostNoAr } from "./programacao";
 import type { ItemQuadro } from "./quadro";
 
 const ROTULO: Record<DiaDePost, string> = { 1: "segunda", 3: "quarta", 5: "sexta" };
 
-type CardDoMapa = CardDaPauta & { status?: string | null; igMediaId?: string | null };
+type CardDoMapa = CardDaPauta & { status?: string | null; igMediaId?: string | null; caption?: string | null };
 
 export interface DiaDoMapa<C> {
   data: string;
   /** O que saiu no Instagram neste dia; `card` = o card que virou este post, quando está ligado. */
   posts: (PostNoAr & { card: C | null })[];
+  /** Programados na Meta para este dia, e os que passaram da hora sem sair no Instagram. */
+  agendados: (AgendadoNoMapa & { card: C | null })[];
   /** Cards com prazo de arte neste dia (os que já aparecem como post não se repetem). */
   cards: C[];
   /**
@@ -43,7 +47,10 @@ export interface LinhaDoMapa<C> {
   social: string | null;
   contratados: number;
   publicados: number;
+  /** O dia mais longe entre o que a Meta lista e o que o social informou. */
   programadoAte: string | null;
+  /** Os programados deste cliente vêm da Meta, com a leitura em dia. */
+  pelaMeta: boolean;
   /** Dias de post que passaram sem post, com o Instagram lido: o mapa sabe sozinho. */
   naoSairam: number;
   /** Ninguém informou até quando está programado, e a semana ainda tem dia de post pela frente. */
@@ -70,7 +77,7 @@ export interface MapaDaSemana<C> {
 
 export function mapaDaSemana<C extends CardDoMapa>(args: {
   clientes: readonly ClienteDaPauta[]; cards: readonly C[]; segunda: string; hoje: string;
-  programacao: Pick<DadosDaProgramacao, "porCliente" | "posts" | "lidoAte">;
+  programacao: Pick<DadosDaProgramacao, "porCliente" | "posts" | "lidoAte"> & Partial<Pick<DadosDaProgramacao, "agendados" | "meta">>;
 }): MapaDaSemana<C> {
   const { hoje, programacao } = args;
   const segunda = segundaDaSemana(args.segunda);
@@ -83,36 +90,47 @@ export function mapaDaSemana<C extends CardDoMapa>(args: {
   };
   const cardsDe = agrupar(args.cards.filter((c) => !c.archivedAt && naSemana(c.dueDate?.slice(0, 10))));
   const postsDe = agrupar(programacao.posts.filter((p) => naSemana(p.data)));
+  const agendadosDe = agrupar(programacao.agendados ?? []);
   const cardDoPost = new Map(args.cards.flatMap((c) => (c.igMediaId ? [[c.igMediaId, c] as const] : [])));
 
   const linhas = args.clientes.filter(elegivelParaPauta).flatMap((c): LinhaDoMapa<C>[] => {
     const contratados = postsPorSemana(c.postsGoal);
     const posts = postsDe.get(c.id) ?? [];
     const idsDosPosts = new Set(posts.map((p) => p.id));
-    const cards = (cardsDe.get(c.id) ?? []).filter((k) => !k.igMediaId || !idsDosPosts.has(k.igMediaId));
-    if (!contratados && !posts.length && !cards.length) return [];
+    const todosAgendados = agendadosDe.get(c.id) ?? [];
+    const legendas = new Map(todosAgendados.length ? args.cards.flatMap((k) => { const l = k.clientId === c.id && !k.archivedAt ? chaveDaLegenda(k.caption) : null; return l ? [[l, k] as const] : []; }) : []);
+    const agendados = todosAgendados.filter((a) => naSemana(a.data)).map((a) => ({ ...a, card: legendas.get(chaveDaLegenda(a.legenda) ?? "") ?? null }));
+    const jaProgramados = new Set(agendados.flatMap((a) => (a.card ? [a.card] : [])));
+    const cards = (cardsDe.get(c.id) ?? []).filter((k) => (!k.igMediaId || !idsDosPosts.has(k.igMediaId)) && !jaProgramados.has(k));
+    if (!contratados && !posts.length && !cards.length && !agendados.length) return [];
 
-    const ate = programacao.porCliente[c.id]?.ate ?? null;
+    const pelaMeta = !!programacao.meta?.[c.id]?.confiavel;
+    const naMeta = agendados.filter((a) => a.estado === "programado");
+    const falharam = agendados.filter((a) => a.estado !== "programado");
+    const informado = programacao.porCliente[c.id]?.ate ?? null;
+    const programadoAte = [informado, ...todosAgendados.filter((a) => a.estado === "programado").map((a) => a.data)].filter((d): d is string => !!d).sort().at(-1) ?? null;
     const lido = programacao.lidoAte[c.id] ?? null;
     // Card que alguém pôs em "No ar" vale como post onde o Instagram não foi lido; os dois podem ser o mesmo post.
     const noAr = (cardsDe.get(c.id) ?? []).filter((k) => estaNoAr(k.status) && k.dueDate!.slice(0, 10) <= hoje).length;
     const publicados = Math.max(posts.length, noAr);
 
     const diasDePost = diasDaCadencia(contratados).map((d) => somarDias(segunda, d - 1));
-    const comPost = new Set(posts.map((p) => p.data));
+    const comPost = new Set([...posts.map((p) => p.data), ...agendados.map((a) => a.data)]);
     const passados = diasDePost.filter((d) => d < hoje);
     const naFrente = diasDePost.filter((d) => d >= hoje && !comPost.has(d));
 
-    const programados = ate ? naFrente.filter((d) => d <= ate) : [];
-    const semProgramacao = ate ? naFrente.filter((d) => d > ate) : [];
-    const faltam = Math.min(semProgramacao.length, Math.max(0, contratados - publicados - programados.length));
+    // O informado completa o que a Meta não listou, sem passar do contratado. Sem nenhum dos dois, não acusa falta.
+    const vagas = Math.max(0, contratados - publicados - naMeta.length);
+    const programados = informado ? naFrente.filter((d) => d <= informado).slice(0, vagas) : [];
+    const semProgramacao = informado || pelaMeta ? naFrente.filter((d) => !informado || d > informado) : [];
+    const faltam = Math.min(semProgramacao.length, vagas - programados.length);
 
     // Quantos passaram sem post: saiu na terça o que era de segunda não é falta.
-    const devidos = Math.max(0, passados.length - publicados);
+    const devidos = Math.max(0, passados.length - publicados - falharam.length);
     const naoSairam = new Set(passados.filter((d) => !comPost.has(d) && !!lido && d <= lido).slice(0, devidos));
 
     // Arte em andamento depois do "programado até" já é o post daquele espaço: não pede outro card.
-    const emAndamento = cards.filter((k) => !estaNoAr(k.status) && k.dueDate!.slice(0, 10) > (ate ?? "9999"));
+    const emAndamento = cards.filter((k) => !estaNoAr(k.status) && k.dueDate!.slice(0, 10) > (informado ?? (pelaMeta ? somarDias(hoje, -1) : "9999")));
     const diasComCard = new Set(emAndamento.map((k) => k.dueDate!.slice(0, 10)));
     const semCard = new Set(semProgramacao.filter((d) => !diasComCard.has(d)).slice(0, Math.max(0, faltam - emAndamento.length)));
 
@@ -123,6 +141,7 @@ export function mapaDaSemana<C extends CardDoMapa>(args: {
       return {
         data, situacao,
         posts: posts.filter((p) => p.data === data).map((p) => ({ ...p, card: cardDoPost.get(p.id) ?? null })),
+        agendados: agendados.filter((a) => a.data === data),
         cards: cards.filter((k) => k.dueDate!.slice(0, 10) === data),
         lacuna: situacao === "falta" && data > hoje
           ? { data, dia, rotuloDia: ROTULO[dia], semana: segunda, formatoSugerido: dia === 3 && grava ? "Reels" : "Post" }
@@ -130,8 +149,8 @@ export function mapaDaSemana<C extends CardDoMapa>(args: {
       };
     });
     return [{
-      clientId: c.id, nome: c.nome, social: c.social?.trim() || null, contratados, publicados, programadoAte: ate, naoSairam: naoSairam.size,
-      semInformacao: !ate && naFrente.length > 0 && publicados < contratados, faltam, dias,
+      clientId: c.id, nome: c.nome, social: c.social?.trim() || null, contratados, publicados, programadoAte, pelaMeta, naoSairam: naoSairam.size + falharam.length,
+      semInformacao: !informado && !pelaMeta && naFrente.length > 0 && vagas > 0, faltam, dias,
     }];
   }).sort((a, b) => b.faltam - a.faltam || b.naoSairam - a.naoSairam || Number(b.semInformacao) - Number(a.semInformacao) || a.nome.localeCompare(b.nome, "pt-BR"));
 
@@ -145,7 +164,7 @@ export function mapaDaSemana<C extends CardDoMapa>(args: {
     noAr: somar((l) => Math.min(l.contratados, l.publicados)),
     clientesSemInformacao: linhas.filter((l) => l.semInformacao).length,
     contratados: somar((l) => l.contratados),
-    cobertos: somar((l) => Math.min(l.contratados, l.publicados + l.dias.filter((d) => d.situacao === "programado").length)),
+    cobertos: somar((l) => Math.min(l.contratados, l.publicados + l.dias.reduce((n, d) => n + Number(d.situacao === "programado") + d.agendados.filter((a) => a.estado === "programado").length, 0))),
   };
 }
 

@@ -18,7 +18,8 @@ const EM_TRANSICAO: { saindo: string[]; entrando: string[] } = {
   // 18/11/2026: rotina nova do Google. Sai daqui quando o crontab do VPS ganhar a linha e o retrato for regenerado.
   // 18/12/2026: sincronia do Âncora a cada 15 min (o cliente conectava numa quinta e só aparecia na segunda).
   // 18/12/2026: a procura de integrações dos clientes. Saem daqui quando o crontab ganhar as linhas (ver as rotas).
-  entrando: ["google-sync", "crm-ancora-sincronia", "integracoes-descoberta"],
+  // 22/12/2026: posts programados na Meta, a cada 30 min.
+  entrando: ["google-sync", "crm-ancora-sincronia", "integracoes-descoberta", "social-agendados"],
 };
 
 interface LinhaCron { cron: string; chave: string; metodo?: string; bruta: string }

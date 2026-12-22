@@ -4,13 +4,15 @@
 // programado e o que falta programar. Regras em lib/conteudo/semana-social.ts.
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarCheck, CalendarPlus, Check, ChevronLeft, ChevronRight, ImageOff, Instagram, Loader, Plus } from "lucide-react";
+import { AlertTriangle, CalendarCheck, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, ImageOff, Instagram, Loader, Plus } from "lucide-react";
 import ArteDoCard from "@/components/conteudo/ArteDoCard";
+import LeituraDaMeta from "@/components/social/LeituraDaMeta";
 import InformarProgramacao from "@/components/social/InformarProgramacao";
 import { useCriarLacuna } from "@/components/social/useCriarLacuna";
 import { useProgramacao } from "@/components/social/useProgramacao";
 import { Button } from "@/components/ui/button";
 import Skeleton from "@/components/ui/Skeleton";
+import { useRole } from "@/lib/context/RoleContext";
 import { cn } from "@/lib/utils";
 import { corDoStatus, rotuloCompleto } from "@/lib/conteudo/etapas";
 import { chaveDaLacuna, ddmm, segundaDaSemana } from "@/lib/conteudo/lacunas";
@@ -44,6 +46,37 @@ function PostPublicado({ post, onAbrir }: { post: DiaDoMapa<ContentCard>["posts"
   return post.permalink ? <a href={post.permalink} target="_blank" rel="noreferrer" title="Abrir no Instagram" className={classe}>{dentro}</a> : <div className={classe}>{dentro}</div>;
 }
 
+const ESTADO = {
+  programado: { rotulo: "Programado", cor: "text-lone-success" },
+  so_facebook: { rotulo: "Só no Facebook", cor: "text-lone-danger" },
+  nao_publicado: { rotulo: "Não publicou", cor: "text-lone-danger" },
+} as const;
+
+/** Programado na Meta: a arte e a hora. Passada a hora, diz se faltou o Instagram ou as duas redes. */
+function PostProgramado({ post, onAbrir }: { post: DiaDoMapa<ContentCard>["agendados"][number]; onAbrir: (c: ContentCard) => void }) {
+  const [semImagem, setSemImagem] = useState(!post.thumb);
+  const { card } = post, { rotulo, cor } = ESTADO[post.estado];
+  const nome = card?.title ?? post.legenda;
+  const classe = cn("block w-full min-w-0 rounded-lg border bg-background/40 p-1 text-left", post.estado === "programado" ? "border-border" : "border-lone-danger-border");
+  const dentro = (
+    <>
+      <span className="flex h-28 w-full items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+        {semImagem ? <ImageOff size={14} aria-hidden /> : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={post.thumb!} alt="" loading="lazy" onError={() => setSemImagem(true)} className="h-full w-full object-contain" />
+        )}
+      </span>
+      <span className="mt-1 block min-w-0 px-0.5">
+        {nome && <span className="block truncate text-[11px] font-medium text-foreground">{nome}</span>}
+        <span className={cn("flex items-center gap-1 text-[10px]", cor)}><Clock size={10} className="shrink-0" aria-hidden /> <span className="truncate">{rotulo} {post.hora}</span></span>
+      </span>
+    </>
+  );
+  return card
+    ? <button type="button" onClick={() => onAbrir(card)} title={`${rotulo} ${post.hora}`} className={cn(classe, "outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring")}>{dentro}</button>
+    : <div title={post.legenda ?? `${rotulo} ${post.hora}`} className={classe}>{dentro}</div>;
+}
+
 export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrarSocial, onAbrir, onCliente }: {
   clientes: Client[];
   cards: ContentCard[];
@@ -60,6 +93,8 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
   const [soFalta, setSoFalta] = useState(false);
   /** Cliente clicado ao abrir a janela do "programado até"; [] = todos de uma vez; null = fechada. */
   const [informar, setInformar] = useState<string[] | null>(null);
+  const [verMeta, setVerMeta] = useState(false);
+  const { role } = useRole();
   const { criar, criando } = useCriarLacuna(clientes);
   const { dados, erro, recarregar, salvar, salvando } = useProgramacao(segunda < estaSemana ? segunda : estaSemana, somarDias(estaSemana, 6));
 
@@ -116,6 +151,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
             <span className="min-w-[84px] text-center tabular-nums">{ddmm(segunda)} a {ddmm(somarDias(segunda, 6))}</span>
             <button type="button" aria-label="Semana seguinte" onClick={() => setSegunda(somarDias(segunda, 7))} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-accent hover:text-foreground"><ChevronRight size={15} /></button>
           </div>
+          {dados.meta && <Button size="sm" variant="outline" onClick={() => setVerMeta(true)}>Leitura da Meta</Button>}
           {podeInformar && <Button size="sm" variant="outline" onClick={() => setInformar([])}><CalendarCheck size={14} className="mr-1.5" aria-hidden /> Já programei tudo</Button>}
         </div>
         {(erro || (podeCriar && !dados.ativa)) && (
@@ -182,6 +218,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                   {l.dias.map((d, i) => (
                     <div key={d.data} className={cn("min-w-0 space-y-1 p-1.5", d.data === hoje && "bg-accent/40", i > 4 && "bg-muted/20")}>
                       {d.posts.map((p) => <PostPublicado key={p.id} post={p} onAbrir={onAbrir} />)}
+                      {d.agendados.map((a) => <PostProgramado key={a.id} post={a} onAbrir={onAbrir} />)}
                       {d.cards.map((c) => (
                         <button key={c.id} type="button" onClick={() => onAbrir(c)} title={`${c.title} · ${rotuloCompleto(c.status)}`}
                           className="block w-full min-w-0 rounded-lg border border-border bg-background/40 p-1 text-left outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
@@ -223,8 +260,13 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
         </div>
       </div>
       <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
-        Publicado vem do Instagram, lido às 3h e às 12h. Card em produção aparece no dia do prazo da arte, que pode não ser o dia do post.
+        {dados.meta && "Programado com hora vem do Facebook, lido a cada 30 minutos; o Instagram é conferido depois que o post sai. "}
+        Publicado vem do Instagram{dados.meta ? "" : ", lido às 3h e às 12h"}. Card em produção aparece no dia do prazo da arte, que pode não ser o dia do post.
       </p>
+      {verMeta && (
+        <LeituraDaMeta dados={dados} podeLer={role === "admin" || role === "manager"} onLido={recarregar} onFechar={() => setVerMeta(false)}
+          clientes={mapa.linhas.map((l) => ({ id: l.clientId, nome: l.nome, social: l.social })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />
+      )}
       {informar && (
         <InformarProgramacao inicial={informar} sugerirTodos={!mostrarSocial} hoje={hoje} salvando={salvando} onSalvar={salvar} onFechar={() => setInformar(null)}
           clientes={mapa.linhas.map((l) => ({ id: l.clientId, nome: l.nome, ate: l.programadoAte })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />
