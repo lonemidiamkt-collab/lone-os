@@ -13,6 +13,11 @@ export const ESCOPOS_LOGIN = [
   "instagram_content_publish",
 ] as const;
 
+/** Ler os posts programados das Páginas (Meta Business Suite). Pedida à parte, num botão próprio da tela
+ *  Conexão Meta, e NÃO no login principal: em 09/08 a Meta recusou esta permissão ("Invalid Scopes") e isso
+ *  travou a reconexão inteira. Se recusar de novo, só o botão novo falha; reconectar continua funcionando. */
+export const ESCOPO_PROGRAMADOS = "pages_manage_posts";
+
 /** O que cada permissão segura — para a frase não ser só o nome técnico. */
 const PARA_QUE: Record<string, string> = {
   ads_read: "saldos, alertas de verba e relatórios",
@@ -23,6 +28,7 @@ const PARA_QUE: Record<string, string> = {
   pages_read_engagement: "páginas ligadas ao Instagram",
   pages_show_list: "lista de páginas",
   instagram_content_publish: "postar no Instagram",
+  pages_manage_posts: "ler os posts programados das Páginas",
 };
 
 export function escoposFaltando(concedidos: readonly string[], pedidos: readonly string[] = ESCOPOS_LOGIN): string[] {

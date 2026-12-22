@@ -189,7 +189,9 @@ export function useMetaConnection() {
     return () => { cancelled = true; };
   }, []);
 
-  const connect = useCallback(() => {
+  // `extra`: permissão pedida além das de sempre (ex.: ler programados). Vai com auth_type=rerequest para a
+  // Meta perguntar de novo mesmo a quem já recusou; o token que volta traz tudo o que a pessoa concedeu.
+  const connect = useCallback((extra?: readonly string[]) => {
     if (!META_APP_ID) {
       alert(
         "META_APP_ID não configurado.\n\n" +
@@ -205,8 +207,9 @@ export function useMetaConnection() {
     const params = new URLSearchParams({
       client_id: META_APP_ID,
       redirect_uri: REDIRECT_URI,
-      scope: SCOPES,
+      scope: extra?.length ? [SCOPES, ...extra].join(",") : SCOPES,
       response_type: "token",
+      ...(extra?.length ? { auth_type: "rerequest" } : {}),
     });
     window.location.href = `https://www.facebook.com/${META_GRAPH_VERSION}/dialog/oauth?${params}`;
   }, []);

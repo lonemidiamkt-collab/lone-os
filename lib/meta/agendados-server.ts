@@ -7,6 +7,7 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { GRAPH_URL } from "@/lib/meta/config";
 import { getMetaToken } from "@/lib/traffic/sync-core";
+import { ESCOPO_PROGRAMADOS } from "@/lib/meta/troca-token";
 import {
   HORAS_CONFERINDO, MINUTOS_PARA_CONFERIR, conferir, lerProgramado, textoDoAviso, type EstadoAgendado, type PostProgramado,
 } from "@/lib/conteudo/agendados";
@@ -161,6 +162,17 @@ async function conferirCliente(c: Cliente, p: Pagina, vencidos: { id: string; qu
   return avisos;
 }
 
+/** true só quando a Meta diz que a permissão não foi concedida; erro de rede ou resposta estranha = false. */
+async function permissaoNegada(token: string): Promise<boolean> {
+  try {
+    const { data } = await pagina(u("me/permissions", {}, token));
+    if (!data.length) return false;
+    return !data.some((p) => p.permission === ESCOPO_PROGRAMADOS && p.status === "granted");
+  } catch {
+    return false;
+  }
+}
+
 let rodando = false;
 
 /** Uma rodada. `ensaio` lê a Meta e conta, sem gravar nem avisar ninguém. */
@@ -172,6 +184,12 @@ export async function lerAgendados(opts: { ensaio?: boolean; soCliente?: string 
   try {
     const token = await getMetaToken();
     if (!token) return { ...vazio, erro: "A conexão com a Meta expirou. Reconecte em Integrações." };
+    // Sem pages_manage_posts a Meta devolve lista VAZIA, sem erro (medido em 22/12/2026 numa Página que
+    // posta seg/qua/sex). Ler assim gravaria "0 programados" para todo cliente e o mapa cobraria falta de quem
+    // programou. Então é falha da rodada, dita como falha. Se nem der para conferir a permissão, segue.
+    if (await permissaoNegada(token)) {
+      return { ...vazio, erro: `Falta liberar a leitura dos programados (${ESCOPO_PROGRAMADOS}): Conexão Meta › Liberar leitura dos programados.` };
+    }
     if (!ensaio) {
       const t = await supabaseAdmin.from("social_agendados").select("post_id").limit(1);
       if (t.error) return { ...vazio, erro: "Falta aplicar a atualização do banco (social_agendados)." };

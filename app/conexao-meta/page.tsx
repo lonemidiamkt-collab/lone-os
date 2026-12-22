@@ -23,9 +23,9 @@ import { useMetaConnection } from "@/lib/meta/useMetaAds";
 import { useRole } from "@/lib/context/RoleContext";
 import { chamar } from "@/lib/api/chamar";
 import type { EstadoConexao } from "@/lib/trafego/anuncios";
-import type { PreviaTroca } from "@/lib/meta/troca-token";
+import { ESCOPO_PROGRAMADOS, type PreviaTroca } from "@/lib/meta/troca-token";
 
-interface StatusServidor { estado: EstadoConexao; expiraEm: number | null; tipo: "short" | "long" | null }
+interface StatusServidor { estado: EstadoConexao; expiraEm: number | null; tipo: "short" | "long" | null; programados?: boolean | null }
 interface RespostaTroca {
   ok: boolean;
   gravado: boolean;
@@ -261,12 +261,35 @@ export default function ConexaoMetaPage() {
                     </>
                   )}
                 </div>
-              ) : (
-                estado !== "loading" && (
-                  <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <Lock size={11} /> Só um admin conecta ou reconecta a Meta{estado !== "connected" ? " — avise a gestão" : ""}.
-                  </p>
-                )
+              ) : null}
+              {/* Programados do Business Suite (22/12/2026): permissão pedida à parte, nunca no Reconectar —
+                  se a Meta recusar, só este botão falha (ver ESCOPO_PROGRAMADOS). */}
+              {estado === "connected" && status?.programados != null && (
+                <div className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+                  {status.programados ? (
+                    <p className="flex items-center gap-1.5 text-[11px] text-lone-success">
+                      <CheckCircle size={11} aria-hidden="true" /> Leitura dos posts programados liberada.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-[11px] text-foreground">
+                        Falta liberar a leitura dos posts programados no Meta Business. Sem ela, o mapa da semana não sabe o que já está programado.
+                      </p>
+                      {podeGravar ? (
+                        <Button size="sm" variant="secondary" className="mt-2" onClick={() => meta.connect([ESCOPO_PROGRAMADOS])}>
+                          <Facebook /> Liberar leitura dos programados
+                        </Button>
+                      ) : (
+                        <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground"><Lock size={11} /> Só um admin libera — avise a gestão.</p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+              {!podeGravar && estado !== "loading" && (
+                <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Lock size={11} /> Só um admin conecta ou reconecta a Meta{estado !== "connected" ? " — avise a gestão" : ""}.
+                </p>
               )}
             </div>
           </div>
