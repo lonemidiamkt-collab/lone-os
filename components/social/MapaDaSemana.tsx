@@ -1,22 +1,48 @@
 "use client";
 
-// components/social/MapaDaSemana.tsx — cliente × dia (dez/2026). Responde "está faltando post?" sem
-// abrir nada: o dia de post vazio aparece tracejado e um clique cria o card na Pauta. Substitui a
-// lista "Lacunas de pauta". Regras em lib/conteudo/semana-social.ts.
+// components/social/MapaDaSemana.tsx — cliente × dia (dez/2026): o que já saiu no Instagram, o que está
+// programado e o que falta programar. Regras em lib/conteudo/semana-social.ts.
 
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Loader, Plus } from "lucide-react";
+import { AlertTriangle, CalendarCheck, CalendarPlus, Check, ChevronLeft, ChevronRight, ImageOff, Instagram, Loader, Plus } from "lucide-react";
 import ArteDoCard from "@/components/conteudo/ArteDoCard";
+import InformarProgramacao from "@/components/social/InformarProgramacao";
 import { useCriarLacuna } from "@/components/social/useCriarLacuna";
+import { useProgramacao } from "@/components/social/useProgramacao";
+import { Button } from "@/components/ui/button";
+import Skeleton from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { corDoStatus, rotuloCompleto } from "@/lib/conteudo/etapas";
 import { chaveDaLacuna, ddmm, segundaDaSemana } from "@/lib/conteudo/lacunas";
 import { somarDias } from "@/lib/conteudo/no-ar";
-import { mapaDaSemana, paraPauta } from "@/lib/conteudo/semana-social";
+import { mapaDaSemana, paraPauta, resumoDaSemana, type DiaDoMapa } from "@/lib/conteudo/semana-social";
 import type { Client, ContentCard } from "@/lib/types";
 
 const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const GRADE = "grid grid-cols-[200px_repeat(5,minmax(124px,1fr))_repeat(2,minmax(72px,.55fr))]";
+
+/** O post como saiu. Ligado a um card, abre o card; senão, abre no Instagram. */
+function PostPublicado({ post, onAbrir }: { post: DiaDoMapa<ContentCard>["posts"][number]; onAbrir: (c: ContentCard) => void }) {
+  const [semImagem, setSemImagem] = useState(!post.thumb);
+  const card = post.card;
+  const classe = "block w-full min-w-0 rounded-lg border border-border bg-background/40 p-1 text-left outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring";
+  const dentro = (
+    <>
+      <span className="flex h-28 w-full items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+        {semImagem ? <ImageOff size={14} aria-hidden /> : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={post.thumb!} alt={card ? `Post: ${card.title}` : "Post do Instagram"} loading="lazy" onError={() => setSemImagem(true)} className="h-full w-full object-contain" />
+        )}
+      </span>
+      <span className="mt-1 block min-w-0 px-0.5">
+        {card && <span className="block truncate text-[11px] font-medium text-foreground">{card.title}</span>}
+        <span className="flex items-center gap-1 text-[10px] text-lone-success"><Instagram size={10} className="shrink-0" aria-hidden /> Publicado</span>
+      </span>
+    </>
+  );
+  if (card) return <button type="button" onClick={() => onAbrir(card)} className={classe}>{dentro}</button>;
+  return post.permalink ? <a href={post.permalink} target="_blank" rel="noreferrer" title="Abrir no Instagram" className={classe}>{dentro}</a> : <div className={classe}>{dentro}</div>;
+}
 
 export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrarSocial, onAbrir, onCliente }: {
   clientes: Client[];
@@ -32,13 +58,27 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
   const proxima = somarDias(estaSemana, 7);
   const [segunda, setSegunda] = useState(estaSemana);
   const [soFalta, setSoFalta] = useState(false);
+  /** Clientes já marcados ao abrir a janela do "programado até"; null = fechada. */
+  const [informar, setInformar] = useState<string[] | null>(null);
   const { criar, criando } = useCriarLacuna(clientes);
+  const { dados, erro, recarregar, salvar, salvando } = useProgramacao(segunda < estaSemana ? segunda : estaSemana, somarDias(estaSemana, 6));
 
   const base = useMemo(() => clientes.map(paraPauta), [clientes]);
-  const mapa = useMemo(() => mapaDaSemana({ clientes: base, cards, segunda, hoje }), [base, cards, segunda, hoje]);
-  const faltamPor = useMemo(() => new Map([estaSemana, proxima].map((s) => [s, mapaDaSemana({ clientes: base, cards, segunda: s, hoje }).faltam])),
-    [base, cards, estaSemana, proxima, hoje]);
-  const linhas = soFalta ? mapa.linhas.filter((l) => l.faltam > 0) : mapa.linhas;
+  const [mapa, desta, daProxima] = useMemo(() => (dados
+    ? [segunda, estaSemana, proxima].map((s) => mapaDaSemana({ clientes: base, cards, segunda: s, hoje, programacao: dados }))
+    : [null, null, null]), [dados, base, cards, segunda, estaSemana, proxima, hoje]);
+
+  if (!mapa || !dados) {
+    if (!erro) return <Skeleton className="h-80 rounded-xl" />;
+    return (
+      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-5 text-[13px] text-lone-warning">
+        <AlertTriangle size={14} className="shrink-0" aria-hidden /> Não consegui ler o que já saiu e o que está programado.
+        <Button size="sm" variant="outline" onClick={() => void recarregar()}>Tentar de novo</Button>
+      </section>
+    );
+  }
+  const podeInformar = podeCriar && dados.ativa;
+  const linhas = soFalta ? mapa.linhas.filter((l) => l.faltam > 0 || l.semInformacao) : mapa.linhas;
   const pct = mapa.contratados ? Math.round((mapa.cobertos / mapa.contratados) * 100) : 100;
 
   return (
@@ -46,30 +86,28 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3.5">
         <div className="min-w-0">
           <h2 id="titulo-mapa" className="text-[17px] font-semibold tracking-tight text-foreground">
-            {mapa.faltam > 0
-              ? <>{mapa.faltam === 1 ? "Falta 1 post" : `Faltam ${mapa.faltam} posts`} em {mapa.clientesComFalta} cliente{mapa.clientesComFalta > 1 ? "s" : ""}</>
-              : mapa.linhas.length > 0 ? "Semana toda planejada" : "Nenhum cliente com post nesta semana"}
+            {resumoDaSemana(mapa)}
           </h2>
           <div className="mt-1.5 flex items-center gap-2.5 text-xs text-muted-foreground">
             <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted" aria-hidden>
               <span className={cn("block h-full rounded-full", pct === 100 ? "bg-lone-success" : "bg-lone-warning")} style={{ width: `${pct}%` }} />
             </span>
-            <span className="tabular-nums">{mapa.cobertos} de {mapa.contratados} posts contratados têm card</span>
+            <span className="tabular-nums">{mapa.cobertos} de {mapa.contratados} posts publicados ou programados{mapa.faltam > 0 && mapa.clientesSemInformacao > 0 && ` · ${mapa.clientesSemInformacao} cliente${mapa.clientesSemInformacao > 1 ? "s" : ""} sem informação`}</span>
           </div>
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <label className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
             <input type="checkbox" checked={soFalta} onChange={(e) => setSoFalta(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--acao)]" />
-            Só quem tem falta
+            Só quem precisa de ação
           </label>
           <div className="inline-flex items-center rounded-lg bg-muted p-1">
-            {[{ s: estaSemana, r: "Esta semana" }, { s: proxima, r: "Próxima" }].map(({ s, r }) => (
+            {[{ s: estaSemana, r: "Esta semana", n: desta?.faltam ?? 0 }, { s: proxima, r: "Próxima", n: daProxima?.faltam ?? 0 }].map(({ s, r, n }) => (
               <button key={s} type="button" aria-pressed={segunda === s} onClick={() => setSegunda(s)}
                 className={cn("inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   segunda === s ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                 {r}
-                {(faltamPor.get(s) ?? 0) > 0 && <span className="tabular-nums text-lone-warning" title={`${faltamPor.get(s)} posts sem card`}>{faltamPor.get(s)}</span>}
+                {n > 0 && <span className="tabular-nums text-lone-warning" title={`${n} posts por programar`}>{n}</span>}
               </button>
             ))}
           </div>
@@ -78,7 +116,14 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
             <span className="min-w-[84px] text-center tabular-nums">{ddmm(segunda)} a {ddmm(somarDias(segunda, 6))}</span>
             <button type="button" aria-label="Semana seguinte" onClick={() => setSegunda(somarDias(segunda, 7))} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-accent hover:text-foreground"><ChevronRight size={15} /></button>
           </div>
+          {podeInformar && <Button size="sm" onClick={() => setInformar([])}><CalendarCheck size={14} className="mr-1.5" aria-hidden /> Informar programação</Button>}
         </div>
+        {(erro || (podeCriar && !dados.ativa)) && (
+          <p className="flex w-full items-center gap-1.5 text-xs text-lone-warning">
+            <AlertTriangle size={12} className="shrink-0" aria-hidden />
+            {erro ? "Não consegui atualizar agora: o mapa pode estar desatualizado." : "Ainda não dá para informar a programação: falta aplicar a atualização do banco."}
+          </p>
+        )}
       </header>
 
       <div className="overflow-x-auto">
@@ -97,22 +142,33 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
 
           {linhas.length === 0 && (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-              {soFalta && mapa.linhas.length > 0 ? "Ninguém com post faltando nesta semana." : "Nenhum cliente com post contratado neste quadro."}
+              {soFalta && mapa.linhas.length > 0 ? "Ninguém precisando de ação nesta semana." : "Nenhum cliente com post contratado neste quadro."}
             </p>
           )}
 
           <ul className="divide-y divide-border">
             {linhas.map((l) => {
-              const abertas = l.dias.flatMap((d) => (d.falta && !d.falta.passou ? [d.falta] : []));
+              const abertas = l.dias.flatMap((d) => (d.lacuna ? [d.lacuna] : []));
+              const venceu = !!l.programadoAte && l.programadoAte < hoje;
               return (
                 <li key={l.clientId} className={GRADE}>
                   <div className="sticky left-0 z-10 flex flex-col justify-center gap-0.5 bg-card px-4 py-2.5">
                     <button type="button" onClick={() => onCliente(l.clientId)} title="Abrir o quadro deste cliente"
                       className="truncate rounded text-left text-[13px] font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{l.nome}</button>
+                    {podeInformar ? (
+                      <button type="button" onClick={() => setInformar([l.clientId])} title={l.programadoAte ? "Mudar a data" : "Informar até quando está programado"}
+                        className={cn("inline-flex items-center gap-1 self-start rounded text-left text-[11px] font-medium outline-none underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                          !l.programadoAte ? "text-foreground" : venceu || l.faltam > 0 ? "text-lone-warning" : "text-lone-success")}>
+                        {l.programadoAte && !venceu ? <Check size={11} className="shrink-0" aria-hidden /> : <CalendarPlus size={11} className="shrink-0" aria-hidden />}
+                        {!l.programadoAte ? "Programado até quando?" : venceu ? `Acabou em ${ddmm(l.programadoAte)}` : `Programado até ${ddmm(l.programadoAte)}`}
+                      </button>
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground">{l.programadoAte ? `Programado até ${ddmm(l.programadoAte)}` : "Programação não informada"}</p>
+                    )}
                     <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      {l.faltam === 0
-                        ? <span className="inline-flex items-center gap-1 text-lone-success"><Check size={11} aria-hidden /> {l.planejados} de {l.contratados}</span>
-                        : <span className="tabular-nums text-lone-warning">{l.planejados} de {l.contratados} · falta{l.faltam > 1 ? "m" : ""} {l.faltam}</span>}
+                      <span className="tabular-nums">
+                        {l.publicados} de {l.contratados} no ar{l.faltam > 0 && <span className="text-lone-warning"> · falta{l.faltam > 1 ? "m" : ""} {l.faltam}</span>}
+                      </span>
                       {mostrarSocial && l.social && <span className="truncate">· {l.social.split(" ")[0]}</span>}
                     </p>
                     {podeCriar && abertas.length > 1 && (
@@ -125,6 +181,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                   </div>
                   {l.dias.map((d, i) => (
                     <div key={d.data} className={cn("min-w-0 space-y-1 p-1.5", d.data === hoje && "bg-accent/40", i > 4 && "bg-muted/20")}>
+                      {d.posts.map((p) => <PostPublicado key={p.id} post={p} onAbrir={onAbrir} />)}
                       {d.cards.map((c) => (
                         <button key={c.id} type="button" onClick={() => onAbrir(c)} title={`${c.title} · ${rotuloCompleto(c.status)}`}
                           className="block w-full min-w-0 rounded-lg border border-border bg-background/40 p-1 text-left outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
@@ -138,22 +195,25 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                           </span>
                         </button>
                       ))}
-                      {d.falta && (d.falta.passou || !podeCriar ? (
-                        <span className="flex h-[42px] items-center justify-center rounded-lg border border-dashed border-lone-danger-border px-1 text-center text-[10px] leading-tight text-lone-danger">
-                          {d.data === hoje ? "Sem post hoje" : d.falta.passou ? "Ficou sem post" : "Falta post"}
-                        </span>
-                      ) : (() => {
-                        const f = d.falta;
+                      {d.situacao === "programado" && (
+                        <span className="flex h-[42px] items-center justify-center gap-1 rounded-lg bg-lone-success-bg px-1 text-[11px] font-medium text-lone-success"><Check size={12} aria-hidden /> Programado</span>
+                      )}
+                      {d.situacao === "nao_saiu" && (
+                        <span className="flex h-[42px] items-center justify-center rounded-lg border border-dashed border-lone-danger-border px-1 text-center text-[10px] text-lone-danger">Não saiu post</span>
+                      )}
+                      {d.situacao === "falta" && (() => {
+                        const f = d.lacuna;
+                        if (!f || !podeCriar) return <span className="flex h-[42px] items-center justify-center rounded-lg border border-dashed border-lone-warning-border px-1 text-center text-[10px] text-lone-warning">{d.data === hoje ? "Nada programado hoje" : "Falta programar"}</span>;
                         const ocupado = criando.has(chaveDaLacuna(l.clientId, f.data));
                         return (
-                          <button type="button" disabled={ocupado} onClick={() => void criar(l.clientId, f)}
+                          <button type="button" disabled={ocupado} onClick={() => void criar(l.clientId, f)} title="Criar o card na Pauta"
                             aria-label={`Criar ${f.formatoSugerido} de ${l.nome} para ${f.rotuloDia} ${ddmm(f.data)}`}
                             className="flex h-[42px] w-full items-center justify-center gap-1 rounded-lg border border-dashed border-lone-warning-border bg-transparent text-[11px] font-medium text-lone-warning outline-none transition-colors hover:bg-lone-warning-bg focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
                             {ocupado ? <Loader size={12} className="animate-spin" aria-hidden /> : <Plus size={12} aria-hidden />}
                             {ocupado ? "Criando" : `Falta ${f.formatoSugerido === "Reels" ? "Reels" : "post"}`}
                           </button>
                         );
-                      })())}
+                      })()}
                     </div>
                   ))}
                 </li>
@@ -162,6 +222,13 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
           </ul>
         </div>
       </div>
+      <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
+        Publicado vem do Instagram, lido às 3h e às 12h. Card em produção aparece no dia do prazo da arte, que pode não ser o dia do post.
+      </p>
+      {informar && (
+        <InformarProgramacao inicial={informar} hoje={hoje} salvando={salvando} onSalvar={salvar} onFechar={() => setInformar(null)}
+          clientes={mapa.linhas.map((l) => ({ id: l.clientId, nome: l.nome, ate: l.programadoAte })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />
+      )}
     </section>
   );
 }

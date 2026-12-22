@@ -1,25 +1,40 @@
-// lib/conteudo/semana-social.ts — a SEMANA do social em dados (dez/2026): o que falta postar, por
-// cliente e dia, e a fila do que ele faz agora. Puro (tests/conteudo-semana-social.test.ts).
+// lib/conteudo/semana-social.ts — a SEMANA do social em dados (dez/2026): o que saiu, o que está
+// programado e o que falta programar, por cliente e dia; e a fila do que ele faz agora. Puro
+// (tests/conteudo-semana-social.test.ts).
 //
-// A cadência é a de lib/conteudo/lacunas.ts (posts_goal → posts por semana, seg/sex firmes, qua o
-// terceiro). Aqui entra também o dia que já passou: "não teve post" é diferente de "ainda dá tempo".
+// A data do card é o PRAZO DA ARTE, não o dia do post (22/12/2026): contar card como post acusava falta
+// em cliente programado para o mês inteiro. Quem responde pelo post é o Instagram (o que já saiu) e o
+// "programado até" que o social informa (o que vem). Sem uma dessas respostas, o mapa diz que não sabe.
+//
+// A cadência é a de lib/conteudo/lacunas.ts (posts_goal → posts por semana; seg/sex firmes, qua o terceiro).
 
 import {
   diaDaSemana, diasDaCadencia, elegivelParaPauta, postsPorSemana, segundaDaSemana,
   type CardDaPauta, type ClienteDaPauta, type DiaDePost, type Lacuna,
 } from "./lacunas";
-import { somarDias } from "./no-ar";
+import { estaNoAr, somarDias } from "./no-ar";
 import type { Etapa } from "./etapas";
+import type { DadosDaProgramacao, PostNoAr } from "./programacao";
 import type { ItemQuadro } from "./quadro";
 
 const ROTULO: Record<DiaDePost, string> = { 1: "segunda", 3: "quarta", 5: "sexta" };
-const PRIORIDADE: readonly DiaDePost[] = [1, 5, 3];
+
+type CardDoMapa = CardDaPauta & { status?: string | null; igMediaId?: string | null };
 
 export interface DiaDoMapa<C> {
   data: string;
+  /** O que saiu no Instagram neste dia; `card` = o card que virou este post, quando está ligado. */
+  posts: (PostNoAr & { card: C | null })[];
+  /** Cards com prazo de arte neste dia (os que já aparecem como post não se repetem). */
   cards: C[];
-  /** Dia de post vazio. `passou`: já não dá para criar a tempo (hoje ou antes). */
-  falta: (Lacuna & { passou: boolean }) | null;
+  /**
+   * programado  dia de post coberto pelo "programado até"
+   * falta       dia de post depois do "programado até", sem card na semana para ele
+   * nao_saiu    dia de post que passou, com o Instagram lido, e não saiu post
+   */
+  situacao: "programado" | "falta" | "nao_saiu" | null;
+  /** Para criar o card do dia que falta (só dia que ainda vem). */
+  lacuna: Lacuna | null;
 }
 
 export interface LinhaDoMapa<C> {
@@ -27,7 +42,11 @@ export interface LinhaDoMapa<C> {
   nome: string;
   social: string | null;
   contratados: number;
-  planejados: number;
+  publicados: number;
+  programadoAte: string | null;
+  /** Ninguém informou até quando está programado, e a semana ainda tem dia de post pela frente. */
+  semInformacao: boolean;
+  /** Posts da semana que ninguém programou. Zero quando não há informação: não é "está tudo certo". */
   faltam: number;
   dias: DiaDoMapa<C>[];
 }
@@ -35,56 +54,98 @@ export interface LinhaDoMapa<C> {
 export interface MapaDaSemana<C> {
   segunda: string;
   linhas: LinhaDoMapa<C>[];
-  /** Posts sem card na semana inteira. */
   faltam: number;
   clientesComFalta: number;
+  clientesSemInformacao: number;
   contratados: number;
-  /** Dos contratados, quantos têm card (post a mais de um cliente não cobre a falta de outro). */
+  /** Dos contratados, quantos saíram ou estão programados. */
   cobertos: number;
 }
 
-export function mapaDaSemana<C extends CardDaPauta>(args: {
+export function mapaDaSemana<C extends CardDoMapa>(args: {
   clientes: readonly ClienteDaPauta[]; cards: readonly C[]; segunda: string; hoje: string;
+  programacao: Pick<DadosDaProgramacao, "porCliente" | "posts" | "lidoAte">;
 }): MapaDaSemana<C> {
+  const { hoje, programacao } = args;
   const segunda = segundaDaSemana(args.segunda);
   const datas = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i));
-  const porCliente = new Map<string, C[]>();
-  for (const c of args.cards) {
-    const d = c.dueDate?.slice(0, 10);
-    if (c.archivedAt || !d || d < datas[0] || d > datas[6]) continue;
-    const l = porCliente.get(c.clientId);
-    if (l) l.push(c); else porCliente.set(c.clientId, [c]);
-  }
+  const naSemana = (d: string | null | undefined): d is string => !!d && d >= datas[0] && d <= datas[6];
+  const agrupar = <T extends { clientId: string }>(xs: readonly T[]) => {
+    const m = new Map<string, T[]>();
+    for (const x of xs) { const l = m.get(x.clientId); if (l) l.push(x); else m.set(x.clientId, [x]); }
+    return m;
+  };
+  const cardsDe = agrupar(args.cards.filter((c) => !c.archivedAt && naSemana(c.dueDate?.slice(0, 10))));
+  const postsDe = agrupar(programacao.posts.filter((p) => naSemana(p.data)));
+  const cardDoPost = new Map(args.cards.flatMap((c) => (c.igMediaId ? [[c.igMediaId, c] as const] : [])));
 
   const linhas = args.clientes.filter(elegivelParaPauta).flatMap((c): LinhaDoMapa<C>[] => {
     const contratados = postsPorSemana(c.postsGoal);
-    const doCliente = porCliente.get(c.id) ?? [];
-    if (!contratados && !doCliente.length) return [];
-    const ocupadas = new Set(doCliente.map((k) => k.dueDate!.slice(0, 10)));
-    const faltam = Math.max(0, contratados - doCliente.length);
+    const posts = postsDe.get(c.id) ?? [];
+    const idsDosPosts = new Set(posts.map((p) => p.id));
+    const cards = (cardsDe.get(c.id) ?? []).filter((k) => !k.igMediaId || !idsDosPosts.has(k.igMediaId));
+    if (!contratados && !posts.length && !cards.length) return [];
+
+    const ate = programacao.porCliente[c.id]?.ate ?? null;
+    const lido = programacao.lidoAte[c.id] ?? null;
+    // Card que alguém pôs em "No ar" vale como post onde o Instagram não foi lido; os dois podem ser o mesmo post.
+    const noAr = (cardsDe.get(c.id) ?? []).filter((k) => estaNoAr(k.status) && k.dueDate!.slice(0, 10) <= hoje).length;
+    const publicados = Math.max(posts.length, noAr);
+
+    const diasDePost = diasDaCadencia(contratados).map((d) => somarDias(segunda, d - 1));
+    const comPost = new Set(posts.map((p) => p.data));
+    const passados = diasDePost.filter((d) => d < hoje);
+    const naFrente = diasDePost.filter((d) => d >= hoje && !comPost.has(d));
+
+    const programados = ate ? naFrente.filter((d) => d <= ate) : [];
+    const semProgramacao = ate ? naFrente.filter((d) => d > ate) : [];
+    const faltam = Math.min(semProgramacao.length, Math.max(0, contratados - publicados - programados.length));
+
+    // Quantos passaram sem post: saiu na terça o que era de segunda não é falta.
+    const devidos = Math.max(0, passados.length - publicados);
+    const naoSairam = new Set(passados.filter((d) => !comPost.has(d) && !!lido && d <= lido).slice(0, devidos));
+
+    // Arte em andamento depois do "programado até" já é o post daquele espaço: não pede outro card.
+    const emAndamento = cards.filter((k) => !estaNoAr(k.status) && k.dueDate!.slice(0, 10) > (ate ?? "9999"));
+    const diasComCard = new Set(emAndamento.map((k) => k.dueDate!.slice(0, 10)));
+    const semCard = new Set(semProgramacao.filter((d) => !diasComCard.has(d)).slice(0, Math.max(0, faltam - emAndamento.length)));
+
     const grava = c.perfil === "video" || c.perfil === "completo";
-    const vazios = PRIORIDADE
-      .filter((d) => diasDaCadencia(contratados).includes(d))
-      .map((d) => somarDias(segunda, d - 1))
-      .filter((d) => !ocupadas.has(d));
-    // Dia que ainda dá tempo vem antes do que já passou: é onde a falta se resolve.
-    const abertos = [...vazios.filter((d) => d > args.hoje), ...vazios.filter((d) => d <= args.hoje)].slice(0, faltam);
     const dias = datas.map((data): DiaDoMapa<C> => {
       const dia = diaDaSemana(data) as DiaDePost;
+      const situacao = programados.includes(data) ? "programado" : semCard.has(data) ? "falta" : naoSairam.has(data) ? "nao_saiu" : null;
       return {
-        data,
-        cards: doCliente.filter((k) => k.dueDate!.slice(0, 10) === data),
-        falta: abertos.includes(data)
-          ? { data, dia, rotuloDia: ROTULO[dia], semana: segunda, formatoSugerido: dia === 3 && grava ? "Reels" : "Post", passou: data <= args.hoje }
+        data, situacao,
+        posts: posts.filter((p) => p.data === data).map((p) => ({ ...p, card: cardDoPost.get(p.id) ?? null })),
+        cards: cards.filter((k) => k.dueDate!.slice(0, 10) === data),
+        lacuna: situacao === "falta" && data > hoje
+          ? { data, dia, rotuloDia: ROTULO[dia], semana: segunda, formatoSugerido: dia === 3 && grava ? "Reels" : "Post" }
           : null,
       };
     });
-    return [{ clientId: c.id, nome: c.nome, social: c.social?.trim() || null, contratados, planejados: doCliente.length, faltam, dias }];
-  }).sort((a, b) => b.faltam - a.faltam || a.nome.localeCompare(b.nome, "pt-BR"));
+    return [{
+      clientId: c.id, nome: c.nome, social: c.social?.trim() || null, contratados, publicados, programadoAte: ate,
+      semInformacao: !ate && naFrente.length > 0 && publicados < contratados, faltam, dias,
+    }];
+  }).sort((a, b) => b.faltam - a.faltam || Number(b.semInformacao) - Number(a.semInformacao) || a.nome.localeCompare(b.nome, "pt-BR"));
 
-  const faltam = linhas.reduce((n, l) => n + l.faltam, 0);
-  const contratados = linhas.reduce((n, l) => n + l.contratados, 0);
-  return { segunda, linhas, faltam, contratados, cobertos: contratados - faltam, clientesComFalta: linhas.filter((l) => l.faltam > 0).length };
+  const somar = (f: (l: LinhaDoMapa<C>) => number) => linhas.reduce((n, l) => n + f(l), 0);
+  return {
+    segunda, linhas,
+    faltam: somar((l) => l.faltam),
+    clientesComFalta: linhas.filter((l) => l.faltam > 0).length,
+    clientesSemInformacao: linhas.filter((l) => l.semInformacao).length,
+    contratados: somar((l) => l.contratados),
+    cobertos: somar((l) => Math.min(l.contratados, l.publicados + l.dias.filter((d) => d.situacao === "programado").length)),
+  };
+}
+
+/** O título do mapa e do Início: a mesma frase nos dois. */
+export function resumoDaSemana(m: MapaDaSemana<unknown>): string {
+  const cli = (n: number) => `${n} cliente${n > 1 ? "s" : ""}`;
+  if (m.faltam > 0) return `Falta programar ${m.faltam} post${m.faltam > 1 ? "s" : ""} em ${cli(m.clientesComFalta)}`;
+  if (m.clientesSemInformacao > 0) return `${cli(m.clientesSemInformacao)} sem programação informada`;
+  return m.contratados > 0 ? "Semana toda programada" : "Nenhum cliente com post nesta semana";
 }
 
 // ─── Parados ─────────────────────────────────────────────────────────────────

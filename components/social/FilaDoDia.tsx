@@ -15,7 +15,7 @@ import type { ItemQuadro } from "@/lib/conteudo/quadro";
 import type { ContentCard } from "@/lib/types";
 
 const INFO: Record<GrupoDaFila, { rotulo: string; icone: LucideIcon; acao: string; vazio: string }> = {
-  hoje: { rotulo: "Sai hoje", icone: CalendarCheck, acao: "Abrir", vazio: "Nenhum post marcado para hoje." },
+  hoje: { rotulo: "Prazo hoje", icone: CalendarCheck, acao: "Abrir", vazio: "Nenhum card com prazo para hoje." },
   travados: { rotulo: "Travados no designer", icone: Undo2, acao: "Resolver", vazio: "Nada travado no designer." },
   conferir: { rotulo: "Artes para conferir", icone: Eye, acao: "Conferir", vazio: "Nenhuma arte esperando você." },
   cobrar: { rotulo: "Esperando o cliente", icone: MessageCircle, acao: "Abrir", vazio: "Nenhum cliente devendo resposta." },
@@ -34,7 +34,7 @@ function detalhe(it: ItemQuadro, grupo: GrupoDaFila, agoraMs: number): { texto: 
     if (it.estado === "bloqueado") return { texto: `Devolvido: ${it.card.blockedReason || ha}`, alerta: true };
     return { texto: `Arte atrasada${it.designer ? ` · ${it.designer.split(" ")[0]}` : ""}`, alerta: true };
   }
-  if (grupo === "confirmar") return { texto: it.card.dueDate ? `Era para ${ddmm(it.card.dueDate)}` : "Sem data", alerta: false };
+  if (grupo === "confirmar") return { texto: it.card.dueDate ? `Prazo era ${ddmm(it.card.dueDate)}` : "Sem data", alerta: false };
   return { texto: grupo === "conferir" ? `Entregue ${ha}`.trim() : `Com o cliente ${ha}`.trim(), alerta: (dias ?? 0) >= 2 };
 }
 

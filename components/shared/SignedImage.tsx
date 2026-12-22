@@ -12,7 +12,7 @@
 // já garante URLs corretas a partir de agora. Registros antigos foram
 // migrados pela query de 2026-05-13.
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ImageIcon } from "lucide-react";
 import * as Sentry from "@sentry/nextjs";
 
@@ -48,9 +48,13 @@ export default function SignedImage({
   const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
   const [retried, setRetried] = useState(false);
 
-  // Reiniciar quando src mudar
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // Reiniciar quando src mudar. Imagem em cache termina ANTES deste efeito: o onLoad já passou, e voltar
+  // para "loading" deixava a arte escondida para sempre (a mesma arte em dois lugares da tela, 22/12/2026).
   useEffect(() => {
-    setStatus("loading");
+    const img = imgRef.current;
+    setStatus(img?.complete && img.naturalWidth > 0 ? "ok" : "loading");
     setRetried(false);
   }, [src]);
 
@@ -85,6 +89,7 @@ export default function SignedImage({
       )}
       {/* img sempre presente para acionar load/error — oculta durante loading */}
       <img
+        ref={imgRef}
         src={retried ? `${src}?r=${Date.now()}` : src}
         alt={alt}
         className={className}

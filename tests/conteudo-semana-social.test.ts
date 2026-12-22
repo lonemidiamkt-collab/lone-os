@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { diasNaEtapa, estaParado, filasDoDia, grupoDaFila, mapaDaSemana } from "@/lib/conteudo/semana-social";
-import { lacunasDePauta } from "@/lib/conteudo/lacunas";
+import { diasNaEtapa, estaParado, filasDoDia, grupoDaFila, mapaDaSemana, resumoDaSemana } from "@/lib/conteudo/semana-social";
+import { fimDoMes, validarItens } from "@/lib/conteudo/programacao";
 import { montarItem, type ItemQuadro } from "@/lib/conteudo/quadro";
 import type { ContentCard } from "@/lib/types";
 
@@ -9,35 +9,70 @@ const HOJE = "2026-12-22";
 const AGORA = Date.parse("2026-12-22T12:00:00-03:00");
 const cli = (id: string, postsGoal: number | null = 12, extra = {}) => ({ id, nome: id, social: "Ana", postsGoal, serviceType: "assessoria_social", ...extra });
 const card = (clientId: string, dueDate: string | null, extra = {}) => ({ clientId, dueDate, ...extra });
-const mapa = (clientes: ReturnType<typeof cli>[], cards: ReturnType<typeof card>[], segunda = "2026-12-21") => mapaDaSemana({ clientes, cards, segunda, hoje: HOJE });
+const POSTS = (clientId: string, ...datas: string[]) => datas.map((data) => ({ id: `ig-${clientId}-${data}`, clientId, data, thumb: null, permalink: null }));
+/** ate: até quando cada cliente está programado. Instagram de "a" e "b" lido até ontem. */
+const mapa = (clientes: ReturnType<typeof cli>[], cards: ReturnType<typeof card>[], ate: Record<string, string> = {}, posts: ReturnType<typeof POSTS> = [], segunda = "2026-12-21", lidoAte: Record<string, string> = { a: "2026-12-21", b: "2026-12-21" }) =>
+  mapaDaSemana({ clientes, cards, segunda, hoje: HOJE, programacao: { posts, lidoAte, porCliente: Object.fromEntries(Object.entries(ate).map(([k, v]) => [k, { ate: v, por: null, em: null }])) } });
+const situacoes = (l: { dias: { data: string; situacao: string | null }[] }) => l.dias.flatMap((d) => (d.situacao ? [`${d.data.slice(8)} ${d.situacao}`] : []));
 
 describe("mapa da semana", () => {
-  it("3 por semana sem card: falta nos três dias, e o que já passou não se cria", () => {
-    const l = mapa([cli("a")], []).linhas[0];
-    expect(l.faltam).toBe(3);
-    expect(l.dias.flatMap((d) => (d.falta ? [[d.data, d.falta.passou]] : []))).toEqual([["2026-12-21", true], ["2026-12-23", false], ["2026-12-25", false]]);
+  it("sem ninguém informar, não acusa falta: diz que não sabe", () => {
+    const m = mapa([cli("a")], [], {}, POSTS("a", "2026-12-21"));
+    expect([m.faltam, m.clientesSemInformacao, m.linhas[0].semInformacao]).toEqual([0, 1, true]);
+    expect(situacoes(m.linhas[0])).toEqual([]);
+    expect(resumoDaSemana(m)).toBe("1 cliente sem programação informada");
   });
-  it("post em outro dia da semana conta, e a falta cai no dia que ainda dá tempo", () => {
-    const l = mapa([cli("a", 8)], [card("a", "2026-12-24")]).linhas[0];
-    expect([l.planejados, l.faltam]).toEqual([1, 1]);
-    expect(l.dias.filter((d) => d.falta).map((d) => d.data)).toEqual(["2026-12-25"]);
+  it("programado para o mês: a semana inteira está coberta, sem card nenhum", () => {
+    const m = mapa([cli("a")], [], { a: "2026-12-31" }, POSTS("a", "2026-12-21"));
+    expect(situacoes(m.linhas[0])).toEqual(["23 programado", "25 programado"]);
+    expect([m.faltam, m.cobertos, resumoDaSemana(m)]).toEqual([0, 3, "Semana toda programada"]);
+  });
+  it("depois do programado até, falta; e só dá para criar dia que ainda vem", () => {
+    const l = mapa([cli("a")], [], { a: "2026-12-23" }, POSTS("a", "2026-12-21")).linhas[0];
+    expect(situacoes(l)).toEqual(["23 programado", "25 falta"]);
+    expect([l.faltam, l.dias[4].lacuna?.data]).toEqual([1, "2026-12-25"]);
+  });
+  it("prazo de arte não é post: card com data não cobre dia sem programação informada", () => {
+    const m = mapa([cli("a")], [card("a", "2026-12-21"), card("a", "2026-12-23"), card("a", "2026-12-25")]);
+    expect([m.cobertos, m.clientesSemInformacao]).toEqual([0, 1]);
+  });
+  it("arte em andamento depois da data: continua faltando programar, mas não pede outro card", () => {
+    const l = mapa([cli("a")], [card("a", "2026-12-24")], { a: "2026-12-23" }, POSTS("a", "2026-12-21")).linhas[0];
+    expect([l.faltam, situacoes(l)]).toEqual([1, ["23 programado"]]);
+  });
+  it("dia que passou: só diz que não saiu com o Instagram lido, e post em outro dia vale", () => {
+    expect(situacoes(mapa([cli("a")], []).linhas[0])).toEqual(["21 nao_saiu"]);
+    expect(situacoes(mapa([cli("a")], [], {}, [], "2026-12-21", {}).linhas[0])).toEqual([]);
+    expect(situacoes(mapa([cli("a")], [], {}, [], "2026-12-21", { a: "2026-12-20" }).linhas[0])).toEqual([]);
+    expect(situacoes(mapa([cli("a")], [], {}, POSTS("a", "2026-12-22")).linhas[0])).toEqual([]);
+  });
+  it("o post ligado a um card aparece uma vez só", () => {
+    const l = mapa([cli("a")], [card("a", "2026-12-21", { status: "published", igMediaId: "ig-a-2026-12-21" })], {}, POSTS("a", "2026-12-21")).linhas[0];
+    expect([l.publicados, l.dias[0].posts.length, l.dias[0].cards.length, !!l.dias[0].posts[0].card]).toEqual([1, 1, 0, true]);
   });
   it("post a mais de um cliente não cobre a falta de outro", () => {
-    const m = mapa([cli("a", 4), cli("b", 4)], [card("a", "2026-12-21"), card("a", "2026-12-23"), card("a", "2026-12-25")]);
-    expect([m.contratados, m.cobertos, m.faltam, m.clientesComFalta]).toEqual([2, 1, 1, 1]);
+    const m = mapa([cli("a", 4), cli("b", 8)], [], { a: "2026-12-31", b: "2026-12-22" }, [...POSTS("a", "2026-12-21", "2026-12-22"), ...POSTS("b", "2026-12-21")]);
+    expect([m.contratados, m.cobertos, m.faltam, m.clientesComFalta]).toEqual([3, 2, 1, 1]);
+    expect(resumoDaSemana({ ...m, faltam: 3, clientesComFalta: 2 })).toBe("Falta programar 3 posts em 2 clientes");
     expect(m.linhas[0].clientId).toBe("b"); // quem tem falta vem primeiro
   });
-  it("arquivado, sem data e de outra semana não contam; pausado e meta zero não aparecem", () => {
-    const m = mapa([cli("a", 4), cli("p", 12, { pausedAt: "2026-12-01" }), cli("z", 0)],
-      [card("a", "2026-12-21", { archivedAt: "x" }), card("a", null), card("a", "2026-12-28")]);
-    expect(m.linhas.map((l) => [l.clientId, l.faltam])).toEqual([["a", 1]]);
+  it("arquivado não aparece; pausado e meta zero ficam de fora", () => {
+    const m = mapa([cli("a", 4), cli("p", 12, { pausedAt: "2026-12-01" }), cli("z", 0)], [card("a", "2026-12-21", { archivedAt: "x" }), card("a", "2026-12-28")], { a: "2026-12-31" });
+    expect(m.linhas.map((l) => [l.clientId, l.dias.flatMap((d) => d.cards).length])).toEqual([["a", 0]]);
   });
-  it("na semana que vem, bate com lib/conteudo/lacunas", () => {
-    const clientes = [cli("a"), cli("b", 8), cli("c", 4)];
-    const cards = [card("a", "2026-12-29"), card("b", "2026-12-28")];
-    const doMapa = mapa(clientes, cards, "2026-12-28").linhas.flatMap((l) => l.dias.flatMap((d) => (d.falta ? [`${l.clientId}|${d.data}`] : [])));
-    const daLib = lacunasDePauta({ clientes, cards, hoje: HOJE }).flatMap((l) => l.lacunas.filter((x) => x.semana === "2026-12-28").map((x) => `${l.clientId}|${x.data}`));
-    expect(doMapa.sort()).toEqual(daLib.sort());
+});
+
+describe("programado até: o que a rota aceita", () => {
+  const id = "d5396280-e2bc-5867-810b-9e570d885599";
+  it("data real, até 6 meses, ou nula para retirar", () => {
+    expect(validarItens([{ clientId: id, ate: "2026-12-31" }], HOJE)).toEqual({ itens: [{ clientId: id, ate: "2026-12-31" }] });
+    expect(validarItens([{ clientId: id, ate: null }], HOJE)).toEqual({ itens: [{ clientId: id, ate: null }] });
+    for (const ruim of ["2026-02-31", "31/12", "2027-12-31", undefined]) expect(validarItens([{ clientId: id, ate: ruim }], HOJE)).toHaveProperty("erro");
+    expect(validarItens([{ clientId: "x", ate: null }], HOJE)).toHaveProperty("erro");
+    expect(validarItens([], HOJE)).toHaveProperty("erro");
+  });
+  it("fim do mês atravessa o ano", () => {
+    expect([fimDoMes(HOJE), fimDoMes(HOJE, 1), fimDoMes("2027-01-31", 1)]).toEqual(["2026-12-31", "2027-01-31", "2027-02-28"]);
   });
 });
 
