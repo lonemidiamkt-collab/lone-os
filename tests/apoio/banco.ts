@@ -57,6 +57,12 @@ export function criarBanco(b: Banco) {
     Object.assign(q, {
       select: enc((c?: string) => { pediuLinhas = true; cols = c && c !== "*" && !c.includes("(") ? c.split(",").map((x) => x.trim()) : null; }),
       insert: enc((d: Linha | Linha[]) => { op = "insert"; dados = Array.isArray(d) ? d : [d]; }),
+      // upsert com ignoreDuplicates: grava só o que não existe pela coluna de conflito.
+      upsert: enc((d: Linha | Linha[], o?: { onConflict?: string }) => {
+        op = "insert";
+        const chave = o?.onConflict ?? "id";
+        dados = (Array.isArray(d) ? d : [d]).filter((n) => !(b.t[tabela] ?? []).some((r) => r[chave] === n[chave]));
+      }),
       update: enc((d: Linha) => { op = "update"; patch = d; }),
       delete: enc(() => { op = "delete"; }),
       eq: enc((c: string, v: unknown) => { f.push((r) => valor(r, c) === v && v !== null); }),
@@ -78,5 +84,14 @@ export function criarBanco(b: Banco) {
     });
     return q;
   };
-  return { from, rpc: async (nome: string, args: Linha) => { b.escritas.push(`rpc:${nome}`); return b.rpc(nome, args); }, storage: { from: () => ({ download: async () => ({ data: null, error: { message: "sem storage" } }) }) } };
+  return { from, rpc: async (nome: string, args: Linha) => { b.escritas.push(`rpc:${nome}`); return b.rpc(nome, args); }, storage: {
+    from: (bucket: string) => ({
+      download: async () => ({ data: null, error: { message: "sem storage" } }),
+      upload: async (path: string) => {
+        b.escritas.push(`upload:${bucket}/${path}`);
+        return { data: b.falha.has("upload") ? null : { path }, error: b.falha.has("upload") ? { message: "storage fora do ar" } : null };
+      },
+      getPublicUrl: (path: string) => ({ data: { publicUrl: `https://painel.lonemidia.com/supabase/storage/v1/object/public/${bucket}/${path}` } }),
+    }),
+  } };
 }

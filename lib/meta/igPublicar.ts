@@ -11,9 +11,15 @@
 // todos. O limite de 10 é da Meta.
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { GRAPH_URL } from "./config";
+import {
+  criarContainer,
+  lerPermalink,
+  procurarPostRecente,
+  publicarContainer,
+  statusContainer,
+  type StatusDoContainer,
+} from "./publicar-ig";
 
-const GRAPH = GRAPH_URL;
 const MAX_CARROSSEL = 10;
 /** Limites de proporção do feed do Instagram: retrato 4:5 até paisagem 1.91:1. */
 const RAZAO_MIN = 0.8;
@@ -41,18 +47,6 @@ export function urlJpeg(base: string, urlDaArte: string): string {
   return `${base.replace(/\/+$/, "")}/api/meta/instagram/jpeg?src=${encodeURIComponent(urlDaArte)}`;
 }
 
-async function graph(url: string, body: Record<string, string>): Promise<{ ok: boolean; id?: string; erro?: string }> {
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(body),
-    signal: AbortSignal.timeout(60_000),
-  }).catch((e) => { throw new Error(`rede: ${e?.message ?? e}`); });
-  const j = await resp.json().catch(() => ({}));
-  if (!resp.ok || j?.error) return { ok: false, erro: j?.error?.message ?? `HTTP ${resp.status}` };
-  return { ok: true, id: j.id as string };
-}
-
 /** Confere proporção antes de mandar. Recorte silencioso na arte do cliente não é opção. */
 export async function conferirProporcao(jpegUrl: string): Promise<{ ok: boolean; razao?: number; erro?: string }> {
   const r = await fetch(jpegUrl, { signal: AbortSignal.timeout(45_000) }).catch(() => null);
@@ -69,7 +63,12 @@ export async function conferirProporcao(jpegUrl: string): Promise<{ ok: boolean;
 }
 
 /**
- * Publica no Instagram do cliente.
+ * Publica no Instagram do cliente, na hora (rota manual da gestão). A fila do Programador usa as mesmas etapas
+ * de lib/meta/publicar-ig.ts, uma por rodada.
+ *
+ * 22/12/2026: antes, um preparo com ERROR na Meta seguia para publicar mesmo assim, e uma resposta que não
+ * chegava virava "erro" — quem tentasse de novo podia publicar em dobro. Agora ERROR/EXPIRED é falha dita, e
+ * resposta que não chega é conferida na conta antes de afirmar qualquer coisa.
  *
  * @param igUserId  ig_business_account_id do cliente
  * @param jpegUrls  URLs JPEG públicas, na ordem. Uma = post simples; duas ou mais = carrossel.
@@ -87,51 +86,37 @@ export async function publicarNoInstagram(
     return { ok: false, erro: `carrossel aceita no máximo ${MAX_CARROSSEL} imagens (vieram ${jpegUrls.length})` };
   }
 
-  let containerId: string;
+  const c = await criarContainer(igUserId, jpegUrls.map((url) => ({ url })), legenda, t);
+  if (!c.ok) return { ok: false, erro: `preparo: ${c.erro.mensagem}` };
 
-  if (jpegUrls.length === 1) {
-    const c = await graph(`${GRAPH}/${igUserId}/media`, {
-      image_url: jpegUrls[0], caption: legenda, access_token: t,
-    });
-    if (!c.ok || !c.id) return { ok: false, erro: `container: ${c.erro}` };
-    containerId = c.id;
-  } else {
-    const filhos: string[] = [];
-    for (const u of jpegUrls) {
-      const f = await graph(`${GRAPH}/${igUserId}/media`, {
-        image_url: u, is_carousel_item: "true", access_token: t,
-      });
-      if (!f.ok || !f.id) return { ok: false, erro: `imagem do carrossel: ${f.erro}` };
-      filhos.push(f.id);
-    }
-    const pai = await graph(`${GRAPH}/${igUserId}/media`, {
-      media_type: "CAROUSEL", children: filhos.join(","), caption: legenda, access_token: t,
-    });
-    if (!pai.ok || !pai.id) return { ok: false, erro: `carrossel: ${pai.erro}` };
-    containerId = pai.id;
+  // A Meta processa o container em segundo plano: até ~40 s.
+  const pronto = await esperarPronto(c.containerId, t);
+  if (pronto !== "FINISHED") {
+    return { ok: false, erro: pronto === "IN_PROGRESS" ? "a Meta ainda está preparando a mídia; tente de novo em alguns minutos" : `a Meta recusou a mídia (${pronto})` };
   }
 
-  // A Meta processa o container em background. Publicar cedo demais devolve erro de "não pronto".
-  await esperarPronto(containerId, t);
+  const desde = new Date().toISOString();
+  const pub = await publicarContainer(igUserId, c.containerId, t);
+  if (!pub.ok) {
+    if (pub.erro.tipo === "permanente" || pub.erro.tipo === "token" || pub.erro.tipo === "cota") {
+      return { ok: false, erro: `publicação: ${pub.erro.mensagem}` };
+    }
+    // Sem resposta clara: confere na conta antes de dizer que falhou.
+    const p = await procurarPostRecente(igUserId, legenda, desde, t);
+    if (p.ok && p.achado) return { ok: true, postId: p.achado.postId, permalink: p.achado.permalink ?? undefined };
+    return { ok: false, erro: `não deu para confirmar se o post saiu (${pub.erro.mensagem}). Confira o perfil antes de tentar de novo.` };
+  }
 
-  const pub = await graph(`${GRAPH}/${igUserId}/media_publish`, {
-    creation_id: containerId, access_token: t,
-  });
-  if (!pub.ok || !pub.id) return { ok: false, erro: `publicação: ${pub.erro}` };
-
-  const permalink = await fetch(`${GRAPH}/${pub.id}?fields=permalink&access_token=${encodeURIComponent(t)}`)
-    .then((r) => r.json()).then((j) => j?.permalink as string | undefined).catch(() => undefined);
-
-  return { ok: true, postId: pub.id, permalink };
+  const permalink = (await lerPermalink(pub.postId, t)) ?? undefined;
+  return { ok: true, postId: pub.postId, permalink };
 }
 
-/** Espera o container ficar FINISHED. Até ~40s; depois disso segue e deixa a publicação falhar com erro claro. */
-async function esperarPronto(containerId: string, t: string) {
+/** Espera o container sair de IN_PROGRESS. Até ~40 s. */
+async function esperarPronto(containerId: string, t: string): Promise<StatusDoContainer | "IN_PROGRESS"> {
   for (let i = 0; i < 8; i++) {
     await new Promise((r) => setTimeout(r, 5000));
-    const j = await fetch(`${GRAPH}/${containerId}?fields=status_code&access_token=${encodeURIComponent(t)}`)
-      .then((r) => r.json()).catch(() => null);
-    if (j?.status_code === "FINISHED") return;
-    if (j?.status_code === "ERROR") return;
+    const s = await statusContainer(containerId, t);
+    if (s.ok && s.status !== "IN_PROGRESS") return s.status;
   }
+  return "IN_PROGRESS";
 }

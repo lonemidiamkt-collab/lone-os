@@ -25,6 +25,7 @@ import MotivoModal from "@/components/conteudo/MotivoModal";
 import { useProducao, type Pendencia } from "@/components/conteudo/useProducao";
 import PreviaInstagram from "@/components/conteudo/PreviaInstagram";
 import ParaAgendar from "@/components/conteudo/ParaAgendar";
+import ProgramarPost from "@/components/conteudo/ProgramarPost";
 import KitDaMarca from "@/components/conteudo/KitDaMarca";
 import CobrarCliente from "@/components/conteudo/CobrarCliente";
 import ResponsavelDoCard from "@/components/conteudo/ResponsavelDoCard";
@@ -752,6 +753,9 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
                       <ParaAgendar cardId={card.id} caption={caption} hashtags={hashtags} temArte={imagens.length > 0} />
                       {legendaAoVivo !== salva && (
                         <p className="text-[11px] text-lone-warning">A legenda mudou e não foi salva — o .zip leva a versão salva. Salve antes de baixar.</p>
+                      )}
+                      {statusNaEtapa(card.status, "com_cliente", "agendado", "no_ar") && (
+                        <ProgramarPost cardId={card.id} legendaNaoSalva={legendaAoVivo !== salva} />
                       )}
                     </div>
                   </div>

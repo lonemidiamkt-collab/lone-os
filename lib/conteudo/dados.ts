@@ -111,6 +111,18 @@ export interface ResultadoNoAr {
   erro?: string;
 }
 
+/** Cards com publicação viva no Programador e os posts que ele publicou. Sem a tabela (migration não aplicada): vazio. */
+async function publicacoesVivas(): Promise<{ cardIds: Set<string>; postIds: Set<string>; erro?: string }> {
+  const vazio = { cardIds: new Set<string>(), postIds: new Set<string>() };
+  const { data, error } = await supabaseAdmin.from("publicacoes").select("card_id, destino, post_id").neq("estado", "cancelado");
+  if (error) return error.code === "42P01" || error.code === "PGRST205" ? vazio : { ...vazio, erro: error.message };
+  for (const l of data ?? []) {
+    vazio.cardIds.add(l.card_id as string);
+    if (l.destino === "instagram" && l.post_id) vazio.postIds.add(l.post_id as string);
+  }
+  return vazio;
+}
+
 /**
  * Roda o "No ar" automático: carrega a janela, casa e (fora do ensaio) fecha os cards.
  * `dias` = quantos dias para trás olhar (a data planejada do card). Nunca lança.
@@ -132,17 +144,24 @@ export async function noArPeloInstagram(opts: { ensaio: boolean; dias?: number; 
     const { cards, erro: erroCards } = await carregarCards(somarDias(de, -2), somarDias(ate, 2), posts.map((p) => p.media_id), comIg);
     if (erroCards) return { ...base, erro: `cards: ${erroCards}` };
 
+    // Programador (22/12/2026): o post que o Lone OS publicou é do card que ele publicou, e o card com publicação
+    // viva é fechado pela fila. Sem isto, o casamento por data podia dar o post a outro card do mesmo cliente.
+    const doProgramador = await publicacoesVivas();
+    if (doProgramador.erro) return { ...base, erro: `publicações: ${doProgramador.erro}` };
+    const postsLivres = posts.filter((p) => !doProgramador.postIds.has(p.media_id));
+
     // Só card ABERTO com data dentro da janela pedida disputa post; a folga carrega os que já estão
     // no ar perto da borda, para eles segurarem o post deles — não para fechar card de fora.
     const naDisputa = cards.filter((c) => {
       if (estaNoAr(c.status)) return true;
+      if (doProgramador.cardIds.has(c.id)) return false;
       const d = dataPlanejada({ dueDate: c.due_date, scheduledAt: c.scheduled_at });
       return !!d && d >= de && d <= ate;
     });
     // Card que alguém reabriu não fecha de novo com o mesmo post (4.8). Sem ler as recusas, não fecha nada.
     const { recusas, erro: erroRecusas } = await carregarRecusas(naDisputa.filter((c) => !estaNoAr(c.status)).map((c) => c.id));
     if (erroRecusas) return { ...base, erro: `recusas: ${erroRecusas}` };
-    const plano = planejarNoAr(naDisputa, posts, JANELA_DIAS, recusas);
+    const plano = planejarNoAr(naDisputa, postsLivres, JANELA_DIAS, recusas);
     base.aFechar = plano.length;
     base.detalhe = plano.map((f) => ({ ...f, cliente: opts.nomes?.get(f.clientId) ?? f.clientId }));
     if (opts.ensaio) return base;

@@ -12,10 +12,13 @@ import { bancoDireto, fecharBanco, temBanco } from "./db";
 import { iniciarBoss, pararBoss } from "./boss";
 import { relayOutbox } from "./outbox";
 import { consumirContentCardCreated } from "./consumidores/aviso-demanda";
+import { rodada as rodadaDoProgramador } from "@/lib/conteudo/programador-rodada";
 
 let ligadoDesde: number | null = null;
 let relayTimer: NodeJS.Timeout | null = null;
 let relayRodando = false;
+let programadorTimer: NodeJS.Timeout | null = null;
+let programadorRodando = false;
 
 export function estadoWorker(): { ligado: boolean; desde: string | null } {
   return { ligado: ligadoDesde !== null, desde: ligadoDesde ? new Date(ligadoDesde).toISOString() : null };
@@ -48,8 +51,26 @@ export async function iniciarWorker(): Promise<{ ok: boolean; motivo?: string }>
     relayTimer.unref?.();
     void volta();
 
+    // Programador (22/12/2026): a cada minuto publica o que venceu. A reserva no banco (SKIP LOCKED) impede duas
+    // rodadas na mesma publicação; esta trava só evita empilhar rodadas neste processo.
+    const programador = async () => {
+      if (programadorRodando) return;
+      programadorRodando = true;
+      try {
+        const r = await rodadaDoProgramador();
+        if (r.reservadas) console.log(`[programador] rodada: ${r.reservadas} na fila, ${r.publicadas} publicadas, ${r.falhas} falhas, ${r.seguradas} seguradas`);
+        if (!r.ok && r.erro) console.error("[programador] rodada com erro:", r.erro);
+      } catch (err) {
+        console.error("[programador] rodada falhou:", err instanceof Error ? err.message : err);
+      } finally {
+        programadorRodando = false;
+      }
+    };
+    programadorTimer = setInterval(() => { void programador(); }, 60_000);
+    programadorTimer.unref?.();
+
     ligadoDesde = Date.now();
-    console.log("[fila] worker ligado (pg-boss + relay do outbox)");
+    console.log("[fila] worker ligado (pg-boss + relay do outbox + programador)");
     return { ok: true };
   } catch (err) {
     const motivo = err instanceof Error ? err.message : String(err);
@@ -61,6 +82,7 @@ export async function iniciarWorker(): Promise<{ ok: boolean; motivo?: string }>
 
 export async function pararWorker(): Promise<void> {
   if (relayTimer) { clearInterval(relayTimer); relayTimer = null; }
+  if (programadorTimer) { clearInterval(programadorTimer); programadorTimer = null; }
   await pararBoss();
   await fecharBanco();
   ligadoDesde = null;

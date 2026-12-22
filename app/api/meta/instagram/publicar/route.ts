@@ -124,20 +124,60 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ...p, publicado: false, nota: "prévia — mande confirmar: true pra publicar de verdade" });
   }
 
+  // 22/12/2026: o mesmo card pode estar na fila do Programador. Publicar à mão por cima = post em dobro.
+  const naFila = await publicacaoViva(cardId);
+  if (naFila === "erro") {
+    return NextResponse.json({ ok: false, publicado: false, erro: "Não consegui conferir se este card já está programado. Nada foi publicado; tente de novo." }, { status: 503 });
+  }
+  if (naFila) {
+    return NextResponse.json({
+      ok: false, publicado: false,
+      erro: `Este card já está no Programador (${naFila}). Cancele a publicação programada antes de publicar à mão.`,
+    }, { status: 409 });
+  }
+
   const r = await publicarNoInstagram(p.igUserId!, p.jpegs!, p.legenda!);
   if (!r.ok) return NextResponse.json({ ok: false, cliente: p.cliente, publicado: false, erro: r.erro }, { status: 502 });
 
   // Registra o que foi ao ar. Post publicado que o sistema não sabe que existe vira relatório errado.
   let aviso: string | null = null;
+  const quem = (await nomeDoMembro(gate.user.email).catch(() => null)) || gate.user.email || "equipe";
   try {
-    const quem = (await nomeDoMembro(gate.user.email)) || gate.user.email || "equipe";
-    const t = await trocarEtapa(cardId, statusDaEtapa("no_ar"), { quem });
+    const t = await trocarEtapa(cardId, statusDaEtapa("no_ar"), {
+      quem,
+      extras: () => ({
+        publish_verified_by: "Lone OS (publicado à mão)",
+        ig_media_id: r.postId ?? null,
+        ig_permalink: r.permalink ?? null,
+      }),
+    });
     if (!t.ok) aviso = `O post foi publicado, mas o card não foi para "No ar": ${t.erro} Mova à mão.`;
   } catch (e) { aviso = `O post foi publicado, mas o card não foi para "No ar" (${e instanceof Error ? e.message : "erro"}). Mova à mão.`; }
   if (aviso) console.error("[instagram/publicar]", aviso);
+  const { error: eLog } = await supabaseAdmin.from("ops_log").insert({
+    operation_id: `publicar-manual-${cardId}-${r.postId ?? Date.now()}`,
+    action: "publicacao:manual",
+    actor: quem,
+    card_id: cardId,
+    before: null,
+    after: { destino: "instagram", post_id: r.postId ?? null, permalink: r.permalink ?? null },
+  });
+  if (eLog) console.error("[instagram/publicar] ops_log:", eLog.message);
 
   return NextResponse.json({
     ok: true, publicado: true, cliente: p.cliente, aviso,
     postId: r.postId, permalink: r.permalink, artes: p.jpegs!.length,
   });
+}
+
+/** Estado da publicação viva do card no Programador; null = nenhuma; "erro" = não deu para conferir. */
+async function publicacaoViva(cardId: string): Promise<string | null | "erro"> {
+  const { data, error } = await supabaseAdmin.from("publicacoes").select("estado")
+    .eq("card_id", cardId).eq("destino", "instagram").neq("estado", "cancelado").limit(1);
+  if (error) {
+    // Tabela ainda não criada (migration do Programador não aplicada): não há fila para conflitar.
+    if (error.code === "42P01" || error.code === "PGRST205") return null;
+    return "erro";
+  }
+  return (data?.[0]?.estado as string | undefined) ?? null;
 }
