@@ -62,17 +62,32 @@ export function aceitaSemRaciocinio(modelo: string): boolean {
 }
 
 /**
- * O limite de saída no contrato de cada modelo. Na família 6 vai junto `reasoning_effort: "none"`: o
- * teto conta os tokens de raciocínio, e um teto de 60 acabaria antes da resposta ("resposta vazia").
- * Sem raciocínio o modelo responde como os de antes, e a tarefa que precisar pensar pede isso de
- * propósito, por parâmetro — nunca por padrão.
+ * Quanto o modelo pensa antes de responder. Conferido na API em 22/12/2026 para gpt-6-luna e
+ * gpt-6.1-terra: aceitam "none", "low" e "medium" ("minimal" é recusado).
+ */
+export type EsforcoRaciocinio = "none" | "low" | "medium";
+
+/**
+ * O limite de saída no contrato de cada modelo. Na família 6 vai junto `reasoning_effort` ("none" por
+ * padrão): o teto conta os tokens de raciocínio, e um teto de 60 acabaria antes da resposta ("resposta
+ * vazia"). A tarefa que precisa pensar pede isso de propósito, por parâmetro — nunca por padrão — e
+ * sobe o teto junto (ver TETO_COM_RACIOCINIO).
+ *
+ * 22/12/2026 (estudo do Loninho): o parâmetro estava prometido aqui mas não existia — toda chamada da
+ * família 6 rodava sem raciocínio, inclusive o classificador e o redator do Loninho, e o modelo novo
+ * respondia como um modelo comum.
  */
 export function limiteDeSaida(
-  modelo: string, maxTokens: number, temperature = 0,
-): { max_tokens: number; temperature: number } | { max_completion_tokens: number; reasoning_effort?: "none" } {
+  modelo: string, maxTokens: number, temperature = 0, esforco: EsforcoRaciocinio = "none",
+): { max_tokens: number; temperature: number } | { max_completion_tokens: number; reasoning_effort?: EsforcoRaciocinio } {
   if (!usaContratoNovo(modelo)) return { max_tokens: maxTokens, temperature };
-  return aceitaSemRaciocinio(modelo) ? { max_completion_tokens: maxTokens, reasoning_effort: "none" } : { max_completion_tokens: maxTokens };
+  if (!aceitaSemRaciocinio(modelo)) return { max_completion_tokens: maxTokens };
+  const teto = esforco === "none" ? maxTokens : Math.max(maxTokens, TETO_COM_RACIOCINIO[esforco]);
+  return { max_completion_tokens: teto, reasoning_effort: esforco };
 }
+
+/** Teto mínimo quando há raciocínio: os tokens de pensar contam no limite e acabariam antes da resposta. */
+export const TETO_COM_RACIOCINIO: Readonly<Record<Exclude<EsforcoRaciocinio, "none">, number>> = { low: 3000, medium: 6000 };
 
 /** Quando cada modelo em uso sai da API (data do aviso da OpenAI). Mostrado na Central de Agentes. */
 export const DESLIGAMENTO_NA_API: Readonly<Record<string, string>> = {

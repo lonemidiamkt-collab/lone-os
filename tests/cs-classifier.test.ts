@@ -70,3 +70,20 @@ describe("buildClassifierUserMessage", () => {
     expect(msg).toContain("Julio: bom dia");
   });
 });
+
+describe("conversa recente do grupo (P1 do estudo do Loninho, 22/12/2026)", () => {
+  it("sem histórico, a mensagem sai igual à de antes", () => {
+    const bloco = [{ author: "Cliente", text: "Tira esses por favor" }];
+    expect(buildClassifierUserMessage(bloco, null)).toBe(buildClassifierUserMessage(bloco));
+    expect(buildClassifierUserMessage(bloco, "   ")).toBe(buildClassifierUserMessage(bloco));
+  });
+  it("com histórico, o contexto vem antes e só a mensagem nova é classificada", () => {
+    const msg = buildClassifierUserMessage([{ author: "Cliente", text: "Tira esses por favor" }], "15:52 Cliente: [print do painel de anúncios]");
+    expect(msg.indexOf("CONVERSA RECENTE")).toBeLessThan(msg.indexOf("MENSAGEM NOVA"));
+    expect(msg).toMatch(/NÃO classifique estas mensagens/);
+    expect(msg.endsWith("Cliente: Tira esses por favor")).toBe(true);
+  });
+  it("aprovação não é pedido de arte", () => {
+    expect(A1_SYSTEM_INSTRUCTIONS).toMatch(/APROVAÇÃO\/LIBERAÇÃO[\s\S]*is_demanda=false/);
+  });
+});

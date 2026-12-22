@@ -4081,6 +4081,14 @@ async function processarInbound(req: NextRequest) {
     }
   }
 
+  // A CONVERSA DO GRUPO (P1 do estudo do Loninho, 22/12/2026): antes o A1, o A2 e o A3 liam uma
+  // mensagem por vez — "faz igual o de ontem" ou "esse aqui" chegavam sem o print de 1 minuto antes.
+  // Falha de leitura vira null e tudo segue como era (a mensagem sozinha).
+  const { carregarHistoricoDoGrupo } = await import("@/lib/cs/historico-grupo");
+  const historicoDoGrupo = await carregarHistoricoDoGrupo(msg.groupJid, {
+    horas: 12, max: 15, atual: msg.text, autorAtual: msg.authorName ?? null,
+  }).catch(() => null);
+
   const ctx: ClassifierContext = {
     clienteNome,
     clienteNicho: (c.nicho as string) || undefined,
@@ -4090,6 +4098,7 @@ async function processarInbound(req: NextRequest) {
     recusasRecentes,
     confirmadasRecentes,
     dataHoraAtual,
+    historico: historicoDoGrupo,
   };
 
   const res = await classifyBlock([{ author: msg.authorName || "Cliente", text: msg.text }], ctx);
@@ -4219,6 +4228,7 @@ async function processarInbound(req: NextRequest) {
       const a2 = await verificarDemanda({
         clienteNome, briefing: clienteBriefing, tipo: it.tipo as CsDemandType,
         resumo: it.resumo, trechoOrigem: it.trecho_origem, mensagemOriginal: msg.text,
+        historico: historicoDoGrupo,
       });
       if (a2.ok && a2.data && !a2.data.is_demanda_real) {
         console.log(`[CS/inbound] A2 refutou "${it.resumo}" (A1=${it.confianca}): ${a2.data.motivo}`);
@@ -4275,6 +4285,7 @@ async function processarInbound(req: NextRequest) {
     const a3 = statusBriefing ? null : await gerarBriefing({
       clienteNome: clienteNomeItem, clienteNicho: cItem.nicho as string, clienteBriefing, regras: regrasFmt,
       tipo: it.tipo, urgencia: it.urgencia, resumo: it.resumo, mensagemOriginal: msg.text,
+      historico: historicoDoGrupo,
     });
     const briefingTxt = statusBriefing ?? (a3?.ok && a3.data ? formatBriefing(a3.data) : `${it.resumo}\nMensagem: "${msg.text}"`);
     const titulo = statusTitulo ?? (a3?.ok && a3.data ? a3.data.titulo : it.resumo);

@@ -24,6 +24,8 @@ export interface VerifierInput {
   resumo: string;
   trechoOrigem: string;
   mensagemOriginal: string;
+  /** A conversa recente do grupo (P1 do estudo do Loninho, 22/12/2026): sem ela o verificador cético via a frase solta. */
+  historico?: string | null;
 }
 
 export interface VerifierOutput {
@@ -84,7 +86,9 @@ export async function verificarDemanda(inp: VerifierInput): Promise<OpenAiResult
     `Briefing do cliente: ${inp.briefing?.slice(0, 500) || "(sem briefing)"}\n` +
     `Classificação do 1º modelo: tipo=${inp.tipo}, resumo="${inp.resumo}"\n` +
     `Trecho que originou: "${inp.trechoOrigem}"\n` +
-    `Mensagem completa do cliente: "${inp.mensagemOriginal}"\n\n` +
+    `Mensagem completa do cliente: "${inp.mensagemOriginal}"\n` +
+    (inp.historico?.trim() ? `Conversa recente do grupo (contexto, do mais antigo ao mais novo):\n${inp.historico.trim().slice(0, 2500)}\n` : "") +
+    `\n` +
     `É MESMO uma demanda acionável para a Lone? Seja cético.`;
   return chatJson<VerifierOutput>({
     origem: "cs:verificador",
@@ -92,6 +96,9 @@ export async function verificarDemanda(inp: VerifierInput): Promise<OpenAiResult
     schemaName: "cs_verificacao",
     schema: A2_SCHEMA,
     maxTokens: 300,
+    // Sem raciocínio, de propósito: medido em 22/12/2026 com 15 casos reais, 2 rodadas, o "low" PIOROU o
+    // classificador (9 → 7–8 certos) e não somou ao contexto da conversa (12 → 10–11). Quem melhora é o
+    // contexto. O parâmetro `raciocinio` fica para medir de novo quando o prompt mudar.
     system: A2_SYSTEM,
     user,
   });
