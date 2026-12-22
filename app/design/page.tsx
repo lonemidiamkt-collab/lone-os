@@ -13,6 +13,7 @@ import { chaveDaPessoa, mesmaPessoa } from "@/lib/equipe/pessoa";
 import Header from "@/components/Header";
 import CarteiraDoDesigner from "@/components/design/CarteiraDoDesigner";
 import SignedImage from "@/components/shared/SignedImage";
+import { BandejaPendencias } from "@/components/ui/LinhaPendencia";
 import CsAgentInbox from "@/components/cs/CsAgentInbox";
 import ContentCardModal from "@/components/ContentCardModal";
 import QuadroProducao from "@/components/conteudo/QuadroProducao";
@@ -21,7 +22,6 @@ import ModoFoco from "@/components/design/ModoFoco";
 import { CargaDosDesigners } from "@/components/conteudo/Cronometro";
 import { cargaPorDesigner } from "@/lib/conteudo/capacidade";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
-import MonthObservancesAlert from "@/components/MonthObservancesAlert";
 import { quadrosDisponiveis, contagemPorQuadro, demandasVivas, guardaEscolhaDeFila, quadroInicial, SEM_DONO } from "@/lib/design/dono";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
@@ -289,11 +289,6 @@ export default function DesignPage() {
       <Header title="Designer" subtitle={ehDesigner ? "Sua fila de artes" : "Fila de artes do time"} />
 
       <div className="p-6 space-y-5 animate-fade-in">
-        <MonthObservancesAlert
-          proximosDias={21}
-          cidades={clients.filter((c) => !myClientIds || myClientIds.has(c.id)).map((c) => c.enderecoCidade ?? "").filter(Boolean)}
-        />
-
         {/* Abas: com o painel lateral aberto (computador) elas moram lá; no celular, aparecem aqui. */}
         <div className={`flex items-center gap-3 flex-wrap ${secondaryOpen ? "lg:hidden" : ""}`}>
           <div role="tablist" aria-label="Abas do Designer" className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
@@ -423,7 +418,9 @@ export default function DesignPage() {
             {clientesCarregados && conteudoCarregado && (ehDesigner || (quadroAtivo !== "Todos" && quadroAtivo !== SEM_DONO)) && (
               <CarteiraDoDesigner pessoa={ehDesigner ? currentUser : quadroAtivo} minha={ehDesigner} papel={role} clientes={clients} itens={todosItens} />
             )}
-            <CsAgentInbox cards={myContentCards} onOpen={setDetailCard} titulo="CS Agente — pra produzir" />
+            <BandejaPendencias rotulo="Pedidos do CS">
+              <CsAgentInbox cards={myContentCards} onOpen={setDetailCard} titulo="CS Agente: para produzir" />
+            </BandejaPendencias>
 
             {modo === "fila" && (
               naoCarregou ? <ErroCargaCards /> : !conteudoCarregado ? (

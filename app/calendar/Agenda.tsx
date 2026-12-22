@@ -923,7 +923,7 @@ export default function Agenda({ embutido = false }: { embutido?: boolean }) {
                                 key={bar.taskId}
                                 onClick={(e) => { e.stopPropagation(); handleBarClick(bar); }}
                                 className={`h-[17px] flex items-center text-[10px] font-medium truncate transition-all hover:brightness-125 ${
-                                  isDone ? "bg-lone-success-bg text-lone-success" : "bg-primary text-primary-foreground"
+                                  isDone ? "bg-lone-success-bg text-lone-success" : "bg-lone-brand-bg-soft text-foreground"
                                 } ${isStart ? "rounded-l-sm pl-1" : "pl-0.5"} ${isEnd ? "rounded-r-sm pr-1" : "pr-0"}`}
                                 title={`${bar.title} — ${bar.clientName} (${bar.assignedTo})`}
                               >

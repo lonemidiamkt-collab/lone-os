@@ -119,7 +119,7 @@ function ComecePorAqui({ item }: { item: ItemAtencao }) {
         </div>
         <Link
           href={item.acao.href}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-[10px] bg-[#2b3cff] px-4 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[filter] hover:brightness-110 sm:self-center"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-[10px] bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-[filter] hover:brightness-110 sm:self-center"
         >
           {item.acao.label}
           <ChevronRight size={15} aria-hidden />

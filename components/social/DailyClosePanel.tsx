@@ -1,8 +1,9 @@
 "use client";
 
 import { artePronta } from "@/lib/conteudo/arte-pronta";
-import { useMemo, useState } from "react";
-import { CheckCircle2, Clock, ChevronDown, ChevronRight, CalendarCheck } from "lucide-react";
+import { useMemo } from "react";
+import { CheckCircle2, Clock, CalendarCheck } from "lucide-react";
+import LinhaPendencia from "@/components/ui/LinhaPendencia";
 import type { ContentCard } from "@/lib/types";
 
 // 📅 Fechamento do dia — pro social ver, num relance, se JÁ tem arte de TODOS os clientes que têm
@@ -42,8 +43,6 @@ export default function DailyClosePanel({ cards, clientes, carregado }: {
   /** Cards e clientes já chegaram. Antes disso o painel dizia "sem card nenhum" para a carteira inteira. */
   carregado: boolean;
 }) {
-  const [aberto, setAberto] = useState(false);
-
   const diaSemana = new Date().getDay();
   const ehDiaDePostagem = DIAS_DE_POSTAGEM.has(diaSemana);
   const cobraTodos = DIA_FIRME.has(diaSemana);
@@ -103,7 +102,6 @@ export default function DailyClosePanel({ cards, clientes, carregado }: {
   // Terça e quinta não são dia de postagem: o painel some em vez de acusar o dia inteiro.
   if (!carregado || !ehDiaDePostagem || comPost === 0) return null;
 
-  const pct = Math.round((prontosCount / comPost) * 100);
   // Quem não tem card NENHUM também é pendência — e a mais grave: as outras esperam arte, essa
   // esperou alguém lembrar do cliente.
   // Quem adiantou pra frente sai da lista de pendência — cobrar quem se organizou é o caminho
@@ -112,43 +110,17 @@ export default function DailyClosePanel({ cards, clientes, carregado }: {
   const tudoPronto = pendentes.length === 0;
 
   return (
-    <div className={`card border ${tudoPronto ? "border-lone-success-border" : "border-lone-warning-border"}`}>
-      <button
-        type="button"
-        onClick={() => setAberto((v) => !v)}
-        className="w-full flex items-center gap-3 text-left"
-      >
-        <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tudoPronto ? "bg-lone-success-bg text-lone-success" : "bg-lone-warning-bg text-lone-warning"}`}>
-          {tudoPronto ? <CheckCircle2 size={18} /> : <CalendarCheck size={18} />}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-foreground">Fechamento do dia</span>
-            <span className={`text-[11px] font-bold ${tudoPronto ? "text-lone-success" : "text-lone-warning"}`}>
-              {prontosCount}/{comPost} clientes com arte
-              {semCard > 0 && (
-                <span className="ml-2 text-destructive">· {semCard} sem card nenhum</span>
-              )}
-              {adiantados > 0 && (
-                <span className="ml-2 text-lone-success">· {adiantados} adiantado{adiantados > 1 ? "s" : ""}</span>
-              )}
-            </span>
-          </div>
-          <div className="mt-1.5 h-1.5 w-full rounded-full bg-muted overflow-hidden">
-            <div className={`h-full rounded-full transition-all ${tudoPronto ? "bg-lone-success" : "bg-lone-warning"}`} style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-        <span className="text-muted-foreground">{aberto ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</span>
-      </button>
-
-      {tudoPronto && !aberto && (
-        <p className="mt-2.5 text-xs text-lone-success flex items-center gap-1.5">
-          <CheckCircle2 size={13} /> Tudo pronto! Todos os clientes com post hoje já têm arte.
-        </p>
-      )}
-
-      {aberto && (
-        <div className="mt-3 space-y-1.5">
+    <LinhaPendencia
+      icone={tudoPronto ? CheckCircle2 : CalendarCheck}
+      titulo="Fechamento do dia"
+      tom={tudoPronto ? "ok" : semCard > 0 ? "critico" : "atencao"}
+      resumo={tudoPronto && adiantados === 0 ? "todos com arte" : [
+        `${prontosCount}/${comPost} com arte`,
+        semCard > 0 && `${semCard} sem card`,
+        adiantados > 0 && `${adiantados} adiantado${adiantados > 1 ? "s" : ""}`,
+      ].filter(Boolean).join(" · ")}
+    >
+        <div className="space-y-1.5">
           {pendentes.length === 0 ? (
             <p className="text-xs text-lone-success flex items-center gap-1.5">
               <CheckCircle2 size={13} /> Todos os {comPost} clientes com post hoje já têm arte.
@@ -200,7 +172,6 @@ export default function DailyClosePanel({ cards, clientes, carregado }: {
             </>
           )}
         </div>
-      )}
-    </div>
+    </LinhaPendencia>
   );
 }

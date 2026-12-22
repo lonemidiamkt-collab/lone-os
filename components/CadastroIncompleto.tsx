@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { ClipboardList, Copy, Check, Loader2, AlertTriangle, Link2 } from "lucide-react";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { chamar } from "@/lib/api/chamar";
+import LinhaPendencia from "@/components/ui/LinhaPendencia";
 
 interface Linha {
   clientId: string; nome: string; responsavel: string | null;
@@ -30,7 +31,6 @@ export default function CadastroIncompleto() {
   const [gerando, setGerando] = useState<string | null>(null);
   const [links, setLinks] = useState<Record<string, string>>({});
   const [copiado, setCopiado] = useState<string | null>(null);
-  const [aberto, setAberto] = useState(false);
 
   const carregar = () => {
     authedFetch("/api/clients/cadastro-incompleto")
@@ -57,7 +57,7 @@ export default function CadastroIncompleto() {
 
   if (erro && !dados) {
     return (
-      <div className="card p-4 flex items-start gap-2 text-[12px] text-lone-warning">
+      <div className="flex min-h-11 items-center gap-2 px-4 py-2 text-[12px] text-lone-warning">
         <AlertTriangle size={13} className="mt-0.5 shrink-0" /><span>{erro}</span>
       </div>
     );
@@ -66,20 +66,11 @@ export default function CadastroIncompleto() {
   if (!dados.incompletos.length) return null;
 
   return (
-    <div className="card p-4">
-      <button onClick={() => setAberto((v) => !v)} className="w-full text-left">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-          <ClipboardList size={14} className="text-lone-warning" />
-          Cadastros pela metade
-          <span className="text-[10px] text-muted-foreground font-normal">
-            · {dados.incompletos.length} de {dados.total} clientes
-          </span>
-        </h3>
-        <p className="text-[11px] text-muted-foreground mt-1">
-          Não é dado perdido: essa gente nunca passou pelo formulário. O link já vai preenchido com
-          o que a gente tem — o cliente completa só o que falta.
-        </p>
-      </button>
+    <LinhaPendencia icone={ClipboardList} titulo="Cadastros pela metade" resumo={`${dados.incompletos.length} de ${dados.total} clientes`}>
+      <p className="text-[11px] text-muted-foreground">
+        Não é dado perdido: esses clientes nunca passaram pelo formulário. O link já vai preenchido com
+        o que a gente tem, e o cliente completa só o que falta.
+      </p>
 
       {dados.maisFaltante.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-2.5">
@@ -91,12 +82,6 @@ export default function CadastroIncompleto() {
         </div>
       )}
 
-      {!aberto ? (
-        <button onClick={() => setAberto(true)}
-                className="mt-3 text-[11px] px-2.5 py-1.5 rounded-lg bg-surface border border-border text-foreground hover:border-primary">
-          Ver os {dados.incompletos.length} e gerar links
-        </button>
-      ) : (
         <div className="mt-3 space-y-1.5 max-h-[420px] overflow-y-auto">
           {dados.incompletos.map((l) => {
             const url = links[l.clientId]
@@ -141,8 +126,7 @@ export default function CadastroIncompleto() {
             );
           })}
         </div>
-      )}
       {erro && <p className="mt-2 text-[10.5px] text-lone-warning">{erro}</p>}
-    </div>
+    </LinhaPendencia>
   );
 }

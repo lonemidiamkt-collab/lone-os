@@ -660,3 +660,31 @@
 @keyframes cc-gaveta { from { transform: translateX(24px); opacity: 0; } }
 .cc-gaveta { animation: cc-gaveta 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 @media (prefers-reduced-motion: reduce) { .cc-gaveta { animation: none; } }
+
+/* ─── UM PADRÃO DE BOTÃO (dez/2026, correção 4 do Raio-X) ─────────────────────────────────────
+   Botão que FAZ = Azul Lone cheio. Botão de apoio = contorno discreto. Creme fica para texto e para o que
+   está SELECIONADO (abas, filtros, opções: por isso os aria-pressed/role ficam de fora).
+   A regra troca as variáveis dentro do próprio botão, então hover:bg-primary/90 e afins acompanham.
+   O comercial e o portal têm azul próprio, já medido no contraste, e continuam com ele. */
+:root { --acao: #2b3cff; --acao-rgb: 43 60 255; --acao-texto: #ffffff; }
+html.casco-comercial, .casco-portal { --acao: var(--primary); --acao-rgb: var(--primary-rgb); --acao-texto: var(--primary-foreground); }
+
+:is(button, a, label).bg-primary.text-primary-foreground:not([aria-pressed], [aria-checked], [aria-selected], [aria-current]),
+.btn-primary {
+  --primary: var(--acao);
+  --primary-rgb: var(--acao-rgb);
+  --primary-foreground: var(--acao-texto);
+}
+:is(button, a, label).bg-primary.text-primary-foreground:not([aria-pressed], [aria-checked], [aria-selected], [aria-current], .rounded-full),
+.btn-primary {
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/* Apoio: o antigo "creme translúcido" (bg-primary/10 + hover:bg-primary/20) disputava com o principal. */
+:is(button, a).text-primary[class~="hover:bg-primary/20"]:not([aria-pressed], [aria-checked], [aria-selected]) {
+  background: transparent;
+  color: var(--foreground);
+  border: 1px solid var(--lone-border-strong);
+}
+:is(button, a).text-primary[class~="hover:bg-primary/20"]:not([aria-pressed], [aria-checked], [aria-selected], :disabled):hover { background: var(--accent); }

@@ -2,9 +2,8 @@
 
 import { toast } from "sonner";
 import Header from "@/components/Header";
-import DefesaAlertBanner from "@/components/DefesaAlertBanner";
+import { useAlertasDefesa } from "@/lib/hooks/useAlertasDefesa";
 import SystemAlertBanner from "@/components/SystemAlertBanner";
-import MetricCard from "@/components/MetricCard";
 import KanbanBoard from "@/components/KanbanBoard";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { useContentStore } from "@/stores/useContentStore";
@@ -154,6 +153,8 @@ export default function TrafficPage() {
   const effectiveFilter = role === "traffic" && workspaceFilter === "all" ? currentUser : workspaceFilter;
   const filteredClients = effectiveFilter === "all" ? clients : clients.filter((c) => c.assignedTraffic === effectiveFilter);
 
+  const defesa = useAlertasDefesa();
+
   // Metrics
   const atRiskCount = filteredClients.filter((c) => c.status === "at_risk").length;
   const goodCount = filteredClients.filter((c) => c.status === "good").length;
@@ -188,7 +189,6 @@ export default function TrafficPage() {
       <RetornoConexaoMeta />
 
       <div className="p-6 space-y-6 animate-fade-in">
-        {activeTab !== "defesa" && <DefesaAlertBanner onAbrir={() => setActiveTab("defesa")} />}
         {isAdmin && <SystemAlertBanner />}
         {trafficLoadError && (
           <div className="flex items-center gap-3 rounded-xl border border-lone-danger-border bg-lone-danger-bg px-4 py-3 text-xs text-lone-danger">
@@ -198,7 +198,7 @@ export default function TrafficPage() {
           </div>
         )}
         {/* Workspace Filter */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Filter size={14} className="text-muted-foreground" />
             <span className="text-xs text-muted-foreground font-medium">Workspace:</span>
@@ -228,23 +228,19 @@ export default function TrafficPage() {
               </button>
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">
-            {filteredClients.length} cliente(s)
-          </span>
+          {/* Os quatro cartões de número viraram esta linha: a tela abre no trabalho, não no relatório. */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <button onClick={() => setActiveTab("status")} className="hover:text-foreground"><b className="font-semibold tabular-nums text-foreground">{filteredClients.length}</b> clientes</button>
+            <span><b className="font-semibold tabular-nums text-lone-success">{goodCount}</b> com resultado bom</span>
+            <span><b className="font-semibold tabular-nums text-lone-danger">{atRiskCount}</b> com resultado ruim</span>
+            <button onClick={() => router.push("/my-work?view=tarefas&area=trafego")} className="hover:text-foreground"><b className="font-semibold tabular-nums text-foreground">{trafficTasks.filter((t) => t.status !== "done").length}</b> tarefas abertas</button>
+          </div>
           <button
             onClick={() => setShowDesignModal(true)}
             className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs font-medium hover:bg-primary/20 transition-colors"
           >
             <Palette size={13} /> Solicitar Arte ao Designer
           </button>
-        </div>
-
-        {/* Metrics */}
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-          <MetricCard icon={Users} label="Clientes" value={filteredClients.length} sub="na carteira" iconColor="text-primary" iconBg="bg-primary/15" onClick={() => setActiveTab("status")} />
-          <MetricCard icon={CheckCircle} label="Bons Resultados" value={goodCount} sub="clientes" iconColor="text-primary" iconBg="bg-primary/15" />
-          <MetricCard icon={AlertTriangle} label="Resultado ruim" value={atRiskCount} sub="clientes · anúncio" iconColor="text-destructive" iconBg="bg-destructive/10" />
-          <MetricCard icon={ClipboardCheck} label="Tarefas do tráfego" value={trafficTasks.filter(t => t.status !== "done").length} sub="abertas · ver em Meu Trabalho" iconColor="text-primary" iconBg="bg-primary/15" onClick={() => router.push("/my-work?view=tarefas&area=trafego")} />
         </div>
 
         {/* Inteligência Criativa — resumo do dia + atalho (a ação fica em /traffic/criativos) */}
@@ -266,6 +262,15 @@ export default function TrafficPage() {
               >
                 {tab.icon}
                 {tab.label}
+                {tab.key === "defesa" && defesa.erro && (
+                  <span title="Não consegui ler os alertas agora" className="rounded-md bg-lone-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-lone-warning">sem leitura</span>
+                )}
+                {tab.key === "defesa" && !defesa.erro && defesa.total > 0 && (
+                  <span title={defesa.criticos > 0 ? `${defesa.total} alertas sem resposta, ${defesa.criticos} críticos` : `${defesa.total} alertas sem resposta`}
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${defesa.criticos > 0 ? "bg-destructive text-destructive-foreground" : "bg-lone-warning-bg text-lone-warning"}`}>
+                    {defesa.total}
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -13,6 +13,8 @@ import DailyClosePanel from "@/components/social/DailyClosePanel";
 import ResultadosTab from "@/components/social/ResultadosTab";
 import LegendasEmLote from "@/components/social/LegendasEmLote";
 import LacunasDePauta from "@/components/planejamento/LacunasDePauta";
+import LinhaPendencia, { BandejaPendencias } from "@/components/ui/LinhaPendencia";
+import { Button } from "@/components/ui/button";
 import ArchivedDemandsModal from "@/components/ArchivedDemandsModal";
 import KanbanErrorBoundary from "@/components/KanbanErrorBoundary";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
@@ -26,7 +28,7 @@ import { avisoDoPedidoDeArte, podeConferir } from "@/lib/conteudo/producao";
 import { lerVista, type Vista } from "@/lib/conteudo/quadro";
 import type { ContentCard, Client, Priority } from "@/lib/types";
 import { todaySP } from "@/lib/utils";
-import { Calendar, Instagram, UserPlus, X, Zap, Check, Plus, ChevronDown, Eye, CheckCircle, ShieldCheck, AlertCircle, Layers, Copy, Archive, Captions } from "lucide-react";
+import { Calendar, Instagram, UserPlus, X, Zap, Check, Plus, ChevronDown, Eye, CheckCircle, ShieldCheck, Layers, Copy, Archive, Captions } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRole } from "@/lib/context/RoleContext";
 // AppStateContext removed — all state from Zustand stores
@@ -198,7 +200,7 @@ function QuickTaskBar({ clients }: QuickTaskBarProps) {
   };
 
   return (
-    <div className={`flex items-center gap-2 px-4 py-3 rounded-xl border mb-4 transition-all flex-wrap ${
+    <div className={`flex items-center gap-2 px-4 py-3 rounded-xl border transition-all flex-wrap ${
       success ? "border-primary/40 bg-primary/5" : "border-border bg-card"
     }`}>
       <Zap size={14} className="text-primary shrink-0" />
@@ -563,6 +565,9 @@ export default function SocialPage() {
     return true;
   });
 
+  // Só quem já devia estar no ar: antes entrava todo agendado, e post da semana que vem pedia conferência hoje.
+  const paraConferir = filteredCards.filter((c) => statusNaEtapa(c.status, "agendado") && !c.publishVerifiedAt && (!c.dueDate || c.dueDate <= todaySP()));
+
   const onboardingClients = filteredClients.filter((c) => c.status === "onboarding");
 
   return (
@@ -745,7 +750,7 @@ export default function SocialPage() {
         {/* O bloco "Datas e feriados deste mês" saiu (Leva 5a): repetia o calendário principal.
             Datas, feriados e posts moram na Agenda (Meu Trabalho › Agenda, filtro Conteúdo). */}
         {/* Workspace header */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {canSelectWorkspace ? (
             <div className="flex items-center gap-3">
               <span className="text-xs text-muted-foreground uppercase tracking-wider">
@@ -846,53 +851,7 @@ export default function SocialPage() {
         {/* ── KANBAN TAB ────────────────────────────────────────────────────── */}
         {activeTab === "kanban" && (
           <div className="animate-fade-in">
-            {/* ── POST VERIFICATION PANEL ── */}
-            {(() => {
-              const scheduledCards = filteredCards.filter((c) => statusNaEtapa(c.status, "agendado") && !c.publishVerifiedAt);
-              if (scheduledCards.length === 0) return null;
-              return (
-                <div className="mb-4 rounded-xl border border-lone-warning-border bg-lone-warning-bg p-4 animate-fade-in">
-                  <div className="flex items-center gap-2 mb-3">
-                    <ShieldCheck size={16} className="text-lone-warning" />
-                    <h3 className="text-sm font-semibold text-foreground">Verificação de Publicação</h3>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-lone-warning-bg text-lone-warning border border-lone-warning-border font-semibold">
-                      {scheduledCards.length} pendente{scheduledCards.length > 1 ? "s" : ""}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mb-3">Cards em {infoEtapa("agendado").rotulo} que precisam da confirmação de que foram ao ar corretamente.</p>
-                  <div className="space-y-2">
-                    {scheduledCards.map((card) => {
-                      return (
-                        <div key={card.id} className="flex items-center gap-3 p-3 rounded-lg border border-border bg-card transition-all">
-                          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-primary/10">
-                            <AlertCircle size={14} className="text-primary" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-foreground">{card.title}</p>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[10px] text-muted-foreground">{card.clientName}</span>
-                              <span className="text-[10px] text-muted-foreground">· {card.format}</span>
-                              {card.platform && <span className="text-[10px] text-muted-foreground">· {card.platform}</span>}
-                              {card.dueDate && <span className="text-[10px] text-muted-foreground">· {card.dueDate}</span>}
-                              {card.dueTime && <span className="text-[10px] text-muted-foreground">· {card.dueTime}</span>}
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => { setVerifyingCard(card); setVerifyChecks({ postLive: false, copyCorrect: false }); }}
-                            className="text-xs px-3 py-1.5 rounded-lg font-semibold transition-all flex items-center gap-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20"
-                          >
-                            <ShieldCheck size={12} />
-                            Verificar
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
-
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <QuickTaskBar clients={filteredClients} />
               <button
                 onClick={() => setShowBatchCreate(true)}
@@ -924,14 +883,33 @@ export default function SocialPage() {
               </Link>
             </div>
 
-            <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))}
-              carregado={contentCarregado && clientesCarregados && !contentLoadError} />
-
-            {/* Dias de post vazios das próximas 2 semanas, na cadência de cada cliente (N10). Olha os
-                cards de TODO o time: card do cliente criado por outra pessoa também cobre a lacuna. */}
-            <LacunasDePauta clientes={filteredClients} cards={contentCards} />
-
-            <CsAgentInbox cards={filteredCards} onOpen={setSelectedCard} />
+            {/* PENDÊNCIAS DO QUADRO (dez/2026): quatro blocos empilhados viraram uma caixa, uma linha por assunto. */}
+            <BandejaPendencias rotulo="Pendências do quadro" className="my-4">
+              {paraConferir.length > 0 && (
+                <LinhaPendencia icone={ShieldCheck} titulo="Conferir publicação" resumo={`${paraConferir.length} para confirmar que foi ao ar`}>
+                  <div className="space-y-2">
+                    {paraConferir.map((card) => (
+                      <div key={card.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13px] font-medium text-foreground">{card.title}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {[card.clientName, card.format, card.platform, card.dueDate?.split("-").reverse().slice(0, 2).join("/"), card.dueTime].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                        <Button variant="outline" size="sm" onClick={() => { setVerifyingCard(card); setVerifyChecks({ postLive: false, copyCorrect: false }); }}>
+                          Conferir
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </LinhaPendencia>
+              )}
+              <DailyClosePanel cards={filteredCards} clientes={filteredClients.map((c) => ({ id: c.id, name: c.nomeFantasia || c.name }))}
+                carregado={contentCarregado && clientesCarregados && !contentLoadError} />
+              {/* Olha os cards de TODO o time: card do cliente criado por outra pessoa também cobre a lacuna. */}
+              <LacunasDePauta clientes={filteredClients} cards={contentCards} />
+              <CsAgentInbox cards={filteredCards} onOpen={setSelectedCard} />
+            </BandejaPendencias>
 
             <KanbanErrorBoundary context="Quadro de produção (Social)">
               <QuadroProducao

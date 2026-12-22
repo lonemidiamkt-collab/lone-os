@@ -66,7 +66,7 @@ export default function ProspeccaoPage() {
         </div>
         <nav className="flex flex-wrap gap-1 lg:hidden">
           {ABAS.map((a) => (
-            <button key={a} onClick={() => setTab(a)} className={`rounded-lg px-3 py-1.5 text-lone-body ${tab === a ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{ROTULO[a]}</button>
+            <button key={a} aria-pressed={tab === a} onClick={() => setTab(a)} className={`rounded-lg px-3 py-1.5 text-lone-body ${tab === a ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{ROTULO[a]}</button>
           ))}
         </nav>
       </header>

@@ -8,6 +8,7 @@ import type { ContentCard } from "@/lib/types";
 import { todaySP } from "@/lib/utils";
 import { ETAPAS_FINAIS, statusNaEtapa } from "@/lib/conteudo/etapas";
 import { Bot, Clock } from "lucide-react";
+import LinhaPendencia from "@/components/ui/LinhaPendencia";
 
 function veioDoAgente(c: ContentCard): boolean {
   return (c.requestedByTraffic || "").includes("Agente CS");
@@ -31,17 +32,8 @@ export default function CsAgentInbox({
   const hoje = todaySP(); // data de hoje em São Paulo (não UTC), pra não marcar card do dia como atrasado à noite
 
   return (
-    <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4 mb-4 animate-fade-in">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="w-7 h-7 rounded-lg bg-primary/15 flex items-center justify-center">
-          <Bot size={15} className="text-primary" />
-        </span>
-        <h3 className="text-sm font-semibold text-foreground">{titulo}</h3>
-        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-medium">
-          {doAgente.length} {doAgente.length === 1 ? "pedido" : "pedidos"}
-        </span>
-        <span className="text-[10px] text-muted-foreground ml-auto">criados pelo Agente CS · clique pra abrir</span>
-      </div>
+    <LinhaPendencia icone={Bot} titulo={titulo} tom={doAgente.some((c) => c.dueDate && c.dueDate < hoje) ? "critico" : "neutro"}
+      resumo={`${doAgente.length} ${doAgente.length === 1 ? "pedido" : "pedidos"} do agente`}>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
         {doAgente.map((c) => {
           const atrasado = c.dueDate && c.dueDate < hoje;
@@ -68,6 +60,6 @@ export default function CsAgentInbox({
           );
         })}
       </div>
-    </div>
+    </LinhaPendencia>
   );
 }

@@ -423,7 +423,7 @@ export default function ReunioesCliente(
               <p className="text-[10px] text-muted-foreground mb-1.5">Quem conduziu</p>
               <div className="flex flex-wrap gap-1.5">
                 {time.map((m) => (
-                  <button key={m.name} type="button"
+                  <button key={m.name} type="button" aria-pressed={lanc.responsavel === m.name}
                     onClick={() => setLanc({ ...lanc, responsavel: lanc.responsavel === m.name ? "" : m.name })}
                     className={`text-[11px] px-2 py-1 rounded-lg border transition-colors ${
                       lanc.responsavel === m.name
@@ -543,7 +543,7 @@ export default function ReunioesCliente(
             const chip = (m: { name: string }, comPapel: boolean) => {
               const dentro = colaboradores.includes(m.name);
               return (
-                <button key={m.name} type="button"
+                <button key={m.name} type="button" aria-pressed={dentro}
                   onClick={() => setColaboradores((c) => dentro ? c.filter((x) => x !== m.name) : [...c, m.name])}
                   className={`text-[11px] px-2 py-1 rounded-lg border transition-colors ${
                     dentro ? "bg-primary text-primary-foreground border-primary"

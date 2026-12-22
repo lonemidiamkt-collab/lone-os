@@ -105,7 +105,7 @@ export default function FechamentoMensal() {
         {/* O seletor de mês continua: um mês que falhou não prende a tela. */}
         <div className="flex flex-wrap gap-1">
           {meses.map((m) => (
-            <button key={m.valor} type="button" onClick={() => setMes(m.valor)}
+            <button key={m.valor} type="button" aria-pressed={mes === m.valor} onClick={() => setMes(m.valor)}
               className={`px-2 py-1 rounded-md text-[10px] font-medium transition-colors ${mes === m.valor ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground hover:text-foreground"}`}>
               {m.rotulo}{m.emAndamento ? " · em andamento" : ""}
             </button>
@@ -134,6 +134,7 @@ export default function FechamentoMensal() {
           {meses.map((m) => (
             <button
               key={m.valor}
+              aria-pressed={mes === m.valor}
               onClick={() => setMes(m.valor)}
               className={`px-2 py-1 rounded-md text-[10px] font-medium transition-colors ${
                 mes === m.valor ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground hover:text-foreground"

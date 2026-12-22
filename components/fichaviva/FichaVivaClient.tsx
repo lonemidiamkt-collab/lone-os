@@ -222,7 +222,7 @@ export default function FichaVivaClient({ token, scope }: { token: string; scope
           <div className="flex gap-1 bg-card border border-border rounded-xl p-1 w-fit">
             {([["crescimento", "01", "Meu Crescimento", <LineIcon key="i" size={13} />],
                ["raiox", "02", "Raio-X Comercial", <Sparkles key="i" size={13} />]] as [Sub, string, string, React.ReactNode][]).map(([id, num, label, icon]) => (
-              <button key={id} onClick={() => setSub(id)}
+              <button key={id} aria-pressed={sub === id} onClick={() => setSub(id)}
                 className={`flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-lg text-sm font-medium transition-colors ${sub === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                 <span className={`text-[10px] font-bold ${sub === id ? "opacity-70" : "opacity-50"}`}>{num}</span>{icon}{label}
               </button>

@@ -240,7 +240,8 @@ export default function NotificationToast() {
     for (const p of payloads) {
       const config = TYPE_CONFIG[p.type] ?? TYPE_CONFIG.system;
       const Icon = p.count > 1 ? Zap : config.icon;
-      // Mesmo contrato de antes: só o X marca como lida; sumir sozinho após 4s deixa no sino.
+      // Só o X marca como lida; sumir sozinho (4s, crítico 12s) deixa no sino. Dez/2026: o crítico ficava
+      // preso na tela, por cima do trabalho, em toda página.
       const fechar = (id: string | number) => {
         toast.dismiss(id);
         if (p.notificationId) markNotificationRead(p.notificationId);
@@ -301,7 +302,7 @@ export default function NotificationToast() {
             </button>
           </div>
         ),
-        { id: p.key, duration: p.isCritical ? Infinity : 4000 }
+        { id: p.key, duration: p.isCritical ? 12_000 : 4000 }
       );
     }
   }, [notifications, markNotificationRead, router, role, currentUser, vozLigada, clientes]);

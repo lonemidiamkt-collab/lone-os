@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/Header";
 import NewClientModal from "@/components/NewClientModal";
 import { useClientsStore } from "@/stores/useClientsStore";
+import LinhaPendencia, { BandejaPendencias } from "@/components/ui/LinhaPendencia";
 import CadastroIncompleto from "@/components/CadastroIncompleto";
 import ClientesDesativados from "@/components/ClientesDesativados";
 import { useRole } from "@/lib/context/RoleContext";
@@ -497,23 +498,15 @@ export default function ClientsPage() {
               <ClientesDesativados aba={abaLista} />
             )}
 
-            {/* A fila de quem está com a ficha pela metade. Fica antes dos pendentes porque é
-                trabalho de hoje, não de aprovação. */}
-            {abaLista === "ativos" && isAdmin && (
-              <div className="mb-4">
-                <CadastroIncompleto />
-              </div>
-            )}
-
-            {isAdmin && (drafts.length > 0 || draftsErro) && (
-              <Link href="/clients/pending"
-                className="flex items-center justify-between rounded-xl border border-lone-warning-border bg-lone-warning-bg px-4 py-3 text-sm text-lone-warning hover:opacity-90">
-                <span className="flex items-center gap-2">
-                  <Clock size={14} />
-                  {draftsErro ? "Não consegui contar os cadastros pendentes — abrir a fila" : `Cadastros pendentes (${drafts.length})`}
-                </span>
-                <span className="flex items-center gap-1 text-xs">Revisar <ExternalLink size={10} /></span>
-              </Link>
+            {/* Pendências de cadastro numa caixa só: aprovar quem chegou e completar a ficha de quem já está. */}
+            {isAdmin && (
+              <BandejaPendencias rotulo="Pendências de cadastro">
+                {(drafts.length > 0 || draftsErro) && (
+                  <LinhaPendencia icone={Clock} titulo="Cadastros para aprovar" href="/clients/pending"
+                    resumo={draftsErro ? "não consegui contar, abra a fila" : `${drafts.length} esperando`} />
+                )}
+                {abaLista === "ativos" && <CadastroIncompleto />}
+              </BandejaPendencias>
             )}
 
             {/* Filters + Add Button — a linha quebra; a busca nunca encolhe abaixo de 240px (com o filtro

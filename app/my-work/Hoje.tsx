@@ -5,9 +5,9 @@ import { tarefaEhDe, responsaveisDaTela } from "@/lib/tarefas/dono";
 import { useMemo, useState, useEffect } from "react";
 import { linkDoCard } from "@/lib/notificacoes/destino";
 import {
-  Inbox, Check, Clock, AlertTriangle, FileText, Palette,
-  TrendingUp, Instagram, ChevronRight, CheckCircle, Filter,
-  Eye, Bell,
+  Inbox, Check, Clock, FileText, Palette,
+  ChevronRight, CheckCircle,
+  Eye,
   CalendarClock, History, ChevronDown,
 } from "lucide-react";
 import { chamar } from "@/lib/api/chamar";
@@ -23,7 +23,6 @@ import ErroCargaCards from "@/components/conteudo/ErroCargaCards";
 import ErroCargaTarefas from "@/components/tarefas/ErroCargaTarefas";
 import { useConcluirTarefa } from "@/components/tarefas/useConcluirTarefa";
 import { useOperationalStore, selectTarefasProntas } from "@/stores/useOperationalStore";
-import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { useRole } from "@/lib/context/RoleContext";
 import { getPriorityColor, getPriorityLabel, formatTimeSpent, getLiveTimeSpentMs, todaySP, spDateStr } from "@/lib/utils";
 import Link from "next/link";
@@ -49,8 +48,6 @@ export default function Hoje() {
   const clients = useClientsStore((s) => s.clients);
   const clientesCarregados = useClientsStore((s) => s.initialized);
   const clientesErro = useClientsStore((s) => s.erro);
-  const notifications = useNotificationsStore((s) => s.notifications);
-  const markNotificationRead = useNotificationsStore((s) => s.markRead);
   const { role, currentUser } = useRole();
   const [filter, setFilter] = useState<FilterType>("all");
   // Reuniões marcadas com cliente. Não vêm do store (que não conhece `meetings`) e sim da rota,
@@ -163,12 +160,6 @@ export default function Hoje() {
     [contentCards, isAdmin, currentUser]
   );
 
-  // Unread notifications
-  const unreadNotifs = useMemo(() =>
-    notifications.filter((n) => !n.read).slice(0, 5),
-    [notifications]
-  );
-
   const artesDoDesigner = agendaArte ? agendaArte.total : 0;
   const totalItems = ehDesigner
     ? myTasks.length + artesDoDesigner + reunioes.length
@@ -199,7 +190,7 @@ export default function Hoje() {
       <ErroCargaCards variante="faixa" />
       <ErroCargaTarefas variante="faixa" />
       {/* Filtros com contagem */}
-      <div className={`grid grid-cols-2 gap-3 ${ehDesigner ? "lg:grid-cols-4" : "lg:grid-cols-5"}`}>
+      <div className={`grid grid-cols-2 gap-3 ${ehDesigner ? "lg:grid-cols-4" : "lg:grid-cols-6"}`}>
         {FILTERS.map((f) => {
           const Icon = f.icon;
           const active = filter === f.key;
@@ -223,7 +214,7 @@ export default function Hoje() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-6">
+      <div>
         {/* Main content */}
         <div className="space-y-4">
           {/* A FILA DE ARTE DO DESIGNER — primeiro: é o trabalho dele o dia todo. */}
@@ -404,57 +395,6 @@ export default function Hoje() {
           )}
         </div>
 
-        {/* Sidebar — Recent notifications */}
-        <div className="space-y-4">
-          <div className="card">
-            <h3 className="font-semibold text-foreground text-sm mb-3 flex items-center gap-2">
-              <Bell size={14} className="text-primary" />
-              Notificações Recentes
-            </h3>
-            {unreadNotifs.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Nenhuma notificação não lida.</p>
-            ) : (
-              <div className="space-y-2">
-                {unreadNotifs.map((n) => (
-                  <button
-                    key={n.id}
-                    onClick={() => markNotificationRead(n.id)}
-                    className="w-full text-left p-2.5 rounded-lg bg-primary/[0.03] border border-primary/10 hover:border-primary/30 transition-all"
-                  >
-                    <p className="text-[11px] font-medium text-foreground leading-tight">{n.title}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Quick links */}
-          <div className="card">
-            <h3 className="font-semibold text-foreground text-sm mb-3">Acesso Rápido</h3>
-            <div className="space-y-1">
-              {[
-                { href: "/my-work?view=agenda", label: "Agenda", icon: Clock },
-                { href: "/social", label: "Social Media", icon: Instagram },
-                { href: "/traffic", label: "Tráfego Pago", icon: TrendingUp },
-                { href: "/design", label: "Designer", icon: Palette },
-              ].map((link) => {
-                const Icon = link.icon;
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all"
-                  >
-                    <Icon size={13} />
-                    {link.label}
-                    <ChevronRight size={11} className="ml-auto" />
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

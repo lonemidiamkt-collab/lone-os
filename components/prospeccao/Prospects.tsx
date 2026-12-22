@@ -69,7 +69,7 @@ export default function Prospects({ abrir, versao, filtroInicial, limparFiltro }
       )}
       <div className="flex flex-wrap gap-1">
         {GRUPOS.map((g, i) => (
-          <button key={g.rotulo} onClick={() => setGrupo(i)} className={`rounded-lg px-3 py-1.5 text-lone-body ${grupo === i ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{g.rotulo}</button>
+          <button key={g.rotulo} aria-pressed={grupo === i} onClick={() => setGrupo(i)} className={`rounded-lg px-3 py-1.5 text-lone-body ${grupo === i ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{g.rotulo}</button>
         ))}
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">

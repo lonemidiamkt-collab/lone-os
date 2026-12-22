@@ -6,12 +6,13 @@
 // (store → /api/content-cards/create), com chave de idempotência para o clique repetido.
 
 import { useMemo, useRef, useState } from "react";
-import { CalendarPlus, CalendarX2, ChevronDown, ChevronRight, Loader } from "lucide-react";
+import { CalendarPlus, CalendarX2, Loader } from "lucide-react";
 import { toast } from "sonner";
 import { useContentStore } from "@/stores/useContentStore";
 import { useRole } from "@/lib/context/RoleContext";
 import { chaveDoEnvio, novoFormulario } from "@/lib/conteudo/chave-envio";
-import { cn, todaySP } from "@/lib/utils";
+import { todaySP } from "@/lib/utils";
+import LinhaPendencia from "@/components/ui/LinhaPendencia";
 import { socialDoCard } from "@/lib/conteudo/dono-social";
 import { statusDaEtapa } from "@/lib/conteudo/etapas";
 import {
@@ -22,7 +23,6 @@ import type { Client, ContentCard } from "@/lib/types";
 export default function LacunasDePauta({ clientes, cards }: { clientes: Client[]; cards: ContentCard[] }) {
   const addContentCard = useContentStore((s) => s.addContentCard);
   const { currentUser, role } = useRole();
-  const [aberto, setAberto] = useState(false);
   const [criando, setCriando] = useState<Set<string>>(new Set());
   /** Chave do envio de cada lacuna, até ter resposta: a fixa (cliente + data) dizia "criado" meia hora depois sem criar. */
   const envios = useRef(new Map<string, string>());
@@ -75,21 +75,13 @@ export default function LacunasDePauta({ clientes, cards }: { clientes: Client[]
   };
 
   return (
-    <section aria-label="Lacunas de pauta" className="mb-4 rounded-xl border border-border bg-card">
-      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}
-        className="w-full flex items-center gap-2 px-4 py-3 text-left">
-        {aberto ? <ChevronDown size={14} className="text-muted-foreground" aria-hidden="true" /> : <ChevronRight size={14} className="text-muted-foreground" aria-hidden="true" />}
-        <CalendarX2 size={14} className={total > 0 ? "text-lone-warning" : "text-lone-success"} aria-hidden="true" />
-        <span className="text-sm font-medium text-foreground">Lacunas de pauta</span>
-        <span className="text-xs text-muted-foreground">próximas {SEMANAS_DE_LACUNA} semanas</span>
-        <span className={cn("ml-auto text-[11px] px-2 py-0.5 rounded-md border font-medium tabular-nums",
-          total > 0 ? "bg-lone-warning-bg text-lone-warning border-lone-warning-border" : "bg-lone-success-bg text-lone-success border-lone-success-border")}>
-          {total > 0 ? `${total} dia${total > 1 ? "s" : ""} sem post · ${lista.length} cliente${lista.length > 1 ? "s" : ""}` : "Tudo planejado"}
-        </span>
-      </button>
-
-      {aberto && (
-        <div className="px-4 pb-4 space-y-2">
+    <LinhaPendencia
+      icone={CalendarX2}
+      titulo={`Lacunas de pauta (${SEMANAS_DE_LACUNA} semanas)`}
+      tom={total > 0 ? "atencao" : "ok"}
+      resumo={total > 0 ? `${total} dia${total > 1 ? "s" : ""} sem post · ${lista.length} cliente${lista.length > 1 ? "s" : ""}` : "tudo planejado"}
+    >
+        <div className="space-y-2">
           <p className="text-[11px] text-muted-foreground">
             Dias de post (seg/qua/sex) sem card, na cadência contratada de cada cliente. Post em outro dia da semana conta para a cadência.
           </p>
@@ -126,7 +118,6 @@ export default function LacunasDePauta({ clientes, cards }: { clientes: Client[]
             </div>
           ))}
         </div>
-      )}
-    </section>
+    </LinhaPendencia>
   );
 }

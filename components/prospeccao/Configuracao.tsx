@@ -215,7 +215,7 @@ export default function Configuracao({ onChange, googleStatus }: { onChange: () 
                   <span className="text-lone-body font-medium text-foreground">{TEMPLATE_ROTULOS[k] ?? k}</span>
                   <div className="flex gap-1">
                     {(["diretriz", "fixo"] as const).map((m) => (
-                      <button key={m} onClick={() => t.modo !== m && salvarT({ modo: m }, m === "diretriz" ? "Modo: diretriz para IA" : "Modo: texto fixo")} className={`rounded-md px-2 py-1 text-lone-caption ${t.modo === m ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{m === "diretriz" ? "Diretriz para IA" : "Texto fixo"}</button>
+                      <button key={m} aria-pressed={t.modo === m} onClick={() => t.modo !== m && salvarT({ modo: m }, m === "diretriz" ? "Modo: diretriz para IA" : "Modo: texto fixo")} className={`rounded-md px-2 py-1 text-lone-caption ${t.modo === m ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{m === "diretriz" ? "Diretriz para IA" : "Texto fixo"}</button>
                     ))}
                   </div>
                 </div>

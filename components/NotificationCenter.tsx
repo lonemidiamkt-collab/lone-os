@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useNotificationsStore } from "@/stores/useNotificationsStore";
 import { idsNaoLidos, textoMarcadas } from "@/lib/notificacoes/lidas";
 import { useClientsStore } from "@/stores/useClientsStore";
+import MonthObservancesAlert from "@/components/MonthObservancesAlert";
 import { useContentStore } from "@/stores/useContentStore";
 import { destinoDaNotificacao } from "@/lib/notificacoes/destino";
 import { useRole, type UserProfile } from "@/lib/context/RoleContext";
@@ -234,6 +235,7 @@ export default function NotificationCenter({ filtro: filtroDeAvisos }: {
   const desmarcarLidas = useNotificationsStore((s) => s.desmarcarLidas);
   const [marcandoTodas, setMarcandoTodas] = useState(false);
   const clientes = useClientsStore((s) => s.clients);
+  const cidades = useMemo(() => clientes.map((c) => c.enderecoCidade ?? "").filter(Boolean), [clientes]);
   const cards = useContentStore((s) => s.contentCards);
   const demandas = useContentStore((s) => s.designRequests);
   const { profiles, role, currentUser } = useRole();
@@ -657,6 +659,11 @@ export default function NotificationCenter({ filtro: filtroDeAvisos }: {
                   </div>
                 ))}
               </div>
+
+              {/* As datas moram aqui e na Agenda (dez/2026); saíram do topo das outras telas. */}
+              <footer className="border-t border-border px-4 py-3 empty:hidden">
+                <MonthObservancesAlert proximosDias={21} cidades={cidades} />
+              </footer>
             </motion.section>
           </>
         )}
