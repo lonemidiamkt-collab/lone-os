@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { CalendarCheck, Check, Eye, MessageCircle, ShieldCheck, Undo2, type LucideIcon } from "lucide-react";
-import SignedImage from "@/components/shared/SignedImage";
+import ArteDoCard from "@/components/conteudo/ArteDoCard";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { rotuloDoStatus } from "@/lib/conteudo/etapas";
@@ -77,22 +77,18 @@ export default function FilaDoDia({ filas, agoraMs, onAbrir, onConfirmar }: {
         {atual.itens.length === 0 ? (
           <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><Check size={15} className="text-lone-success" aria-hidden /> {info.vazio}</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
             {visiveis.map((it) => {
               const d = detalhe(it, atual.id, agoraMs);
               return (
-                <li key={it.card.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <button type="button" onClick={() => onAbrir(it.card)} aria-label={`Abrir ${it.card.title}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-muted-foreground">
-                      {it.card.imageUrl ? <SignedImage src={it.card.imageUrl} alt="" className="h-full w-full object-cover" /> : "Sem arte"}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium text-foreground">{it.card.title}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{[it.card.clientName, it.card.format, it.card.dueDate && `post ${ddmm(it.card.dueDate)}`].filter(Boolean).join(" · ")}</span>
-                    </span>
+                <li key={it.card.id} className="flex min-w-0 flex-col gap-2">
+                  <button type="button" onClick={() => onAbrir(it.card)} aria-label={`Abrir ${it.card.title}`} className="min-w-0 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <ArteDoCard card={it.card} className="aspect-square" />
+                    <span className="mt-2 block truncate text-[13px] font-medium text-foreground">{it.card.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{[it.card.clientName, it.card.dueDate && ddmm(it.card.dueDate)].filter(Boolean).join(" · ")}</span>
+                    <span title={d.texto} className={cn("block truncate text-xs tabular-nums", d.alerta ? "text-lone-warning" : "text-muted-foreground")}>{d.texto}</span>
                   </button>
-                  <span className={cn("hidden max-w-[260px] truncate text-xs tabular-nums sm:block", d.alerta ? "text-lone-warning" : "text-muted-foreground")}>{d.texto}</span>
-                  <Button size="sm" variant="outline" onClick={() => (atual.id === "confirmar" ? onConfirmar : onAbrir)(it.card)}>{info.acao}</Button>
+                  <Button size="sm" variant="outline" className="mt-auto w-full" onClick={() => (atual.id === "confirmar" ? onConfirmar : onAbrir)(it.card)}>{info.acao}</Button>
                 </li>
               );
             })}

@@ -8,6 +8,7 @@ import {
   AlertTriangle, Calendar, Check, ChevronDown, Clock, Download, FileWarning, ImageIcon, MoreHorizontal, Palette, Play,
   RotateCcw, Undo2, Upload, Zap,
 } from "lucide-react";
+import ArteDoCard from "@/components/conteudo/ArteDoCard";
 import SignedImage from "@/components/shared/SignedImage";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -116,7 +117,7 @@ export default function CartaoProducao({ item: it, hoje, papel, compacto, denso,
   contatoCliente?: string | null;
   /** Nas colunas de cliente/designer: miniatura menor, sem prioridade. */
   compacto?: boolean;
-  /** Quadro do social: uma linha com miniatura, para caber mais card por tela. */
+  /** Quadro do social: a arte inteira em cima e o resto enxuto; sem arte, o card fica baixo. */
   denso?: boolean;
   mostrarCliente?: boolean;
   emRisco?: boolean;
@@ -161,11 +162,8 @@ export default function CartaoProducao({ item: it, hoje, papel, compacto, denso,
         aria-label={`${card.title} — ${card.clientName}`}
         className="cursor-pointer rounded-lg border border-border bg-card p-2 outline-none transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="flex gap-2.5">
-          <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
-            {card.imageUrl ? <SignedImage src={card.imageUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={15} aria-hidden="true" />}
-            {(card.cardAttachments?.length ?? 0) > 1 && <span className="absolute bottom-0.5 right-0.5 rounded bg-overlay px-1 text-[9px] font-medium text-overlay-foreground">{card.cardAttachments!.length}</span>}
-          </span>
+        <ArteDoCard card={card} className="aspect-square" faixa />
+        <div className="mt-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-1">
               <p className="line-clamp-2 flex-1 text-[13px] font-medium leading-snug text-foreground">{card.title}</p>

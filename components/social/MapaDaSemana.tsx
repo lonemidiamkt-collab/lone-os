@@ -5,8 +5,8 @@
 // lista "Lacunas de pauta". Regras em lib/conteudo/semana-social.ts.
 
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, ImageIcon, Loader, Plus } from "lucide-react";
-import SignedImage from "@/components/shared/SignedImage";
+import { Check, ChevronLeft, ChevronRight, Loader, Plus } from "lucide-react";
+import ArteDoCard from "@/components/conteudo/ArteDoCard";
 import { useCriarLacuna } from "@/components/social/useCriarLacuna";
 import { cn } from "@/lib/utils";
 import { corDoStatus, rotuloCompleto } from "@/lib/conteudo/etapas";
@@ -127,11 +127,9 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                     <div key={d.data} className={cn("min-w-0 space-y-1 p-1.5", d.data === hoje && "bg-accent/40", i > 4 && "bg-muted/20")}>
                       {d.cards.map((c) => (
                         <button key={c.id} type="button" onClick={() => onAbrir(c)} title={`${c.title} · ${rotuloCompleto(c.status)}`}
-                          className="flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-border bg-background/40 p-1 text-left outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
-                          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground", i > 4 && "hidden")}>
-                            {c.imageUrl ? <SignedImage src={c.imageUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={12} aria-hidden />}
-                          </span>
-                          <span className="min-w-0 flex-1">
+                          className="block w-full min-w-0 rounded-lg border border-border bg-background/40 p-1 text-left outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring">
+                          <ArteDoCard card={c} className="h-28" faixa miudo />
+                          <span className="mt-1 block min-w-0 px-0.5">
                             <span className="block truncate text-[11px] font-medium text-foreground">{c.title}</span>
                             <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                               <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", corDoStatus(c.status))} aria-hidden />

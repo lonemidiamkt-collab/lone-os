@@ -1025,8 +1025,8 @@ function ApprovalQueueTab({
               return (
                 <div key={card.id} className="flex flex-wrap items-center gap-3 bg-muted/50 border border-border rounded-lg px-4 py-3">
                   <button type="button" onClick={() => onAbrir(card)} aria-label={`Abrir ${card.title}`} className="flex flex-1 basis-48 min-w-0 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-muted-foreground">
-                      {arte ? <SignedImage src={arte} alt="" className="h-full w-full object-cover" /> : card.designerDeliveredAt ? "Ver no card" : "Sem arte"}
+                    <span className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-muted-foreground">
+                      {arte ? <SignedImage src={arte} alt="" className="h-full w-full object-contain" /> : card.designerDeliveredAt ? "Ver no card" : "Sem arte"}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-foreground">{card.title}</span>
