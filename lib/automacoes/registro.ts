@@ -439,7 +439,7 @@ export const AUTOMACOES: Automacao[] = [
     familia: "Dados e sync", destino: "sistema", cron: "15 * * * *", agendaBRT: "de hora em hora, aos 15 min", maxSilencioHoras: 3, ensaio: "dry=1",
   }),
   ep("programador-vigia", {
-    nome: "Vigia do Programador", descricao: "Confere se a fila do Programador (os posts que o Lone OS publica sozinho no Facebook e no Instagram) está rodando. Se parou com post para sair, avisa a gestão no sininho e no grupo interno, uma vez por hora. Também avisa o social quando um post programado precisa ser reconfirmado porque a arte ou a legenda do card mudou. Não publica nada.",
+    nome: "Vigia do Programador", descricao: "Confere se a fila do Programador (os posts que o Lone OS publica sozinho no Facebook e no Instagram) está rodando. Se parou com post para sair, avisa a gestão no sininho e no grupo interno, uma vez por hora. Também avisa o social quando um post programado precisa ser reconfirmado porque a arte ou a legenda do card mudou, e, nos clientes com “pré-programar ao aprovar” ligado, deixa sugerida a programação do card que o cliente aprovou. Não publica nada: sugerido só sai depois que o social confirma.",
     familia: "Dados e sync", destino: "sistema", cron: "*/5 * * * *", agendaBRT: "a cada 5 min", maxSilencioHoras: 2, ensaio: "dry=1",
   }),
   ep("sync-posts", {

@@ -218,7 +218,8 @@ export interface PedidoProgramar {
   quem: string;
   papel: string | null;
   motivoSemAprovacao?: string | null;
-  origem?: "manual" | "lote";
+  /** pre_programado: criado pela automação quando o cliente aprova; entra como "sugerido" e só sai depois de confirmado. */
+  origem?: "manual" | "lote" | "pre_programado";
   agora?: number;
 }
 
@@ -282,7 +283,7 @@ export async function programar(p: PedidoProgramar, confirmar: boolean): Promise
     destino: d,
     conta_id: post.contas[d] as string,
     publicar_em: new Date(p.publicarEm).toISOString(),
-    estado: "programado" as const,
+    estado: p.origem === "pre_programado" ? ("sugerido" as const) : ("programado" as const),
     origem: p.origem ?? "manual",
     foto,
     foto_hash: hashDaFoto(foto, d, post.contas[d] as string),
@@ -299,7 +300,7 @@ export async function programar(p: PedidoProgramar, confirmar: boolean): Promise
     return { ok: false, status: 500, erro: `Não consegui programar (${error.message}). Nada foi programado.` };
   }
 
-  await registrar("programar", p.operationId, p.quem, p.cardId, null, {
+  await registrar(p.origem === "pre_programado" ? "sugerir" : "programar", p.operationId, p.quem, p.cardId, null, {
     destinos,
     publicar_em: linhas[0].publicar_em,
     artes: congelado.artes.length,
@@ -307,8 +308,9 @@ export async function programar(p: PedidoProgramar, confirmar: boolean): Promise
   });
 
   // Programado = Agendado no quadro. Só anda para a frente: card que já está em Agendado fica.
+  // Sugerido ainda não é programado: o card só anda quando alguém confirmar.
   let aviso: string | null = null;
-  if (post.etapa === "com_cliente") {
+  if (post.etapa === "com_cliente" && p.origem !== "pre_programado") {
     const t = await trocarEtapa(p.cardId, statusDaEtapa("agendado"), { quem: p.quem, soDe: ["com_cliente"] }).catch((e) => ({
       ok: false as const,
       erro: e instanceof Error ? e.message : "erro",
@@ -429,5 +431,10 @@ export async function reconfirmar(p: { cardId: string; quem: string; papel: stri
     if (error) return { ok: false as const, status: 500, erro: `Não consegui reconfirmar (${error.message}).` };
   }
   await registrar("reconfirmar", p.operationId, p.quem, p.cardId, alvo.map((x) => x.foto_hash), { legenda: post.legenda.slice(0, 80), artes: congelado.artes.length });
+  // Confirmar um sugerido é programar: o card vai para Agendado, como no programar à mão.
+  if (post.etapa === "com_cliente") {
+    const t = await trocarEtapa(p.cardId, statusDaEtapa("agendado"), { quem: p.quem, soDe: ["com_cliente"] }).catch((e) => ({ ok: false as const, erro: e instanceof Error ? e.message : "erro" }));
+    if (!t.ok) return { ok: true as const, aviso: `Confirmado, mas o card não foi para Agendado: ${"erro" in t ? t.erro : ""} Mova à mão.` };
+  }
   return { ok: true as const };
 }

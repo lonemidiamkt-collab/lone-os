@@ -73,6 +73,8 @@ CREATE TABLE IF NOT EXISTS public.client_padroes_post (
   destinos       text[] NOT NULL DEFAULT '{instagram,facebook}',
   hashtags_fixas text,
   pre_programar  boolean NOT NULL DEFAULT false,
+  -- Desde quando: só card aprovado depois disto vira sugestão (o de antes pode estar no mLabs).
+  pre_programar_desde timestamptz,
   atualizado_por text,
   atualizado_em  timestamptz NOT NULL DEFAULT now()
 );
@@ -114,6 +116,7 @@ GRANT EXECUTE ON FUNCTION public.programador_reservar(integer) TO service_role;
 
 ALTER TABLE public.publicacoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.programador_pausas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.client_padroes_post ADD COLUMN IF NOT EXISTS pre_programar_desde timestamptz;
 ALTER TABLE public.client_padroes_post ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.programador_estado ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.publicacoes, public.programador_pausas, public.client_padroes_post, public.programador_estado

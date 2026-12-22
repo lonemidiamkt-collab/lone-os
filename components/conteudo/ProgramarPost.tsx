@@ -246,6 +246,7 @@ function Programadas({ cardId, lista, aoMudar }: { cardId: string; lista: Public
   const pendentes = lista.filter((p) => p.estado !== "no_ar" && p.estado !== "cancelado");
   const mexivel = pendentes.length > 0 && pendentes.every((p) => ["sugerido", "programado", "precisa_reconfirmar", "segurado", "preparando", "falhou"].includes(p.estado));
   const reconfirmavel = pendentes.some((p) => p.estado === "precisa_reconfirmar" || p.estado === "sugerido");
+  const soSugerido = pendentes.length > 0 && pendentes.every((p) => p.estado === "sugerido");
   const saiAgora = pendentes.length > 0 && pendentes.every((p) => p.estado === "segurado" || p.estado === "falhou");
   const [confirmandoAgora, setConfirmandoAgora] = useState(false);
 
@@ -256,6 +257,7 @@ function Programadas({ cardId, lista, aoMudar }: { cardId: string; lista: Public
     setOcupado(false);
     if (!r.ok) { setErro(r.dados.error as string); return; }
     toast.success(sucesso);
+    if (typeof r.dados.aviso === "string") toast.warning(r.dados.aviso);
     setEditando(false);
     setConfirmandoCancelar(false);
     setConfirmandoAgora(false);
@@ -319,8 +321,8 @@ function Programadas({ cardId, lista, aoMudar }: { cardId: string; lista: Public
             </button>
           )}
           {reconfirmavel && (
-            <button type="button" className={botaoForte} disabled={ocupado} onClick={() => void agir({ acao: "reconfirmar" }, "Confirmado com a arte e a legenda de agora.")}>
-              {ocupado ? <Loader size={13} className="animate-spin" /> : <RotateCcw size={13} />} Confirmar com o card de agora
+            <button type="button" className={botaoForte} disabled={ocupado} onClick={() => void agir({ acao: "reconfirmar" }, soSugerido ? "Programação confirmada. Sai na hora marcada." : "Confirmado com a arte e a legenda de agora.")}>
+              {ocupado ? <Loader size={13} className="animate-spin" /> : soSugerido ? <CheckCircle2 size={13} /> : <RotateCcw size={13} />} {soSugerido ? "Confirmar programação" : "Confirmar com o card de agora"}
             </button>
           )}
           <button type="button" className={botao} disabled={ocupado} onClick={() => setEditando(true)}><CalendarClock size={13} /> Reprogramar</button>

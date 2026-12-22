@@ -7,14 +7,15 @@
 // vê uma linha com a última rodada e o botão de pausar tudo.
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, Loader, Pause, Play } from "lucide-react";
+import { AlertTriangle, CalendarClock, Loader, Pause, Play, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { isoParaSaoPaulo, type Destino, type EstadoPublicacao } from "@/lib/conteudo/programador";
 
 interface Pausa { id: string; clientId: string | null; cliente: string | null; motivo: string; causa: string; automatica: boolean; pausadoPor: string; pausadoEm: string }
 interface Pendente { id: string; cardId: string; titulo: string; clientId: string; cliente: string; destino: Destino; estado: EstadoPublicacao; publicarEm: string; motivo: string | null }
-interface Leitura { ligado: boolean; gestao: boolean; semTabela: boolean; pausas: Pausa[]; pendentes: Pendente[]; batida: { ultimaRodada: string | null; ultimoOk: boolean | null } | null }
+interface PreProgramar { clientId: string; cliente: string; desde: string | null }
+interface Leitura { ligado: boolean; gestao: boolean; semTabela: boolean; pausas: Pausa[]; pendentes: Pendente[]; batida: { ultimaRodada: string | null; ultimoOk: boolean | null } | null; preProgramar?: PreProgramar[] }
 
 const NOME: Record<Destino, string> = { instagram: "Instagram", facebook: "Facebook" };
 const ESTADO: Partial<Record<EstadoPublicacao, string>> = {
@@ -37,7 +38,7 @@ export default function PainelProgramador({ clientes, onAbrirCard }: { clientes:
   const [erro, setErro] = useState<string | null>(null);
   const [oculto, setOculto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [pausando, setPausando] = useState<null | "geral" | "cliente">(null);
+  const [pausando, setPausando] = useState<null | "geral" | "cliente" | "pre">(null);
   const [motivo, setMotivo] = useState("");
   const [clienteId, setClienteId] = useState("");
   const [agora, setAgora] = useState(() => Date.now());
@@ -112,10 +113,41 @@ export default function PainelProgramador({ clientes, onAbrirCard }: { clientes:
         <div className="ml-auto flex gap-2">
           {!pausando && <button type="button" className={botao} disabled={ocupado} onClick={() => setPausando("cliente")}><Pause size={13} /> Pausar um cliente</button>}
           {!pausando && leitura.gestao && !geral && <button type="button" className={botao} disabled={ocupado} onClick={() => setPausando("geral")}><Pause size={13} /> Pausar tudo</button>}
+          {!pausando && leitura.gestao && <button type="button" className={botao} disabled={ocupado} onClick={() => setPausando("pre")}><Sparkles size={13} /> Pré-programar ao aprovar</button>}
         </div>
       </div>
 
-      {pausando && (
+      {pausando === "pre" && (
+        <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
+          <p className="text-muted-foreground">
+            Para os clientes ligados aqui, cada card que o cliente aprovar daqui para a frente já fica <span className="text-foreground">sugerido</span> na data de postagem do card. Sugerido não sai sozinho: o social confere no card e confirma. Card aprovado antes de ligar fica de fora (pode estar no mLabs).
+          </p>
+          {(leitura.preProgramar ?? []).length > 0 && (
+            <ul className="space-y-1">
+              {(leitura.preProgramar ?? []).map((p) => (
+                <li key={p.clientId} className="flex items-center gap-2">
+                  <Sparkles size={12} className="text-primary" aria-hidden="true" />
+                  <span className="text-foreground">{p.cliente}</span>
+                  {p.desde && <span className="text-muted-foreground">desde {quando(p.desde)}</span>}
+                  <button type="button" className={`${botao} ml-auto`} disabled={ocupado} onClick={() => void enviar({ acao: "pre_programar", clientId: p.clientId, ligar: false }, () => "Pré-programação desligada. O que já foi sugerido continua no card.")}>Desligar</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <select className={campo} value={clienteId} onChange={(e) => setClienteId(e.target.value)} aria-label="Cliente para pré-programar">
+              <option value="">Cliente…</option>
+              {clientes.filter((c) => !(leitura.preProgramar ?? []).some((p) => p.clientId === c.id)).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+            <button type="button" className={botao} disabled={ocupado || !clienteId} onClick={() => void enviar({ acao: "pre_programar", clientId: clienteId, ligar: true }, () => "Ligado. O próximo card aprovado deste cliente já fica sugerido.")}>
+              {ocupado ? <Loader size={13} className="animate-spin" /> : <Sparkles size={13} />} Ligar para este cliente
+            </button>
+            <button type="button" className={botao} disabled={ocupado} onClick={() => setPausando(null)}>Fechar</button>
+          </div>
+        </div>
+      )}
+
+      {pausando && pausando !== "pre" && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {pausando === "cliente" && (
             <select className={campo} value={clienteId} onChange={(e) => setClienteId(e.target.value)} aria-label="Cliente">

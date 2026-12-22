@@ -7,7 +7,7 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isoParaSaoPaulo, type Destino } from "./programador";
 
-export type Evento = "falhou" | "segurado" | "reconfirmar" | "atrasado" | "pausa_token" | "pausa_cliente" | "fila_parada";
+export type Evento = "falhou" | "segurado" | "reconfirmar" | "atrasado" | "pausa_token" | "pausa_cliente" | "fila_parada" | "sugerido";
 
 const NOME: Record<Destino, string> = { instagram: "Instagram", facebook: "Facebook" };
 
@@ -35,6 +35,8 @@ export function textoDoAviso(evento: Evento, d: DadosDoAviso): { title: string; 
       return { title: `Post saiu atrasado: ${d.cliente}`, body: `O post${quando}${onde} saiu com atraso.${detalhe}`, grave: false, whatsapp: false };
     case "pausa_token":
       return { title: "Programador pausado: acesso da Meta caiu", body: `Nenhum post sai até alguém reconectar a Meta e retomar.${detalhe}`, grave: true, whatsapp: true };
+    case "sugerido":
+      return { title: `Post pré-programado: ${d.cliente}`, body: `O cliente aprovou e o post ficou sugerido para${quando || " a data do card"}. Confira no card e confirme: sem confirmar, não sai.`, grave: false, whatsapp: false };
     case "fila_parada":
       return { title: "Programador parado: a fila não está rodando", body: `Há posts para sair e a fila do Programador não roda há alguns minutos. Confira o worker no servidor.${detalhe}`, grave: true, whatsapp: true };
     case "pausa_cliente":

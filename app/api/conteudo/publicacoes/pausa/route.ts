@@ -3,6 +3,7 @@
 // GET  → pausas abertas, posts parados esperando gente e a última rodada da fila.
 // POST { acao: "pausar", clientId?, motivo, operationId }  — sem clientId = pausa geral (só gestão)
 // POST { acao: "retomar", pausaId, operationId }            — geral só a gestão; segurados continuam segurados
+// POST { acao: "pre_programar", clientId, ligar, operationId } — só a gestão; vale para o que for aprovado depois
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole, type Papel } from "@/lib/api/require-role";
 import { nomeDoMembro } from "@/lib/conteudo/producao-server";
 import { OPERACAO_RE, programadorLigado } from "@/lib/conteudo/programador-server";
-import { lerPainel, pausar, retomar } from "@/lib/conteudo/programador-pausas";
+import { lerPainel, lerPreProgramar, pausar, retomar, trocarPreProgramar } from "@/lib/conteudo/programador-pausas";
 
 const QUEM_USA: Papel[] = ["admin", "manager", "social"];
 const ehGestao = (p: string | null) => p === "admin" || p === "manager";
@@ -30,9 +31,10 @@ async function portao(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const g = await portao(req);
   if (g instanceof NextResponse) return g;
-  const r = await lerPainel();
+  const [r, pre] = await Promise.all([lerPainel(), lerPreProgramar()]);
   if (!r.ok) return NextResponse.json({ error: r.erro }, { status: r.status });
-  return NextResponse.json({ ligado: g.ligado, gestao: ehGestao(g.papel), ...r.painel });
+  if (!pre.ok) return NextResponse.json({ error: pre.erro }, { status: pre.status });
+  return NextResponse.json({ ligado: g.ligado, gestao: ehGestao(g.papel), ...r.painel, preProgramar: pre.lista });
 }
 
 export async function POST(req: NextRequest) {
@@ -54,6 +56,13 @@ export async function POST(req: NextRequest) {
     const pausaId = String(body.pausaId ?? "");
     if (!UUID_RE.test(pausaId)) return NextResponse.json({ error: "Pausa inválida." }, { status: 400 });
     const r = await retomar({ pausaId, quem, papel: g.papel, operationId });
+    return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.erro }, { status: r.status });
+  }
+
+  if (body?.acao === "pre_programar") {
+    const clientId = String(body.clientId ?? "");
+    if (!UUID_RE.test(clientId)) return NextResponse.json({ error: "Cliente inválido." }, { status: 400 });
+    const r = await trocarPreProgramar({ clientId, ligar: body.ligar === true, quem, papel: g.papel, operationId });
     return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.erro }, { status: r.status });
   }
 

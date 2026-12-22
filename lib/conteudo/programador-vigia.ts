@@ -3,10 +3,11 @@
 // A rodada roda dentro do worker a cada minuto. Se o worker parar, nada publica e ninguém fica sabendo: o vigia,
 // chamado pelo crontab a cada 5 minutos, olha a batida de vida e avisa. Também avisa os posts que o card mudou
 // depois de programar (a marca vem do gatilho do banco, que não manda aviso) com a mesma chave da rodada: o mesmo
-// post nunca é avisado duas vezes.
+// post nunca é avisado duas vezes. E cria as sugestões de quem aprovou (lib/conteudo/programador-sugerir.ts).
 
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { avisar } from "./programador-avisos";
+import { sugerirAprovados, type ResultadoSugerir } from "./programador-sugerir";
 
 export const PARADA_MIN = 5;
 const JANELA_MIN = 15;
@@ -20,6 +21,8 @@ export interface ResultadoVigia {
   esperando: number;
   reconfirmar: number;
   avisados: number;
+  /** Pré-programação dos cards que o cliente aprovou (clientes com a chave ligada). */
+  sugestoes?: ResultadoSugerir;
 }
 
 export async function vigiar(op: { agora?: number; ensaio?: boolean } = {}): Promise<ResultadoVigia> {
@@ -41,7 +44,7 @@ export async function vigiar(op: { agora?: number; ensaio?: boolean } = {}): Pro
   const ultima = estado.data?.ultima_rodada ? Date.parse(estado.data.ultima_rodada as string) : null;
   r.parada = r.esperando > 0 && (ultima === null || agora - ultima > PARADA_MIN * 60_000);
   r.reconfirmar = rec.data?.length ?? 0;
-  if (op.ensaio) return r;
+  if (op.ensaio) return { ...r, sugestoes: await sugerirAprovados({ agora, ensaio: true }) };
 
   if (r.parada) {
     const desde = ultima ? ` Última rodada: ${new Date(ultima).toISOString().slice(11, 16)} UTC.` : " A fila nunca rodou.";
@@ -52,5 +55,7 @@ export async function vigiar(op: { agora?: number; ensaio?: boolean } = {}): Pro
     const ok = await avisar("reconfirmar", `${p.id}:reconfirmar:${p.foto_hash}`, { clientId: p.client_id as string, cardId: p.card_id as string, publicarEm: p.publicar_em as string });
     if (ok) r.avisados++;
   }
+  r.sugestoes = await sugerirAprovados({ agora });
+  if (!r.sugestoes.ok) return { ...r, ok: false, erro: r.sugestoes.erro };
   return r;
 }

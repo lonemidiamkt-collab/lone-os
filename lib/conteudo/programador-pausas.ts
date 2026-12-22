@@ -159,3 +159,39 @@ export async function retomar(p: { pausaId: string; quem: string; papel: string 
   const { data: seg } = await q;
   return { ok: true, segurados: seg?.length ?? 0 };
 }
+
+// ─── Pré-programar ao aprovar (chave por cliente) ──────────────────────────
+
+export interface PreProgramarTela { clientId: string; cliente: string; desde: string | null; destinos: string[] }
+
+export async function lerPreProgramar(): Promise<{ ok: true; lista: PreProgramarTela[] } | Falha> {
+  const { data, error } = await supabaseAdmin.from("client_padroes_post").select("client_id, pre_programar_desde, destinos").eq("pre_programar", true);
+  if (error) {
+    if (semTabela(error.code)) return { ok: true, lista: [] };
+    return { ok: false, status: 500, erro: `Não consegui ler a pré-programação (${error.message}).` };
+  }
+  if (!data?.length) return { ok: true, lista: [] };
+  const { data: cs, error: eC } = await supabaseAdmin.from("clients").select("id, name, nome_fantasia").in("id", data.map((x) => x.client_id as string));
+  if (eC) return { ok: false, status: 500, erro: `Não consegui ler os clientes (${eC.message}).` };
+  const nome = new Map((cs ?? []).map((c) => [c.id as string, nomeDoCliente(c)]));
+  return {
+    ok: true,
+    lista: data.map((x) => ({ clientId: x.client_id as string, cliente: nome.get(x.client_id as string) ?? "cliente", desde: (x.pre_programar_desde as string) ?? null, destinos: (x.destinos as string[]) ?? [] })),
+  };
+}
+
+/** Ligar vale só para o que o cliente aprovar daqui para a frente; desligar não mexe no que já foi sugerido. */
+export async function trocarPreProgramar(p: { clientId: string; ligar: boolean; quem: string; papel: string | null; operationId: string }): Promise<{ ok: true } | Falha> {
+  if (!ehGestao(p.papel)) return { ok: false, status: 403, erro: "Só a gestão liga ou desliga a pré-programação de um cliente." };
+  const { data: cli, error: eC } = await supabaseAdmin.from("clients").select("id").eq("id", p.clientId).maybeSingle();
+  if (eC) return { ok: false, status: 500, erro: `Não consegui conferir o cliente (${eC.message}).` };
+  if (!cli) return { ok: false, status: 404, erro: "Cliente não encontrado." };
+  const agora = new Date().toISOString();
+  const { error } = await supabaseAdmin.from("client_padroes_post").upsert(
+    { client_id: p.clientId, pre_programar: p.ligar, pre_programar_desde: p.ligar ? agora : null, atualizado_por: p.quem, atualizado_em: agora },
+    { onConflict: "client_id" },
+  );
+  if (error) return { ok: false, status: 500, erro: `Não consegui ${p.ligar ? "ligar" : "desligar"} (${error.message}). Nada mudou.` };
+  await registrar(p.ligar ? "pre_programar_ligar" : "pre_programar_desligar", p.operationId, p.quem, null, { client_id: p.clientId });
+  return { ok: true };
+}

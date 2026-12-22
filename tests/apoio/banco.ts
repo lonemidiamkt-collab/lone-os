@@ -58,11 +58,16 @@ export function criarBanco(b: Banco) {
     Object.assign(q, {
       select: enc((c?: string) => { pediuLinhas = true; cols = c && c !== "*" && !c.includes("(") ? c.split(",").map((x) => x.trim()) : null; }),
       insert: enc((d: Linha | Linha[]) => { op = "insert"; dados = Array.isArray(d) ? d : [d]; }),
-      // upsert com ignoreDuplicates: grava só o que não existe pela coluna de conflito.
-      upsert: enc((d: Linha | Linha[], o?: { onConflict?: string }) => {
+      // upsert: com ignoreDuplicates grava só o que não existe pela coluna de conflito; sem, atualiza o que existe.
+      upsert: enc((d: Linha | Linha[], o?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
         op = "insert";
         const chave = o?.onConflict ?? "id";
-        dados = (Array.isArray(d) ? d : [d]).filter((n) => !(b.t[tabela] ?? []).some((r) => r[chave] === n[chave]));
+        const t = (b.t[tabela] ??= []);
+        dados = (Array.isArray(d) ? d : [d]).filter((n) => {
+          const existe = t.find((r) => r[chave] === n[chave]);
+          if (existe && !o?.ignoreDuplicates) Object.assign(existe, n);
+          return !existe;
+        });
       }),
       update: enc((d: Linha) => { op = "update"; patch = d; }),
       delete: enc(() => { op = "delete"; }),

@@ -101,6 +101,25 @@ export function sugestaoDoCard(c: { dueDate?: string | null; dueTime?: string | 
   return horaSaoPauloParaISO(data, hora);
 }
 
+/**
+ * Próximo horário fixo do cliente (padrões: [{ dia: 0-6, hora: "11:30" }], dia 0 = domingo, hora de São Paulo) a
+ * partir de um dia, com a antecedência mínima. Sem padrão que caiba em 14 dias: null.
+ */
+export function proximoHorarioDoPadrao(horarios: readonly { dia: number; hora: string }[], aPartirDe: string, agora: number): string | null {
+  if (!DATA_RE.test(aPartirDe) || !horarios.length) return null;
+  const base = Date.parse(`${aPartirDe}T12:00:00Z`);
+  for (let i = 0; i < 14; i++) {
+    const dia = new Date(base + i * 86_400_000);
+    const data = dia.toISOString().slice(0, 10);
+    const daVez = horarios.filter((h) => h.dia === dia.getUTCDay() && HORA_RE.test(h.hora)).map((h) => h.hora).sort();
+    for (const hora of daVez) {
+      const iso = horaSaoPauloParaISO(data, hora);
+      if (iso && Date.parse(iso) >= agora + ANTECEDENCIA_MIN * 60_000) return iso;
+    }
+  }
+  return null;
+}
+
 export type ProblemaDeHorario = "invalido" | "cedo_demais" | "longe_demais";
 
 export function conferirHorario(publicarEm: string, agora: number): ProblemaDeHorario | null {
