@@ -173,6 +173,9 @@ export const MENU: readonly GrupoMenu[] = [
             { id: "social-board", rotulo: "Produção", icone: Layers, href: "/social", aba: "kanban", badge: "socialPending",
               termos: ["board de produção", "kanban", "quadro", "pauta", "com o designer", "revisão interna", "com o cliente"] },
             { id: "social-aprovacao", rotulo: "Inbox de Aprovação", icone: Inbox, href: "/social", aba: "aprovacao", badge: "socialApproval" },
+            // 23/12/2026: a fila do Programador e o post avulso (imagem, carrossel ou vídeo). Designer não programa.
+            { id: "social-programar", rotulo: "Programar", icone: CalendarClock, href: "/social", aba: "programar", papeis: ["admin", "manager", "social", "traffic"],
+              termos: ["programar post", "agendar post", "programar vídeo", "reels", "post avulso", "business suite"] },
           ] },
           { titulo: "Análise", itens: [
             { id: "social-resultados", rotulo: "Resultados", icone: BarChart2, href: "/social", aba: "resultados",

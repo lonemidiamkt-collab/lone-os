@@ -16,13 +16,14 @@ import { getMetaToken } from "@/lib/traffic/sync-core";
 import { etapaDoStatus, statusDaEtapa } from "./etapas";
 import { legendaCompleta } from "./previa";
 import { trocarEtapa } from "./producao-server";
-import { decidirAtraso, LIMITE_POR_RODADA, podeTransitar, proximaTentativa, type EstadoPublicacao } from "./programador";
+import { decidirAtraso, LIMITE_POR_RODADA, PREPARO_VIDEO_MAX_MIN, podeTransitar, proximaTentativa, type EstadoPublicacao } from "./programador";
 import { hashDaFoto } from "./programador-hash";
 import { avisar } from "./programador-avisos";
 import type { Publicacao } from "./programador-server";
 import {
   cotaIg,
   criarContainer,
+  criarContainerVideo,
   lerPermalink,
   procurarPostRecente,
   publicarContainer,
@@ -30,11 +31,13 @@ import {
   type Buscar,
   type ErroMeta,
 } from "@/lib/meta/publicar-ig";
-import { permalinkFb, procurarNaPagina, publicarNaPagina, tokenDaPagina } from "@/lib/meta/publicar-fb";
+import { permalinkFb, procurarNaPagina, publicarNaPagina, publicarVideoNaPagina, tokenDaPagina } from "@/lib/meta/publicar-fb";
 
 export const QUEM_PUBLICA = "Programador (Lone OS)";
-/** Preparo do Instagram que não termina em 20 min não vai terminar. */
+/** Preparo do Instagram que não termina em 20 min não vai terminar. Vídeo processa mais devagar: 90 min. */
 const PREPARO_MAX_MS = 20 * 60_000;
+const PREPARO_VIDEO_MAX_MS = PREPARO_VIDEO_MAX_MIN * 60_000;
+const ehVideo = (p: Publicacao) => !!p.foto?.video;
 /** Conferências de dúvida antes de pedir uma pessoa. */
 const CONFERENCIAS_MAX = 5;
 
@@ -196,9 +199,10 @@ async function noAr(p: Publicacao, postId: string | null, permalink: string | nu
         media_id: postId,
         client_id: p.client_id,
         posted_at: quando,
-        tipo: p.foto.artes.length > 1 ? "CAROUSEL_ALBUM" : "IMAGE",
+        tipo: ehVideo(p) ? "VIDEO" : p.foto.artes.length > 1 ? "CAROUSEL_ALBUM" : "IMAGE",
         permalink,
-        thumb: p.foto.artes[0]?.url ?? null,
+        // Vídeo não tem miniatura nossa: a leitura do Instagram das 3h e das 12h traz a capa.
+        thumb: ehVideo(p) ? null : p.foto.artes[0]?.url ?? null,
         curtidas: 0,
         comentarios: 0,
         atualizado_em: quando,
@@ -210,8 +214,9 @@ async function noAr(p: Publicacao, postId: string | null, permalink: string | nu
   await fecharCard(p);
 }
 
-/** Card vai para No ar quando todas as publicações vivas dele saíram. */
+/** Card vai para No ar quando todas as publicações vivas dele saíram. Post avulso sem card: nada a fechar. */
 async function fecharCard(p: Publicacao) {
+  if (!p.card_id) return;
   const { data, error } = await supabaseAdmin.from("publicacoes").select("destino, estado, post_id, permalink").eq("card_id", p.card_id);
   if (error) { console.error("[programador] ler publicações do card:", error.message); return; }
   const vivas = (data ?? []).filter((x) => x.estado !== "cancelado");
@@ -232,6 +237,7 @@ async function fecharCard(p: Publicacao) {
 
 /** Devolve o motivo para não seguir, ou null. Também cuida de levar para "precisa reconfirmar". */
 async function conferirCard(p: Publicacao, ctx: Contexto): Promise<string | null> {
+  if (p.origem === "avulso" || !p.card_id) return conferirAvulso(p);
   const { data: card, error } = await supabaseAdmin
     .from("content_cards")
     .select("id, status, caption, hashtags, designer_delivered_at, archived_at, alteracao_pendente_em")
@@ -274,6 +280,23 @@ async function conferirCard(p: Publicacao, ctx: Contexto): Promise<string | null
   return null;
 }
 
+/**
+ * Post avulso: não há card para comparar (a mídia foi enviada na aba Programar e está congelada). Confere só o
+ * cliente — ativo e com a mesma conta ligada. Conta trocada no cadastro segura: pode ser outra loja.
+ */
+async function conferirAvulso(p: Publicacao): Promise<string | null> {
+  const { data: cli, error } = await supabaseAdmin.from("clients").select("ig_business_account_id, fb_page_id, active").eq("id", p.client_id).maybeSingle();
+  if (error) throw new Error(`não consegui ler o cliente (${error.message})`);
+  if (!cli || cli.active === false) return "O cliente está inativo. Nada é publicado para cliente inativo.";
+  const conta = (p.destino === "instagram" ? cli.ig_business_account_id : cli.fb_page_id) as string | null;
+  if (conta !== p.conta_id) {
+    return p.destino === "instagram"
+      ? "O Instagram ligado no cadastro do cliente mudou depois de programar. Confira e programe de novo."
+      : "A Página do Facebook ligada no cadastro do cliente mudou depois de programar. Confira e programe de novo.";
+  }
+  return null;
+}
+
 function pausadoPor(p: Publicacao, ctx: Contexto): string | null {
   if (ctx.pausaGeral) return "O Programador está pausado (pausa geral). O post espera alguém retomar.";
   const c = ctx.pausados.get(p.client_id);
@@ -292,7 +315,9 @@ async function processarIg(p: Publicacao, ctx: Contexto) {
       await segurar(p, `A conta já publicou ${cota.usado} de ${cota.total} posts permitidos pela Meta nas últimas 24 horas. Escolha outro horário.`, ctx);
       return;
     }
-    const c = await criarContainer(p.conta_id, p.foto.artes.map((a) => ({ url: a.url, altText: p.foto.altText ?? null })), p.foto.legenda, token, ctx.buscar);
+    const c = p.foto.video
+      ? await criarContainerVideo(p.conta_id, p.foto.video.url, p.foto.legenda, token, ctx.buscar)
+      : await criarContainer(p.conta_id, p.foto.artes.map((a) => ({ url: a.url, altText: p.foto.altText ?? null })), p.foto.legenda, token, ctx.buscar);
     if (!c.ok) { await tratarErro(p, c.erro, ctx); return; }
     await gravar(p, "preparando", { container_id: c.containerId, container_em: new Date(ctx.agora).toISOString(), erro: null }, true);
     if (!vencido) { await soltar(p); return; }
@@ -303,8 +328,9 @@ async function processarIg(p: Publicacao, ctx: Contexto) {
     const s = await statusContainer(p.container_id as string, token, ctx.buscar);
     if (!s.ok) { await tratarErro(p, s.erro, ctx); return; }
     if (s.status === "IN_PROGRESS") {
-      if (p.container_em && ctx.agora - Date.parse(p.container_em) > PREPARO_MAX_MS) {
-        await falhar(p, "A Meta não terminou de preparar a mídia em 20 minutos. Reprograme para tentar de novo.", ctx);
+      const teto = ehVideo(p) ? PREPARO_VIDEO_MAX_MS : PREPARO_MAX_MS;
+      if (p.container_em && ctx.agora - Date.parse(p.container_em) > teto) {
+        await falhar(p, `A Meta não terminou de preparar ${ehVideo(p) ? "o vídeo" : "a mídia"} em ${Math.round(teto / 60_000)} minutos. Reprograme para tentar de novo.`, ctx);
       } else {
         await soltar(p);
       }
@@ -395,7 +421,9 @@ async function processarFb(p: Publicacao, ctx: Contexto) {
   }
 
   await gravar(p, "publicando", {}, true);
-  const r = await publicarNaPagina(p.conta_id, pg.token, p.foto.artes, p.foto.legenda, ctx.buscar);
+  const r = p.foto.video
+    ? await publicarVideoNaPagina(p.conta_id, pg.token, p.foto.video.url, p.foto.legenda, ctx.buscar)
+    : await publicarNaPagina(p.conta_id, pg.token, p.foto.artes, p.foto.legenda, ctx.buscar);
   if (r.ok) { await noAr(p, r.postId, await permalinkFb(r.postId, pg.token, ctx.buscar), ctx); return; }
   if (!r.erro.semResposta && r.erro.tipo !== "temporario") { await tratarErro(p, r.erro, ctx); return; }
   await gravar(p, "duvida", { tentativas: 0, erro: r.erro.mensagem, proxima_tentativa_em: new Date(ctx.agora + 60_000).toISOString() });

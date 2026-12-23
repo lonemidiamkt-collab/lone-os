@@ -52,7 +52,7 @@ export async function vigiar(op: { agora?: number; ensaio?: boolean } = {}): Pro
     if (await avisar("fila_parada", `fila_parada:${new Date(agora).toISOString().slice(0, 13)}`, { detalhe: `${r.esperando} post(s) esperando.${desde}` })) r.avisados++;
   }
   for (const p of rec.data ?? []) {
-    const ok = await avisar("reconfirmar", `${p.id}:reconfirmar:${p.foto_hash}`, { clientId: p.client_id as string, cardId: p.card_id as string, publicarEm: p.publicar_em as string });
+    const ok = await avisar("reconfirmar", `${p.id}:reconfirmar:${p.foto_hash}`, { clientId: p.client_id as string, cardId: (p.card_id as string | null) ?? null, publicarEm: p.publicar_em as string });
     if (ok) r.avisados++;
   }
   r.sugestoes = await sugerirAprovados({ agora });

@@ -29,7 +29,8 @@ export interface PausaTela {
 
 export interface PendenteTela {
   id: string;
-  cardId: string;
+  /** Nulo no post avulso (aba Programar). */
+  cardId: string | null;
   titulo: string;
   clientId: string;
   cliente: string;
@@ -69,7 +70,7 @@ export async function lerPainel(): Promise<{ ok: true; painel: Painel } | Falha>
   const clientes = new Set<string>();
   for (const x of pausas.data ?? []) if (x.client_id) clientes.add(x.client_id as string);
   for (const x of pendentes.data ?? []) clientes.add(x.client_id as string);
-  const cards = [...new Set((pendentes.data ?? []).map((x) => x.card_id as string))];
+  const cards = [...new Set((pendentes.data ?? []).map((x) => x.card_id as string | null).filter((x): x is string => !!x))];
 
   const [cs, ks] = await Promise.all([
     clientes.size ? supabaseAdmin.from("clients").select("id, name, nome_fantasia").in("id", [...clientes]) : Promise.resolve({ data: [], error: null }),
@@ -95,8 +96,8 @@ export async function lerPainel(): Promise<{ ok: true; painel: Painel } | Falha>
       })),
       pendentes: (pendentes.data ?? []).map((x) => ({
         id: x.id as string,
-        cardId: x.card_id as string,
-        titulo: titulo.get(x.card_id as string) ?? "Card",
+        cardId: (x.card_id as string | null) ?? null,
+        titulo: x.card_id ? titulo.get(x.card_id as string) ?? "Card" : "Post avulso",
         clientId: x.client_id as string,
         cliente: cliente.get(x.client_id as string) ?? "cliente",
         destino: x.destino as Destino,

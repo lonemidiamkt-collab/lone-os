@@ -31,13 +31,16 @@ const SEM_TABELA = new Set(["42P01", "PGRST205"]);
 
 export interface Publicacao {
   id: string;
-  card_id: string;
+  /** Nulo no post avulso (aba Programar) sem card. */
+  card_id: string | null;
   client_id: string;
   destino: Destino;
   conta_id: string;
   publicar_em: string;
   estado: EstadoPublicacao;
   origem: string;
+  /** 'imagem' | 'video' (coluna da migration 20261223100000; antes dela, sempre imagem). */
+  midia?: string;
   foto: FotoDoPost;
   foto_hash: string;
   operation_id: string;

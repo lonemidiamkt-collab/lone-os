@@ -163,13 +163,29 @@ export interface ArteDaFoto {
   altura?: number | null;
 }
 
+export interface VideoDaFoto {
+  /** Caminho no bucket (também serve de identidade na impressão digital). */
+  path: string;
+  /** Endereço público que a Meta baixa. */
+  url: string;
+  duracaoSeg: number | null;
+  largura?: number | null;
+  altura?: number | null;
+}
+
 export interface FotoDoPost {
   legenda: string;
+  /** Imagens (1 = foto; 2 a 10 = carrossel). Vazio quando o post é vídeo. */
   artes: ArteDaFoto[];
-  /** Entrega (versão) da arte que foi aprovada. */
+  /** Entrega (versão) da arte que foi aprovada. Avulso: null. */
   deliveryId: string | null;
   altText?: string | null;
+  /** Post de vídeo (Reels no Instagram, vídeo na Página). Quando existe, `artes` fica vazio. */
+  video?: VideoDaFoto | null;
 }
+
+export type Midia = "imagem" | "video";
+export const midiaDaFoto = (f: Pick<FotoDoPost, "video">): Midia => (f.video ? "video" : "imagem");
 
 // ─── Pode programar? ───────────────────────────────────────────────────────
 
@@ -195,8 +211,12 @@ export interface EntradaProgramar {
 
 export type Recusa = { ok: false; motivo: string };
 
+/** Quem programa: social, tráfego e gestão. Designer não (decisão do Roberto, 23/12/2026). */
+export const podeProgramarPapel = (papel: string | null | undefined) => podeConferir(papel) || papel === "traffic";
+const RECUSA_PAPEL = "Só o social, o tráfego e a gestão programam posts.";
+
 export function podeProgramar(e: EntradaProgramar): { ok: true } | Recusa {
-  if (!podeConferir(e.papel)) return { ok: false, motivo: "Só o social e a gestão programam posts." };
+  if (!podeProgramarPapel(e.papel)) return { ok: false, motivo: RECUSA_PAPEL };
   if (e.arquivado) return { ok: false, motivo: "O card está arquivado. Desarquive antes de programar." };
   if (e.etapa !== "agendado" && e.etapa !== "com_cliente")
     return { ok: false, motivo: "Só dá para programar card aprovado pelo cliente (etapa Com o cliente ou Agendado)." };
@@ -226,6 +246,84 @@ export function podeProgramar(e: EntradaProgramar): { ok: true } | Recusa {
   }
   return { ok: true };
 }
+
+// ─── Post avulso e vídeo (23/12/2026) ──────────────────────────────────────
+
+/** O bucket das artes aceita até 25 MB por arquivo (storage.buckets.file_size_limit). */
+export const LIMITE_VIDEO_MB = 25;
+export const LIMITE_IMAGEM_MB = 10;
+/** Reels: de 3 segundos a 15 minutos (limite da Meta para publicar pela API). */
+export const VIDEO_MIN_SEG = 3;
+export const VIDEO_MAX_SEG = 15 * 60;
+/** Vídeo demora a processar na Meta: o preparo começa 30 min antes e pode levar até 90 min. */
+export const PREPARO_VIDEO_MIN = 30;
+export const PREPARO_VIDEO_MAX_MIN = 90;
+
+export interface VideoParaConferir {
+  bytes: number;
+  formato: "mp4" | "mov" | null;
+  duracaoSeg: number | null;
+}
+
+/** Recusa o vídeo que a Meta recusaria (ou que o bucket não guarda). null = pode. */
+export function conferirVideo(v: VideoParaConferir): string | null {
+  if (!v.formato) return "O arquivo não é um vídeo MP4 ou MOV. Exporte em MP4 e envie de novo.";
+  if (v.bytes > LIMITE_VIDEO_MB * 1024 * 1024)
+    return `O vídeo tem ${(v.bytes / 1024 / 1024).toFixed(1)} MB; o limite é ${LIMITE_VIDEO_MB} MB. Exporte com qualidade menor (1080p, 30 fps) e envie de novo.`;
+  if (v.duracaoSeg == null) return "Não consegui ler a duração do vídeo. Exporte de novo em MP4 (H.264) e envie.";
+  if (v.duracaoSeg < VIDEO_MIN_SEG) return `O vídeo tem ${v.duracaoSeg.toFixed(1)} s; o Instagram pede pelo menos ${VIDEO_MIN_SEG} s.`;
+  if (v.duracaoSeg > VIDEO_MAX_SEG) return `O vídeo tem ${Math.round(v.duracaoSeg / 60)} min; o limite para Reels é ${VIDEO_MAX_SEG / 60} min.`;
+  return null;
+}
+
+/** Aviso (não recusa): Reels fora de 9:16 sai com faixas ou cortado no feed. */
+export function avisoDoFormatoDoVideo(largura?: number | null, altura?: number | null): string | null {
+  if (!largura || !altura) return null;
+  const r = largura / altura;
+  if (Math.abs(r - 9 / 16) <= 0.02) return null;
+  return r > 1
+    ? "O vídeo está deitado. No Reels o recomendado é em pé (9:16, 1080×1920): deitado ele sai com faixas."
+    : "O vídeo não está em 9:16 (1080×1920), o recomendado para Reels: pode sair cortado ou com faixas.";
+}
+
+export interface EntradaAvulso {
+  papel: string | null | undefined;
+  clienteAtivo: boolean;
+  qtdImagens: number;
+  temVideo: boolean;
+  legenda: string;
+  destinos: Destino[];
+  contas: Partial<Record<Destino, string | null>>;
+}
+
+/** O post avulso não tem card nem aprovação registrada: quem programa responde pelo que sai. */
+export function podeProgramarAvulso(e: EntradaAvulso): { ok: true } | Recusa {
+  if (!podeProgramarPapel(e.papel)) return { ok: false, motivo: RECUSA_PAPEL };
+  if (!e.clienteAtivo) return { ok: false, motivo: "O cliente está inativo. Nada é programado para cliente inativo." };
+  if (e.temVideo && e.qtdImagens > 0) return { ok: false, motivo: "Um post leva imagens OU um vídeo. Tire as imagens ou o vídeo." };
+  if (!e.temVideo && e.qtdImagens < 1) return { ok: false, motivo: "Escolha a mídia do post: uma imagem, um carrossel ou um vídeo." };
+  if (e.qtdImagens > LIMITE_ARTES) return { ok: false, motivo: `O carrossel tem ${e.qtdImagens} imagens; a Meta aceita até ${LIMITE_ARTES}.` };
+  if (!e.legenda.trim()) return { ok: false, motivo: "Escreva a legenda: o post não sai sem texto pelo Programador." };
+  if (e.legenda.length > LIMITE_LEGENDA)
+    return { ok: false, motivo: `A legenda tem ${e.legenda.length} caracteres; o Instagram aceita até ${LIMITE_LEGENDA}.` };
+  const tags = e.legenda.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0;
+  if (tags > LIMITE_HASHTAGS) return { ok: false, motivo: `A legenda tem ${tags} hashtags; o Instagram aceita até ${LIMITE_HASHTAGS}.` };
+  if (!e.destinos.length) return { ok: false, motivo: "Escolha pelo menos um destino: Facebook ou Instagram." };
+  for (const d of e.destinos) {
+    if (!e.contas[d])
+      return {
+        ok: false,
+        motivo:
+          d === "instagram"
+            ? "O cliente não tem o Instagram ligado no cadastro. Ligue em Integrações do cliente."
+            : "O cliente não tem a Página do Facebook ligada no cadastro. Ligue em Integrações do cliente.",
+      };
+  }
+  return { ok: true };
+}
+
+/** Grupo da publicação = o clique que a criou (os destinos do mesmo clique andam juntos na tela). */
+export const grupoDaOperacao = (operationId: string) => operationId.split(":")[0];
 
 // ─── Erros da Meta ─────────────────────────────────────────────────────────
 

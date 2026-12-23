@@ -13,7 +13,7 @@ import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { isoParaSaoPaulo, type Destino, type EstadoPublicacao } from "@/lib/conteudo/programador";
 
 interface Pausa { id: string; clientId: string | null; cliente: string | null; motivo: string; causa: string; automatica: boolean; pausadoPor: string; pausadoEm: string }
-interface Pendente { id: string; cardId: string; titulo: string; clientId: string; cliente: string; destino: Destino; estado: EstadoPublicacao; publicarEm: string; motivo: string | null }
+interface Pendente { id: string; cardId: string | null; titulo: string; clientId: string; cliente: string; destino: Destino; estado: EstadoPublicacao; publicarEm: string; motivo: string | null }
 interface PreProgramar { clientId: string; cliente: string; desde: string | null }
 interface Leitura { ligado: boolean; gestao: boolean; semTabela: boolean; pausas: Pausa[]; pendentes: Pendente[]; batida: { ultimaRodada: string | null; ultimoOk: boolean | null } | null; preProgramar?: PreProgramar[] }
 
@@ -33,7 +33,7 @@ const PARADA_MIN = 5;
 const quando = (iso: string) => { const q = isoParaSaoPaulo(iso); return `${q.data.split("-").reverse().slice(0, 2).join("/")} às ${q.hora}`; };
 const novaOperacao = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-export default function PainelProgramador({ clientes, onAbrirCard }: { clientes: { id: string; nome: string }[]; onAbrirCard: (cardId: string) => void }) {
+export default function PainelProgramador({ clientes, onAbrirCard, onAbrirProgramar }: { clientes: { id: string; nome: string }[]; onAbrirCard: (cardId: string) => void; onAbrirProgramar?: () => void }) {
   const [leitura, setLeitura] = useState<Leitura | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [oculto, setOculto] = useState(false);
@@ -203,7 +203,11 @@ export default function PainelProgramador({ clientes, onAbrirCard }: { clientes:
                 <span className="text-foreground">{p.cliente}</span>
                 <span className="text-muted-foreground truncate max-w-[18rem]">{p.titulo}</span>
                 <span className="text-muted-foreground">{NOME[p.destino]} · {quando(p.publicarEm)}</span>
-                <button type="button" className="ml-auto text-primary underline" onClick={() => onAbrirCard(p.cardId)}>Abrir card</button>
+                {p.cardId ? (
+                  <button type="button" className="ml-auto text-primary underline" onClick={() => onAbrirCard(p.cardId!)}>Abrir card</button>
+                ) : onAbrirProgramar ? (
+                  <button type="button" className="ml-auto text-primary underline" onClick={onAbrirProgramar}>Abrir na aba Programar</button>
+                ) : null}
                 {p.motivo && <span className="basis-full text-muted-foreground">{p.motivo}</span>}
               </li>
             ))}

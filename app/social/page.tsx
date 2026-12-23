@@ -15,6 +15,7 @@ import LegendasEmLote from "@/components/social/LegendasEmLote";
 import FilaDoDia from "@/components/social/FilaDoDia";
 import MapaDaSemana from "@/components/social/MapaDaSemana";
 import PainelProgramador from "@/components/conteudo/PainelProgramador";
+import AbaProgramar from "@/components/conteudo/AbaProgramar";
 import Skeleton from "@/components/ui/Skeleton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { filasDoDia } from "@/lib/conteudo/semana-social";
@@ -342,7 +343,8 @@ function AddMemberModal({ onAdd, onClose }: { onAdd: (name: string, password: st
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-const VALID_SOCIAL_TABS = ["semana", "kanban", "aprovacao", "resultados", "onboarding", "acessos"] as const;
+// "programar" (23/12/2026): a fila do Programador e o post avulso (imagem, carrossel ou vídeo). Designer não vê.
+const VALID_SOCIAL_TABS = ["semana", "kanban", "aprovacao", "programar", "resultados", "onboarding", "acessos"] as const;
 type SocialTab = typeof VALID_SOCIAL_TABS[number];
 
 export default function SocialPage() {
@@ -832,9 +834,9 @@ export default function SocialPage() {
         {/* Abas: uma navegação por tela. Com o painel lateral aberto (computador), as abas moram lá
             com os mesmos nomes e a mesma ordem; no celular, ou com o painel fechado, aparecem aqui. */}
         <div className={`flex gap-1 border-b border-border overflow-x-auto overflow-y-hidden ${secondaryOpen ? "lg:hidden" : ""}`}>
-          {VALID_SOCIAL_TABS.map((tab) => {
+          {VALID_SOCIAL_TABS.filter((tab) => tab !== "programar" || !isDesigner).map((tab) => {
             const LABELS: Record<typeof tab, string> = {
-              semana: "Semana", kanban: "Produção", aprovacao: "Inbox de Aprovação",
+              semana: "Semana", kanban: "Produção", aprovacao: "Inbox de Aprovação", programar: "Programar",
               resultados: "Resultados",
               onboarding: "Onboarding", acessos: "Acessos & Senhas",
             };
@@ -877,7 +879,8 @@ export default function SocialPage() {
         ) : (
           <div className="space-y-5 animate-fade-in">
             <PainelProgramador clientes={filteredClients.map((c) => ({ id: c.id, nome: c.nomeFantasia || c.name }))}
-              onAbrirCard={(id) => { const c = contentCards.find((x) => x.id === id); if (c) setSelectedCard(c); else toast.error("Card não encontrado nesta tela. Recarregue a página."); }} />
+              onAbrirCard={(id) => { const c = contentCards.find((x) => x.id === id); if (c) setSelectedCard(c); else toast.error("Card não encontrado nesta tela. Recarregue a página."); }}
+              onAbrirProgramar={isDesigner ? undefined : () => setActiveTab("programar")} />
             <FilaDoDia filas={filas} agoraMs={agora} onAbrir={setSelectedCard}
               onConfirmar={(card) => { setVerifyingCard(card); setVerifyChecks({ postLive: false, copyCorrect: false }); }} />
             <BandejaPendencias rotulo="Pendências do dia">
@@ -945,6 +948,14 @@ export default function SocialPage() {
             Substitui Métricas e Entregas Mensais: conta posts reais do Instagram, no prazo ×
             atrasado contra o card que casou, e o mix de formatos — por cliente e por pessoa. */}
         {activeTab === "resultados" && <ResultadosTab workspace={activeWorkspace} />}
+
+        {/* ── PROGRAMAR (23/12/2026): a fila do Programador e o post avulso ──── */}
+        {activeTab === "programar" && !isDesigner && (
+          <AbaProgramar
+            cards={contentCards.filter((c) => !c.archivedAt && !statusNaEtapa(c.status, "no_ar")).map((c) => ({ id: c.id, titulo: c.title || "Card sem título", clientId: c.clientId }))}
+            onAbrirCard={(id) => { const c = contentCards.find((x) => x.id === id); if (c) setSelectedCard(c); else toast.error("Card não encontrado nesta tela. Recarregue a página."); }}
+          />
+        )}
 
         {/* ── INBOX DE APROVAÇÃO ─────────────────────────────────────────── */}
         {activeTab === "aprovacao" && (

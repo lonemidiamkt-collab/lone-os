@@ -117,7 +117,8 @@ async function publicacoesVivas(): Promise<{ cardIds: Set<string>; postIds: Set<
   const { data, error } = await supabaseAdmin.from("publicacoes").select("card_id, destino, post_id").neq("estado", "cancelado");
   if (error) return error.code === "42P01" || error.code === "PGRST205" ? vazio : { ...vazio, erro: error.message };
   for (const l of data ?? []) {
-    vazio.cardIds.add(l.card_id as string);
+    // Post avulso (aba Programar) sem card: não fecha card nenhum, mas o post dele também é do Programador.
+    if (l.card_id) vazio.cardIds.add(l.card_id as string);
     if (l.destino === "instagram" && l.post_id) vazio.postIds.add(l.post_id as string);
   }
   return vazio;
