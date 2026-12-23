@@ -429,6 +429,15 @@ export const AGENTES = [
     modelo: MODELO_RAPIDO, arquivos: ["lib/conteudo/correcao-legenda.ts", "app/api/conteudo/legenda-correcao/route.ts"],
   },
   {
+    id: "classificar-ajustes", nome: "Classificador de ajustes de arte",
+    faz: "Dá categoria e causa a cada ajuste pedido numa arte (do social, do cliente ou do CS) que ninguém classificou na hora. É o que alimenta o \"o que mais volta neste cliente\" e a qualidade da entrega; a pessoa pode corrigir.",
+    area: "Social e conteúdo", dono: "Social media", alcance: "sugere",
+    gatilhos: [{ tipo: "cron", automacao: "ajustes" }],
+    interruptores: [],
+    origens: ["social:classificar-ajustes"],
+    modelo: MODELO_RAPIDO, arquivos: ["lib/conteudo/ajustes.ts", "lib/conteudo/ajustes-server.ts", "app/api/system/ajustes/route.ts"],
+  },
+  {
     id: "revisao-post", nome: "Revisão do post",
     faz: "Confere arte, legenda, preço, contato e português do post antes de ir para o cliente.",
     area: "Social e conteúdo", dono: "Social media", alcance: "sugere",
@@ -601,6 +610,7 @@ export const REMOVIDOS_NA_FAXINA = [
 export const ADICIONADOS_DEPOIS = [
   { id: "comparador-modelos", em: "2026-11-26", motivo: "Troca do gpt-4o/4o-mini (saem da API em 14/01/2027), leva 1-M." },
   { id: "regra-da-correcao", em: "2026-12-22", motivo: "A correção que o social faz na legenda da IA vira sugestão de regra no próprio card." },
+  { id: "classificar-ajustes", em: "2026-12-23", motivo: "Registro da entrega: o motivo de cada ajuste de arte, contado por categoria e causa." },
 ] as const;
 
 type Curinga<T> = T extends `${infer P}:*` ? `${P}:${string}` : T;

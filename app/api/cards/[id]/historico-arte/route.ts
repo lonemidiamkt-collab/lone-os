@@ -11,7 +11,9 @@ import { exigirPapelDoCard } from "@/lib/api/papel-do-card";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 export interface EntregaArte { versao: number; por: string; em: string; substituida: boolean; motivoRevisao: string | null }
-export interface AlteracaoArte { em: string; por: string | null; motivo: string | null; origem: "social" | "transicao" }
+/** O ajuste no registro da entrega (categoria marcada pela pessoa ou pela IA). Ausente = ainda não registrado. */
+export interface AjusteDaAlteracao { id: string; categorias: string[] | null; causa: string | null; classificadoPor: "pessoa" | "ia" | null }
+export interface AlteracaoArte { em: string; por: string | null; motivo: string | null; origem: "social" | "transicao"; ajuste?: AjusteDaAlteracao }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await exigirPapelDoCard(req);
@@ -19,13 +21,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Card inválido" }, { status: 400 });
 
-  const [entregas, retrabalho, ops] = await Promise.all([
+  const [entregas, retrabalho, ops, registro] = await Promise.all([
     supabaseAdmin.from("creative_deliveries").select("version, delivered_by, delivered_at, status, revision_reason")
       .eq("card_id", id).order("version", { ascending: false }).limit(30),
     supabaseAdmin.from("cs_rework_events").select("created_at, reviewed_by, reason")
       .eq("card_id", id).order("created_at", { ascending: false }).limit(30),
     supabaseAdmin.from("ops_log").select("created_at, actor, after")
       .eq("card_id", id).eq("action", "design:pedir_alteracao").order("created_at", { ascending: false }).limit(30),
+    // O registro da entrega (23/12/2026). Tabela faltando não derruba o histórico: só vem sem categoria.
+    supabaseAdmin.from("entrega_ajustes").select("id, em, categorias, causa, classificado_por").eq("card_id", id).limit(60),
   ]);
   const falha = entregas.error ?? retrabalho.error ?? ops.error;
   if (falha) return NextResponse.json({ error: `Não consegui ler o histórico da arte (${falha.message}).` }, { status: 500 });
@@ -46,6 +50,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     alteracoes.push({ em, por: (o.actor as string) ?? null, motivo: depois?.motivo ?? depois?.card?.alteracao_motivo ?? null, origem: "transicao" });
   }
   alteracoes.sort((a, b) => b.em.localeCompare(a.em));
+  const minutoUtc = (s: string) => new Date(s).toISOString().slice(0, 16);
+  const ajustes = new Map((registro.error ? [] : registro.data ?? []).map((r) => [minutoUtc(r.em as string), r]));
+  for (const a of alteracoes) {
+    const r = ajustes.get(minutoUtc(a.em));
+    if (r) a.ajuste = { id: r.id as string, categorias: (r.categorias as string[]) ?? null, causa: (r.causa as string) ?? null, classificadoPor: (r.classificado_por as "pessoa" | "ia") ?? null };
+  }
 
   return NextResponse.json({
     entregas: (entregas.data ?? []).map((e): EntregaArte => ({

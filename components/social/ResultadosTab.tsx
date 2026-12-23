@@ -12,6 +12,7 @@ import { AlertCircle, CalendarCheck, Clock, Instagram, Layers, RefreshCw } from 
 import { chamar } from "@/lib/api/chamar";
 import { todaySP } from "@/lib/utils";
 import Skeleton from "@/components/ui/Skeleton";
+import QualidadeDaEntrega from "@/components/conteudo/QualidadeDaEntrega";
 import type { Contagem, LinhaClienteResultado, MixFormatos, Resultados } from "@/lib/conteudo/resultados";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -282,6 +283,9 @@ export default function ResultadosTab({ workspace }: { workspace: string }) {
           </p>
         </>
       )}
+
+      {/* O registro da entrega (23/12/2026): a qualidade, contada pelo motivo de cada ajuste. */}
+      <div className="border-t border-border pt-6"><QualidadeDaEntrega /></div>
     </div>
   );
 }

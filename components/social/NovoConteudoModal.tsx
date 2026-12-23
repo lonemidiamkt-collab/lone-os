@@ -29,6 +29,7 @@ import CampoReferencias from "@/components/social/CampoReferencias";
 import { useRole } from "@/lib/context/RoleContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import AprendizadoDoCliente from "@/components/conteudo/AprendizadoDoCliente";
 import { Button } from "@/components/ui/button";
 import { useClientsStore } from "@/stores/useClientsStore";
 import { clientesDoQuadro, socialDoCard } from "@/lib/conteudo/dono-social";
@@ -431,6 +432,9 @@ export default function NovoConteudoModal({ defaultDate, defaultClient, quadro, 
           )}
 
           <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider pt-1">Como fazer</p>
+
+          {/* O que mais volta para ajuste neste cliente — na hora de escrever o pedido (registro da entrega, 23/12/2026). */}
+          {selectedClient && <AprendizadoDoCliente clientId={selectedClient.id} nomeCliente={selectedClient.name} />}
 
           {/* Briefing — Markdown editor (Trello-like) */}
           <div>

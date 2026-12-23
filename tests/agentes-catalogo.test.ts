@@ -30,9 +30,9 @@ function codigo(): string {
 }
 
 describe("catálogo de agentes", () => {
-  it("são 51: os 50 do inventário, menos o que saiu na faxina, mais o que entrou depois", () => {
+  it("são 52: os 50 do inventário, menos o que saiu na faxina, mais o que entrou depois", () => {
     expect(agentes.length).toBe(CONTADOS_NO_INVENTARIO - REMOVIDOS_NA_FAXINA.length + ADICIONADOS_DEPOIS.length);
-    expect(agentes.length).toBe(51);
+    expect(agentes.length).toBe(52);
     for (const a of ADICIONADOS_DEPOIS) expect(agentes.some((x) => x.id === a.id), a.id).toBe(true);
   });
 

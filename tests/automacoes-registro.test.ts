@@ -21,7 +21,8 @@ const EM_TRANSICAO: { saindo: string[]; entrando: string[] } = {
   // 22/12/2026: posts programados na Meta, a cada 30 min (desligado até haver o que ler).
   // 22/12/2026: banco de artes aprovadas, de hora em hora.
   // 22/12/2026: vigia do Programador, a cada 5 min. Entra no crontab junto com o Programador.
-  entrando: ["google-sync", "crm-ancora-sincronia", "integracoes-descoberta", "social-agendados", "banco-artes", "programador-vigia"],
+  // 23/12/2026: ajustes de arte contados (registro da entrega), a cada 30 min.
+  entrando: ["google-sync", "crm-ancora-sincronia", "integracoes-descoberta", "social-agendados", "banco-artes", "programador-vigia", "ajustes"],
 };
 
 interface LinhaCron { cron: string; chave: string; metodo?: string; bruta: string }

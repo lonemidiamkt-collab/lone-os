@@ -34,10 +34,12 @@ import { faltasNoPedido, motivoDasFaltas } from "@/lib/conteudo/fila-designer";
 import { pedidoDoCard, paraPedidoDesign } from "@/lib/conteudo/quadro";
 import { diasEntre } from "@/lib/conteudo/no-ar";
 import type { ContentCard, DesignRequest } from "@/lib/types";
+import AprendizadoDoCliente from "@/components/conteudo/AprendizadoDoCliente";
+import CategoriaDoAjuste, { type AjusteNoHistorico } from "@/components/conteudo/CategoriaDoAjuste";
 
 export interface HistoricoArte {
   entregas: { versao: number; por: string; em: string; substituida: boolean; motivoRevisao: string | null }[];
-  alteracoes: { em: string; por: string | null; motivo: string | null; origem: string }[];
+  alteracoes: { em: string; por: string | null; motivo: string | null; origem: string; ajuste?: AjusteNoHistorico }[];
 }
 
 const TOM: Record<string, string> = {
@@ -76,7 +78,7 @@ export function useHistoricoArte(card: Pick<ContentCard, "id" | "designerDeliver
 }
 
 /** Versões entregues e alterações pedidas, da mais nova para a mais velha. */
-export function HistoricoDaArte({ historico, aberto, erro, onTentar }: { historico: HistoricoArte | null; aberto?: boolean; erro?: string | null; onTentar?: () => void }) {
+export function HistoricoDaArte({ historico, aberto, erro, onTentar, podeCorrigir = false }: { historico: HistoricoArte | null; aberto?: boolean; erro?: string | null; onTentar?: () => void; podeCorrigir?: boolean }) {
   if (erro) return (
     <p role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-lone-warning-border bg-lone-warning-bg px-3 py-2 text-[11px] text-foreground">
       <span className="min-w-0 flex-1 basis-40">O histórico da arte não carregou: {erro}</span>
@@ -91,12 +93,15 @@ export function HistoricoDaArte({ historico, aberto, erro, onTentar }: { histori
       </summary>
       <ol className="mt-2 space-y-1.5">
         {[
-          ...historico.entregas.map((e) => ({ em: e.em, tipo: "entrega" as const, texto: `V${e.versao} entregue por ${e.por || "—"}${e.substituida ? " (substituída)" : ""}` })),
-          ...historico.alteracoes.map((a) => ({ em: a.em, tipo: "alteracao" as const, texto: `Alteração${a.por ? ` pedida por ${a.por}` : ""}${a.motivo ? `: ${a.motivo}` : ""}` })),
+          ...historico.entregas.map((e) => ({ em: e.em, tipo: "entrega" as const, texto: `V${e.versao} entregue por ${e.por || "—"}${e.substituida ? " (substituída)" : ""}`, ajuste: undefined })),
+          ...historico.alteracoes.map((a) => ({ em: a.em, tipo: "alteracao" as const, texto: `Alteração${a.por ? ` pedida por ${a.por}` : ""}${a.motivo ? `: ${a.motivo}` : ""}`, ajuste: a.ajuste })),
         ].sort((a, b) => b.em.localeCompare(a.em)).map((h, i) => (
           <li key={i} className="flex gap-2 text-[11px] leading-snug">
             <span className="text-muted-foreground tabular-nums shrink-0">{dataHora(h.em)}</span>
-            <span className={h.tipo === "alteracao" ? "text-destructive" : "text-foreground"}>{h.texto}</span>
+            <span className={h.tipo === "alteracao" ? "text-destructive" : "text-foreground"}>
+              {h.texto}
+              {h.ajuste && <CategoriaDoAjuste ajuste={h.ajuste} podeCorrigir={podeCorrigir} />}
+            </span>
           </li>
         ))}
       </ol>
@@ -330,6 +335,11 @@ export default function EtapaDesign({ card, briefingIa }: {
           </p>
         )}
 
+        {/* O que mais volta para ajuste neste cliente: para o social antes de pedir, para o designer enquanto faz. */}
+        {card.clientId && etapa !== "no_ar" && ((!ehDesigner && estado === "sem_pedido") || (ehDesigner && designerDeve(estado))) && (
+          <AprendizadoDoCliente clientId={card.clientId} />
+        )}
+
         {/* Ações — só as que fazem sentido agora, para este papel. */}
         <div className="flex flex-wrap items-center gap-2">
           {!ehDesigner && estado === "sem_pedido" && etapa !== "no_ar" && (
@@ -399,14 +409,14 @@ export default function EtapaDesign({ card, briefingIa }: {
 
         {pedido && <ComentarioDoDesigner pedido={pedido} editavel={ehDesigner || gestao} />}
 
-        <HistoricoDaArte historico={historico} erro={erroHistorico} onTentar={recarregarHistorico} aberto={!!historico && historico.alteracoes.length > 0 && estado === "alteracao"} />
+        <HistoricoDaArte podeCorrigir={papel === "social" || gestao} historico={historico} erro={erroHistorico} onTentar={recarregarHistorico} aberto={!!historico && historico.alteracoes.length > 0 && estado === "alteracao"} />
       </div>
 
       {entregando && <EntregarArteModal card={card} onClose={() => setEntregando(false)} />}
       {motivo && (
         <MotivoModal tipo={motivo} tituloCard={card.title} onClose={() => setMotivo(null)}
           inicial={motivo === "devolver" ? motivoDasFaltas(faltas) : undefined}
-          onConfirmar={(m) => acao(card, motivo === "alteracao" ? { tipo: "pedir_alteracao", motivo: m } : { tipo: "bloquear", motivo: m })} />
+          onConfirmar={(m, extra) => acao(card, motivo === "alteracao" ? { tipo: "pedir_alteracao", motivo: m, ...(extra?.categorias.length ? { categorias: extra.categorias, causa: extra.causa } : {}) } : { tipo: "bloquear", motivo: m })} />
       )}
     </section>
   );

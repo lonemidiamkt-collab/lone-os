@@ -19,6 +19,8 @@ import { loadBriefingCombinado, loadBriefingForClient } from "@/lib/cs/load-brie
 import { gerarBriefingDesign, formatBriefingDesign } from "@/lib/cs/briefing-design";
 import { fichaNoPrompt } from "@/lib/cerebro/no-prompt";
 import { conferirContato } from "@/lib/cs/conferencia-contato";
+import { aprendizadoDoCliente } from "@/lib/conteudo/ajustes-server";
+import { aprendizadoParaPrompt } from "@/lib/conteudo/ajustes";
 
 /**
  * Devolve o briefing pronto pro designer, ou null quando não dá pra montar.
@@ -41,7 +43,7 @@ export async function briefingDesignDoCard(cardId: string): Promise<string | nul
     const clienteNome = (cli?.nome_fantasia as string) || (cli?.name as string)
       || (card.client_name as string) || "Cliente";
 
-    const [briefing, estruturado, csRules, reworkRes] = await Promise.all([
+    const [briefing, estruturado, csRules, reworkRes, aprendizado] = await Promise.all([
       loadBriefingCombinado(card.client_id as string,
         (cli?.fixed_briefing as string) || (cli?.campaign_briefing as string)),
       loadBriefingForClient({ clientId: card.client_id as string, nome: clienteNome,
@@ -50,7 +52,10 @@ export async function briefingDesignDoCard(cardId: string): Promise<string | nul
       supabaseAdmin.from("cs_rework_events").select("reason")
         .eq("client_id", card.client_id as string).not("reason", "is", null)
         .order("created_at", { ascending: false }).limit(20),
+      // O registro da entrega (23/12/2026): o que mais volta, contado. Falha = segue sem (nunca derruba o briefing).
+      aprendizadoDoCliente(card.client_id as string).catch(() => null),
     ]);
+    const oQueVolta = aprendizado ? aprendizadoParaPrompt(aprendizado) : "";
 
     const regras = csRules.filter((r) => r.escopo !== "roteiro").map((r) => `${r.texto} (${r.escopo})`);
     const reprovacoesRecentes = [
@@ -68,7 +73,7 @@ export async function briefingDesignDoCard(cardId: string): Promise<string | nul
 
     // Sem regra E sem histórico de reprovação, o briefing por IA acrescenta pouco ao que o social
     // já escreveu — e custa uma chamada. Mas o bloco de contato vale por si só e segue sozinho.
-    if (!regras.length && !reprovacoesRecentes.length) return contato.texto || null;
+    if (!regras.length && !reprovacoesRecentes.length && !oQueVolta) return contato.texto || null;
 
     const b = estruturado.briefing;
     const r = await gerarBriefingDesign({
@@ -81,7 +86,7 @@ export async function briefingDesignDoCard(cardId: string): Promise<string | nul
       briefing,
       tomVoz: b.tomVoz, produtosDestaque: b.produtosDestaque,
       palavrasProibidas: b.palavrasProibidas, publicoAlvo: b.publicoAlvo,
-      regras, reprovacoesRecentes,
+      regras, reprovacoesRecentes, aprendizado: oQueVolta || null,
       fichaCliente: await fichaNoPrompt("design:briefing-arte", card.client_id as string, "arte"),
     });
     if (!r.ok || !r.data) return contato.texto || null;

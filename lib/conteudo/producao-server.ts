@@ -16,6 +16,8 @@ import { mesmoTexto } from "@/lib/conteudo/edicao-card";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { designerDaDemanda } from "@/lib/design/atribuir-server";
+import { registrarAjuste } from "@/lib/conteudo/ajustes-server";
+import { lerCategorias, lerCausa } from "@/lib/conteudo/ajustes";
 import { registrarAvaliacao } from "@/lib/conteudo/avaliacao-server";
 import { etapaDoStatus, infoEtapa, rotuloCompleto, statusDaEtapa, statusNaEtapa, type Etapa, type StatusDoCard } from "@/lib/conteudo/etapas";
 import { ACAO_POST_RECUSADO, VERIFICADO_PELO_INSTAGRAM } from "@/lib/conteudo/no-ar";
@@ -210,6 +212,15 @@ export async function executarTransicao(cardId: string, pedida: AcaoDesign, op: 
   if (acao.tipo === "pedir_alteracao" && op.origem === "social") {
     const av = await registrarAvaliacao(cardId, { status: "rejected", reviewedBy: op.quem, reviewedAt: agora, reason: acao.motivo.trim() });
     if (!av.ok) console.error("[producao] avaliação da alteração:", av.erro);
+  }
+  // O registro da entrega (23/12/2026): todo ajuste pedido — do social, do cliente ou do CS — com a categoria
+  // que a pessoa marcou. Sem categoria, a rotina /api/system/ajustes classifica depois.
+  if (acao.tipo === "pedir_alteracao") {
+    const aj = await registrarAjuste({
+      cardId, fonte: op.origem ?? "social", ref: `op:${op.operationId || randomUUID()}`, texto: acao.motivo, quem: op.quem,
+      categorias: lerCategorias(acao.categorias), causa: lerCausa(acao.causa),
+    }).catch((e: unknown) => ({ ok: false, erro: String(e) }));
+    if (!aj.ok) console.error("[producao] registro do ajuste:", aj.erro);
   }
 
   // Já está gravado: releitura que falha não pode dizer que não abriu o pedido.

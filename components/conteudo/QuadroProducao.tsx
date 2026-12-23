@@ -329,7 +329,7 @@ export default function QuadroProducao({ pessoa, modo, vista, onVista, onAbrirCa
       {pendencia?.tipo === "entregar" && <EntregarArteModal card={pendencia.card} onClose={() => setPendencia(null)} />}
       {pendencia?.tipo === "alteracao" && (
         <MotivoModal tipo="alteracao" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}
-          onConfirmar={(motivo) => acao(pendencia.card, { tipo: "pedir_alteracao", motivo })} />
+          onConfirmar={(motivo, extra) => acao(pendencia.card, { tipo: "pedir_alteracao", motivo, ...(extra?.categorias.length ? { categorias: extra.categorias, causa: extra.causa } : {}) })} />
       )}
       {pendencia?.tipo === "sem_arte" && (
         <MotivoModal tipo="sem_arte" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}

@@ -24,6 +24,8 @@ export interface BriefingDesignInput {
   publicoAlvo?: string[];
   regras?: string[];         // cs_client_rules (do's & don'ts)
   reprovacoesRecentes?: string[]; // motivos de reprovações anteriores do cliente (cs_rework_events) — evitar repetir
+  /** O que mais volta para ajuste neste cliente, contado por categoria (lib/conteudo/ajustes.ts → aprendizadoParaPrompt). */
+  aprendizado?: string | null;
   /** Ficha do Cérebro (lib/cerebro/no-prompt.ts), quando o interruptor cerebro_briefing_arte está ligado. */
   fichaCliente?: string | null;
 }
@@ -105,6 +107,7 @@ export async function gerarBriefingDesign(inp: BriefingDesignInput): Promise<Ope
     inp.reprovacoesRecentes?.length
       ? `\n⚠️ REPROVAÇÕES ANTERIORES deste cliente (o social já pediu pra REFAZER por isso — NÃO repita, reflita em "nao_pode"):\n${inp.reprovacoesRecentes.map((m) => `  - ${m}`).join("\n")}`
       : "",
+    inp.aprendizado ? `\n⚠️ ${inp.aprendizado}\nReflita isso em "nao_pode" e no que conferir antes de entregar.` : "",
     inp.fichaCliente ? `\n${inp.fichaCliente}` : "",
     ``,
     `Escreva o briefing da arte (no JSON).`,

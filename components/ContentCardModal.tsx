@@ -1078,8 +1078,8 @@ function CardCompleto({ card: cardProp, onClose, onModoArte }: Omit<Props, "modo
         )}
         {pendencia?.tipo === "alteracao" && (
           <MotivoModal tipo="alteracao" tituloCard={pendencia.card.title} onClose={() => setPendencia(null)}
-            onConfirmar={async (motivo) => {
-              try { await useContentStore.getState().transicaoDesign(pendencia.card.id, { tipo: "pedir_alteracao", motivo }); toast.success("Voltou pro designer com o pedido de alteração."); return true; }
+            onConfirmar={async (motivo, extra) => {
+              try { await useContentStore.getState().transicaoDesign(pendencia.card.id, { tipo: "pedir_alteracao", motivo, ...(extra?.categorias.length ? { categorias: extra.categorias, causa: extra.causa } : {}) }); toast.success("Voltou pro designer com o pedido de alteração."); return true; }
               catch (err) { toast.error(err instanceof Error ? err.message : "Não consegui pedir a alteração."); return false; }
             }} />
         )}

@@ -89,7 +89,8 @@ export type AcaoDesign =
   | { tipo: "iniciar" }
   /** arteNova = acabou de entrar uma versão (Entregar arte): o que valia para a anterior cai (D6). */
   | { tipo: "entregue"; quem?: string | null; arteNova?: boolean }
-  | { tipo: "pedir_alteracao"; motivo: string; quem?: string | null }
+  /** categorias/causa: o que o social marcou na hora (lib/conteudo/ajustes.ts); sem elas, a IA classifica depois. */
+  | { tipo: "pedir_alteracao"; motivo: string; quem?: string | null; categorias?: string[]; causa?: string | null }
   | { tipo: "bloquear"; motivo: string; quem?: string | null }
   | { tipo: "desbloquear" }
   /** Desfazer o "pegar": a arte volta para a fila (e sem dono, se o pegar tinha gravado o dono). */
@@ -366,7 +367,10 @@ export function lerAcao(bruto: unknown): AcaoDesign | null {
     case "pedir_arte": return { tipo: "pedir_arte" };
     case "iniciar": return { tipo: "iniciar" };
     case "entregue": return { tipo: "entregue" };
-    case "pedir_alteracao": return { tipo: "pedir_alteracao", motivo: texto(a.motivo) };
+    case "pedir_alteracao": {
+      const categorias = Array.isArray(a.categorias) ? a.categorias.map(String).slice(0, 8) : [];
+      return { tipo: "pedir_alteracao", motivo: texto(a.motivo), ...(categorias.length ? { categorias } : {}), ...(typeof a.causa === "string" ? { causa: a.causa } : {}) };
+    }
     case "bloquear": return { tipo: "bloquear", motivo: texto(a.motivo) };
     case "desbloquear": return { tipo: "desbloquear" };
     case "soltar": return { tipo: "soltar" };
