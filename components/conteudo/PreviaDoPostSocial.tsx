@@ -5,7 +5,7 @@
 // É uma aproximação do feed (a Meta corta a legenda e ajusta a imagem do jeito dela).
 
 import { useEffect, useState } from "react";
-import { Bookmark, ChevronLeft, ChevronRight, Globe2, Heart, ImageIcon, MessageCircle, MessageSquare, Send, Share2, ThumbsUp } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Facebook, Globe2, Instagram, Heart, ImageIcon, MessageCircle, MessageSquare, Send, Share2, ThumbsUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type MidiaDaPrevia = { tipo: "imagem" | "video"; url: string; nome: string };
@@ -113,14 +113,20 @@ export default function PreviaDoPostSocial({ nome, redes, midias, legenda, data,
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-foreground">Prévia</span>
         {opcoes.length > 1 && (
-          <div className="inline-flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="Ver a prévia de">
-            {opcoes.map((r) => (
-              <button key={r} type="button" role="tab" aria-selected={rede === r} onClick={() => setRede(r)}
-                className={cn("h-6 rounded-md px-2.5 text-[11px] font-medium transition-colors",
-                  rede === r ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                {r === "instagram" ? "Instagram" : "Facebook"}
-              </button>
-            ))}
+          <div className="inline-flex gap-1 rounded-lg border border-border bg-background/60 p-1" role="tablist" aria-label="Ver a prévia de">
+            {opcoes.map((r) => {
+              const Icone = r === "instagram" ? Instagram : Facebook;
+              return (
+                <button key={r} type="button" role="tab" aria-selected={rede === r} onClick={() => setRede(r)}
+                  className={cn("inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors",
+                    rede === r
+                      ? r === "instagram" ? "bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white shadow" : "bg-[#1877f2] text-white shadow"
+                      : "text-foreground/80 hover:bg-accent hover:text-foreground")}>
+                  <Icone size={13} aria-hidden />
+                  {r === "instagram" ? "Instagram" : "Facebook"}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

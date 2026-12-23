@@ -470,3 +470,32 @@ export async function cancelarGrupo(p: { ids: string[]; quem: string; operationI
   await registrar("cancelar", p.operationId, p.quem, g.lista[0].card_id, g.lista.map((x) => ({ destino: x.destino, estado: x.estado })), null);
   return { ok: true as const, cancelados: g.lista.length };
 }
+
+// ─── Limpeza dos vídeos (23/12/2026) ───────────────────────────────────────
+
+/** Vídeo de post que saiu (ou foi cancelado) há mais de 7 dias sai do bucket: até 90 MB cada, o disco enche. */
+export const DIAS_ATE_APAGAR_VIDEO = 7;
+
+/**
+ * Apaga do bucket os vídeos de posts no ar ou cancelados entre 7 e 30 dias atrás, se nenhuma publicação viva usa o
+ * mesmo arquivo. Imagem fica (é leve e o card pode precisar). `ensaio` só conta.
+ */
+export async function limparVideosAntigos(op: { agora?: number; ensaio?: boolean } = {}): Promise<{ ok: boolean; apagados: number; erro?: string }> {
+  const agora = op.agora ?? Date.now();
+  const ate = new Date(agora - DIAS_ATE_APAGAR_VIDEO * 86_400_000).toISOString();
+  const desde = new Date(agora - 30 * 86_400_000).toISOString();
+  const [velhas, vivas] = await Promise.all([
+    supabaseAdmin.from("publicacoes").select("foto").in("estado", ["no_ar", "cancelado"]).lt("atualizado_em", ate).gte("atualizado_em", desde).limit(500),
+    supabaseAdmin.from("publicacoes").select("foto").not("estado", "in", "(no_ar,cancelado)").limit(2000),
+  ]);
+  const e = velhas.error ?? vivas.error;
+  if (e) return SEM_TABELA.has(e.code ?? "") ? { ok: true, apagados: 0 } : { ok: false, apagados: 0, erro: e.message };
+  const caminho = (f: unknown) => ((f as { video?: { path?: string } } | null)?.video?.path ?? null);
+  const emUso = new Set((vivas.data ?? []).map((l) => caminho(l.foto)).filter(Boolean));
+  const apagar = [...new Set((velhas.data ?? []).map((l) => caminho(l.foto)))]
+    .filter((p): p is string => !!p && p.startsWith("publicacoes/avulso/") && !emUso.has(p));
+  if (op.ensaio || !apagar.length) return { ok: true, apagados: op.ensaio ? apagar.length : 0 };
+  const { error } = await supabaseAdmin.storage.from(BUCKET).remove(apagar);
+  if (error) return { ok: false, apagados: 0, erro: `Não apaguei os vídeos antigos: ${error.message}` };
+  return { ok: true, apagados: apagar.length };
+}

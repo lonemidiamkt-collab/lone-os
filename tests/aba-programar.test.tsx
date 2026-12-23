@@ -1,7 +1,7 @@
 // tests/aba-programar.test.tsx — 23/12/2026. A aba Programar na tela: a fila agrupada, o post avulso e o que
 // acontece quando o perfil não programa ou a leitura falha.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const m = vi.hoisted(() => ({ fetch: vi.fn(), toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: m.toast }));
@@ -25,6 +25,13 @@ const FILA = {
     ],
   }],
 };
+
+/** Escolhe o cliente no seletor com busca, digitando parte do nome. */
+function escolherCliente(busca: string, nome: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name: /Escolher cliente|Cliente:/ }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Buscar cliente" }), { target: { value: busca } });
+  fireEvent.click(screen.getByRole("button", { name: nome }));
+}
 
 beforeEach(() => {
   m.fetch.mockReset();
@@ -59,10 +66,14 @@ describe("AbaProgramar", () => {
     m.fetch.mockResolvedValue(resposta(200, FILA));
     render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: /Cliente/ }), { target: { value: "c1" } });
+    escolherCliente("exem", "Loja Exemplo");
     expect(screen.getByText(/Falta: Envie a mídia/)).toBeTruthy();
-    expect(screen.getByText(/até 25 MB, de 3 s a 15 min/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: /Ver prévia/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/até 90 MB, de 3 s a 15 min/)).toBeTruthy();
+    // Um botão só (a prévia já fica ao lado): parado enquanto falta algo.
+    expect(screen.queryByRole("button", { name: /Ver prévia/ })).toBeNull();
+    expect((screen.getByRole("button", { name: /Programar post/ }) as HTMLButtonElement).disabled).toBe(true);
+    // Redes como botões com ícone, marcadas por padrão.
+    expect(screen.getByRole("button", { name: /Instagram/, pressed: true })).toBeTruthy();
     // Rascunho salvo no aparelho.
     expect(JSON.parse(localStorage.getItem("programar-avulso:rascunho")!)).toMatchObject({ clientId: "c1" });
   });
@@ -70,8 +81,7 @@ describe("AbaProgramar", () => {
   it("vindo do + do mapa da semana: abre o post solto com o cliente e o dia", async () => {
     m.fetch.mockResolvedValue(resposta(200, FILA));
     render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} abrirCom={{ clientId: "c1", data: "2026-12-30", chave: 1 }} />);
-    const cliente = (await screen.findByRole("combobox", { name: /Cliente/ })) as HTMLSelectElement;
-    expect(cliente.value).toBe("c1");
+    expect(await screen.findByRole("button", { name: "Cliente: Loja Exemplo" })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem("programar-avulso:rascunho")!)).toMatchObject({ clientId: "c1", data: "2026-12-30" });
   });
 
@@ -80,14 +90,63 @@ describe("AbaProgramar", () => {
     m.fetch.mockResolvedValue(resposta(200, FILA));
     render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} abrirCom={{ clientId: "c1", data: "2026-12-30", chave: 1 }} />);
     expect(await screen.findByText(/já tinha um post começado/)).toBeTruthy();
-    expect((screen.getByRole("combobox", { name: /Cliente/ }) as HTMLSelectElement).value).toBe("c2");
+    expect(screen.getByRole("button", { name: "Cliente: Loja Sem Rede" })).toBeTruthy();
+  });
+
+  it("busca de cliente ignora acento e maiúscula e diz quando não acha", async () => {
+    m.fetch.mockResolvedValue(resposta(200, FILA));
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Escolher cliente" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Buscar cliente" }), { target: { value: "LÓJA EX" } });
+    expect(screen.getByRole("button", { name: "Loja Exemplo" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Loja Sem Rede/ })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Buscar cliente" }), { target: { value: "zzz" } });
+    expect(screen.getByText(/Nenhum cliente com/)).toBeTruthy();
+  });
+
+  it("Revisar com IA: mostra o que achou e troca a legenda só no clique, com Desfazer", async () => {
+    m.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/revisar")) return resposta(200, { aprovado: false, resumo: "erro de digitação", problemas: [{ gravidade: "media", area: "legenda", detalhe: "\"promoçao\" sem til", sugestao: "promoção" }], legenda_corrigida: "Nova promoção!", nota: "Sem imagem (ou é vídeo): revisei só a legenda." });
+      if (url.includes("conferir-legenda")) return resposta(200, { conferencia: { itens: [], nivel: "ok" } });
+      return resposta(200, FILA);
+    });
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
+    escolherCliente("exem", "Loja Exemplo");
+    const caixa = screen.getByRole("textbox", { name: /Legenda/ }) as HTMLTextAreaElement;
+    fireEvent.change(caixa, { target: { value: "Nova promoçao!" } });
+    fireEvent.click(screen.getByRole("button", { name: /Revisar com IA/ }));
+    expect(await screen.findByText(/Vale ajustar: erro de digitação/)).toBeTruthy();
+    const pedido = m.fetch.mock.calls.find((c) => String(c[0]).includes("/revisar"))!;
+    expect(JSON.parse(String(pedido[1].body))).toMatchObject({ clientId: "c1", legenda: "Nova promoçao!" });
+    expect(caixa.value).toBe("Nova promoçao!"); // nada muda sozinho
+    fireEvent.click(screen.getByRole("button", { name: /Usar esta legenda/ }));
+    expect(caixa.value).toBe("Nova promoção!");
+    const [, opcoes] = m.toast.success.mock.calls.at(-1)!;
+    act(() => opcoes.action.onClick());
+    expect(caixa.value).toBe("Nova promoçao!");
+  });
+
+  it("Revisar com IA que falha aparece como falha", async () => {
+    m.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/revisar")) return resposta(503, { error: "A IA não está configurada no servidor. Avise a gestão." });
+      if (url.includes("conferir-legenda")) return resposta(200, { conferencia: { itens: [], nivel: "ok" } });
+      return resposta(200, FILA);
+    });
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
+    escolherCliente("exem", "Loja Exemplo");
+    fireEvent.change(screen.getByRole("textbox", { name: /Legenda/ }), { target: { value: "Oi" } });
+    fireEvent.click(screen.getByRole("button", { name: /Revisar com IA/ }));
+    expect(await screen.findByText(/Revisão com IA: A IA não está configurada/)).toBeTruthy();
   });
 
   it("cliente sem Instagram nem Página: avisa onde ligar", async () => {
     m.fetch.mockResolvedValue(resposta(200, FILA));
     render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: /Cliente/ }), { target: { value: "c2" } });
+    escolherCliente("sem", /^Loja Sem Rede/);
     expect(screen.getByText(/Ligue em Integrações do cliente/)).toBeTruthy();
   });
 

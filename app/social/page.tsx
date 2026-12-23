@@ -953,18 +953,18 @@ export default function SocialPage() {
 
         {/* ── PROGRAMAR (23/12/2026): a fila do Programador e o post avulso ──── */}
         {activeTab === "programar" && !isDesigner && (
-          <div className="space-y-2 pt-3">
-          {/* A mesma grade do Início, para fazer a semana: arrastar, + do dia e Programar no card pronto. */}
-          <MapaDaSemana modo="programar" clientes={filteredClients} cards={contentCards} hoje={hoje} podeCriar={!isReadOnly} mostrarSocial={activeWorkspace === "Todos"}
-            onAbrir={setSelectedCard} onCliente={(id) => { setClienteDoLink(id); setVista("meus"); setActiveTab("kanban"); }}
-            onNovoCard={(clientId, data) => { setNewCardClient(filteredClients.find((c) => c.id === clientId) ?? null); setNewCardDate(data); }}
-            onProgramarSolto={(clientId, data) => setProgramarCom({ clientId, data, chave: Date.now() })} />
           <AbaProgramar
             abrirCom={programarCom}
+            grade={
+              /* A mesma grade do Início, para fazer a semana: arrastar, + do dia e Programar no card pronto. */
+              <MapaDaSemana modo="programar" clientes={filteredClients} cards={contentCards} hoje={hoje} podeCriar={!isReadOnly} mostrarSocial={activeWorkspace === "Todos"}
+                onAbrir={setSelectedCard} onCliente={(id) => { setClienteDoLink(id); setVista("meus"); setActiveTab("kanban"); }}
+                onNovoCard={(clientId, data) => { setNewCardClient(filteredClients.find((c) => c.id === clientId) ?? null); setNewCardDate(data); }}
+                onProgramarSolto={(clientId, data) => setProgramarCom({ clientId, data, chave: Date.now() })} />
+            }
             cards={contentCards.filter((c) => !c.archivedAt && !statusNaEtapa(c.status, "no_ar")).map((c) => ({ id: c.id, titulo: c.title || "Card sem título", clientId: c.clientId }))}
             onAbrirCard={(id) => { const c = contentCards.find((x) => x.id === id); if (c) setSelectedCard(c); else toast.error("Card não encontrado nesta tela. Recarregue a página."); }}
           />
-          </div>
         )}
 
         {/* ── INBOX DE APROVAÇÃO ─────────────────────────────────────────── */}

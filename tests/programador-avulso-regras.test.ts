@@ -16,13 +16,13 @@ import { hashDaFoto } from "@/lib/conteudo/programador-hash";
 const MB = 1024 * 1024;
 
 describe("conferirVideo", () => {
-  it("aceita MP4/MOV até 25 MB, de 3 s a 15 min", () => {
+  it("aceita MP4/MOV até 90 MB, de 3 s a 15 min", () => {
     expect(conferirVideo({ bytes: 10 * MB, formato: "mp4", duracaoSeg: 30 })).toBeNull();
-    expect(conferirVideo({ bytes: 25 * MB, formato: "mov", duracaoSeg: 900 })).toBeNull();
+    expect(conferirVideo({ bytes: 90 * MB, formato: "mov", duracaoSeg: 900 })).toBeNull();
   });
   it("recusa com o que fazer", () => {
     expect(conferirVideo({ bytes: MB, formato: null, duracaoSeg: 10 })).toMatch(/MP4/);
-    expect(conferirVideo({ bytes: 26 * MB, formato: "mp4", duracaoSeg: 10 })).toMatch(/26\.0 MB; o limite é 25 MB/);
+    expect(conferirVideo({ bytes: 91 * MB, formato: "mp4", duracaoSeg: 10 })).toMatch(/91\.0 MB; o limite é 90 MB/);
     expect(conferirVideo({ bytes: MB, formato: "mp4", duracaoSeg: null })).toMatch(/duração/);
     expect(conferirVideo({ bytes: MB, formato: "mp4", duracaoSeg: 2 })).toMatch(/pelo menos 3 s/);
     expect(conferirVideo({ bytes: MB, formato: "mp4", duracaoSeg: 901 })).toMatch(/15 min/);

@@ -8,6 +8,7 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { avisar } from "./programador-avisos";
 import { sugerirAprovados, type ResultadoSugerir } from "./programador-sugerir";
+import { limparVideosAntigos } from "./programador-avulso-server";
 
 export const PARADA_MIN = 5;
 const JANELA_MIN = 15;
@@ -20,6 +21,8 @@ export interface ResultadoVigia {
   parada: boolean;
   esperando: number;
   reconfirmar: number;
+  /** Vídeos tirados do bucket na limpeza do dia (só na rodada das 4h). */
+  videosApagados?: number;
   avisados: number;
   /** Pré-programação dos cards que o cliente aprovou (clientes com a chave ligada). */
   sugestoes?: ResultadoSugerir;
@@ -57,5 +60,14 @@ export async function vigiar(op: { agora?: number; ensaio?: boolean } = {}): Pro
   }
   r.sugestoes = await sugerirAprovados({ agora });
   if (!r.sugestoes.ok) return { ...r, ok: false, erro: r.sugestoes.erro };
+  // Uma vez por dia (a rodada das 4h de Brasília): tira do bucket os vídeos de post que já saiu há uma semana.
+  if (horaDaLimpeza(agora)) {
+    const l = await limparVideosAntigos({ agora });
+    r.videosApagados = l.apagados;
+    if (!l.ok) console.error("[programador-vigia] limpeza de vídeos:", l.erro);
+  }
   return r;
 }
+
+/** 04:00–04:04 em São Paulo (07:00–07:04 UTC): o vigia roda a cada 5 min, então cai uma vez por dia. */
+export const horaDaLimpeza = (agora: number) => { const d = new Date(agora); return d.getUTCHours() === 7 && d.getUTCMinutes() < 5; };

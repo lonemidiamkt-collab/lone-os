@@ -1,11 +1,11 @@
 // app/api/conteudo/publicacoes/midia/route.ts — envia a mídia do post avulso (23/12/2026).
 //
 // POST multipart { clientId, file } → confere pelos bytes e guarda na pasta do cliente (bucket arts):
-//   imagem PNG/JPEG/WebP até 10 MB → vira o JPEG do feed; vídeo MP4/MOV até 25 MB, de 3 s a 15 min.
+//   imagem PNG/JPEG/WebP até 10 MB → vira o JPEG do feed; vídeo MP4/MOV até 90 MB (maior que isso o navegador comprime antes), de 3 s a 15 min.
 // Devolve { midia } com caminho, endereço, tamanho da tela (e duração do vídeo). Nada é programado aqui.
 //
 // O arquivo passa pelo servidor (e não direto ao Storage por URL assinada) porque o nginx da VPS não encaminha
-// /supabase/storage/v1/object/upload/sign; o limite do bucket (25 MB) cabe no do nginx (35 MB).
+// /supabase/storage/v1/object/upload/sign; bucket e storage em 100 MB, nginx 100M, Cloudflare corta em 100 MB por pedido (23/12).
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

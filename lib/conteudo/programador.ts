@@ -249,8 +249,8 @@ export function podeProgramar(e: EntradaProgramar): { ok: true } | Recusa {
 
 // ─── Post avulso e vídeo (23/12/2026) ──────────────────────────────────────
 
-/** O bucket das artes aceita até 25 MB por arquivo (storage.buckets.file_size_limit). */
-export const LIMITE_VIDEO_MB = 25;
+/** Vídeo: até 90 MB por envio (23/12: bucket arts e storage em 100 MB, nginx 100M; a Cloudflare corta em 100 MB). Acima disso o navegador comprime (comprimir-video.ts). */
+export const LIMITE_VIDEO_MB = 90;
 export const LIMITE_IMAGEM_MB = 10;
 /** Reels: de 3 segundos a 15 minutos (limite da Meta para publicar pela API). */
 export const VIDEO_MIN_SEG = 3;

@@ -11,7 +11,8 @@
 // recusar aparece com a frase dele; programar tem "Desfazer" (cancela antes de sair).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, ExternalLink, Film, ImageIcon, Loader, Plus, RefreshCw, Send, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, ExternalLink, Facebook, Film, ImageIcon, Instagram, Loader, Plus, RefreshCw, Send, Sparkles, Trash2, Upload, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import {
@@ -30,6 +31,8 @@ import {
 import type { ResultadoConferencia } from "@/lib/conteudo/conferir-legenda";
 import ConferenciaDaLegenda from "@/components/conteudo/ConferenciaDaLegenda";
 import PreviaDoPostSocial from "@/components/conteudo/PreviaDoPostSocial";
+import SeletorDeCliente from "@/components/conteudo/SeletorDeCliente";
+import { comprimirVideo, precisaComprimir, type Compressao } from "@/lib/conteudo/comprimir-video";
 
 // ─── Tipos da tela ─────────────────────────────────────────────────────────
 
@@ -46,7 +49,7 @@ type Midia =
   | { chave: string; tipo: "imagem"; path: string; url: string; nome: string }
   | { chave: string; tipo: "video"; path: string; url: string; nome: string; duracaoSeg: number; aviso: string | null };
 /** Slot da mídia na tela: enviando, enviado ou com erro (o erro fica no lugar do arquivo, com Trocar/Remover). */
-type Slot = { chave: string; estado: "enviando"; nome: string } | { chave: string; estado: "erro"; nome: string; erro: string } | ({ estado: "ok" } & Midia);
+type Slot = { chave: string; estado: "enviando"; nome: string } | { chave: string; estado: "comprimindo"; nome: string; pct: number; mbOriginal: number } | { chave: string; estado: "erro"; nome: string; erro: string } | ({ estado: "ok" } & Midia);
 
 export interface CardParaLigar { id: string; titulo: string; clientId: string }
 
@@ -97,10 +100,13 @@ function lerVideoNoNavegador(f: File): Promise<{ duracao: number; largura: numbe
 }
 
 /** O que dá para recusar antes de enviar (limite dito antes, não depois de esperar o envio). */
-async function conferirAntes(f: File): Promise<string | null> {
-  const video = f.type.startsWith("video/") || /\.(mp4|mov)$/i.test(f.name);
+const ehVideo = (f: File) => f.type.startsWith("video/") || /\.(mp4|mov)$/i.test(f.name);
+
+/** `vaiComprimir`: vídeo acima do limite que o navegador vai comprimir — aí só a duração é conferida aqui. */
+async function conferirAntes(f: File, vaiComprimir = false): Promise<string | null> {
+  const video = ehVideo(f);
   if (video) {
-    if (f.size > LIMITE_VIDEO_MB * 1024 * 1024) return `tem ${(f.size / 1024 / 1024).toFixed(1)} MB; o limite de vídeo é ${LIMITE_VIDEO_MB} MB. Exporte com qualidade menor (1080p, 30 fps).`;
+    if (!vaiComprimir && f.size > LIMITE_VIDEO_MB * 1024 * 1024) return `tem ${(f.size / 1024 / 1024).toFixed(1)} MB; o limite de vídeo é ${LIMITE_VIDEO_MB} MB. Exporte com qualidade menor (1080p, 30 fps).`;
     const info = await lerVideoNoNavegador(f);
     if (info && Number.isFinite(info.duracao)) {
       if (info.duracao < VIDEO_MIN_SEG) return `tem ${info.duracao.toFixed(1)} s; o Instagram pede pelo menos ${VIDEO_MIN_SEG} s.`;
@@ -115,8 +121,10 @@ async function conferirAntes(f: File): Promise<string | null> {
 
 // ─── A aba ─────────────────────────────────────────────────────────────────
 
-export default function AbaProgramar({ cards, onAbrirCard, abrirCom }: {
+export default function AbaProgramar({ cards, onAbrirCard, abrirCom, grade }: {
   cards: CardParaLigar[]; onAbrirCard: (cardId: string) => void;
+  /** A grade da semana (modo programar): fica logo depois do Novo post e antes da fila. */
+  grade?: ReactNode;
   /** Vindo do "+" do mapa da semana: abre o post solto com este cliente e este dia. */
   abrirCom?: { clientId: string; data: string; chave: number } | null;
 }) {
@@ -198,6 +206,8 @@ export default function AbaProgramar({ cards, onAbrirCard, abrirCom }: {
       {novo && leitura && (
         <div id="programar-novo-post" className="scroll-mt-4"><NovoPost key={abrirCom?.chave ?? 0} preenchido={abrirCom ?? null} clientes={leitura.clientes} cards={cards} aoFechar={() => setNovo(false)} aoProgramar={() => { setNovo(false); void ler(); }} /></div>
       )}
+
+      {grade}
 
       {!leitura && !erro && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader size={12} className="animate-spin" /> Lendo a fila…</p>}
       {leitura && !itens.length && !leitura.semTabela && (
@@ -349,12 +359,16 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
   const entrada = useRef<HTMLInputElement>(null);
   const trocando = useRef<string | null>(null);
   const [soltando, setSoltando] = useState(false);
+  /** Compressões em andamento, por slot: Remover/Cancelar para a conversão. */
+  const compressoes = useRef(new Map<string, Compressao>());
+  const [revisao, setRevisao] = useState<RevisaoIa | null>(null);
+  const [revisando, setRevisando] = useState(false);
 
   const cliente = clientes.find((c) => c.id === clientId) ?? null;
   const prontas = slots.filter((s): s is Extract<Slot, { estado: "ok" }> => s.estado === "ok");
   const video = prontas.find((m) => m.tipo === "video") ?? null;
   const imagens = prontas.filter((m) => m.tipo === "imagem");
-  const enviando = slots.some((s) => s.estado === "enviando");
+  const enviando = slots.some((s) => s.estado === "enviando" || s.estado === "comprimindo");
   const iso = data && hora ? horaSaoPauloParaISO(data, hora) : null;
   const tags = legenda.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0;
   const cardsDoCliente = cards.filter((k) => k.clientId === clientId);
@@ -369,17 +383,37 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
 
   // Qualquer mudança depois da prévia exige ver a prévia de novo.
   useEffect(() => { setPrevia(null); }, [clientId, destinos, legenda, data, hora, cardId, slots]);
-  useEffect(() => { setConferencia(null); }, [legenda, clientId]);
+  useEffect(() => { setConferencia(null); setRevisao(null); }, [legenda, clientId]);
+  useEffect(() => () => { for (const c of compressoes.current.values()) c.cancelar(); }, []);
 
   const enviarArquivo = async (f: File, substituir: string | null) => {
     const chave = substituir ?? novaOperacao();
     const marcar = (s: Slot) => setSlots((atual) => (atual.some((x) => x.chave === chave) ? atual.map((x) => (x.chave === chave ? s : x)) : [...atual, s]));
     marcar({ chave, estado: "enviando", nome: f.name });
-    const antes = await conferirAntes(f);
+    const grande = ehVideo(f) && precisaComprimir(f.size);
+    const antes = await conferirAntes(f, grande);
     if (antes) { marcar({ chave, estado: "erro", nome: f.name, erro: `"${f.name}" ${antes}` }); return; }
+    let arquivo = f;
+    if (grande) {
+      // Vídeo acima do limite: o navegador converte para 1080p antes de subir (ver comprimir-video.ts).
+      const mbOriginal = Math.round(f.size / 1024 / 1024);
+      marcar({ chave, estado: "comprimindo", nome: f.name, pct: 0, mbOriginal });
+      const c = comprimirVideo(f, (fr) => marcar({ chave, estado: "comprimindo", nome: f.name, pct: Math.round(fr * 100), mbOriginal }));
+      compressoes.current.set(chave, c);
+      const r = await c.pronto;
+      compressoes.current.delete(chave);
+      if ("erro" in r) {
+        if (r.cancelado) { setSlots((atual) => atual.filter((x) => x.chave !== chave)); return; }
+        marcar({ chave, estado: "erro", nome: f.name, erro: `"${f.name}" ${r.erro}` });
+        return;
+      }
+      arquivo = r.arquivo;
+      toast.success(`Vídeo comprimido: de ${mbOriginal} MB para ${r.mb} MB. Enviando…`);
+      marcar({ chave, estado: "enviando", nome: f.name });
+    }
     const fd = new FormData();
     fd.append("clientId", clientId);
-    fd.append("file", f);
+    fd.append("file", arquivo);
     try {
       const r = await authedFetch("/api/conteudo/publicacoes/midia", { method: "POST", body: fd });
       const d = (await r.json().catch(() => ({}))) as { midia?: Record<string, unknown>; error?: string };
@@ -425,6 +459,23 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
     setConferindo(false);
     if (!r.ok) { toast.error(r.dados.error as string); return; }
     setConferencia(r.dados.conferencia as ResultadoConferencia);
+  };
+
+  /** Regras fixas (na hora) e IA com o briefing do cliente, juntas num botão só. */
+  const revisar = async () => {
+    setRevisando(true);
+    setRevisao(null);
+    void conferir();
+    const r = await postar("/api/conteudo/publicacoes/revisar", { clientId, legenda, imagens: imagens.map((m) => m.path) });
+    setRevisando(false);
+    if (!r.ok) { setRevisao({ erro: (r.dados.error as string) || "A revisão com IA não rodou. Tente de novo." }); return; }
+    setRevisao(r.dados as unknown as RevisaoIa);
+  };
+
+  const usarCorrigida = (nova: string) => {
+    const antes = legenda;
+    setLegenda(nova);
+    toast.success("Legenda trocada pela versão corrigida.", { action: { label: "Desfazer", onClick: () => setLegenda(antes) } });
   };
 
   const pedir = async (confirmar: boolean) => {
@@ -494,22 +545,31 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
           <div className={bloco}>
             <p className={tituloBloco}>Postar em</p>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-xs text-muted-foreground flex items-center gap-1.5">Cliente
-                <select className={`${campo} min-w-[14rem]`} value={clientId} disabled={slots.length > 0}
-                  title={slots.length ? "Remova a mídia para trocar o cliente (ela foi guardada na pasta deste cliente)." : undefined}
-                  onChange={(e) => { setClientId(e.target.value); setCardId(""); }}>
-                  <option value="">Escolha…</option>
-                  {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}{!c.instagram && !c.facebook ? " (sem Instagram/Página ligados)" : ""}</option>)}
-                </select>
-              </label>
-              {cliente && (Object.keys(NOME) as Destino[]).map((d) => (
-                <label key={d} className={`text-xs flex items-center gap-1 ${cliente[d] ? "text-foreground" : "text-muted-foreground line-through"}`}
-                  title={cliente[d] ? undefined : `${NOME[d]} não ligado no cadastro do cliente`}>
-                  <input type="checkbox" disabled={!cliente[d]} checked={destinos.includes(d) && !!cliente[d]}
-                    onChange={(e) => setDestinos((atual) => (e.target.checked ? [...new Set([...atual, d])] : atual.filter((x) => x !== d)))} />
-                  {NOME[d]}
-                </label>
-              ))}
+              <SeletorDeCliente valor={clientId} desabilitado={slots.length > 0}
+                motivoDesabilitado="Remova a mídia para trocar o cliente (ela foi guardada na pasta deste cliente)."
+                onEscolher={(id) => { setClientId(id); setCardId(""); }}
+                opcoes={clientes.map((c) => ({ id: c.id, nome: c.nome, detalhe: !c.instagram && !c.facebook ? "sem rede ligada" : undefined }))} />
+              {cliente && (
+                <div className="flex gap-2" role="group" aria-label="Onde postar">
+                  {(Object.keys(NOME) as Destino[]).map((d) => {
+                    const ligado = !!cliente[d], marcado = ligado && destinos.includes(d);
+                    const Icone = d === "instagram" ? Instagram : Facebook;
+                    return (
+                      <button key={d} type="button" disabled={!ligado} aria-pressed={marcado}
+                        title={ligado ? (marcado ? `Tirar o ${NOME[d]}` : `Postar também no ${NOME[d]}`) : `${NOME[d]} não ligado no cadastro do cliente`}
+                        onClick={() => setDestinos((atual) => (marcado ? atual.filter((x) => x !== d) : [...new Set([...atual, d])]))}
+                        className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                          marcado
+                            ? d === "instagram" ? "border-pink-500/60 bg-gradient-to-tr from-amber-500/15 via-pink-500/15 to-purple-600/15 text-foreground" : "border-[#1877f2]/70 bg-[#1877f2]/15 text-foreground"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground"}`}>
+                        <Icone size={15} className={marcado ? (d === "instagram" ? "text-pink-400" : "text-[#4d94ff]") : ""} aria-hidden />
+                        {NOME[d]}
+                        {marcado && <CheckCircle2 size={13} className="text-lone-success" aria-hidden />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             {slots.length > 0 && <p className="text-[11px] text-muted-foreground">Para trocar o cliente, remova a mídia.</p>}
             {cliente && !cliente.instagram && !cliente.facebook && (
@@ -545,6 +605,12 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
                     <li key={s.chave} className="w-32 rounded-lg border border-border bg-background p-1.5 space-y-1">
                       <div className="h-24 rounded-md bg-muted overflow-hidden flex items-center justify-center">
                         {s.estado === "enviando" && <Loader size={18} className="animate-spin text-muted-foreground" aria-label="Enviando" />}
+                        {s.estado === "comprimindo" && (
+                          <span className="flex w-full flex-col items-center gap-1.5 px-2" role="progressbar" aria-valuenow={s.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Comprimindo o vídeo">
+                            <span className="text-[11px] font-medium tabular-nums text-foreground">{s.pct}%</span>
+                            <span className="h-1.5 w-full overflow-hidden rounded-full bg-background"><span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${s.pct}%` }} /></span>
+                          </span>
+                        )}
                         {s.estado === "erro" && <X size={18} className="text-destructive" aria-label="Erro" />}
                         {s.estado === "ok" && s.tipo === "imagem" && <img src={s.url} alt={s.nome} className="w-full h-full object-cover" />}
                         {s.estado === "ok" && s.tipo === "video" && <video src={s.url} className="w-full h-full object-cover" muted preload="metadata" />}
@@ -554,11 +620,16 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
                       {s.estado === "ok" && s.tipo === "video" && s.aviso && <p className="text-[10px] text-lone-warning">{s.aviso}</p>}
                       {s.estado === "erro" && <p className="text-[10px] text-destructive">{s.erro}</p>}
                       {s.estado === "enviando" && <p className="text-[10px] text-muted-foreground">Enviando…</p>}
+                      {s.estado === "comprimindo" && <p className="text-[10px] text-muted-foreground">Comprimindo {s.mbOriginal} MB para 1080p. Não feche esta aba.</p>}
                       <div className="flex flex-wrap gap-1">
-                        <button type="button" className="text-[10px] underline text-primary disabled:opacity-40" disabled={s.estado === "enviando"}
-                          onClick={() => { trocando.current = s.chave; entrada.current?.click(); }}>Trocar</button>
+                        {s.estado !== "comprimindo" && (
+                          <button type="button" className="text-[10px] underline text-primary disabled:opacity-40" disabled={s.estado === "enviando"}
+                            onClick={() => { trocando.current = s.chave; entrada.current?.click(); }}>Trocar</button>
+                        )}
                         <button type="button" className="text-[10px] underline text-destructive disabled:opacity-40" disabled={s.estado === "enviando"}
-                          onClick={() => setSlots((atual) => atual.filter((x) => x.chave !== s.chave))}>Remover</button>
+                          onClick={() => { compressoes.current.get(s.chave)?.cancelar(); setSlots((atual) => atual.filter((x) => x.chave !== s.chave)); }}>
+                          {s.estado === "comprimindo" ? "Cancelar" : "Remover"}
+                        </button>
                         {slots.length > 1 && (
                           <>
                             <button type="button" className="text-muted-foreground disabled:opacity-30" disabled={i === 0} onClick={() => mover(s.chave, -1)} aria-label="Mover para a esquerda"><ArrowUp size={11} className="-rotate-90" /></button>
@@ -593,11 +664,15 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
               <div className="flex flex-wrap items-center gap-3 text-[11px]">
                 <span className={legenda.length > LIMITE_LEGENDA ? "text-destructive" : "text-muted-foreground"}>{legenda.length}/{LIMITE_LEGENDA}</span>
                 <span className={tags > LIMITE_HASHTAGS ? "text-destructive" : "text-muted-foreground"}>{tags}/{LIMITE_HASHTAGS} hashtags</span>
-                <button type="button" className="underline text-primary disabled:opacity-40" disabled={!legenda.trim() || conferindo} onClick={() => void conferir()}>
-                  {conferindo ? "Conferindo…" : "Conferir legenda"}
+                <button type="button" disabled={!legenda.trim() || revisando || conferindo} onClick={() => void revisar()}
+                  title="Confere com o briefing e as regras do cliente, a arte enviada e o português"
+                  className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-40">
+                  {revisando ? <Loader size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+                  {revisando ? "Revisando…" : "Revisar com IA"}
                 </button>
               </div>
               {conferencia && <ConferenciaDaLegenda conferencia={conferencia} />}
+              {revisao && <RevisaoDaLegenda revisao={revisao} atual={legenda} onUsar={usarCorrigida} />}
             </div>
           )}
 
@@ -621,34 +696,23 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
             </div>
           )}
 
-          {/* 5. Prévia e confirmação */}
-          {previa && iso && (
-            <div className="rounded-lg border border-primary/30 bg-primary/5 p-2.5 text-xs space-y-1">
-              <p className="font-medium text-foreground">
-                {String(previa.cliente)}: sai {ddmm(data)} às {hora} no {destinosValidos.map((d) => NOME[d]).join(" e ")}
-                {video ? ", como vídeo (Reels no Instagram)" : imagens.length > 1 ? `, carrossel de ${imagens.length} imagens` : ", com 1 imagem"}.
-              </p>
-              {video && <p className="text-muted-foreground">O vídeo vai para a Meta 30 minutos antes para ser processado. Se a Meta recusar, o post aparece aqui como Falhou.</p>}
-              <p className="text-muted-foreground">Depois de sair, só apagando pelo aplicativo do Instagram ou do Facebook.</p>
-            </div>
+          {/* 5. Resumo e programar */}
+          {!falta && iso && (
+            <p className="text-xs text-foreground">
+              Sai <strong>{diaDaSemana(data)}, {ddmm(data)} às {hora}</strong> no {destinosValidos.map((d) => NOME[d]).join(" e ")}
+              {video ? ", como vídeo (Reels no Instagram)" : imagens.length > 1 ? `, carrossel de ${imagens.length} imagens` : ", com 1 imagem"}.
+              {video && <span className="text-muted-foreground"> O vídeo vai para a Meta 30 minutos antes para ser processado.</span>}
+            </p>
           )}
 
           {erro && <p className="text-xs text-destructive">{erro}</p>}
           {falta && cliente && <p className="text-[11px] text-muted-foreground">Falta: {falta}</p>}
           <div className="flex flex-wrap gap-2">
-            {!previa ? (
-              <button type="button" className={botao} disabled={ocupado || !!falta} onClick={() => void pedir(false)}>
-                {ocupado ? <Loader size={13} className="animate-spin" /> : <CalendarClock size={13} />} Ver prévia
-              </button>
-            ) : (
-              <>
-                <button type="button" className={botaoForte} disabled={ocupado} onClick={() => void pedir(true)}>
-                  {ocupado ? <Loader size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} Confirmar programação
-                </button>
-                <button type="button" className={botao} disabled={ocupado} onClick={() => setPrevia(null)}>Voltar</button>
-              </>
-            )}
+            <button type="button" className={`${botaoForte} h-9 px-4`} disabled={ocupado || !!falta} onClick={() => void pedir(true)}>
+              {ocupado ? <Loader size={14} className="animate-spin" /> : <CalendarClock size={14} />} Programar post
+            </button>
           </div>
+          <p className="text-[11px] text-muted-foreground">Até a hora marcada dá para reprogramar ou cancelar aqui. Depois de sair, só apagando pelo aplicativo do Instagram ou do Facebook.</p>
         </div>
 
         {/* Prévia do feed, ao lado: aparece desde o primeiro arquivo e acompanha a legenda. */}
@@ -658,5 +722,50 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
         </aside>
       </div>
     </section>
+  );
+}
+
+// ─── Revisão com IA da legenda ─────────────────────────────────────────────
+
+type RevisaoIa =
+  | { erro: string }
+  | {
+      aprovado: boolean; resumo: string; nota?: string; legenda_corrigida: string | null;
+      problemas: { gravidade: "alta" | "media" | "baixa"; area: string; detalhe: string; sugestao: string | null }[];
+    };
+
+const COR_GRAVIDADE = { alta: "text-destructive", media: "text-lone-warning", baixa: "text-muted-foreground" } as const;
+
+/** O que a IA achou: veredito, problemas com sugestão e, quando o conserto é só no texto, a legenda pronta para usar. */
+function RevisaoDaLegenda({ revisao, atual, onUsar }: { revisao: RevisaoIa; atual: string; onUsar: (nova: string) => void }) {
+  if ("erro" in revisao) return <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-2.5 text-xs text-destructive">Revisão com IA: {revisao.erro}</p>;
+  const corrigida = revisao.legenda_corrigida && revisao.legenda_corrigida.trim() !== atual.trim() ? revisao.legenda_corrigida : null;
+  return (
+    <div className={`space-y-2 rounded-lg border p-3 text-xs ${revisao.aprovado ? "border-lone-success-border bg-lone-success-bg" : "border-lone-warning-border bg-lone-warning-bg"}`}>
+      <p className="flex items-center gap-1.5 font-medium text-foreground">
+        <Sparkles size={13} className="text-primary" aria-hidden />
+        {revisao.aprovado ? "Pode seguir: " : "Vale ajustar: "}{revisao.resumo}
+      </p>
+      {revisao.problemas.length > 0 && (
+        <ul className="space-y-1.5">
+          {revisao.problemas.map((p, i) => (
+            <li key={i} className="leading-snug">
+              <span className={`font-medium ${COR_GRAVIDADE[p.gravidade] ?? ""}`}>{p.gravidade === "alta" ? "Importante" : p.gravidade === "media" ? "Atenção" : "Detalhe"}:</span>{" "}
+              <span className="text-foreground">{p.detalhe}</span>
+              {p.sugestao && <span className="block text-muted-foreground">Sugestão: {p.sugestao}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {corrigida && (
+        <div className="space-y-1.5 rounded-md border border-border bg-background/60 p-2">
+          <p className="text-[11px] font-medium text-muted-foreground">Legenda corrigida pela IA</p>
+          <p className="whitespace-pre-line text-foreground">{corrigida}</p>
+          <button type="button" className={botao} onClick={() => onUsar(corrigida)}><CheckCircle2 size={13} /> Usar esta legenda</button>
+        </div>
+      )}
+      {revisao.nota && <p className="text-[11px] text-muted-foreground">{revisao.nota}</p>}
+      <p className="text-[10px] text-muted-foreground">Sugestão da IA: confira antes de usar. Nada foi mudado sem você clicar.</p>
+    </div>
   );
 }
