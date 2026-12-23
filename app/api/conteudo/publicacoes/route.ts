@@ -29,7 +29,8 @@ import {
   reprogramar,
 } from "@/lib/conteudo/programador-server";
 
-const QUEM_USA: Papel[] = ["admin", "manager", "social"];
+// Quem programa: social, tráfego e gestão. Designer não (decisão do Roberto, 23/12/2026).
+const QUEM_USA: Papel[] = ["admin", "manager", "social", "traffic"];
 const ehGestao = (p: string | null) => p === "admin" || p === "manager";
 
 async function portao(req: NextRequest) {

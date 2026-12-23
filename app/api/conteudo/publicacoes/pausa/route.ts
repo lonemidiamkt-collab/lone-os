@@ -14,7 +14,8 @@ import { nomeDoMembro } from "@/lib/conteudo/producao-server";
 import { OPERACAO_RE, programadorLigado } from "@/lib/conteudo/programador-server";
 import { lerPainel, lerPreProgramar, pausar, retomar, trocarPreProgramar } from "@/lib/conteudo/programador-pausas";
 
-const QUEM_USA: Papel[] = ["admin", "manager", "social"];
+// Quem programa: social, tráfego e gestão. Designer não (decisão do Roberto, 23/12/2026).
+const QUEM_USA: Papel[] = ["admin", "manager", "social", "traffic"];
 const ehGestao = (p: string | null) => p === "admin" || p === "manager";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
