@@ -43,8 +43,9 @@ export function alternarHashtag(legenda: string, tag: string): string {
   const t = normalizarTag(tag);
   if (!t) return legenda;
   if (temHashtag(legenda, t)) {
-    const re = new RegExp(`(^|\\s)#${t.slice(1)}(?![\\p{L}\\p{N}_])`, "giu");
-    return legenda.replace(re, "$1").replace(/[ \t]{2,}/g, " ").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimEnd();
+    // Tira a forma que está no texto (pode ter outra caixa ou acento) e arruma os espaços que sobraram.
+    const sem = legenda.replace(RE_TAG, (m) => (chave(m) === chave(t) ? "\u0000" : m));
+    return sem.replace(/[ \t]*\u0000[ \t]*/g, " ").replace(/^[ \t]+|[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimEnd();
   }
   const corpo = legenda.trimEnd();
   if (!corpo) return t;
