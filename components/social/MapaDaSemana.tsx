@@ -12,13 +12,15 @@ import InformarProgramacao from "@/components/social/InformarProgramacao";
 import { useCriarLacuna } from "@/components/social/useCriarLacuna";
 import { useProgramacao } from "@/components/social/useProgramacao";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import ProgramarPost from "@/components/conteudo/ProgramarPost";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import Skeleton from "@/components/ui/Skeleton";
 import { useRole } from "@/lib/context/RoleContext";
 import { cn } from "@/lib/utils";
 import { corDoStatus, rotuloCompleto } from "@/lib/conteudo/etapas";
 import { chaveDaLacuna, ddmm, segundaDaSemana } from "@/lib/conteudo/lacunas";
-import { estaNoAr, somarDias } from "@/lib/conteudo/no-ar";
+import { estaNoAr, prontoParaIrAoAr, somarDias } from "@/lib/conteudo/no-ar";
 import { horaSaoPauloParaISO } from "@/lib/conteudo/programador";
 import { authedFetch } from "@/lib/supabase/authed-fetch";
 import { useContentStore } from "@/stores/useContentStore";
@@ -89,7 +91,18 @@ function PostProgramado({ post, onAbrir, arrastar, fimDoArrasto }: { post: DiaDo
     : <div title={post.legenda ?? `${rotulo} ${post.hora}`} className={classe}>{dentro}</div>;
 }
 
-export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrarSocial, onAbrir, onCliente, onNovoCard, onProgramarSolto }: {
+/** Título da grade de programação: o que dá para programar já e os dias que ainda estão vazios (de hoje em diante). */
+export function resumoParaProgramar(dias: DiaDoMapa<ContentCard>[], podeProgramar: boolean): string {
+  const prontos = dias.reduce((n, d) => n + d.cards.filter((c) => prontoParaIrAoAr(c)).length, 0);
+  const vazios = dias.filter((d) => d.situacao === "falta").length;
+  const partes = [
+    prontos && podeProgramar ? `${prontos} ${prontos > 1 ? "posts prontos" : "post pronto"} para programar` : "",
+    vazios ? `${vazios} ${vazios > 1 ? "dias" : "dia"} sem post` : "",
+  ].filter(Boolean);
+  return partes.length ? partes.join(" · ") : "Semana programada";
+}
+
+export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrarSocial, onAbrir, onCliente, onNovoCard, onProgramarSolto, modo = "conferir" }: {
   clientes: Client[];
   cards: ContentCard[];
   hoje: string;
@@ -102,6 +115,11 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
   onNovoCard?: (clientId: string, data: string) => void;
   /** "+" do dia: abre o post solto da aba Programar com o cliente e a data já preenchidos. */
   onProgramarSolto?: (clientId: string, data: string) => void;
+  /**
+   * conferir  (Início) o que saiu e o que não saiu; só olha.
+   * programar (aba Programar) a mesma grade para fazer a semana: arrastar, + do dia e Programar no card pronto.
+   */
+  modo?: "conferir" | "programar";
 }) {
   const estaSemana = segundaDaSemana(hoje);
   const proxima = somarDias(estaSemana, 7);
@@ -118,6 +136,9 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
   /** Célula sob o arrasto (cliente|data), para acender o destino. */
   const [alvo, setAlvo] = useState<string | null>(null);
   const [movendo, setMovendo] = useState(false);
+  /** Card aberto na janela do Programar (só no modo programar). */
+  const [programando, setProgramando] = useState<ContentCard | null>(null);
+  const planejar = modo === "programar" && podeCriar;
 
   const podeSoltar = (clientId: string, data: string) => !!arrasto && !movendo && arrasto.clientId === clientId && data >= hoje && data !== arrasto.de;
 
@@ -191,11 +212,11 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
   const pct = mapa.contratados ? Math.round((mapa.cobertos / mapa.contratados) * 100) : 100;
 
   return (
-    <section aria-labelledby="titulo-mapa" className="overflow-hidden rounded-xl border border-border bg-card">
+    <section aria-labelledby={`titulo-mapa-${modo}`} className="overflow-hidden rounded-xl border border-border bg-card">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-4 py-3.5">
         <div className="min-w-0">
-          <h2 id="titulo-mapa" className="text-[17px] font-semibold tracking-tight text-foreground">
-            {resumoDaSemana(mapa)}
+          <h2 id={`titulo-mapa-${modo}`} className="text-[17px] font-semibold tracking-tight text-foreground">
+            {modo === "programar" ? resumoParaProgramar(mapa.linhas.flatMap((l) => l.dias.filter((d) => d.data >= hoje)), planejar) : resumoDaSemana(mapa)}
           </h2>
           <div className="mt-1.5 flex items-center gap-2.5 text-xs text-muted-foreground">
             <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -225,7 +246,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
             <span className="min-w-[84px] text-center tabular-nums">{ddmm(segunda)} a {ddmm(somarDias(segunda, 6))}</span>
             <button type="button" aria-label="Semana seguinte" onClick={() => setSegunda(somarDias(segunda, 7))} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-accent hover:text-foreground"><ChevronRight size={15} /></button>
           </div>
-          {dados.meta && <Button size="sm" variant="outline" onClick={() => setVerMeta(true)}>Leitura da Meta</Button>}
+          {dados.meta && modo === "conferir" && <Button size="sm" variant="outline" onClick={() => setVerMeta(true)}>Leitura da Meta</Button>}
           {podeInformar && <Button size="sm" variant="outline" onClick={() => setInformar([])}><CalendarCheck size={14} className="mr-1.5" aria-hidden /> Já programei tudo</Button>}
         </div>
         {(erro || (podeCriar && !dados.ativa)) && (
@@ -301,14 +322,16 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                         solta && "outline-dashed outline-1 -outline-offset-2 outline-border", alvo === chave && "bg-accent outline-foreground/40")}>
                       {d.posts.map((p) => <PostPublicado key={p.id} post={p} onAbrir={onAbrir} />)}
                       {d.agendados.map((a) => {
-                        const daLone = podeCriar && a.id.startsWith("lone:") && !!a.cardId && a.estado === "programado" && d.data >= hoje;
+                        const daLone = planejar && a.id.startsWith("lone:") && !!a.cardId && a.estado === "programado" && d.data >= hoje;
                         return <PostProgramado key={a.id} post={a} onAbrir={onAbrir} fimDoArrasto={terminar}
                           arrastar={daLone ? (e) => comecar(e, { tipo: "lone", cardId: a.cardId!, titulo: a.card?.title || a.legenda?.slice(0, 40) || "Post", clientId: l.clientId, de: d.data, hora: a.hora }) : undefined} />;
                       })}
                       {d.cards.map((c) => {
-                        const anda = podeCriar && !estaNoAr(c.status);
+                        const anda = planejar && !estaNoAr(c.status);
+                        const pronto = planejar && prontoParaIrAoAr(c);
                         return (
-                        <button key={c.id} type="button" onClick={() => onAbrir(c)}
+                        <div key={c.id} className="space-y-1">
+                        <button type="button" onClick={() => onAbrir(c)}
                           title={anda ? `${c.title} · ${rotuloCompleto(c.status)} · arraste para outro dia para mudar a data do post` : `${c.title} · ${rotuloCompleto(c.status)}`}
                           draggable={anda} onDragStart={anda ? (e) => comecar(e, { tipo: "card", id: c.id, titulo: c.title || "Card", clientId: l.clientId, de: d.data }) : undefined}
                           onDragEnd={terminar}
@@ -323,12 +346,19 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                             </span>
                           </span>
                         </button>
+                        {pronto && (
+                          <button type="button" onClick={() => setProgramando(c)} aria-label={`Programar ${c.title}`}
+                            className="flex h-7 w-full items-center justify-center gap-1 rounded-md bg-primary/10 text-[11px] font-medium text-primary outline-none transition-colors hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring">
+                            <CalendarClock size={12} aria-hidden /> Programar
+                          </button>
+                        )}
+                        </div>
                         );
                       })}
                       {d.situacao === "programado" && (
                         <span className="flex h-[42px] items-center justify-center gap-1 rounded-lg bg-lone-success-bg px-1 text-[11px] font-medium text-lone-success"><Check size={12} aria-hidden /> Programado</span>
                       )}
-                      {d.situacao === "nao_saiu" && (
+                      {d.situacao === "nao_saiu" && modo === "conferir" && (
                         <span className="flex h-[42px] items-center justify-center rounded-lg border border-dashed border-lone-danger-border px-1 text-center text-[10px] text-lone-danger">Não saiu post</span>
                       )}
                       {d.situacao === "falta" && (() => {
@@ -344,7 +374,7 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
                           </button>
                         );
                       })()}
-                      {podeCriar && d.data >= hoje && (onNovoCard || onProgramarSolto) && !arrasto && (
+                      {planejar && d.data >= hoje && (onNovoCard || onProgramarSolto) && !arrasto && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button type="button" aria-label={`Novo post de ${l.nome} em ${DIAS[i]} ${ddmm(d.data)}`} title="Novo post neste dia"
@@ -378,8 +408,17 @@ export default function MapaDaSemana({ clientes, cards, hoje, podeCriar, mostrar
       <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
         {dados.meta && "Programado com hora vem do Facebook, lido a cada 30 minutos; o Instagram é conferido depois que o post sai. "}
         Publicado vem do Instagram{dados.meta ? "" : ", lido às 3h e às 12h"}. Card em produção aparece no dia do post marcado no card.
-        {podeCriar && " Arraste um card ou um post programado pelo Lone OS para outro dia; o + do dia cria card ou programa post."}
+        {planejar && " Arraste um card ou um post programado pelo Lone OS para outro dia; o + do dia cria card ou programa post solto."}
       </p>
+      {programando && (
+        <Dialog open onOpenChange={(aberto) => { if (!aberto) { setProgramando(null); void recarregar(); } }}>
+          <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+            <DialogTitle className="text-base">{programando.title || "Card sem título"}</DialogTitle>
+            <DialogDescription className="text-xs">Programar o post deste card. A legenda e a arte vêm do card.</DialogDescription>
+            <ProgramarPost cardId={programando.id} legendaNaoSalva={false} />
+          </DialogContent>
+        </Dialog>
+      )}
       {verMeta && (
         <LeituraDaMeta dados={dados} podeLer={role === "admin" || role === "manager"} onLido={recarregar} onFechar={() => setVerMeta(false)}
           clientes={mapa.linhas.map((l) => ({ id: l.clientId, nome: l.nome, social: l.social })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />

@@ -21,8 +21,9 @@ vi.mock("@/components/social/useCriarLacuna", () => ({ useCriarLacuna: () => ({ 
 vi.mock("@/components/conteudo/ArteDoCard", () => ({ default: () => <span /> }));
 vi.mock("@/components/social/LeituraDaMeta", () => ({ default: () => null }));
 vi.mock("@/components/social/InformarProgramacao", () => ({ default: () => null }));
+vi.mock("@/components/conteudo/ProgramarPost", () => ({ default: ({ cardId }: { cardId: string }) => <p>Programar do card {cardId}</p> }));
 
-const { default: MapaDaSemana } = await import("@/components/social/MapaDaSemana");
+const { default: MapaDaSemana, resumoParaProgramar } = await import("@/components/social/MapaDaSemana");
 
 const HOJE = "2026-12-23"; // quarta
 const clientes = [
@@ -32,14 +33,15 @@ const clientes = [
 const cards = [
   { id: "k1", title: "Post de terça", clientId: "c1", status: statusDaEtapa("com_designer"), dueDate: "2026-12-22" },
   { id: "k2", title: "Post programado", clientId: "c1", status: statusDaEtapa("com_designer"), dueDate: "2026-12-24" },
+  { id: "k3", title: "Post aprovado", clientId: "c2", status: statusDaEtapa("com_cliente"), dueDate: "2026-12-24", clientApprovedAt: "2026-12-22T12:00:00Z" },
 ] as never[];
 const resposta = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status });
 const dt = () => ({ setData: vi.fn(), effectAllowed: "", dropEffect: "" });
 const celula = (rotulo: RegExp) => screen.getByRole("button", { name: rotulo }).parentElement!;
 const esperarArrasto = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-function montar() {
-  render(<MapaDaSemana clientes={clientes} cards={cards} hoje={HOJE} podeCriar onAbrir={vi.fn()} onCliente={vi.fn()} onNovoCard={vi.fn()} onProgramarSolto={vi.fn()} />);
+function montar(modo: "conferir" | "programar" = "programar") {
+  render(<MapaDaSemana modo={modo} clientes={clientes} cards={cards} hoje={HOJE} podeCriar onAbrir={vi.fn()} onCliente={vi.fn()} onNovoCard={vi.fn()} onProgramarSolto={vi.fn()} />);
 }
 
 beforeEach(() => {
@@ -105,5 +107,28 @@ describe("MapaDaSemana: arrastar", () => {
     montar();
     expect(screen.queryByRole("button", { name: /Novo post de Loja Exemplo em Ter 22\/12/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Novo post de Loja Exemplo em Qua 23\/12/ })).toBeTruthy();
+  });
+});
+
+describe("MapaDaSemana: conferir × programar", () => {
+  it("no Início (conferir) só olha: sem + do dia, sem arrastar, sem Programar", () => {
+    montar("conferir");
+    expect(screen.queryByRole("button", { name: /Novo post de/ })).toBeNull();
+    expect(screen.getByTitle(/Post de terça/).getAttribute("draggable")).not.toBe("true");
+    expect(screen.queryByRole("button", { name: /^Programar / })).toBeNull();
+  });
+
+  it("na aba Programar, o card pronto tem Programar e abre o Programador do card", () => {
+    montar("programar");
+    fireEvent.click(screen.getByRole("button", { name: "Programar Post aprovado" }));
+    expect(screen.getByText("Programar do card k3")).toBeTruthy();
+    // Card ainda com o designer não tem o botão.
+    expect(screen.queryByRole("button", { name: "Programar Post de terça" })).toBeNull();
+  });
+
+  it("título da programação conta o que está pronto e os dias vazios", () => {
+    const d = (cards: unknown[], situacao: string | null) => ({ data: HOJE, posts: [], agendados: [], cards, situacao, lacuna: null }) as never;
+    expect(resumoParaProgramar([d([{ status: statusDaEtapa("com_cliente") }], null), d([], "falta"), d([], "falta")], true)).toBe("1 post pronto para programar · 2 dias sem post");
+    expect(resumoParaProgramar([d([], null)], true)).toBe("Semana programada");
   });
 });

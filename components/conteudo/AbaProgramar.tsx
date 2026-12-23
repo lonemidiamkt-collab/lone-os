@@ -152,7 +152,13 @@ export default function AbaProgramar({ cards, onAbrirCard, abrirCom }: {
 
   // Rascunho guardado: o formulário abre sozinho para não parecer perdido.
   useEffect(() => { try { if (localStorage.getItem(RASCUNHO)) setNovo(true); } catch { /* sem localStorage */ } }, []);
-  useEffect(() => { if (abrirCom) setNovo(true); }, [abrirCom]);
+  useEffect(() => {
+    if (!abrirCom) return;
+    setNovo(true);
+    // O formulário abre embaixo da grade: leva a pessoa até ele.
+    const t = setTimeout(() => document.getElementById("programar-novo-post")?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 80);
+    return () => clearTimeout(t);
+  }, [abrirCom]);
 
   if (negado) return <p className="text-sm text-muted-foreground py-6">{negado}</p>;
 
@@ -189,7 +195,7 @@ export default function AbaProgramar({ cards, onAbrirCard, abrirCom }: {
       {erro && <p className="text-xs text-destructive">{erro} <button type="button" className="underline" onClick={() => void ler()}>Tentar de novo</button></p>}
 
       {novo && leitura && (
-        <NovoPost key={abrirCom?.chave ?? 0} preenchido={abrirCom ?? null} clientes={leitura.clientes} cards={cards} aoFechar={() => setNovo(false)} aoProgramar={() => { setNovo(false); void ler(); }} />
+        <div id="programar-novo-post" className="scroll-mt-4"><NovoPost key={abrirCom?.chave ?? 0} preenchido={abrirCom ?? null} clientes={leitura.clientes} cards={cards} aoFechar={() => setNovo(false)} aoProgramar={() => { setNovo(false); void ler(); }} /></div>
       )}
 
       {!leitura && !erro && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader size={12} className="animate-spin" /> Lendo a fila…</p>}
