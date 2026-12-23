@@ -363,6 +363,10 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
   const compressoes = useRef(new Map<string, Compressao>());
   const [revisao, setRevisao] = useState<RevisaoIa | null>(null);
   const [revisando, setRevisando] = useState(false);
+  const [tema, setTema] = useState("");
+  const [gerando, setGerando] = useState(false);
+  /** A última legenda gerada: a nota e a conferência valem enquanto o texto for esse. */
+  const [geracao, setGeracao] = useState<{ texto: string; nota: string; conferencia: ResultadoConferencia | null } | { erro: string } | null>(null);
 
   const cliente = clientes.find((c) => c.id === clientId) ?? null;
   const prontas = slots.filter((s): s is Extract<Slot, { estado: "ok" }> => s.estado === "ok");
@@ -470,6 +474,22 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
     setRevisando(false);
     if (!r.ok) { setRevisao({ erro: (r.dados.error as string) || "A revisão com IA não rodou. Tente de novo." }); return; }
     setRevisao(r.dados as unknown as RevisaoIa);
+  };
+
+  /** Lê as imagens enviadas e escreve pelo briefing, ficha de legenda e exemplos do cliente. Não apaga o que já havia sem Desfazer. */
+  const gerar = async () => {
+    setGerando(true);
+    setGeracao(null);
+    const r = await postar("/api/conteudo/publicacoes/legenda", { clientId, tema, imagens: imagens.map((m) => m.path) });
+    setGerando(false);
+    if (!r.ok) { setGeracao({ erro: (r.dados.error as string) || "A IA não gerou a legenda. Tente de novo." }); return; }
+    const hashtags = String(r.dados.hashtags ?? "").trim();
+    const nova = [String(r.dados.legenda ?? "").trim(), hashtags].filter(Boolean).join("\n\n");
+    if (!nova) { setGeracao({ erro: "A IA devolveu a legenda vazia. Tente de novo." }); return; }
+    const antes = legenda;
+    setLegenda(nova);
+    setGeracao({ texto: nova, nota: String(r.dados.nota ?? ""), conferencia: (r.dados.conferencia as ResultadoConferencia | null) ?? null });
+    if (antes.trim()) toast.success("Legenda trocada pela gerada.", { action: { label: "Desfazer", onClick: () => setLegenda(antes) } });
   };
 
   const usarCorrigida = (nova: string) => {
@@ -656,9 +676,25 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
           {/* 3. Legenda */}
           {cliente && (
             <div className={bloco}>
+              <span className={tituloBloco}>Legenda</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground" value={tema} maxLength={300}
+                  onChange={(e) => setTema(e.target.value)} aria-label="Tema do post (opcional)"
+                  placeholder={imagens.length ? "Tema ou oferta (opcional): ajuda a IA" : "Tema do post: a IA escreve por ele"} />
+                <button type="button" disabled={gerando || enviando || (!imagens.length && !tema.trim())} onClick={() => void gerar()}
+                  title="Lê a imagem enviada e escreve com o briefing, a ficha de legenda e os exemplos aprovados do cliente"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-40">
+                  {gerando ? <Loader size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+                  {gerando ? "Escrevendo…" : "Gerar legenda com IA"}
+                </button>
+              </div>
+              {geracao && "erro" in geracao && <p role="alert" className="text-[11px] text-destructive">{geracao.erro}</p>}
+              {geracao && "texto" in geracao && geracao.texto === legenda && geracao.nota && (
+                <p className="text-[11px] text-muted-foreground">{geracao.nota} Revise antes de programar.</p>
+              )}
               <label className="block">
-                <span className={tituloBloco}>Legenda</span>
-                <textarea className="mt-2 w-full min-h-32 rounded-lg border border-border bg-background p-2.5 text-[13px] leading-relaxed text-foreground" value={legenda}
+                <span className="sr-only">Legenda</span>
+                <textarea className="w-full min-h-32 rounded-lg border border-border bg-background p-2.5 text-[13px] leading-relaxed text-foreground" value={legenda}
                   onChange={(e) => setLegenda(e.target.value)} placeholder="Escreva a legenda como vai sair, com as hashtags." />
               </label>
               <div className="flex flex-wrap items-center gap-3 text-[11px]">
@@ -671,7 +707,8 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
                   {revisando ? "Revisando…" : "Revisar com IA"}
                 </button>
               </div>
-              {conferencia && <ConferenciaDaLegenda conferencia={conferencia} />}
+              {conferencia ? <ConferenciaDaLegenda conferencia={conferencia} />
+                : geracao && "texto" in geracao && geracao.texto === legenda && geracao.conferencia && <ConferenciaDaLegenda conferencia={geracao.conferencia} />}
               {revisao && <RevisaoDaLegenda revisao={revisao} atual={legenda} onUsar={usarCorrigida} />}
             </div>
           )}

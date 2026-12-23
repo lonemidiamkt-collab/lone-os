@@ -142,6 +142,46 @@ describe("AbaProgramar", () => {
     expect(await screen.findByText(/Revisão com IA: A IA não está configurada/)).toBeTruthy();
   });
 
+  it("Gerar legenda com IA pelo tema: preenche com as hashtags, mostra a nota e troca texto existente só com Desfazer", async () => {
+    m.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/publicacoes/legenda")) return resposta(200, { legenda: "Chegou a coleção nova!", hashtags: "#moda #verao", nota: "Sem imagem (ou é vídeo): escrita pelo tema.", conferencia: { itens: [], nivel: "ok" } });
+      return resposta(200, FILA);
+    });
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
+    escolherCliente("exem", "Loja Exemplo");
+    const botao = screen.getByRole("button", { name: /Gerar legenda com IA/ }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true); // sem imagem e sem tema não há do que falar
+    fireEvent.change(screen.getByRole("textbox", { name: /Tema do post/ }), { target: { value: "coleção de verão" } });
+    const caixa = screen.getByRole("textbox", { name: /Legenda/ }) as HTMLTextAreaElement;
+    fireEvent.change(caixa, { target: { value: "Rascunho meu" } });
+    fireEvent.click(botao);
+    expect(await screen.findByText(/escrita pelo tema/)).toBeTruthy();
+    expect(caixa.value).toBe("Chegou a coleção nova!\n\n#moda #verao");
+    const pedido = m.fetch.mock.calls.find((c) => String(c[0]).includes("/publicacoes/legenda"))!;
+    expect(JSON.parse(String(pedido[1].body))).toMatchObject({ clientId: "c1", tema: "coleção de verão", imagens: [] });
+    const [, opcoes] = m.toast.success.mock.calls.at(-1)!;
+    act(() => opcoes.action.onClick());
+    expect(caixa.value).toBe("Rascunho meu");
+    expect(screen.queryByText(/escrita pelo tema/)).toBeNull(); // a nota some quando o texto não é mais o gerado
+  });
+
+  it("Gerar legenda que falha aparece como falha e não mexe no texto", async () => {
+    m.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/publicacoes/legenda")) return resposta(502, { error: "Não consegui ver a imagem agora. Tente de novo ou escreva o tema do post." });
+      return resposta(200, FILA);
+    });
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
+    escolherCliente("exem", "Loja Exemplo");
+    fireEvent.change(screen.getByRole("textbox", { name: /Tema do post/ }), { target: { value: "x" } });
+    const caixa = screen.getByRole("textbox", { name: /Legenda/ }) as HTMLTextAreaElement;
+    fireEvent.change(caixa, { target: { value: "Meu texto" } });
+    fireEvent.click(screen.getByRole("button", { name: /Gerar legenda com IA/ }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Não consegui ver a imagem/);
+    expect(caixa.value).toBe("Meu texto");
+  });
+
   it("cliente sem Instagram nem Página: avisa onde ligar", async () => {
     m.fetch.mockResolvedValue(resposta(200, FILA));
     render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
