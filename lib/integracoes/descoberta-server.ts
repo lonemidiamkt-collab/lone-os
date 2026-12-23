@@ -19,6 +19,8 @@ import {
 } from "./casamento";
 import { lerGoogle, lerMeta, lerWhatsapp, type Fonte } from "./descoberta-fontes";
 import { ligarSozinho, temTabelasIntegracao } from "./vinculos-server";
+import { completarPares, type Completar } from "./pares";
+import { registrarHistorico } from "@/lib/clients/historico";
 
 export const STATUS_ATIVOS = ["good", "average", "onboarding", "at_risk"] as const;
 export const CHAVE_ULTIMA = "integracoes_descoberta_ultima";
@@ -37,6 +39,8 @@ export interface ResultadoDescoberta {
   /** No ensaio, todas; na rodada de verdade, as primeiras 200 (a tela lê do banco). */
   sugestoes: (Casamento & { cliente: string; porque: string })[];
   erros: string[];
+  /** Par Instagram ↔ Página completado (lib/integracoes/pares.ts): o lado que faltava, desfazível pelo ops_log. */
+  pares: (Completar & { cliente: string; erro?: string })[];
   /** O que só a Lone resolve (reconectar o Google com a permissão do Analytics…): aparece, mas não é falha da rodada. */
   pendencias: string[];
 }
@@ -46,7 +50,7 @@ export interface LinhaCliente {
   phone: string | null; contact_phone: string | null; company_phone: string | null;
   instagram_user: string | null; ig_username_cache: string | null; ig_public_username: string | null;
   status: string | null; draft_status: string | null; active: boolean | null;
-  meta_ad_account_id: string | null; ig_business_account_id: string | null;
+  meta_ad_account_id: string | null; ig_business_account_id: string | null; fb_page_id?: string | null;
   google_ads_customer_id: string | null; google_perfil_local: string | null; google_analytics_propriedade?: string | null;
   whatsapp_group_jid: string | null;
 }
@@ -92,7 +96,7 @@ async function lerClientes(): Promise<LinhaCliente[]> {
   const ga = await temColunasAnalytics();
   const { data, error } = await supabaseAdmin.from("clients").select(
     "id, name, nome_fantasia, razao_social, phone, contact_phone, company_phone, instagram_user, ig_username_cache, ig_public_username, " +
-    "status, draft_status, active, meta_ad_account_id, ig_business_account_id, google_ads_customer_id, google_perfil_local, whatsapp_group_jid" +
+    "status, draft_status, active, meta_ad_account_id, ig_business_account_id, fb_page_id, google_ads_customer_id, google_perfil_local, whatsapp_group_jid" +
     (ga ? ", google_analytics_propriedade" : ""));
   if (error) throw new Error(`clientes: ${error.message}`);
   return (data ?? []) as unknown as LinhaCliente[];
@@ -141,10 +145,41 @@ async function gravarSugestoes(tipo: TipoDescobrivel, sugestoes: Casamento[]): P
   return null;
 }
 
+/**
+ * Grava o lado que faltava do par. Só se o campo ainda está vazio e a outra metade é a mesma lida agora (ninguém mexeu
+ * entre a leitura e a gravação). Registra no ops_log com antes/depois — desfazer = voltar o campo para vazio. Nunca lança.
+ */
+async function gravarPar(p: Completar, c: LinhaCliente, quem: string): Promise<string | null | "mudou"> {
+  try {
+    const campos: Record<string, string> = { [p.campo]: p.valor };
+    if (p.campo === "ig_business_account_id" && p.arroba && !c.ig_username_cache) campos.ig_username_cache = p.arroba;
+    let q = supabaseAdmin.from("clients").update(campos).eq("id", p.clientId).is(p.campo, null);
+    q = p.campo === "fb_page_id" ? q.eq("ig_business_account_id", c.ig_business_account_id!) : q.eq("fb_page_id", c.fb_page_id!);
+    const { data, error } = await q.select("id");
+    if (error) return error.message;
+    if (!data?.length) return "mudou"; // a ficha mudou durante a rodada: amanhã a descoberta olha de novo
+    const { error: eLog } = await supabaseAdmin.from("ops_log").insert({
+      operation_id: `integracao-par:${p.clientId}:${p.campo}:${p.valor}`, action: "cliente:integracao_meta", actor: quem,
+      before: { [p.campo]: null }, after: { ...campos, motivo: p.motivo },
+    });
+    await registrarHistorico({
+      clientId: p.clientId, tipo: "manual", ator: "sistema",
+      descricao: `${p.campo === "fb_page_id" ? "Página do Facebook" : "Instagram"} completado pela descoberta: ${p.motivo}.`,
+    });
+    if (eLog) console.error("[descoberta] par gravado sem registro no ops_log:", eLog.message);
+    if (p.campo === "ig_business_account_id") {
+      try { const { esquecerIgSnapshots } = await import("@/lib/meta/igSnapshot"); await esquecerIgSnapshots(p.clientId); } catch { /* cache do portal: refaz sozinho */ }
+    }
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
 export async function descobrir(o: { tipos?: readonly TipoDescobrivel[]; seco?: boolean; quem: string }): Promise<ResultadoDescoberta> {
   const tipos = new Set(o.tipos?.length ? o.tipos : TIPOS_DESCOBRIVEIS);
   const em = new Date().toISOString();
-  const out: ResultadoDescoberta = { ok: false, seco: !!o.seco, em, quem: o.quem, comRegistro: false, porTipo: {}, ligados: [], sugestoes: [], erros: [], pendencias: [] };
+  const out: ResultadoDescoberta = { ok: false, seco: !!o.seco, em, quem: o.quem, comRegistro: false, porTipo: {}, ligados: [], sugestoes: [], pares: [], erros: [], pendencias: [] };
 
   try { out.comRegistro = await temTabelasIntegracao(); }
   catch (e) { out.erros.push(e instanceof Error ? e.message : String(e)); return out; }
@@ -184,7 +219,25 @@ export async function descobrir(o: { tipos?: readonly TipoDescobrivel[]; seco?: 
     for (const s of sugestoes) totalPorCliente.set(s.clientId, (totalPorCliente.get(s.clientId) ?? 0) + 1);
     out.sugestoes.push(...sugestoes.map((s) => ({ ...s, cliente: nomeDe(s.clientId), porque: porQueSugestao(s, totalPorCliente.get(s.clientId) ?? 1) })));
 
-    for (const m of automaticos) {
+    // Instagram: antes de ligar contas novas, completa o lado que falta de quem já tem uma metade.
+    let fila = automaticos;
+    if (tipo === "instagram") {
+      const pares = completarPares(linhas.map((c) => ({
+        id: c.id, ativo: ehAtivo(c), ig: c.ig_business_account_id, pagina: c.fb_page_id ?? null, arrobaPublica: c.ig_public_username,
+      })), f.recursos);
+      for (const p of pares) {
+        const r = out.seco ? null : await gravarPar(p, linhas.find((c) => c.id === p.clientId)!, o.quem);
+        if (r === "mudou") continue;
+        const erro = r;
+        out.pares.push({ ...p, cliente: nomeDe(p.clientId), ...(erro ? { erro } : {}) });
+        if (erro) out.erros.push(`${nomeDe(p.clientId)} (par Instagram/Página): ${erro}`);
+      }
+      // A decisão foi tomada com a ficha de antes: não liga a outro cliente o IG que o par acabou de dar, nem mexe em quem ganhou o IG agora.
+      const dados = new Set(pares.filter((p) => p.campo === "ig_business_account_id").flatMap((p) => [p.valor, p.clientId]));
+      fila = automaticos.filter((m) => !dados.has(m.chave) && !dados.has(m.clientId));
+    }
+
+    for (const m of fila) {
       const base = { clientId: m.clientId, cliente: nomeDe(m.clientId), tipo, chave: m.chave, nome: m.nome, pontos: m.pontos, motivo: m.motivo };
       if (out.seco) { out.ligados.push(base); resumo.ligados++; continue; }
       const r = await ligarSozinho(m, nomeDe(m.clientId), o.quem);
@@ -201,7 +254,7 @@ export async function descobrir(o: { tipos?: readonly TipoDescobrivel[]; seco?: 
   if (!out.seco) {
     out.sugestoes = out.sugestoes.slice(0, 200);
     // O resumo da última rodada (a tela mostra "procurado às…" e o que falhou). Sem segredo: só contagens e frases.
-    const resumo = { em, quem: o.quem, ok: out.ok, porTipo: out.porTipo, ligados: out.ligados.length, erros: out.erros.slice(0, 20), pendencias: out.pendencias };
+    const resumo = { em, quem: o.quem, ok: out.ok, porTipo: out.porTipo, ligados: out.ligados.length, pares: out.pares.filter((p) => !p.erro).length, erros: out.erros.slice(0, 20), pendencias: out.pendencias };
     const { error } = await supabaseAdmin.from("agency_settings").upsert({ key: CHAVE_ULTIMA, value: JSON.stringify(resumo) }, { onConflict: "key" });
     if (error) console.error("[descoberta] resumo da rodada não gravado:", error.message);
   }

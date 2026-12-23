@@ -23,7 +23,7 @@ import {
 } from "@/lib/integracoes/por-cliente";
 import { TIPOS_DESCOBRIVEIS, type TipoDescobrivel } from "@/lib/integracoes/casamento";
 
-interface UltimaProcura { em: string; quem: string; ok: boolean; ligados: number; erros: string[]; pendencias?: string[] }
+interface UltimaProcura { em: string; quem: string; ok: boolean; ligados: number; pares?: number; erros: string[]; pendencias?: string[] }
 interface Resposta {
   linhas: LinhaCliente[];
   ultimaProcura: UltimaProcura | null;
@@ -31,7 +31,7 @@ interface Resposta {
   avisos: string[];
   podeLigar: { whatsapp: boolean; instagram: boolean };
 }
-interface ResultadoProcura { ok: boolean; seco: boolean; ligados: { cliente: string; tipo: string; nome: string; erro?: string }[]; sugestoes: unknown[]; erros: string[]; pendencias: string[] }
+interface ResultadoProcura { ok: boolean; seco: boolean; ligados: { cliente: string; tipo: string; nome: string; erro?: string }[]; pares?: { erro?: string }[]; sugestoes: unknown[]; erros: string[]; pendencias: string[] }
 
 const ESTADO: Record<EstadoCelula, { rotulo: string; classe: string; Icone: typeof CheckCircle2 }> = {
   ligado: { rotulo: "Ligado", classe: "border-lone-success-border bg-lone-success-bg text-lone-success", Icone: CheckCircle2 },
@@ -85,9 +85,12 @@ export default function IntegracoesPorCliente() {
     if (!r.data) { toast.error(`A procura não rodou: ${r.erro ?? "erro desconhecido"}`); return; }
     const d = r.data;
     const ligados = d.ligados.filter((l) => !l.erro);
-    const frase = d.seco
+    const pares = (d.pares ?? []).filter((p) => !p.erro).length;
+    const comPares = pares ? ` ${d.seco ? "Completaria" : "Completei"} o par Instagram/Página de ${pares} cliente${pares === 1 ? "" : "s"}.` : "";
+    const frase0 = d.seco
       ? `Ensaio: ligaria ${ligados.length} e sugeriria ${d.sugestoes.length} (falta a migração para gravar).`
       : `Procurei agora: ${ligados.length} ligado${ligados.length === 1 ? "" : "s"} sozinho${ligados.length === 1 ? "" : "s"}, ${d.sugestoes.length} sugest${d.sugestoes.length === 1 ? "ão" : "ões"}.`;
+    const frase = frase0 + comPares;
     // Falha de uma fonte aparece como falha, com o que falhou — nunca "nada encontrado".
     if (d.erros.length) toast.warning(`${frase} Não consegui ler tudo: ${d.erros.slice(0, 3).join(" · ")}`, { duration: 12_000 });
     else if (d.pendencias.length) toast.warning(`${frase} Falta configurar: ${d.pendencias.join(" · ")}`, { duration: 12_000 });
@@ -161,6 +164,7 @@ export default function IntegracoesPorCliente() {
           {dados?.ultimaProcura && (
             <p className={cn("text-lone-caption", dados.ultimaProcura.ok ? "text-muted-foreground" : "text-lone-warning")}>
               Última procura: {hora(dados.ultimaProcura.em)} por {dados.ultimaProcura.quem} · {dados.ultimaProcura.ligados} ligado{dados.ultimaProcura.ligados === 1 ? "" : "s"} sozinho
+              {!!dados.ultimaProcura.pares && <> · {dados.ultimaProcura.pares} par{dados.ultimaProcura.pares === 1 ? "" : "es"} Instagram/Página completado{dados.ultimaProcura.pares === 1 ? "" : "s"}</>}
               {!dados.ultimaProcura.ok && dados.ultimaProcura.erros.length > 0 && <> · não leu tudo: {dados.ultimaProcura.erros.slice(0, 2).join(" · ")}</>}
             </p>
           )}
