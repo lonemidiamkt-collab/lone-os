@@ -160,9 +160,11 @@ describe("pode programar", () => {
     expect(podeProgramar(base)).toEqual({ ok: true });
   });
 
-  it("designer e tráfego não programam", () => {
-    expect(podeProgramar({ ...base, papel: "designer" }).ok).toBe(false);
-    expect(podeProgramar({ ...base, papel: "traffic" }).ok).toBe(false);
+  it("designer não programa; tráfego programa como o social (regra do Roberto, 22/12)", () => {
+    expect(podeProgramar({ ...base, papel: "designer" })).toEqual({ ok: false, motivo: "Só o social, o tráfego e a gestão programam posts." });
+    expect(podeProgramar({ ...base, papel: "traffic" })).toEqual({ ok: true });
+    // Sem aprovação do cliente o tráfego é barrado como o social: o "motivo escrito" é só da gestão.
+    expect(podeProgramar({ ...base, papel: "traffic", clientApprovedAt: null, motivoSemAprovacao: "aprovou por áudio" }).ok).toBe(false);
   });
 
   it("sem aprovação: social não; gestão só com motivo escrito", () => {

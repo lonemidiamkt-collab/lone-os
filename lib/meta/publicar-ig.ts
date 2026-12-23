@@ -125,6 +125,26 @@ export async function criarContainer(
   return typeof pai.json.id === "string" ? { ok: true, containerId: pai.json.id } : semId("carrossel");
 }
 
+/**
+ * Prepara um Reels (23/12/2026). A Meta baixa o vídeo pela URL e processa: o status fica IN_PROGRESS por alguns
+ * minutos até FINISHED — por isso a fila cria este container 30 min antes da hora. share_to_feed: aparece também na
+ * grade do perfil, como o social faz no aplicativo.
+ */
+export async function criarContainerVideo(
+  igUserId: string,
+  videoUrl: string,
+  legenda: string,
+  token: string,
+  buscar: Buscar = fetch,
+): Promise<ResultadoContainer> {
+  if (!/^https:\/\//.test(videoUrl)) {
+    return { ok: false, erro: { mensagem: "o endereço do vídeo precisa ser público (https)", code: null, subcode: null, http: null, tipo: "permanente", semResposta: false } };
+  }
+  const r = await chamar("POST", `${igUserId}/media`, { media_type: "REELS", video_url: videoUrl, caption: legenda, share_to_feed: "true" }, token, buscar);
+  if (!r.ok) return r;
+  return typeof r.json.id === "string" ? { ok: true, containerId: r.json.id } : semId("vídeo");
+}
+
 function semId(o: string): { ok: false; erro: ErroMeta } {
   return { ok: false, erro: { mensagem: `a Meta não devolveu o id do ${o}`, code: null, subcode: null, http: null, tipo: "temporario", semResposta: false } };
 }

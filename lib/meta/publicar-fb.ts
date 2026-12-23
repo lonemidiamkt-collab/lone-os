@@ -83,6 +83,19 @@ export async function publicarNaPagina(
   return typeof post.json.id === "string" ? { ok: true, postId: post.json.id } : { ok: false, erro: semId() };
 }
 
+/**
+ * Vídeo na Página (23/12/2026): POST /{page}/videos com file_url — a Meta baixa o arquivo e processa. A resposta
+ * traz o id do vídeo, que também é o id do post. Sem resposta = dúvida, como na foto.
+ */
+export async function publicarVideoNaPagina(pageId: string, tokenPagina: string, videoUrl: string, legenda: string, buscar: Buscar = fetch): Promise<ResultadoFb> {
+  if (!/^https:\/\//.test(videoUrl)) {
+    return { ok: false, erro: { mensagem: "o endereço do vídeo precisa ser público (https)", code: null, subcode: null, http: null, tipo: "permanente", semResposta: false } };
+  }
+  const r = await chamar("POST", `${pageId}/videos`, { file_url: videoUrl, description: legenda, published: "true" }, tokenPagina, buscar);
+  if (!r.ok) return r;
+  return typeof r.json.id === "string" ? { ok: true, postId: r.json.id } : { ok: false, erro: semId() };
+}
+
 function semId(): ErroMeta {
   // 2xx sem id: não dá para afirmar que não saiu.
   return { mensagem: "a Meta respondeu sem o id do post", code: null, subcode: null, http: null, tipo: "temporario", semResposta: true };
@@ -105,5 +118,7 @@ export async function procurarNaPagina(pageId: string, tokenPagina: string, lege
 
 export async function permalinkFb(postId: string, tokenPagina: string, buscar: Buscar = fetch): Promise<string | null> {
   const r = await chamar("GET", postId, { fields: "permalink_url" }, tokenPagina, buscar);
-  return r.ok && typeof r.json.permalink_url === "string" ? r.json.permalink_url : null;
+  if (!r.ok || typeof r.json.permalink_url !== "string") return null;
+  // Vídeo devolve o caminho sem o domínio ("/pagina/videos/123/").
+  return r.json.permalink_url.startsWith("/") ? `https://www.facebook.com${r.json.permalink_url}` : r.json.permalink_url;
 }

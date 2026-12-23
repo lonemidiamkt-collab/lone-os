@@ -74,7 +74,7 @@ async function lerMeta(de: string, posts: PostNoAr[]): Promise<Pick<DadosDaProgr
 /** O que o Programador do Lone OS vai publicar: um item por card (Instagram e Facebook juntos), com o card já sabido. */
 async function lerProgramador(de: string): Promise<AgendadoNoMapa[]> {
   const agora = Date.now();
-  const { data, error } = await supabaseAdmin.from("publicacoes").select("id, card_id, client_id, estado, publicar_em, foto")
+  const { data, error } = await supabaseAdmin.from("publicacoes").select("id, card_id, client_id, estado, publicar_em, foto, operation_id")
     .gte("publicar_em", `${de}T03:00:00Z`).not("estado", "in", "(cancelado,no_ar)").order("publicar_em").limit(2000);
   if (error) {
     if (semTabela(error)) return [];
@@ -86,10 +86,13 @@ async function lerProgramador(de: string): Promise<AgendadoNoMapa[]> {
     const passou = Date.parse(quando) <= agora;
     const naoSaiu = l.estado === "falhou" || (passou && ["segurado", "precisa_reconfirmar", "sugerido"].includes(l.estado as string));
     const foto = l.foto as { legenda?: string; artes?: { url?: string }[] } | null;
-    const antes = porCard.get(l.card_id as string);
+    // Post avulso (aba Programar) não tem card: agrupa pelo clique que criou os destinos.
+    const cardId = (l.card_id as string | null) ?? null;
+    const chave = cardId ?? `avulso:${String(l.operation_id ?? l.id).split(":")[0]}`;
+    const antes = porCard.get(chave);
     if (antes) { if (naoSaiu) antes.estado = "nao_publicado"; continue; }
-    porCard.set(l.card_id as string, {
-      id: `lone:${l.card_id}`, clientId: l.client_id as string, cardId: l.card_id as string, data: spDateStr(quando),
+    porCard.set(chave, {
+      id: `lone:${chave}`, clientId: l.client_id as string, cardId, data: spDateStr(quando),
       legenda: foto?.legenda ?? null, thumb: foto?.artes?.[0]?.url ?? null, estado: naoSaiu ? "nao_publicado" : "programado",
       hora: new Date(quando).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }),
     });
