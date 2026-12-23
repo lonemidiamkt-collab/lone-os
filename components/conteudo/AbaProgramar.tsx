@@ -114,7 +114,11 @@ async function conferirAntes(f: File): Promise<string | null> {
 
 // ─── A aba ─────────────────────────────────────────────────────────────────
 
-export default function AbaProgramar({ cards, onAbrirCard }: { cards: CardParaLigar[]; onAbrirCard: (cardId: string) => void }) {
+export default function AbaProgramar({ cards, onAbrirCard, abrirCom }: {
+  cards: CardParaLigar[]; onAbrirCard: (cardId: string) => void;
+  /** Vindo do "+" do mapa da semana: abre o post solto com este cliente e este dia. */
+  abrirCom?: { clientId: string; data: string; chave: number } | null;
+}) {
   const [leitura, setLeitura] = useState<Leitura | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [negado, setNegado] = useState<string | null>(null);
@@ -148,6 +152,7 @@ export default function AbaProgramar({ cards, onAbrirCard }: { cards: CardParaLi
 
   // Rascunho guardado: o formulário abre sozinho para não parecer perdido.
   useEffect(() => { try { if (localStorage.getItem(RASCUNHO)) setNovo(true); } catch { /* sem localStorage */ } }, []);
+  useEffect(() => { if (abrirCom) setNovo(true); }, [abrirCom]);
 
   if (negado) return <p className="text-sm text-muted-foreground py-6">{negado}</p>;
 
@@ -184,7 +189,7 @@ export default function AbaProgramar({ cards, onAbrirCard }: { cards: CardParaLi
       {erro && <p className="text-xs text-destructive">{erro} <button type="button" className="underline" onClick={() => void ler()}>Tentar de novo</button></p>}
 
       {novo && leitura && (
-        <NovoPost clientes={leitura.clientes} cards={cards} aoFechar={() => setNovo(false)} aoProgramar={() => { setNovo(false); void ler(); }} />
+        <NovoPost key={abrirCom?.chave ?? 0} preenchido={abrirCom ?? null} clientes={leitura.clientes} cards={cards} aoFechar={() => setNovo(false)} aoProgramar={() => { setNovo(false); void ler(); }} />
       )}
 
       {!leitura && !erro && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader size={12} className="animate-spin" /> Lendo a fila…</p>}
@@ -310,8 +315,17 @@ function lerRascunho(): Rascunho | null {
   try { const s = localStorage.getItem(RASCUNHO); return s ? (JSON.parse(s) as Rascunho) : null; } catch { return null; }
 }
 
-function NovoPost({ clientes, cards, aoFechar, aoProgramar }: { clientes: Cliente[]; cards: CardParaLigar[]; aoFechar: () => void; aoProgramar: () => void }) {
-  const inicial = useMemo(lerRascunho, []);
+function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
+  clientes: Cliente[]; cards: CardParaLigar[]; aoFechar: () => void; aoProgramar: () => void;
+  preenchido?: { clientId: string; data: string } | null;
+}) {
+  // Vindo do "+" do mapa: usa cliente e dia, a não ser que haja um post começado (esse não se perde).
+  const [inicial, manteveRascunho] = useMemo((): [Rascunho | null, boolean] => {
+    const r = lerRascunho();
+    const comecado = !!r && (!!r.legenda?.trim() || (r.midias?.length ?? 0) > 0);
+    if (!preenchido || comecado) return [r, !!preenchido && comecado];
+    return [{ clientId: preenchido.clientId, destinos: r?.destinos ?? ["instagram", "facebook"], legenda: "", data: preenchido.data, hora: r?.hora ?? "", cardId: "", midias: [] }, false];
+  }, [preenchido]);
   const [clientId, setClientId] = useState(inicial?.clientId ?? "");
   const [destinos, setDestinos] = useState<Destino[]>(inicial?.destinos ?? ["instagram", "facebook"]);
   const [slots, setSlots] = useState<Slot[]>(() => (inicial?.midias ?? []).map((m) => ({ ...m, estado: "ok" as const })));
@@ -455,6 +469,13 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar }: { clientes: Client
           <button type="button" className={botao} onClick={aoFechar} aria-label="Fechar (o rascunho fica salvo)"><X size={13} /> Fechar</button>
         </div>
       </div>
+
+      {manteveRascunho && (
+        <p className="text-xs text-lone-warning">Você já tinha um post começado: ele continua aqui. Para o dia que escolheu no mapa, termine ou limpe este primeiro.</p>
+      )}
+      {preenchido && !manteveRascunho && clientId === preenchido.clientId && !cliente && (
+        <p className="text-xs text-lone-warning">Este cliente não está entre os que podem receber post por aqui. Confira o cadastro dele.</p>
+      )}
 
       {/* 1. Cliente e destinos */}
       <div className="flex flex-wrap items-center gap-3">

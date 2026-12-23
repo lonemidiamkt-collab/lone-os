@@ -67,6 +67,22 @@ describe("AbaProgramar", () => {
     expect(JSON.parse(localStorage.getItem("programar-avulso:rascunho")!)).toMatchObject({ clientId: "c1" });
   });
 
+  it("vindo do + do mapa da semana: abre o post solto com o cliente e o dia", async () => {
+    m.fetch.mockResolvedValue(resposta(200, FILA));
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} abrirCom={{ clientId: "c1", data: "2026-12-30", chave: 1 }} />);
+    const cliente = (await screen.findByRole("combobox", { name: /Cliente/ })) as HTMLSelectElement;
+    expect(cliente.value).toBe("c1");
+    expect(JSON.parse(localStorage.getItem("programar-avulso:rascunho")!)).toMatchObject({ clientId: "c1", data: "2026-12-30" });
+  });
+
+  it("vindo do mapa com um post já começado: mantém o começado e avisa", async () => {
+    localStorage.setItem("programar-avulso:rascunho", JSON.stringify({ clientId: "c2", destinos: ["instagram"], legenda: "Texto começado", data: "", hora: "", cardId: "", midias: [] }));
+    m.fetch.mockResolvedValue(resposta(200, FILA));
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} abrirCom={{ clientId: "c1", data: "2026-12-30", chave: 1 }} />);
+    expect(await screen.findByText(/já tinha um post começado/)).toBeTruthy();
+    expect((screen.getByRole("combobox", { name: /Cliente/ }) as HTMLSelectElement).value).toBe("c2");
+  });
+
   it("cliente sem Instagram nem Página: avisa onde ligar", async () => {
     m.fetch.mockResolvedValue(resposta(200, FILA));
     render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);

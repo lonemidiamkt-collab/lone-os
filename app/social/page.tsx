@@ -372,6 +372,8 @@ export default function SocialPage() {
   const [newCardDate, setNewCardDate] = useState<string | null>(null);
   // Cliente já escolhido quando o "novo conteúdo" vem do "+" da coluna dele (visão unificada).
   const [newCardClient, setNewCardClient] = useState<Client | null>(null);
+  /** "+" do mapa da semana → post solto da aba Programar já com cliente e dia (a chave reabre o formulário). */
+  const [programarCom, setProgramarCom] = useState<{ clientId: string; data: string; chave: number } | null>(null);
   const [verifyingCard, setVerifyingCard] = useState<ContentCard | null>(null);
   const [verifyChecks, setVerifyChecks] = useState({ postLive: false, copyCorrect: false });
   const [showBatchCreate, setShowBatchCreate] = useState(false);
@@ -888,7 +890,9 @@ export default function SocialPage() {
               <CsAgentInbox cards={filteredCards} onOpen={setSelectedCard} />
             </BandejaPendencias>
             <MapaDaSemana clientes={filteredClients} cards={contentCards} hoje={hoje} podeCriar={!isReadOnly} mostrarSocial={activeWorkspace === "Todos"}
-              onAbrir={setSelectedCard} onCliente={(id) => { setClienteDoLink(id); setVista("meus"); setActiveTab("kanban"); }} />
+              onAbrir={setSelectedCard} onCliente={(id) => { setClienteDoLink(id); setVista("meus"); setActiveTab("kanban"); }}
+              onNovoCard={isReadOnly ? undefined : (clientId, data) => { setNewCardClient(filteredClients.find((c) => c.id === clientId) ?? null); setNewCardDate(data); }}
+              onProgramarSolto={isDesigner ? undefined : (clientId, data) => { setProgramarCom({ clientId, data, chave: Date.now() }); setActiveTab("programar"); }} />
           </div>
         ))}
 
@@ -952,6 +956,7 @@ export default function SocialPage() {
         {/* ── PROGRAMAR (23/12/2026): a fila do Programador e o post avulso ──── */}
         {activeTab === "programar" && !isDesigner && (
           <AbaProgramar
+            abrirCom={programarCom}
             cards={contentCards.filter((c) => !c.archivedAt && !statusNaEtapa(c.status, "no_ar")).map((c) => ({ id: c.id, titulo: c.title || "Card sem título", clientId: c.clientId }))}
             onAbrirCard={(id) => { const c = contentCards.find((x) => x.id === id); if (c) setSelectedCard(c); else toast.error("Card não encontrado nesta tela. Recarregue a página."); }}
           />
