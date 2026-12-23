@@ -182,6 +182,43 @@ describe("AbaProgramar", () => {
     expect(caixa.value).toBe("Meu texto");
   });
 
+  it("emoji entra no cursor; hashtag do cliente entra e sai com um clique; ficha sem emoji avisa", async () => {
+    m.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/publicacoes/hashtags")) return resposta(200, { daFicha: ["#lojaexemplo"], usadas: ["#verao"], usaEmoji: false });
+      return resposta(200, FILA);
+    });
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
+    escolherCliente("exem", "Loja Exemplo");
+    const caixa = screen.getByRole("textbox", { name: /Legenda/ }) as HTMLTextAreaElement;
+    fireEvent.change(caixa, { target: { value: "Oi gente" } });
+    caixa.setSelectionRange(2, 2);
+    fireEvent.click(screen.getByRole("button", { name: "Emoji" }));
+    fireEvent.click(screen.getByRole("button", { name: "Inserir 🔥" }));
+    expect(caixa.value).toBe("Oi🔥 gente");
+    expect(await screen.findByText(/pede legenda sem emoji/)).toBeTruthy();
+    const tag = await screen.findByRole("button", { name: "#lojaexemplo" });
+    fireEvent.click(tag);
+    expect(caixa.value).toBe("Oi🔥 gente\n\n#lojaexemplo");
+    expect(tag.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "#verao" }));
+    expect(caixa.value).toBe("Oi🔥 gente\n\n#lojaexemplo #verao");
+    fireEvent.click(tag);
+    expect(caixa.value).toBe("Oi🔥 gente\n\n#verao");
+  });
+
+  it("hashtags que não leram aparecem como falha, com Tentar de novo", async () => {
+    m.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/publicacoes/hashtags")) return resposta(500, { error: "banco fora" });
+      return resposta(200, FILA);
+    });
+    render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Novo post/ }));
+    escolherCliente("exem", "Loja Exemplo");
+    expect((await screen.findByText(/Não consegui ler as hashtags do cliente \(banco fora\)/))).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+  });
+
   it("cliente sem Instagram nem Página: avisa onde ligar", async () => {
     m.fetch.mockResolvedValue(resposta(200, FILA));
     render(<AbaProgramar cards={[]} onAbrirCard={vi.fn()} />);

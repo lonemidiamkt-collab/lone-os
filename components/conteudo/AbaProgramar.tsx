@@ -32,6 +32,7 @@ import type { ResultadoConferencia } from "@/lib/conteudo/conferir-legenda";
 import ConferenciaDaLegenda from "@/components/conteudo/ConferenciaDaLegenda";
 import PreviaDoPostSocial from "@/components/conteudo/PreviaDoPostSocial";
 import SeletorDeCliente from "@/components/conteudo/SeletorDeCliente";
+import FerramentasDaLegenda from "@/components/conteudo/FerramentasDaLegenda";
 import { comprimirVideo, precisaComprimir, type Compressao } from "@/lib/conteudo/comprimir-video";
 
 // ─── Tipos da tela ─────────────────────────────────────────────────────────
@@ -364,6 +365,7 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
   const [revisao, setRevisao] = useState<RevisaoIa | null>(null);
   const [revisando, setRevisando] = useState(false);
   const [tema, setTema] = useState("");
+  const caixaLegenda = useRef<HTMLTextAreaElement>(null);
   const [gerando, setGerando] = useState(false);
   /** A última legenda gerada: a nota e a conferência valem enquanto o texto for esse. */
   const [geracao, setGeracao] = useState<{ texto: string; nota: string; conferencia: ResultadoConferencia | null } | { erro: string } | null>(null);
@@ -694,9 +696,10 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
               )}
               <label className="block">
                 <span className="sr-only">Legenda</span>
-                <textarea className="w-full min-h-32 rounded-lg border border-border bg-background p-2.5 text-[13px] leading-relaxed text-foreground" value={legenda}
+                <textarea ref={caixaLegenda} className="w-full min-h-32 rounded-lg border border-border bg-background p-2.5 text-[13px] leading-relaxed text-foreground" value={legenda}
                   onChange={(e) => setLegenda(e.target.value)} placeholder="Escreva a legenda como vai sair, com as hashtags." />
               </label>
+              <FerramentasDaLegenda clientId={clientId} legenda={legenda} onMudar={setLegenda} caixa={caixaLegenda} />
               <div className="flex flex-wrap items-center gap-3 text-[11px]">
                 <span className={legenda.length > LIMITE_LEGENDA ? "text-destructive" : "text-muted-foreground"}>{legenda.length}/{LIMITE_LEGENDA}</span>
                 <span className={tags > LIMITE_HASHTAGS ? "text-destructive" : "text-muted-foreground"}>{tags}/{LIMITE_HASHTAGS} hashtags</span>
