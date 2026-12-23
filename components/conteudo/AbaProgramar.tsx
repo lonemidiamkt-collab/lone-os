@@ -29,6 +29,7 @@ import {
 } from "@/lib/conteudo/programador";
 import type { ResultadoConferencia } from "@/lib/conteudo/conferir-legenda";
 import ConferenciaDaLegenda from "@/components/conteudo/ConferenciaDaLegenda";
+import PreviaDoPostSocial from "@/components/conteudo/PreviaDoPostSocial";
 
 // ─── Tipos da tela ─────────────────────────────────────────────────────────
 
@@ -347,6 +348,7 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
   const [conferindo, setConferindo] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
   const trocando = useRef<string | null>(null);
+  const [soltando, setSoltando] = useState(false);
 
   const cliente = clientes.find((c) => c.id === clientId) ?? null;
   const prontas = slots.filter((s): s is Extract<Slot, { estado: "ok" }> => s.estado === "ok");
@@ -465,9 +467,12 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
     : tags > LIMITE_HASHTAGS ? `A legenda tem ${tags} hashtags; o limite é ${LIMITE_HASHTAGS}.`
     : !iso ? "Escolha o dia e a hora." : null;
 
+  const bloco = "rounded-xl border border-border bg-background/40 p-3.5 space-y-2.5";
+  const tituloBloco = "text-[13px] font-semibold text-foreground";
+
   return (
-    <section className="rounded-xl border border-primary/30 bg-card p-4 space-y-3" aria-label="Novo post">
-      <div className="flex items-center gap-2">
+    <section className="rounded-xl border border-primary/30 bg-card p-4 space-y-4" aria-label="Novo post">
+      <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold text-foreground">Novo post</h3>
         <span className="text-[11px] text-muted-foreground">Imagem, carrossel ou vídeo (Reels), sem precisar de card.</span>
         <div className="ml-auto flex gap-2">
@@ -483,141 +488,174 @@ function NovoPost({ clientes, cards, aoFechar, aoProgramar, preenchido }: {
         <p className="text-xs text-lone-warning">Este cliente não está entre os que podem receber post por aqui. Confira o cadastro dele.</p>
       )}
 
-      {/* 1. Cliente e destinos */}
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-xs text-muted-foreground flex items-center gap-1.5">Cliente
-          <select className={`${campo} min-w-[14rem]`} value={clientId} disabled={slots.length > 0}
-            title={slots.length ? "Remova a mídia para trocar o cliente (ela foi guardada na pasta deste cliente)." : undefined}
-            onChange={(e) => { setClientId(e.target.value); setCardId(""); }}>
-            <option value="">Escolha…</option>
-            {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}{!c.instagram && !c.facebook ? " (sem Instagram/Página ligados)" : ""}</option>)}
-          </select>
-        </label>
-        {cliente && (Object.keys(NOME) as Destino[]).map((d) => (
-          <label key={d} className={`text-xs flex items-center gap-1 ${cliente[d] ? "text-foreground" : "text-muted-foreground line-through"}`}
-            title={cliente[d] ? undefined : `${NOME[d]} não ligado no cadastro do cliente`}>
-            <input type="checkbox" disabled={!cliente[d]} checked={destinos.includes(d) && !!cliente[d]}
-              onChange={(e) => setDestinos((atual) => (e.target.checked ? [...new Set([...atual, d])] : atual.filter((x) => x !== d)))} />
-            {NOME[d]}
-          </label>
-        ))}
-        {slots.length > 0 && <span className="text-[11px] text-muted-foreground">Para trocar o cliente, remova a mídia.</span>}
-      </div>
-      {cliente && !cliente.instagram && !cliente.facebook && (
-        <p className="text-xs text-lone-warning">Este cliente não tem Instagram nem Página ligados no cadastro. Ligue em Integrações do cliente para programar.</p>
-      )}
-
-      {/* 2. Mídia */}
-      {cliente && (
-        <div className="space-y-2">
-          <p className="text-[11px] text-muted-foreground">
-            Imagem PNG/JPEG/WebP até {LIMITE_IMAGEM_MB} MB (até {LIMITE_ARTES} no carrossel, todas do mesmo tamanho, de 4:5 a 1,91:1) ou um vídeo MP4/MOV
-            até {LIMITE_VIDEO_MB} MB, de {VIDEO_MIN_SEG} s a {VIDEO_MAX_SEG / 60} min — recomendado em pé, 9:16 (1080×1920).
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {slots.map((s, i) => (
-              <li key={s.chave} className="w-36 rounded-lg border border-border bg-background p-1.5 space-y-1">
-                <div className="h-24 rounded-md bg-muted overflow-hidden flex items-center justify-center">
-                  {s.estado === "enviando" && <Loader size={18} className="animate-spin text-muted-foreground" aria-label="Enviando" />}
-                  {s.estado === "erro" && <X size={18} className="text-destructive" aria-label="Erro" />}
-                  {s.estado === "ok" && s.tipo === "imagem" && <img src={s.url} alt={s.nome} className="w-full h-full object-cover" />}
-                  {s.estado === "ok" && s.tipo === "video" && <video src={s.url} className="w-full h-full object-cover" muted controls preload="metadata" />}
-                </div>
-                <p className="text-[10px] text-foreground truncate" title={s.nome}>{slots.length > 1 ? `${i + 1}. ` : ""}{s.nome}</p>
-                {s.estado === "ok" && s.tipo === "video" && <p className="text-[10px] text-muted-foreground">{Math.round(s.duracaoSeg)} s</p>}
-                {s.estado === "ok" && s.tipo === "video" && s.aviso && <p className="text-[10px] text-lone-warning">{s.aviso}</p>}
-                {s.estado === "erro" && <p className="text-[10px] text-destructive">{s.erro}</p>}
-                {s.estado === "enviando" && <p className="text-[10px] text-muted-foreground">Enviando…</p>}
-                <div className="flex flex-wrap gap-1">
-                  <button type="button" className="text-[10px] underline text-primary disabled:opacity-40" disabled={s.estado === "enviando"}
-                    onClick={() => { trocando.current = s.chave; entrada.current?.click(); }}>Trocar</button>
-                  <button type="button" className="text-[10px] underline text-destructive disabled:opacity-40" disabled={s.estado === "enviando"}
-                    onClick={() => setSlots((atual) => atual.filter((x) => x.chave !== s.chave))}>Remover</button>
-                  {slots.length > 1 && (
-                    <>
-                      <button type="button" className="text-muted-foreground disabled:opacity-30" disabled={i === 0} onClick={() => mover(s.chave, -1)} aria-label="Mover para a esquerda"><ArrowUp size={11} className="-rotate-90" /></button>
-                      <button type="button" className="text-muted-foreground disabled:opacity-30" disabled={i === slots.length - 1} onClick={() => mover(s.chave, 1)} aria-label="Mover para a direita"><ArrowDown size={11} className="-rotate-90" /></button>
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-            {!video && slots.length < LIMITE_ARTES && (
-              <li>
-                <button type="button" className="w-36 h-[9.5rem] rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:border-primary/50 flex flex-col items-center justify-center gap-1"
-                  onClick={() => { trocando.current = null; entrada.current?.click(); }}>
-                  <Upload size={16} /> {slots.length ? "Mais imagens" : "Enviar imagem ou vídeo"}
-                </button>
-              </li>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-3">
+          {/* 1. Postar em */}
+          <div className={bloco}>
+            <p className={tituloBloco}>Postar em</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-xs text-muted-foreground flex items-center gap-1.5">Cliente
+                <select className={`${campo} min-w-[14rem]`} value={clientId} disabled={slots.length > 0}
+                  title={slots.length ? "Remova a mídia para trocar o cliente (ela foi guardada na pasta deste cliente)." : undefined}
+                  onChange={(e) => { setClientId(e.target.value); setCardId(""); }}>
+                  <option value="">Escolha…</option>
+                  {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}{!c.instagram && !c.facebook ? " (sem Instagram/Página ligados)" : ""}</option>)}
+                </select>
+              </label>
+              {cliente && (Object.keys(NOME) as Destino[]).map((d) => (
+                <label key={d} className={`text-xs flex items-center gap-1 ${cliente[d] ? "text-foreground" : "text-muted-foreground line-through"}`}
+                  title={cliente[d] ? undefined : `${NOME[d]} não ligado no cadastro do cliente`}>
+                  <input type="checkbox" disabled={!cliente[d]} checked={destinos.includes(d) && !!cliente[d]}
+                    onChange={(e) => setDestinos((atual) => (e.target.checked ? [...new Set([...atual, d])] : atual.filter((x) => x !== d)))} />
+                  {NOME[d]}
+                </label>
+              ))}
+            </div>
+            {slots.length > 0 && <p className="text-[11px] text-muted-foreground">Para trocar o cliente, remova a mídia.</p>}
+            {cliente && !cliente.instagram && !cliente.facebook && (
+              <p className="text-xs text-lone-warning">Este cliente não tem Instagram nem Página ligados no cadastro. Ligue em Integrações do cliente para programar.</p>
             )}
-          </ul>
-          <input ref={entrada} type="file" accept={ACEITA} multiple className="hidden" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
-        </div>
-      )}
-
-      {/* 3. Legenda */}
-      {cliente && (
-        <div className="space-y-1">
-          <label className="block text-xs text-muted-foreground">Legenda
-            <textarea className="mt-1 w-full min-h-28 rounded-lg border border-border bg-background p-2 text-xs text-foreground" value={legenda}
-              onChange={(e) => setLegenda(e.target.value)} placeholder="Escreva a legenda como vai sair, com as hashtags." />
-          </label>
-          <div className="flex flex-wrap items-center gap-3 text-[11px]">
-            <span className={legenda.length > LIMITE_LEGENDA ? "text-destructive" : "text-muted-foreground"}>{legenda.length}/{LIMITE_LEGENDA}</span>
-            <span className={tags > LIMITE_HASHTAGS ? "text-destructive" : "text-muted-foreground"}>{tags}/{LIMITE_HASHTAGS} hashtags</span>
-            <button type="button" className="underline text-primary disabled:opacity-40" disabled={!legenda.trim() || conferindo} onClick={() => void conferir()}>
-              {conferindo ? "Conferindo…" : "Conferir legenda"}
-            </button>
           </div>
-          {conferencia && <ConferenciaDaLegenda conferencia={conferencia} />}
-        </div>
-      )}
 
-      {/* 4. Card (opcional), dia e hora */}
-      {cliente && (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="text-xs text-muted-foreground flex items-center gap-1.5">Dia <input type="date" className={campo} value={data} onChange={(e) => setData(e.target.value)} /></label>
-          <label className="text-xs text-muted-foreground flex items-center gap-1.5">Hora <input type="time" className={campo} value={hora} onChange={(e) => setHora(e.target.value)} /></label>
-          {cardsDoCliente.length > 0 && (
-            <label className="text-xs text-muted-foreground flex items-center gap-1.5">É de um card? (opcional)
-              <select className={`${campo} max-w-[16rem]`} value={cardId} onChange={(e) => setCardId(e.target.value)}>
-                <option value="">Não, é avulso</option>
-                {cardsDoCliente.map((k) => <option key={k.id} value={k.id}>{k.titulo}</option>)}
-              </select>
-            </label>
+          {/* 2. Mídia */}
+          {cliente && (
+            <div className={bloco}>
+              <div>
+                <p className={tituloBloco}>Mídia</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Imagem PNG/JPEG/WebP até {LIMITE_IMAGEM_MB} MB (até {LIMITE_ARTES} no carrossel, todas do mesmo tamanho, de 4:5 a 1,91:1) ou um vídeo MP4/MOV
+                  até {LIMITE_VIDEO_MB} MB, de {VIDEO_MIN_SEG} s a {VIDEO_MAX_SEG / 60} min — recomendado em pé, 9:16 (1080×1920).
+                </p>
+              </div>
+              {slots.length === 0 ? (
+                <button type="button"
+                  onClick={() => { trocando.current = null; entrada.current?.click(); }}
+                  onDragOver={(e) => { e.preventDefault(); setSoltando(true); }} onDragLeave={() => setSoltando(false)}
+                  onDrop={(e) => { e.preventDefault(); setSoltando(false); escolher(e.dataTransfer.files); }}
+                  className={`flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed py-8 text-xs transition-colors ${soltando ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}>
+                  <Upload size={20} aria-hidden />
+                  <span className="font-medium">Enviar imagem ou vídeo</span>
+                  <span className="text-[11px]">ou arraste o arquivo para cá</span>
+                </button>
+              ) : (
+                <ul className="flex flex-wrap gap-2"
+                  onDragOver={(e) => { if (!video && slots.length < LIMITE_ARTES) { e.preventDefault(); setSoltando(true); } }} onDragLeave={() => setSoltando(false)}
+                  onDrop={(e) => { e.preventDefault(); setSoltando(false); escolher(e.dataTransfer.files); }}>
+                  {slots.map((s, i) => (
+                    <li key={s.chave} className="w-32 rounded-lg border border-border bg-background p-1.5 space-y-1">
+                      <div className="h-24 rounded-md bg-muted overflow-hidden flex items-center justify-center">
+                        {s.estado === "enviando" && <Loader size={18} className="animate-spin text-muted-foreground" aria-label="Enviando" />}
+                        {s.estado === "erro" && <X size={18} className="text-destructive" aria-label="Erro" />}
+                        {s.estado === "ok" && s.tipo === "imagem" && <img src={s.url} alt={s.nome} className="w-full h-full object-cover" />}
+                        {s.estado === "ok" && s.tipo === "video" && <video src={s.url} className="w-full h-full object-cover" muted preload="metadata" />}
+                      </div>
+                      <p className="text-[10px] text-foreground truncate" title={s.nome}>{slots.length > 1 ? `${i + 1}. ` : ""}{s.nome}</p>
+                      {s.estado === "ok" && s.tipo === "video" && <p className="text-[10px] text-muted-foreground">{Math.round(s.duracaoSeg)} s</p>}
+                      {s.estado === "ok" && s.tipo === "video" && s.aviso && <p className="text-[10px] text-lone-warning">{s.aviso}</p>}
+                      {s.estado === "erro" && <p className="text-[10px] text-destructive">{s.erro}</p>}
+                      {s.estado === "enviando" && <p className="text-[10px] text-muted-foreground">Enviando…</p>}
+                      <div className="flex flex-wrap gap-1">
+                        <button type="button" className="text-[10px] underline text-primary disabled:opacity-40" disabled={s.estado === "enviando"}
+                          onClick={() => { trocando.current = s.chave; entrada.current?.click(); }}>Trocar</button>
+                        <button type="button" className="text-[10px] underline text-destructive disabled:opacity-40" disabled={s.estado === "enviando"}
+                          onClick={() => setSlots((atual) => atual.filter((x) => x.chave !== s.chave))}>Remover</button>
+                        {slots.length > 1 && (
+                          <>
+                            <button type="button" className="text-muted-foreground disabled:opacity-30" disabled={i === 0} onClick={() => mover(s.chave, -1)} aria-label="Mover para a esquerda"><ArrowUp size={11} className="-rotate-90" /></button>
+                            <button type="button" className="text-muted-foreground disabled:opacity-30" disabled={i === slots.length - 1} onClick={() => mover(s.chave, 1)} aria-label="Mover para a direita"><ArrowDown size={11} className="-rotate-90" /></button>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                  {!video && slots.length < LIMITE_ARTES && (
+                    <li>
+                      <button type="button" className={`w-32 h-[9.25rem] rounded-lg border border-dashed text-xs flex flex-col items-center justify-center gap-1 ${soltando ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:border-primary/50"}`}
+                        onClick={() => { trocando.current = null; entrada.current?.click(); }}>
+                        <Upload size={16} /> Mais imagens
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
+              <input ref={entrada} type="file" accept={ACEITA} multiple className="hidden" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
+            </div>
           )}
-        </div>
-      )}
-      {cardId && <p className="text-[11px] text-muted-foreground">Ligado ao card: quando o post sair, o card vai para No ar. A mídia é a enviada aqui, não a do card.</p>}
 
-      {/* 5. Prévia e confirmação */}
-      {previa && iso && (
-        <div className="rounded-lg border border-primary/30 bg-primary/5 p-2 text-xs space-y-1">
-          <p className="font-medium text-foreground">
-            {String(previa.cliente)}: sai {ddmm(data)} às {hora} no {destinosValidos.map((d) => NOME[d]).join(" e ")}
-            {video ? ", como vídeo (Reels no Instagram)" : imagens.length > 1 ? `, carrossel de ${imagens.length} imagens` : ", com 1 imagem"}.
-          </p>
-          <p className="text-muted-foreground line-clamp-3 whitespace-pre-line">{legenda}</p>
-          {video && <p className="text-muted-foreground">O vídeo vai para a Meta 30 minutos antes para ser processado. Se a Meta recusar, o post aparece aqui como Falhou.</p>}
-          <p className="text-muted-foreground">Depois de sair, só apagando pelo aplicativo do Instagram ou do Facebook.</p>
-        </div>
-      )}
+          {/* 3. Legenda */}
+          {cliente && (
+            <div className={bloco}>
+              <label className="block">
+                <span className={tituloBloco}>Legenda</span>
+                <textarea className="mt-2 w-full min-h-32 rounded-lg border border-border bg-background p-2.5 text-[13px] leading-relaxed text-foreground" value={legenda}
+                  onChange={(e) => setLegenda(e.target.value)} placeholder="Escreva a legenda como vai sair, com as hashtags." />
+              </label>
+              <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                <span className={legenda.length > LIMITE_LEGENDA ? "text-destructive" : "text-muted-foreground"}>{legenda.length}/{LIMITE_LEGENDA}</span>
+                <span className={tags > LIMITE_HASHTAGS ? "text-destructive" : "text-muted-foreground"}>{tags}/{LIMITE_HASHTAGS} hashtags</span>
+                <button type="button" className="underline text-primary disabled:opacity-40" disabled={!legenda.trim() || conferindo} onClick={() => void conferir()}>
+                  {conferindo ? "Conferindo…" : "Conferir legenda"}
+                </button>
+              </div>
+              {conferencia && <ConferenciaDaLegenda conferencia={conferencia} />}
+            </div>
+          )}
 
-      {erro && <p className="text-xs text-destructive">{erro}</p>}
-      {falta && cliente && <p className="text-[11px] text-muted-foreground">Falta: {falta}</p>}
-      <div className="flex flex-wrap gap-2">
-        {!previa ? (
-          <button type="button" className={botao} disabled={ocupado || !!falta} onClick={() => void pedir(false)}>
-            {ocupado ? <Loader size={13} className="animate-spin" /> : <CalendarClock size={13} />} Ver prévia
-          </button>
-        ) : (
-          <>
-            <button type="button" className={botaoForte} disabled={ocupado} onClick={() => void pedir(true)}>
-              {ocupado ? <Loader size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} Confirmar programação
-            </button>
-            <button type="button" className={botao} disabled={ocupado} onClick={() => setPrevia(null)}>Voltar</button>
-          </>
-        )}
+          {/* 4. Quando (e card, opcional) */}
+          {cliente && (
+            <div className={bloco}>
+              <p className={tituloBloco}>Programar</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="text-xs text-muted-foreground flex items-center gap-1.5">Dia <input type="date" className={campo} value={data} onChange={(e) => setData(e.target.value)} /></label>
+                <label className="text-xs text-muted-foreground flex items-center gap-1.5">Hora <input type="time" className={campo} value={hora} onChange={(e) => setHora(e.target.value)} /></label>
+                {cardsDoCliente.length > 0 && (
+                  <label className="text-xs text-muted-foreground flex items-center gap-1.5">É de um card? (opcional)
+                    <select className={`${campo} max-w-[16rem]`} value={cardId} onChange={(e) => setCardId(e.target.value)}>
+                      <option value="">Não, é avulso</option>
+                      {cardsDoCliente.map((k) => <option key={k.id} value={k.id}>{k.titulo}</option>)}
+                    </select>
+                  </label>
+                )}
+              </div>
+              {cardId && <p className="text-[11px] text-muted-foreground">Ligado ao card: quando o post sair, o card vai para No ar. A mídia é a enviada aqui, não a do card.</p>}
+            </div>
+          )}
+
+          {/* 5. Prévia e confirmação */}
+          {previa && iso && (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-2.5 text-xs space-y-1">
+              <p className="font-medium text-foreground">
+                {String(previa.cliente)}: sai {ddmm(data)} às {hora} no {destinosValidos.map((d) => NOME[d]).join(" e ")}
+                {video ? ", como vídeo (Reels no Instagram)" : imagens.length > 1 ? `, carrossel de ${imagens.length} imagens` : ", com 1 imagem"}.
+              </p>
+              {video && <p className="text-muted-foreground">O vídeo vai para a Meta 30 minutos antes para ser processado. Se a Meta recusar, o post aparece aqui como Falhou.</p>}
+              <p className="text-muted-foreground">Depois de sair, só apagando pelo aplicativo do Instagram ou do Facebook.</p>
+            </div>
+          )}
+
+          {erro && <p className="text-xs text-destructive">{erro}</p>}
+          {falta && cliente && <p className="text-[11px] text-muted-foreground">Falta: {falta}</p>}
+          <div className="flex flex-wrap gap-2">
+            {!previa ? (
+              <button type="button" className={botao} disabled={ocupado || !!falta} onClick={() => void pedir(false)}>
+                {ocupado ? <Loader size={13} className="animate-spin" /> : <CalendarClock size={13} />} Ver prévia
+              </button>
+            ) : (
+              <>
+                <button type="button" className={botaoForte} disabled={ocupado} onClick={() => void pedir(true)}>
+                  {ocupado ? <Loader size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} Confirmar programação
+                </button>
+                <button type="button" className={botao} disabled={ocupado} onClick={() => setPrevia(null)}>Voltar</button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Prévia do feed, ao lado: aparece desde o primeiro arquivo e acompanha a legenda. */}
+        <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+          <PreviaDoPostSocial nome={cliente?.nome ?? ""} redes={destinosValidos} legenda={legenda} data={data} hora={hora}
+            midias={prontas.map((m) => ({ tipo: m.tipo, url: m.url, nome: m.nome }))} />
+        </aside>
       </div>
     </section>
   );
